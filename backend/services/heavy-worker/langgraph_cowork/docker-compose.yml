@@ -1,0 +1,41 @@
+# NASVEN Cowork LangGraph service on its own VPS.
+#
+# Default bind is LOOPBACK on this host only — correct when core-api runs on
+# the same VPS. For a truly separate VPS on another host: remove the ports
+# mapping and attach both hosts to a private network (provider private IPs,
+# WireGuard or Tailscale); only ever allow the core-api host's private IP to
+# reach port 2024. NEVER publish 2024 on a public interface.
+services:
+  langgraph-cowork:
+    build: .
+    image: nasven/langgraph-cowork:latest
+    container_name: nasven-langgraph-cowork
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # auth.py fails closed in production when the secret is missing.
+      COWORK_LANGGRAPH_ENV: production
+    ports:
+      - "127.0.0.1:2024:2024"
+    volumes:
+      - langgraph-data:/app/.langgraph_api
+    mem_limit: 2g
+    # The service needs no Linux capabilities; drop them all so a
+    # compromised agent path starts from an unprivileged baseline.
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:2024/ok', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  langgraph-data:

@@ -5,15 +5,20 @@
  * prefix-diff. Yields {type:'delta'} events then a final {type:'done'}.
  */
 
-import { CoworkError, CoworkConversationRow } from './cowork.types';
+import { ChatMention, CoworkError, CoworkConversationRow } from './cowork.types';
 import { setThreadId } from './cowork.service';
 import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
-  withUserSkillsContext,
+  invalidateAssistant,
+  langgraphHeaders,
+  requireLanggraphBase,
 } from './cowork-langgraph';
-import { integrations } from '../../core/config/env.integrations';
+import { stripDuplicateUserTurn } from './cowork-thread';
+import { withConversationContext } from './cowork-chat-context';
+import { recordUsage } from './cowork-usage.service';
+import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
@@ -36,42 +41,48 @@ function chunkText(content: unknown): string {
 async function lgStreamFetch(
   path: string,
   body: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  extraHeaders: Record<string, string> = {}
 ): Promise<Response> {
-  const base = integrations.coworkLanggraphUrl();
-  if (!base) {
-    throw new CoworkError(
-      503,
-      'AGENT_NOT_CONFIGURED',
-      'एजेंट सेवा अभी जुड़ी नहीं है (COWORK_LANGGRAPH_URL सेट करें)'
-    );
-  }
-  const secret = integrations.coworkLanggraphSecret();
+  const base = requireLanggraphBase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 300000);
+  signal?.addEventListener('abort', () => controller.abort(), { once: true });
   try {
     return await fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'error',
-      headers: {
+      headers: langgraphHeaders({
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
-        ...(secret ? { 'x-cowork-secret': secret } : {}),
-      },
+        ...extraHeaders,
+      }),
       body,
-      signal,
+      signal: controller.signal,
     });
   } catch {
     throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 export async function* streamConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): AsyncGenerator<CoworkStreamEvent> {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
-  const assistantId = await ensureAssistant(conversation.graph_id);
+  const startedAt = Date.now();
+  try {
+  const payloadMessages = await stripDuplicateUserTurn(
+    conversation,
+    await withConversationContext(conversation, content, mentions)
+  );
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
+    const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
@@ -80,9 +91,12 @@ export async function* streamConversationMessage(
         input: { messages: payloadMessages },
         stream_mode: ['messages'],
       }),
-      signal
+      signal,
+      aiHeaders
     );
     if (res.status === 404 && attempt === 0) {
+      // Thread or assistant vanished (service restart) - recreate both once.
+      invalidateAssistant(conversation.graph_id);
       conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);
       continue;
@@ -99,6 +113,7 @@ export async function* streamConversationMessage(
     let buffer = '';
     const lastById = new Map<string, string>();
     let finalReply = '';
+    const lastUsage = { tokensIn: 0, tokensOut: 0 };
 
     const handlePayload = (payload: string): CoworkStreamEvent[] => {
       let parsed: unknown;
@@ -118,6 +133,13 @@ export async function* streamConversationMessage(
         const prev = lastById.get(id) ?? '';
         const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
         lastById.set(id, text);
+        const u = (msg as { usage_metadata?: Record<string, unknown> }).usage_metadata;
+        if (u && typeof u === 'object') {
+          const inp = u.input_tokens ?? u.prompt_tokens;
+          const out = u.output_tokens ?? u.completion_tokens;
+          if (typeof inp === 'number' && Number.isFinite(inp)) lastUsage.tokensIn = inp;
+          if (typeof out === 'number' && Number.isFinite(out)) lastUsage.tokensOut = out;
+        }
         if (text.length > 200_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
         }
@@ -167,8 +189,30 @@ export async function* streamConversationMessage(
     if (!finalReply) {
       throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
     }
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'message_streamed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      tokensIn: lastUsage.tokensIn,
+      tokensOut: lastUsage.tokensOut,
+      latencyMs: Date.now() - startedAt,
+    });
     yield { type: 'done', reply: finalReply };
     return;
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
+  } catch (e) {
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'run_failed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      latencyMs: Date.now() - startedAt,
+      metadata: { streamed: true },
+    });
+    throw e;
+  }
 }

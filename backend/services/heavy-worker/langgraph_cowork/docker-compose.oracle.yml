@@ -1,0 +1,14 @@
+# Oracle separate-VPS override — used ONLY on the Oracle host by
+# deploy-cowork.yml. The base compose file binds 127.0.0.1 (correct when
+# core-api runs on the same host); here core-api lives on the AWS VPS, so
+# port 2024 must publish on the host interface. Safe ONLY together with:
+#   1. Oracle Security List ingress: TCP 2024 from the AWS core-api VPS
+#      public IP only (secret VPS_HOST) — never 0.0.0.0/0.
+#   2. Host ufw with the same source rule (deploy-cowork.yml adds it when
+#      ufw is active).
+#   3. COWORK_LANGGRAPH_SECRET auth (auth.py) required on every request.
+services:
+  langgraph-cowork:
+    mem_limit: 4g
+    ports: !override
+      - "2024:2024"

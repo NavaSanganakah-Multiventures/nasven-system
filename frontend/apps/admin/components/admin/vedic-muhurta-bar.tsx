@@ -63,7 +63,7 @@ export function VedicMuhurtaBar({ token }: VedicMuhurtaBarProps) {
   const choghadiyaMeta = CHOGHADIYA_LABELS[muhurta.choghadiya] || {
     hi: muhurta.choghadiya,
     isGood: muhurta.isAuspicious,
-    color: 'text-slate-300 bg-slate-800 border-slate-700',
+    color: 'text-text-soft bg-line border-line-strong',
   };
 
   const handleManualRefresh = async () => {
@@ -114,7 +114,7 @@ export function VedicMuhurtaBar({ token }: VedicMuhurtaBarProps) {
         onClick={handleManualRefresh}
         disabled={loading}
         title="ताज़ा करें (Refresh Vedic Muhurta)"
-        className="p-1 rounded-md text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition"
+        className="p-1 rounded-md text-muted hover:text-amber-400 hover:bg-line transition"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
       </button>

@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy-Report-Only', value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'" },
+          { key: 'Content-Security-Policy-Report-Only', value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'" },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
@@ -77,6 +77,14 @@ const nextConfig: NextConfig = {
         source: '/api/v1/:path*',
         destination: `${apiOrigin()}/api/v1/:path*`,
       },
+    ];
+  },
+  // Cowork is its own app + domain now (cowork.nasven.com); old links to
+  // the former /cowork page inside this app land on the chat home.
+  async redirects() {
+    return [
+      { source: '/cowork', destination: 'https://cowork.nasven.com/', permanent: true },
+      { source: '/cowork/:path*', destination: 'https://cowork.nasven.com/', permanent: true },
     ];
   },
   webpack: (config, { dev }) => {

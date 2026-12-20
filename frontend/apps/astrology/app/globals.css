@@ -1,167 +1,117 @@
 @import "tailwindcss";
+@import "@nasven/ui/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  One palette, two themes. Semantic tokens drive new components; the neutral
-  and amber scales are remapped so the existing slate-* / amber-* utilities on
-  older tool pages also follow the theme without a line-by-line rewrite.
-*/
+ * NASVEN Jyotish — Astrology App. Dual-theme (light + dark).
+ * Canonical color values live in @nasven/ui/tokens.css (Rule 25 SSOT).
+ * The legacy Tailwind palette family names below are ALIASES ONLY — zero raw
+ * values here — so older tool pages follow the tokens while they migrate
+ * screen-by-screen to canonical semantic utilities (bg-surface, bg-background,
+ * text-foreground, text-muted, bg-accent, text-ok, text-info, text-danger, …).
+ */
 @theme inline {
+  /* Canonical NASVEN semantic utilities */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-muted: var(--muted);
+  --color-text-soft: var(--text-soft);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
   --color-accent-contrast: var(--accent-contrast);
+  --color-hover: var(--hover);
+  --color-chip-bg: var(--chip-bg);
+  --color-ok: var(--ok);
+  --color-ok-strong: var(--ok-strong);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
 
-  --color-white: var(--white);
+  /* Legacy Tailwind families -> canonical tokens (alias-only) */
+  --color-white: var(--foreground);
+  --color-slate-50: var(--foreground);
+  --color-slate-100: var(--foreground);
+  --color-slate-200: var(--foreground);
+  --color-slate-300: var(--text-soft);
+  --color-slate-400: var(--muted);
+  --color-slate-500: color-mix(in srgb, var(--muted) 80%, var(--background) 20%);
+  --color-slate-600: color-mix(in srgb, var(--muted) 65%, var(--background) 35%);
+  --color-slate-700: var(--line-strong);
+  --color-slate-800: var(--line);
+  --color-slate-900: var(--surface);
+  --color-slate-950: var(--background);
 
-  --color-slate-50: var(--slate-50);
-  --color-slate-100: var(--slate-100);
-  --color-slate-200: var(--slate-200);
-  --color-slate-300: var(--slate-300);
-  --color-slate-400: var(--slate-400);
-  --color-slate-500: var(--slate-500);
-  --color-slate-600: var(--slate-600);
-  --color-slate-700: var(--slate-700);
-  --color-slate-800: var(--slate-800);
-  --color-slate-900: var(--slate-900);
-  --color-slate-950: var(--slate-950);
+  --color-amber-100: var(--accent-pressed);
+  --color-amber-200: var(--accent-pressed);
+  --color-amber-300: var(--accent);
+  --color-amber-400: var(--accent);
+  --color-amber-500: var(--accent-strong);
+  --color-amber-600: var(--accent-strong);
+  --color-amber-800: var(--accent-pressed);
+  --color-amber-950: color-mix(in srgb, var(--accent) 14%, var(--background) 86%);
 
-  --color-amber-200: var(--amber-200);
-  --color-amber-300: var(--amber-300);
-  --color-amber-400: var(--amber-400);
-  --color-amber-500: var(--amber-500);
-  --color-amber-600: var(--amber-600);
-  --color-amber-950: var(--amber-950);
+  --color-yellow-500: var(--accent-strong);
+  --color-orange-400: var(--warn);
+  --color-orange-500: var(--warn);
 
-  --color-red-300: var(--red-300);
-  --color-red-400: var(--red-400);
-  --color-red-500: var(--red-500);
-  --color-red-950: var(--red-950);
-  --color-emerald-200: var(--emerald-200);
-  --color-emerald-300: var(--emerald-300);
-  --color-emerald-400: var(--emerald-400);
-  --color-emerald-500: var(--emerald-500);
-  --color-emerald-950: var(--emerald-950);
-  --color-sky-300: var(--sky-300);
-  --color-sky-400: var(--sky-400);
-  --color-sky-500: var(--sky-500);
-  --color-cyan-300: var(--cyan-300);
-  --color-cyan-400: var(--cyan-400);
-  --color-purple-300: var(--purple-300);
-  --color-purple-400: var(--purple-400);
-  --color-purple-500: var(--purple-500);
-  --color-purple-950: var(--purple-950);
-}
+  --color-red-200: color-mix(in srgb, var(--danger) 55%, var(--foreground) 45%);
+  --color-red-300: var(--danger-strong);
+  --color-red-400: var(--danger);
+  --color-red-500: var(--danger);
+  --color-red-600: color-mix(in srgb, var(--danger) 75%, var(--background) 25%);
+  --color-red-800: var(--danger-strong);
+  --color-red-950: var(--danger-soft);
 
-:root {
-  color-scheme: light;
-  --background: #f7f8fc;
-  --foreground: #0d1526;
-  --surface: #ffffff;
-  --surface-2: #eef2f9;
-  --line: #e1e7f1;
-  --muted: #5b6b83;
-  --accent: #b45309;
-  --accent-strong: #d97706;
-  --accent-contrast: #1a1206;
+  --color-rose-300: var(--danger-strong);
+  --color-rose-400: var(--danger);
+  --color-rose-500: var(--danger);
+  --color-rose-600: color-mix(in srgb, var(--danger) 80%, var(--background) 20%);
+  --color-rose-950: var(--danger-soft);
 
-  /* Neutral scale inverted for light surfaces. */
-  --white: #0d1526;
-  --slate-50: #020617;
-  --slate-100: #0f172a;
-  --slate-200: #1e293b;
-  --slate-300: #334155;
-  --slate-400: #55647c;
-  --slate-500: #5f6f88;
-  --slate-600: #8494aa;
-  --slate-700: #c7d2e1;
-  --slate-800: #e1e7f1;
-  --slate-900: #ffffff;
-  --slate-950: #f7f8fc;
+  --color-emerald-200: color-mix(in srgb, var(--ok) 55%, var(--foreground) 45%);
+  --color-emerald-300: var(--ok-strong);
+  --color-emerald-400: var(--ok);
+  --color-emerald-500: var(--ok);
+  --color-emerald-600: color-mix(in srgb, var(--ok) 65%, var(--background) 35%);
+  --color-emerald-700: var(--ok-strong);
+  --color-emerald-800: var(--ok-strong);
+  --color-emerald-950: var(--ok-soft);
 
-  --amber-200: #92400e;
-  --amber-300: #b45309;
-  --amber-400: #b45309;
-  --amber-500: #f59e0b;
-  --amber-600: #d97706;
-  --amber-950: #fef3c7;
-
-  --red-300: #b91c1c;
-  --red-400: #b91c1c;
-  --red-500: #dc2626;
-  --red-950: #fee2e2;
-  --emerald-200: #047857;
-  --emerald-300: #047857;
-  --emerald-400: #047857;
-  --emerald-500: #059669;
-  --emerald-950: #d1fae5;
-  --sky-300: #0369a1;
-  --sky-400: #0369a1;
-  --sky-500: #0284c7;
-  --cyan-300: #0e7490;
-  --cyan-400: #0e7490;
-  --purple-300: #6d28d9;
-  --purple-400: #6d28d9;
-  --purple-500: #7c3aed;
-  --purple-950: #ede9fe;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #070a14;
-  --foreground: #e2e8f0;
-  --surface: #0d1527;
-  --surface-2: #0a1020;
-  --line: #1e293b;
-  --muted: #94a3b8;
-  --accent: #fbbf24;
-  --accent-strong: #f59e0b;
-  --accent-contrast: #1a1206;
-
-  --white: #ffffff;
-  --slate-50: #f8fafc;
-  --slate-100: #f1f5f9;
-  --slate-200: #e2e8f0;
-  --slate-300: #cbd5e1;
-  --slate-400: #94a3b8;
-  --slate-500: #64748b;
-  --slate-600: #475569;
-  --slate-700: #334155;
-  --slate-800: #1e293b;
-  --slate-900: #0f172a;
-  --slate-950: #020617;
-
-  --amber-200: #fde68a;
-  --amber-300: #fcd34d;
-  --amber-400: #fbbf24;
-  --amber-500: #f59e0b;
-  --amber-600: #d97706;
-  --amber-950: #451a03;
-
-  --red-300: #fca5a5;
-  --red-400: #f87171;
-  --red-500: #ef4444;
-  --red-950: #450a0a;
-  --emerald-200: #a7f3d0;
-  --emerald-300: #6ee7b7;
-  --emerald-400: #34d399;
-  --emerald-500: #10b981;
-  --emerald-950: #022c22;
-  --sky-300: #7dd3fc;
-  --sky-400: #38bdf8;
-  --sky-500: #0ea5e9;
-  --cyan-300: #67e8f9;
-  --cyan-400: #22d3ee;
-  --purple-300: #d8b4fe;
-  --purple-400: #c084fc;
-  --purple-500: #a855f7;
-  --purple-950: #3b0764;
+  --color-sky-200: color-mix(in srgb, var(--info) 55%, var(--foreground) 45%);
+  --color-sky-300: var(--info);
+  --color-sky-400: var(--info);
+  --color-sky-500: var(--info);
+  --color-sky-700: color-mix(in srgb, var(--info) 75%, var(--background) 25%);
+  --color-sky-800: var(--info);
+  --color-blue-400: var(--info);
+  --color-cyan-300: var(--info);
+  --color-cyan-400: var(--info);
+  --color-indigo-400: var(--info);
+  --color-indigo-500: var(--info);
+  --color-indigo-600: color-mix(in srgb, var(--info) 78%, var(--background) 22%);
+  --color-violet-300: color-mix(in srgb, var(--info) 80%, var(--foreground) 20%);
+  --color-violet-600: var(--info);
+  --color-purple-300: color-mix(in srgb, var(--info) 80%, var(--foreground) 20%);
+  --color-purple-400: var(--info);
+  --color-purple-500: var(--info);
+  --color-purple-950: color-mix(in srgb, var(--info) 14%, var(--background) 86%);
 }
 
 @layer base {
@@ -172,11 +122,11 @@
     background-color: var(--background);
     background-image:
       radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--accent-strong) 12%, transparent), transparent),
-      radial-gradient(circle 400px at 85% 20%, rgba(139, 92, 246, 0.05), transparent),
-      radial-gradient(circle 500px at 15% 60%, rgba(217, 119, 6, 0.04), transparent);
+      radial-gradient(circle 400px at 85% 20%, color-mix(in srgb, var(--info) 5%, transparent), transparent),
+      radial-gradient(circle 500px at 15% 60%, color-mix(in srgb, var(--accent-strong) 4%, transparent), transparent);
     background-attachment: fixed;
     color: var(--foreground);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
@@ -198,7 +148,7 @@
   top: -100px;
   z-index: 100;
   border-radius: 0.75rem;
-  background: var(--accent-strong);
+  background: var(--accent);
   color: var(--accent-contrast);
   padding: 0.6rem 1rem;
   font-size: 0.8rem;
@@ -230,7 +180,7 @@
   border-radius: 12px;
   padding: 12px;
   display: inline-block;
-  box-shadow: 0 0 40px rgba(217, 119, 6, 0.2);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent-strong) 20%, transparent);
 }
 .kundli-svg-box svg {
   display: block;
@@ -260,8 +210,16 @@
   box-shadow: 0 0 25px color-mix(in srgb, var(--accent-strong) 32%, transparent);
 }
 
+.hero-glow {
+  background-image: radial-gradient(
+    ellipse at top,
+    color-mix(in srgb, var(--accent-strong) 14%, transparent),
+    transparent 70%
+  );
+}
+
 .text-gradient-vedic {
-  background-image: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #f97316), var(--accent-strong));
+  background-image: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 65%, var(--warn)), var(--accent-strong));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

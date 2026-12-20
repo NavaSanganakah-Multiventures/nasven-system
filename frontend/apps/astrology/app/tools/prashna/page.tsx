@@ -56,9 +56,9 @@ export default function PrashnaToolPage() {
       title="तात्कालिक प्रश्न कुंडली (Horary Astrology)"
       subtitle="जिस क्षण मन में प्रश्न उत्पन्न हुआ हो, उस क्षण के ग्रह गोचर से कार्य सिद्धि एवं फल विचार।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5 space-y-4">
         <div>
-          <span className="mb-1 block text-xs text-slate-400">प्रश्न कर्ता का वर्तमान स्थान:</span>
+          <span className="mb-1 block text-xs text-muted">प्रश्न कर्ता का वर्तमान स्थान:</span>
           <CitySearchInput
             selectedCityName={city}
             onSelect={(c) => {
@@ -70,7 +70,7 @@ export default function PrashnaToolPage() {
         </div>
 
         <div>
-          <span className="mb-2 block text-xs font-semibold text-slate-300">प्रश्न का विषय चुनें:</span>
+          <span className="mb-2 block text-xs font-semibold text-text-soft">प्रश्न का विषय चुनें:</span>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {CATEGORIES.map((c) => (
               <button
@@ -80,11 +80,11 @@ export default function PrashnaToolPage() {
                 className={`flex items-center justify-between rounded-lg border p-3 text-left text-xs transition ${
                   category === c.id
                     ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                    : 'border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700 hover:text-white'
+                    : 'border-line bg-background/40 text-muted hover:border-line-strong hover:text-foreground'
                 }`}
               >
                 <span>{c.label}</span>
-                <span className="text-[10px] text-slate-500 font-mono">{c.house}</span>
+                <span className="text-[10px] text-muted font-mono">{c.house}</span>
               </button>
             ))}
           </div>
@@ -94,7 +94,7 @@ export default function PrashnaToolPage() {
           type="button"
           onClick={run}
           disabled={loading}
-          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+          className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:opacity-50"
         >
           {loading ? 'प्रश्न लग्न निकाला जा रहा है…' : 'तत्काल प्रश्न विचार करें'}
         </button>
@@ -103,14 +103,14 @@ export default function PrashnaToolPage() {
       {error && <p className="mb-6 text-sm text-red-400">{error}</p>}
 
       {result && (
-        <div className="rounded-xl border border-amber-500/30 bg-slate-900/60 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="rounded-xl border border-amber-500/30 bg-surface/60 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
-              <span className="text-xs uppercase text-slate-400">कार्य भाव</span>
-              <h3 className="text-lg font-bold text-white">{result.karyaBhava}</h3>
+              <span className="text-xs uppercase text-muted">कार्य भाव</span>
+              <h3 className="text-lg font-bold text-foreground">{result.karyaBhava}</h3>
             </div>
             <div className="text-right">
-              <span className="text-xs uppercase text-slate-400">प्रश्न लग्न राशि</span>
+              <span className="text-xs uppercase text-muted">प्रश्न लग्न राशि</span>
               <p className="text-sm font-semibold text-amber-400 font-mono">राशि क्रमांक: {result.prashnaLagnaRashi}</p>
             </div>
           </div>
@@ -119,10 +119,10 @@ export default function PrashnaToolPage() {
             <h4 className="flex items-center gap-2 font-semibold text-emerald-300 text-sm mb-1">
               <CheckCircle className="h-4 w-4" /> ज्योतिषीय फलादेश
             </h4>
-            <p className="text-xs text-slate-200 leading-relaxed">{result.prediction}</p>
+            <p className="text-xs text-foreground leading-relaxed">{result.prediction}</p>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="flex items-center gap-2 text-[11px] text-muted">
             <Clock className="h-3.5 w-3.5" />
             प्रश्न काल: {new Date(result.prashnaTimeUTC).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (IST)
           </div>

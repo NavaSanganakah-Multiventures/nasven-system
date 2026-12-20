@@ -33,7 +33,7 @@ export function Field({
 }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-slate-300">
+      <label htmlFor={htmlFor} className="block text-xs font-medium text-text-soft">
         {label}
       </label>
       {children}

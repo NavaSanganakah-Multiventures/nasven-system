@@ -29,7 +29,7 @@ export default function HeroSection({
     <section className="relative overflow-hidden border-b border-line/60">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.14),transparent_70%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 hero-glow"
       />
       <Container className="relative space-y-7 py-10 text-center sm:py-14">
         <Badge tone="accent" className="mx-auto px-4 py-1.5 text-[11px]">

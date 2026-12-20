@@ -138,13 +138,20 @@ export default function AppointmentsPage() {
             <div className="space-y-2">
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((v) => (
-                  <button key={v} type="button" onClick={() => setRating(v)}>
-                    <Star className={`h-7 w-7 ${v <= rating ? 'star-filled' : 'star-empty'}`} />
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setRating(v)}
+                    aria-label={`${v} स्टार रेटिंग दें`}
+                    aria-pressed={v <= rating}
+                  >
+                    <Star className={`h-7 w-7 ${v <= rating ? 'star-filled' : 'star-empty'}`} aria-hidden="true" />
                   </button>
                 ))}
               </div>
               <textarea
                 className="input-field text-sm"
+                aria-label="आपका अनुभव"
                 placeholder="आपका अनुभव…"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
@@ -208,7 +215,7 @@ export default function AppointmentsPage() {
       )}
 
       {/* Token tracker for guests */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-6">
+      <section className="rounded-2xl border border-[var(--border)] bg-surface p-6">
         <h2 className="text-lg font-bold">टोकन से खोजें (Guest)</h2>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
           बुकिंग का token और फ़ोन के अंतिम 4 अंक डालकर अपॉइंटमेंट की स्थिति देखें।
@@ -216,13 +223,16 @@ export default function AppointmentsPage() {
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
             className="input-field flex-1"
+            aria-label="बुकिंग टोकन"
             placeholder="Token (CONS-XXXX-…)"
             value={trackToken}
             onChange={(e) => setTrackToken(e.target.value)}
           />
           <input
             className="input-field w-32"
+            aria-label="फ़ोन के अंतिम 4 अंक"
             placeholder="फ़ोन last 4"
+            inputMode="numeric"
             maxLength={4}
             value={trackPhone}
             onChange={(e) => setTrackPhone(e.target.value.replace(/\D/g, ''))}

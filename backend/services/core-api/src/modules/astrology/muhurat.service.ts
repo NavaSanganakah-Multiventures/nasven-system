@@ -45,10 +45,13 @@ const MAX_DAYS = 180;
 function resolveRashi(details: MuhuratDetails, lat: number, lon: number): number {
   let rashi = details.rashiNum;
   if (!rashi && details.year && details.month && details.day) {
+    // ?? not ||: midnight (hour 0), minute 0 and the equator/prime meridian
+    // (latitude/longitude 0) are valid values that || silently replaced with
+    // the noon/observer defaults.
     const time = new Date(
-      Date.UTC(details.year, details.month - 1, details.day, details.hour || 12, details.minute || 0)
+      Date.UTC(details.year, details.month - 1, details.day, details.hour ?? 12, details.minute ?? 0)
     );
-    const positions = getPlanetaryPositions(time, details.latitude || lat, details.longitude || lon);
+    const positions = getPlanetaryPositions(time, details.latitude ?? lat, details.longitude ?? lon);
     rashi = positions['Moon'].rashiNum;
   }
   if (!rashi) {

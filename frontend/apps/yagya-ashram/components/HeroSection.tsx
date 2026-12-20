@@ -14,7 +14,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ onOpenBooking }: HeroSectionProps) {
   return (
-    <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-[#080c16] via-[#0d1322] to-[#080c16]">
+    <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-background via-surface-2 to-background">
       {/* Background Sacred Glow & Geometry */}
       <div aria-hidden className="absolute inset-0 bg-grid-pattern opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_72%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center select-none">
@@ -27,7 +27,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
         <div className="text-center max-w-3xl mx-auto space-y-6">
           {/* Sacred Live Status */}
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] sm:text-xs font-serif shadow-inner leading-relaxed text-left">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-ok animate-ping inline-block shrink-0" />
             <span>अखण्ड वैदिक अग्निहोत्र तीर्थ • ऋग्वेद मन्त्र १.१.१ • यज्ञो वै श्रेष्ठतमं कर्म</span>
           </div>
 
@@ -43,7 +43,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           </div>
 
           {/* Main Title */}
-          <h1 className="text-balance text-glow-amber font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
+          <h1 className="text-balance text-glow-amber font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-tight">
             सनातन वैदिक यज्ञ एवं<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500">
               आध्यात्मिक साधना का पावन धाम
@@ -51,7 +51,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           </h1>
 
           {/* Subtitle */}
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-sans max-w-2xl mx-auto">
+          <p className="text-xs sm:text-sm text-soft leading-relaxed font-sans max-w-2xl mx-auto">
             यज्ञ आश्रम भारतीय सनातन संस्कृति, नित्य अग्निहोत्र, गोसंरक्षण, एवं वेद-वेदांग
             के अध्ययन-अध्यापन को समर्पित एक संप्रभु आध्यात्मिक संस्थान है। अपने कुल, पितरों एवं
             राष्ट्र-कल्याण हेतु पावन यज्ञ में भागीदार बनें।
@@ -61,14 +61,14 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
             <button
               onClick={onOpenBooking}
-              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-sm tracking-wide shadow-xl shadow-orange-600/30 hover:scale-105 transition cursor-pointer flex items-center gap-2"
+              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-accent-contrast font-bold text-sm tracking-wide shadow-xl shadow-orange-600/30 hover:scale-105 transition cursor-pointer flex items-center gap-2"
             >
               <Flame className="w-5 h-5" />
               <span>ऑनलाइन यज्ञ संकल्प लें</span>
             </button>
             <a
               href="#services"
-              className="px-6 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-500/30 text-amber-300 font-semibold text-sm hover:scale-105 transition flex items-center gap-2"
+              className="px-6 py-3.5 rounded-xl bg-surface/90 hover:bg-surface-2 border border-amber-500/30 text-amber-300 font-semibold text-sm hover:scale-105 transition flex items-center gap-2"
             >
               <BookOpen className="w-4 h-4 text-amber-400" />
               <span>पावन अनुष्ठान देखें</span>
@@ -76,22 +76,22 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           </div>
 
           {/* Key Statistics Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 border-t border-slate-800/80">
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 border-t border-line">
+            <div className="p-4 rounded-xl bg-surface/40 border border-line">
               <p className="font-serif text-2xl font-bold text-amber-400">नित्य</p>
-              <p className="text-xs text-slate-400 mt-1">प्रातः-सायं अग्निहोत्र</p>
+              <p className="text-xs text-muted mt-1">प्रातः-सायं अग्निहोत्र</p>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+            <div className="p-4 rounded-xl bg-surface/40 border border-line">
               <p className="font-serif text-2xl font-bold text-amber-400">१००+</p>
-              <p className="text-xs text-slate-400 mt-1">सुरभि गोवंश सेवा</p>
+              <p className="text-xs text-muted mt-1">सुरभि गोवंश सेवा</p>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+            <div className="p-4 rounded-xl bg-surface/40 border border-line">
               <p className="font-serif text-2xl font-bold text-amber-400">वेद</p>
-              <p className="text-xs text-slate-400 mt-1">गुरुकुल बटुक अध्ययन</p>
+              <p className="text-xs text-muted mt-1">गुरुकुल बटुक अध्ययन</p>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+            <div className="p-4 rounded-xl bg-surface/40 border border-line">
               <p className="font-serif text-2xl font-bold text-amber-400">षोडश</p>
-              <p className="text-xs text-slate-400 mt-1">वैदिक संस्कार अध्ययन</p>
+              <p className="text-xs text-muted mt-1">वैदिक संस्कार अध्ययन</p>
             </div>
           </div>
         </div>

@@ -85,7 +85,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="border-t border-gray-100 mt-20 py-16 bg-white overflow-hidden relative">
+    <footer className="border-t border-surface-2 mt-20 py-16 bg-surface overflow-hidden relative">
       <div className="absolute top-0 right-0 w-64 h-64 bg-purple-50 rounded-full blur-3xl opacity-50 -translate-y-1/2 translate-x-1/2"></div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
@@ -95,12 +95,12 @@ export default function Footer() {
             <h2 className="text-3xl font-bold tracking-tight font-space mb-4 transition-colors">
               {settings?.site_title?.split('Varta')[0] || 'Varta'}<span className="text-purple-600">Lekh</span>
             </h2>
-            <p className="text-sm font-medium text-gray-500 leading-relaxed">
+            <p className="text-sm font-medium text-muted leading-relaxed">
               {settings?.site_description || 'The modern publishing platform for curated articles on education, technology, current affairs, and modern lifestyle.'}
             </p>
 
             <div className="mt-8 text-left">
-              <h3 className="font-bold text-gray-900 mb-3">न्यूज़लेटर से जुड़ें</h3>
+              <h3 className="font-bold text-foreground mb-3">न्यूज़लेटर से जुड़ें</h3>
               <form onSubmit={handleNewsletterSubmit} className="flex gap-2">
                 <input
                   type="email"
@@ -116,12 +116,12 @@ export default function Footer() {
                   placeholder="आपका ईमेल"
                   aria-label="आपका ईमेल"
                   autoComplete="email"
-                  className="flex-1 min-w-0 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                  className="flex-1 min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-foreground placeholder:text-muted focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
                 />
                 <button
                   type="submit"
                   disabled={formStatus === 'submitting' || !email.trim()}
-                  className="shrink-0 px-5 py-3 bg-purple-600 text-white rounded-xl text-sm font-bold hover:bg-gray-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="shrink-0 px-5 py-3 bg-purple-600 text-accent-contrast rounded-xl text-sm font-bold hover:bg-foreground transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {formStatus === 'submitting' ? 'भेजा जा रहा है…' : 'जुड़ें'}
                 </button>
@@ -153,8 +153,8 @@ export default function Footer() {
 
           <div className="grid grid-cols-2 gap-12 md:gap-24 text-center md:text-left">
             <div>
-              <h3 className="font-bold text-gray-900 border-b-2 border-purple-600 inline-block mb-6 pb-1">Resources</h3>
-              <ul className="space-y-3 text-sm text-gray-500 font-bold">
+              <h3 className="font-bold text-foreground border-b-2 border-purple-600 inline-block mb-6 pb-1">Resources</h3>
+              <ul className="space-y-3 text-sm text-muted font-bold">
                 {footerItems.map((item: any) => (
                   <li key={item.id}>
                     <Link href={item.url} className="hover:text-purple-600 transition-colors uppercase tracking-tight">{item.label}</Link>
@@ -164,8 +164,8 @@ export default function Footer() {
             </div>
 
             <div>
-              <h3 className="font-bold text-gray-900 border-b-2 border-blue-600 inline-block mb-6 pb-1">Support</h3>
-              <ul className="space-y-3 text-sm text-gray-500 font-bold">
+              <h3 className="font-bold text-foreground border-b-2 border-blue-600 inline-block mb-6 pb-1">Support</h3>
+              <ul className="space-y-3 text-sm text-muted font-bold">
                 <li><Link href="/contact" className="hover:text-blue-600 transition-colors uppercase tracking-tight">Contact Us</Link></li>
                 <li><a href={`mailto:${settings?.contact_email || 'admin@vartalekh.in'}`} className="hover:text-blue-600 transition-colors uppercase tracking-tight">Direct Mail</a></li>
               </ul>
@@ -174,11 +174,11 @@ export default function Footer() {
 
         </div>
 
-        <div className="border-t border-gray-100 mt-16 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
-          <p className="text-sm font-bold text-gray-400">
+        <div className="border-t border-surface-2 mt-16 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
+          <p className="text-sm font-bold text-muted">
             © {new Date().getFullYear()} {settings?.site_title || 'VartaLekh'}. Node: Global Edge.
           </p>
-          <div className="flex gap-6 text-sm font-bold text-gray-400">
+          <div className="flex gap-6 text-sm font-bold text-muted">
             {socialLinks.twitter && <Link href={socialLinks.twitter} className="hover:text-purple-600 transition-colors uppercase tracking-widest">Twitter</Link>}
             {socialLinks.facebook && <Link href={socialLinks.facebook} className="hover:text-purple-600 transition-colors uppercase tracking-widest">Facebook</Link>}
             {socialLinks.instagram && <Link href={socialLinks.instagram} className="hover:text-pink-600 transition-colors uppercase tracking-widest">Instagram</Link>}

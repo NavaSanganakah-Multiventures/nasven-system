@@ -82,27 +82,27 @@ export function VerificationQueueView({ token, onChanged }: VerificationQueueVie
           <div className="w-6 h-6 border-4 border-amber-500/30 border-t-amber-500 rounded-full animate-spin"></div>
         </div>
       ) : tenants.length === 0 ? (
-        <div className="py-10 text-center text-slate-500 text-xs border border-dashed border-slate-800 rounded-2xl">
+        <div className="py-10 text-center text-muted text-xs border border-dashed border-line rounded-2xl">
           कोई लंबित संस्था नहीं — सभी सत्यापित हैं। ✓
         </div>
       ) : (
         <div className="space-y-3">
           {tenants.map((t) => (
-            <div key={t.id} className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
+            <div key={t.id} className="p-5 rounded-2xl bg-surface/60 border border-line space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-amber-400" />
-                    <h3 className="text-sm font-bold text-slate-100">{t.name}</h3>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">{t.org_type}</span>
+                    <h3 className="text-sm font-bold text-foreground">{t.name}</h3>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-line text-muted font-mono">{t.org_type}</span>
                   </div>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Owner: {t.owner_name || '—'} ({t.owner_email || '—'})
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted">
                     संपर्क: {t.contact_email || '—'} {t.contact_phone ? `• ${t.contact_phone}` : ''}
                   </p>
-                  <p className="text-[10px] text-slate-600 font-mono">
+                  <p className="text-[10px] text-text-soft font-mono">
                     पंजीकृत: {new Date(t.created_at).toLocaleString('hi-IN')}
                   </p>
                 </div>
@@ -110,7 +110,7 @@ export function VerificationQueueView({ token, onChanged }: VerificationQueueVie
                   <button
                     onClick={() => handleVerify(t.id, t.name)}
                     disabled={busyId === t.id}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-background text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                   >
                     {busyId === t.id && rejectingId === null ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -124,7 +124,7 @@ export function VerificationQueueView({ token, onChanged }: VerificationQueueVie
                       setRejectingId(rejectingId === t.id ? null : t.id);
                       setRejectReason('');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-300 hover:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-line hover:bg-rose-950/40 text-text-soft hover:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     अस्वीकार करें
@@ -133,18 +133,18 @@ export function VerificationQueueView({ token, onChanged }: VerificationQueueVie
               </div>
 
               {rejectingId === t.id && (
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-800/60">
+                <div className="flex items-center gap-2 pt-2 border-t border-line/60">
                   <input
                     type="text"
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
                     placeholder="अस्वीकृति का कारण..."
-                    className="flex-1 py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-rose-500/40"
+                    className="flex-1 py-2 px-3 rounded-xl bg-background border border-line text-xs text-foreground focus:outline-none focus:border-rose-500/40"
                   />
                   <button
                     onClick={() => handleReject(t.id, t.name)}
                     disabled={busyId === t.id}
-                    className="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                    className="px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-background text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                   >
                     पुष्टि करें
                   </button>

@@ -52,15 +52,15 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 backdrop-blur-md mb-6 shadow-sm shadow-cyan-900/40"
+              className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 max-w-full px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 backdrop-blur-md mb-6 shadow-sm shadow-cyan-900/40 text-center"
             >
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+              <span className="w-2 h-2 shrink-0 rounded-full bg-cyan-400 animate-ping" />
               <span className="text-xs sm:text-sm font-medium text-cyan-200">
                 AI-Native Deep-Tech & IKS Product Startup
               </span>
-              <span className="text-slate-500 text-xs">•</span>
-              <span className="text-xs text-slate-300 font-medium">
-                Unit of: <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+              <span className="hidden sm:inline text-muted text-xs">•</span>
+              <span className="text-xs text-text-soft font-medium">
+                Unit of: <span className="font-semibold text-cyan-300 sm:whitespace-nowrap">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
             </motion.div>
 
@@ -70,7 +70,7 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.12]"
+              className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-foreground leading-[1.12]"
             >
               Deterministic Vedic Computation Meets{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">
@@ -84,7 +84,7 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-6 text-base sm:text-lg md:text-xl text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal"
+              className="mt-6 text-base sm:text-lg md:text-xl text-text-soft max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal"
             >
               Nasven builds sovereign computational infrastructure for Indian Knowledge Systems — ephemeris
               engines, Paninian parsers and multilingual AI interfaces that never invent numbers:
@@ -103,7 +103,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                 href="https://astrology.nasven.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-semibold text-sm sm:text-base shadow-xl shadow-cyan-500/25 hover:shadow-cyan-400/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-foreground font-semibold text-sm sm:text-base shadow-xl shadow-cyan-500/25 hover:shadow-cyan-400/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
                 <span>Launch Nasven Jyotish</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -113,7 +113,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                 id="hero-secondary-cta"
                 type="button"
                 onClick={onOpenVision}
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-850 text-slate-200 hover:text-white font-medium text-sm sm:text-base border border-slate-700/80 hover:border-cyan-500/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-surface/80 hover:bg-line text-foreground hover:text-foreground font-medium text-sm sm:text-base border border-line-strong/80 hover:border-cyan-500/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-cyan-400 group-hover:rotate-12 transition-transform" />
                 <span>Read our Vision</span>
@@ -125,17 +125,17 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.8, delay: 0.4 }}
-              className="mt-12 pt-8 border-t border-slate-800/80 grid grid-cols-3 gap-4 text-left max-w-lg mx-auto lg:mx-0"
+              className="mt-12 pt-8 border-t border-line/80 grid grid-cols-3 gap-4 text-left max-w-lg mx-auto lg:mx-0"
             >
               <div id="stat-latency">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-cyan-400">
                   <Zap className="w-3.5 h-3.5 text-cyan-400" />
                   <span>HOSTING</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   Own VPS
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">Workers frontend · Docker VPS (API) · India</div>
+                <div className="mt-1 text-[11px] text-muted">Workers frontend · Docker VPS (API) · India</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
@@ -144,10 +144,10 @@ export function Hero({ onOpenVision }: HeroProps) {
                   <Globe className="w-3.5 h-3.5 text-blue-400" />
                   <span>PLATFORMS</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   4
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">Live platforms</div>
+                <div className="mt-1 text-[11px] text-muted">Live platforms</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
@@ -156,10 +156,10 @@ export function Hero({ onOpenVision }: HeroProps) {
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span>UPTIME</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   Not measured
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">Public status page planned</div>
+                <div className="mt-1 text-[11px] text-muted">Public status page planned</div>
                 <ClaimLabel status="ROADMAP" className="mt-1.5" />
               </div>
             </motion.div>
@@ -175,27 +175,27 @@ export function Hero({ onOpenVision }: HeroProps) {
           >
             <div 
               id="nasven-edge-console"
-              className="relative rounded-2xl bg-gradient-to-b from-slate-900/90 to-[#080d19]/95 border border-slate-800 p-5 sm:p-6 backdrop-blur-xl shadow-2xl shadow-cyan-950/40"
+              className="relative rounded-2xl bg-gradient-to-b from-surface/90 to-surface-2/95 border border-line p-5 sm:p-6 backdrop-blur-xl shadow-2xl shadow-cyan-950/40"
             >
               {/* Header Bar */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center justify-between pb-4 border-b border-line">
                 <div className="flex items-center gap-2">
                   <div className="flex gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
                     <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
                     <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
                   </div>
-                  <span className="text-xs font-mono text-slate-400 ml-2">reference-architecture v2.8</span>
+                  <span className="text-xs font-mono text-muted ml-2">reference-architecture v2.8</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300 bg-slate-500/10 px-2 py-0.5 rounded border border-slate-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                <div className="flex items-center gap-1.5 text-xs font-mono text-text-soft bg-muted/10 px-2 py-0.5 rounded border border-muted/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-muted" />
                   <span>ILLUSTRATIVE</span>
                 </div>
               </div>
 
               {/* Edge Topology Visualizer */}
               <div className="py-4">
-                <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                <div className="text-xs font-mono text-muted uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Routing Topology</span>
                   <span className="text-cyan-400">API via Cloudflare Tunnel · Frontend via Workers</span>
                 </div>
@@ -207,14 +207,14 @@ export function Hero({ onOpenVision }: HeroProps) {
                       className={`p-3 rounded-xl border transition-all duration-300 ${
                         idx === 0
                           ? 'border-emerald-500/60 bg-emerald-950/20 shadow-md shadow-emerald-500/10'
-                          : 'border-slate-800/80 bg-slate-900/50'
+                          : 'border-line/80 bg-surface/50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white">{loc.city}</span>
+                        <span className="text-xs font-semibold text-foreground">{loc.city}</span>
                         <span className="text-[10px] font-mono text-cyan-300">{loc.region}</span>
                       </div>
-                      <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
+                      <div className="mt-2 flex items-center gap-1 text-[11px] text-muted">
                         <span className={`w-1.5 h-1.5 rounded-full ${idx === 0 ? 'bg-emerald-400' : 'bg-cyan-400'}`} />
                         {loc.status}
                       </div>
@@ -224,37 +224,37 @@ export function Hero({ onOpenVision }: HeroProps) {
               </div>
 
               {/* Central Hub Service Matrix */}
-              <div className="pt-3 border-t border-slate-800">
-                <div className="text-xs font-mono text-slate-400 mb-2.5">Core Protocols — underlying technology</div>
+              <div className="pt-3 border-t border-line">
+                <div className="text-xs font-mono text-muted mb-2.5">Core Protocols — underlying technology</div>
                 <div className="space-y-2 text-xs font-mono">
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
-                    <span className="text-slate-300 flex items-center gap-2">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-background/60 border border-line/60">
+                    <span className="text-text-soft flex items-center gap-2">
                       <Terminal className="w-3.5 h-3.5 text-cyan-400" />
                       <span>Sanskrit Computational AST</span>
                     </span>
-                    <span className="text-slate-400 font-semibold text-[11px]">AST</span>
+                    <span className="text-muted font-semibold text-[11px]">AST</span>
                   </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
-                    <span className="text-slate-300 flex items-center gap-2">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-background/60 border border-line/60">
+                    <span className="text-text-soft flex items-center gap-2">
                       <Server className="w-3.5 h-3.5 text-blue-400" />
                       <span>Distributed Relational Engine</span>
                     </span>
-                    <span className="text-slate-400 font-semibold text-[11px]">POSTGRESQL</span>
+                    <span className="text-muted font-semibold text-[11px]">POSTGRESQL</span>
                   </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
-                    <span className="text-slate-300 flex items-center gap-2">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-background/60 border border-line/60">
+                    <span className="text-text-soft flex items-center gap-2">
                       <Activity className="w-3.5 h-3.5 text-indigo-400" />
                       <span>Real-Time Signaling & Media Engine</span>
                     </span>
-                    <span className="text-slate-400 font-semibold text-[11px]">WEBRTC</span>
+                    <span className="text-muted font-semibold text-[11px]">WEBRTC</span>
                   </div>
                 </div>
               </div>
 
               {/* Legal Attribution Stamp inside console */}
-              <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Enterprise Registry</span>
-                <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+              <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-[11px]">
+                <span className="text-muted">Enterprise Registry</span>
+                <span className="sm:whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </div>
 
             </div>

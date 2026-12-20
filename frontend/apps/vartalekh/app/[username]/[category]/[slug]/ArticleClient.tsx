@@ -181,12 +181,12 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-surface">
         <Navbar />
         <main className="py-32 px-4 text-center">
-          <h1 className="text-8xl font-black text-gray-100 font-space mb-4">404</h1>
+          <h1 className="text-8xl font-black text-surface-2 font-space mb-4">404</h1>
           <h2 className="text-3xl font-bold mb-8">Article not found</h2>
-          <Link href="/" className="inline-flex items-center gap-2 px-8 py-4 bg-gray-900 text-white font-bold rounded-2xl hover:bg-purple-600 transition-all">
+          <Link href="/" className="inline-flex items-center gap-2 px-8 py-4 bg-foreground text-accent-contrast font-bold rounded-2xl hover:bg-purple-600 transition-all">
             <ArrowLeft size={20} /> Back to Civilization
           </Link>
         </main>
@@ -418,22 +418,22 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
     const topId = c.parent_id && parentIds.has(String(c.parent_id)) ? String(c.parent_id) : String(c.id);
     const replyOpen = replyToId === topId && !isReply;
     return (
-      <div key={c.id} className={isReply ? '' : 'bg-gray-50 rounded-3xl border border-gray-100 p-5'}>
+      <div key={c.id} className={isReply ? '' : 'bg-background rounded-3xl border border-surface-2 p-5'}>
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 shrink-0 rounded-full bg-purple-100 flex items-center justify-center font-bold text-sm text-purple-600 border border-purple-200">
               {displayName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-gray-900 truncate">{displayName}</p>
-              {date && <p className="text-xs font-medium text-gray-400">{date}</p>}
+              <p className="text-sm font-bold text-foreground truncate">{displayName}</p>
+              {date && <p className="text-xs font-medium text-muted">{date}</p>}
             </div>
           </div>
           {canDeleteComment(c) && (
             <button
               type="button"
               onClick={() => void handleDeleteComment(String(c.id))}
-              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-gray-400 hover:text-red-600 transition-colors"
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-muted hover:text-red-600 transition-colors"
               title="टिप्पणी हटाएँ"
             >
               <Trash2 size={14} />
@@ -441,7 +441,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
             </button>
           )}
         </div>
-        <p className="text-sm leading-relaxed text-gray-700 mt-3 whitespace-pre-wrap break-words">{c.body}</p>
+        <p className="text-sm leading-relaxed text-text-soft mt-3 whitespace-pre-wrap break-words">{c.body}</p>
         {!isReply && isLoggedIn && (
           <div className="mt-3">
             <button
@@ -462,14 +462,14 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                   onChange={(e) => setReplyBody(e.target.value)}
                   rows={3}
                   placeholder="अपना जवाब लिखें…"
-                  className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                  className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
                 />
                 {replyError && <p className="text-sm font-medium text-red-600 mt-2">{replyError}</p>}
                 <div className="flex items-center gap-3 mt-3">
                   <button
                     type="submit"
                     disabled={replySubmitting || !replyBody.trim()}
-                    className="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2.5 bg-foreground text-accent-contrast rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {replySubmitting ? 'भेजा जा रहा है…' : 'जवाब भेजें'}
                   </button>
@@ -480,7 +480,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                       setReplyBody('');
                       setReplyError('');
                     }}
-                    className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors"
+                    className="text-sm font-bold text-muted hover:text-foreground transition-colors"
                   >
                     रद्द करें
                   </button>
@@ -494,7 +494,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
   };
 
   return (
-    <div className="min-h-screen bg-white font-sans selection:bg-purple-100">
+    <div className="min-h-screen bg-surface font-sans selection:bg-purple-100">
       <Navbar />
       
       {/* Scroll Progress Bar */}
@@ -505,9 +505,9 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
 
       <main className="relative">
         {/* Article Hero */}
-        <header className="relative py-16 md:py-24 bg-gray-50/50">
+        <header className="relative py-16 md:py-24 bg-background/50">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-400 mb-8">
+            <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted mb-8">
               <Link href="/" className="hover:text-purple-600 transition-colors">Home</Link>
               <ChevronRight size={14} />
               {categoryHref ? (
@@ -520,37 +520,37 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
             <motion.h1 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1] font-space text-gray-900 mb-8"
+              className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1] font-space text-foreground mb-8"
             >
               {post.title}
             </motion.h1>
 
-            <div className="flex flex-wrap items-center gap-6 py-6 border-y border-gray-200/60">
+            <div className="flex flex-wrap items-center gap-6 py-6 border-y border-line/60">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center font-bold text-lg text-purple-600 border border-purple-200 shadow-sm">
                   {post.author_name?.charAt(0)}
                 </div>
                 <div>
                   {authorHref ? (
-                    <Link href={authorHref} className="text-sm font-bold text-gray-900 hover:text-purple-600 transition-colors">{post.author_name}</Link>
+                    <Link href={authorHref} className="text-sm font-bold text-foreground hover:text-purple-600 transition-colors">{post.author_name}</Link>
                   ) : (
-                    <p className="text-sm font-bold text-gray-900">{post.author_name}</p>
+                    <p className="text-sm font-bold text-foreground">{post.author_name}</p>
                   )}
                   {post.author_handle && (
-                    <p className="text-xs font-medium text-gray-500">@{post.author_handle}</p>
+                    <p className="text-xs font-medium text-muted">@{post.author_handle}</p>
                   )}
                 </div>
               </div>
 
-              <div className="h-8 w-px bg-gray-200 hidden sm:block"></div>
+              <div className="h-8 w-px bg-line hidden sm:block"></div>
 
-              <div className="flex items-center gap-6 text-sm font-semibold text-gray-500">
+              <div className="flex items-center gap-6 text-sm font-semibold text-muted">
                 <span className="flex items-center gap-2">
-                  <Calendar size={16} className="text-gray-400" />
+                  <Calendar size={16} className="text-muted" />
                   {post.published_at ? new Date(post.published_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Recently Published'}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Clock size={16} className="text-gray-400" />
+                  <Clock size={16} className="text-muted" />
                   {readingTime} min read
                 </span>
               </div>
@@ -559,19 +559,19 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
             {/* Engagement row: views / like / bookmark / share */}
             <div className="flex flex-wrap items-center gap-3 mt-6">
               <span
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white text-sm font-bold text-gray-600"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-line bg-surface text-sm font-bold text-text-soft"
                 title="कुल देखा गया"
               >
-                <Eye size={16} className="text-gray-400" />
+                <Eye size={16} className="text-muted" />
                 {formatHindiCount(viewCount)}
-                <span className="text-xs font-semibold text-gray-400">देखा</span>
+                <span className="text-xs font-semibold text-muted">देखा</span>
               </span>
               <button
                 type="button"
                 onClick={() => void handleLike()}
                 disabled={likeBusy}
                 aria-pressed={liked}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${liked ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${liked ? 'bg-purple-600 border-purple-600 text-accent-contrast' : 'bg-surface border-line text-text-soft hover:border-purple-600 hover:text-purple-600'}`}
                 title="पसंद करें"
               >
                 <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
@@ -583,7 +583,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                 onClick={() => void handleBookmark()}
                 disabled={bookmarkBusy}
                 aria-pressed={bookmarked}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${bookmarked ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${bookmarked ? 'bg-purple-600 border-purple-600 text-accent-contrast' : 'bg-surface border-line text-text-soft hover:border-purple-600 hover:text-purple-600'}`}
                 title="बुकमार्क करें"
               >
                 <Bookmark size={16} fill={bookmarked ? 'currentColor' : 'none'} />
@@ -592,7 +592,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
               <button
                 type="button"
                 onClick={copyLink}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all ${copied ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all ${copied ? 'bg-purple-600 border-purple-600 text-accent-contrast' : 'bg-surface border-line text-text-soft hover:border-purple-600 hover:text-purple-600'}`}
                 title="लिंक कॉपी करें"
               >
                 <LinkIcon size={16} />
@@ -608,24 +608,24 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
             {/* Sidebar Share (Sticky Desktop) */}
             <aside className="hidden lg:block">
               <div className="sticky top-32 flex flex-col gap-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-2">Share</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted mb-2">Share</p>
                 <button 
                   onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(post.title + ' ' + shareUrl)}`)}
-                  className="w-12 h-12 rounded-2xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:bg-green-50 hover:text-green-600 hover:border-green-100 transition-all shadow-sm"
+                  className="w-12 h-12 rounded-2xl bg-surface border border-surface-2 flex items-center justify-center text-muted hover:bg-green-50 hover:text-green-600 hover:border-green-100 transition-all shadow-sm"
                   title="Share on WhatsApp"
                 >
                   <MessageCircle size={20} />
                 </button>
                 <button 
                   onClick={() => window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(shareUrl)}`)}
-                  className="w-12 h-12 rounded-2xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-400 hover:border-blue-100 transition-all shadow-sm"
+                  className="w-12 h-12 rounded-2xl bg-surface border border-surface-2 flex items-center justify-center text-muted hover:bg-blue-50 hover:text-blue-400 hover:border-blue-100 transition-all shadow-sm"
                   title="Share on X"
                 >
                   <Twitter size={18} />
                 </button>
                 <button 
                   onClick={copyLink}
-                  className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-all shadow-sm ${copied ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-100 text-gray-400 hover:bg-purple-50 hover:text-purple-600 hover:border-purple-100'}`}
+                  className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-all shadow-sm ${copied ? 'bg-purple-600 border-purple-600 text-accent-contrast' : 'bg-surface border-surface-2 text-muted hover:bg-purple-50 hover:text-purple-600 hover:border-purple-100'}`}
                   title="Copy Link"
                 >
                   <LinkIcon size={18} />
@@ -640,7 +640,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                   initial={{ opacity: 0, scale: 0.98 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.2 }}
-                  className="relative w-full aspect-[16/9] mb-12 rounded-[2.5rem] overflow-hidden shadow-2xl shadow-purple-900/10 border border-gray-100"
+                  className="relative w-full aspect-[16/9] mb-12 rounded-[2.5rem] overflow-hidden shadow-2xl shadow-purple-900/10 border border-surface-2"
                 >
                   <Image
                     src={post.cover_image_url}
@@ -653,7 +653,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
               )}
 
               <div 
-                className="prose prose-xl prose-purple max-w-none text-gray-800 font-sans leading-relaxed selection:bg-purple-100
+                className="prose prose-xl prose-purple max-w-none text-foreground font-sans leading-relaxed selection:bg-purple-100
                   prose-headings:font-space prose-headings:font-bold prose-headings:tracking-tight
                   prose-p:mb-8 prose-p:leading-[1.8]
                   prose-blockquote:border-l-4 prose-blockquote:border-purple-600 prose-blockquote:bg-purple-50 prose-blockquote:py-2 prose-blockquote:px-8 prose-blockquote:rounded-r-2xl prose-blockquote:italic
@@ -668,7 +668,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                     <Link
                       key={tag.slug}
                       href={`/blog?tag=${encodeURIComponent(tag.slug)}`}
-                      className="inline-flex items-center px-4 py-1.5 rounded-full bg-purple-50 border border-purple-100 text-xs font-bold text-purple-700 hover:bg-purple-600 hover:text-white hover:border-purple-600 transition-all"
+                      className="inline-flex items-center px-4 py-1.5 rounded-full bg-purple-50 border border-purple-100 text-xs font-bold text-purple-700 hover:bg-purple-600 hover:text-accent-contrast hover:border-purple-600 transition-all"
                     >
                       #{tag.name}
                     </Link>
@@ -677,19 +677,19 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
               )}
 
               {/* Author Footer Card */}
-              <footer className="mt-20 pt-12 border-t border-gray-100">
-                <div className="bg-gray-50 rounded-[2.5rem] p-8 md:p-12 flex flex-col md:flex-row items-center gap-8 border border-gray-100">
-                  <div className="w-24 h-24 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-4xl font-black text-white shadow-xl shadow-purple-200">
+              <footer className="mt-20 pt-12 border-t border-surface-2">
+                <div className="bg-background rounded-[2.5rem] p-8 md:p-12 flex flex-col md:flex-row items-center gap-8 border border-surface-2">
+                  <div className="w-24 h-24 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-4xl font-black text-accent-contrast shadow-xl shadow-purple-200">
                     {post.author_name?.charAt(0)}
                   </div>
                   <div className="text-center md:text-left flex-1">
-                    <h4 className="text-2xl font-bold font-space text-gray-900 mb-2">Written by {post.author_name}</h4>
+                    <h4 className="text-2xl font-bold font-space text-foreground mb-2">Written by {post.author_name}</h4>
                     {(authorHref || (authorId && !isOwnArticle)) && (
                       <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
                         {authorHref && (
                           <Link
                             href={authorHref}
-                            className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all"
+                            className="px-6 py-2 bg-surface border border-line rounded-full text-xs font-black uppercase tracking-widest text-text-soft hover:border-purple-600 hover:text-purple-600 transition-all"
                           >
                             लेखक के सभी लेख
                           </Link>
@@ -700,13 +700,13 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                             onClick={() => void handleFollow()}
                             disabled={followBusy}
                             aria-pressed={following}
-                            className={`px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-900 text-white hover:bg-purple-600'}`}
+                            className={`px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-accent-contrast hover:bg-purple-700' : 'bg-foreground text-accent-contrast hover:bg-purple-600'}`}
                           >
                             {following ? 'फ़ॉलो कर रहे हैं' : 'फ़ॉलो करें'}
                           </button>
                         )}
                         {followerCount > 0 && (
-                          <span className="text-xs font-bold text-gray-400">
+                          <span className="text-xs font-bold text-muted">
                             {formatHindiCount(followerCount)} फ़ॉलोअर्स
                           </span>
                         )}
@@ -718,15 +718,15 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
 
               {/* Comments */}
               <section className="mt-16" id="comments">
-                <h3 className="text-2xl font-bold font-space text-gray-900 mb-6">
+                <h3 className="text-2xl font-bold font-space text-foreground mb-6">
                   टिप्पणियाँ
                   {commentsLoaded && comments.length > 0 && (
-                    <span className="text-base font-semibold text-gray-400 ml-2">({formatHindiCount(comments.length)})</span>
+                    <span className="text-base font-semibold text-muted ml-2">({formatHindiCount(comments.length)})</span>
                   )}
                 </h3>
 
                 {isLoggedIn ? (
-                  <form onSubmit={(e) => void handleCommentSubmit(e)} className="bg-gray-50 rounded-3xl border border-gray-100 p-5 mb-8">
+                  <form onSubmit={(e) => void handleCommentSubmit(e)} className="bg-background rounded-3xl border border-surface-2 p-5 mb-8">
                     <textarea
                       value={commentBody}
                       onChange={(e) => {
@@ -736,7 +736,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                       }}
                       rows={4}
                       placeholder="अपनी टिप्पणी लिखें…"
-                      className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                      className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
                     />
                     {commentNotice && (
                       <p className="text-sm font-medium text-purple-700 mt-3" role="status">{commentNotice}</p>
@@ -747,17 +747,17 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                     <button
                       type="submit"
                       disabled={commentSubmitting || !commentBody.trim()}
-                      className="mt-4 px-6 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="mt-4 px-6 py-3 bg-foreground text-accent-contrast rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {commentSubmitting ? 'भेजा जा रहा है…' : 'टिप्पणी भेजें'}
                     </button>
                   </form>
                 ) : (
-                  <div className="bg-gray-50 rounded-3xl border border-gray-100 p-6 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <p className="text-sm font-medium text-gray-600">टिप्पणी करने के लिए लॉगिन करें।</p>
+                  <div className="bg-background rounded-3xl border border-surface-2 p-6 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-sm font-medium text-text-soft">टिप्पणी करने के लिए लॉगिन करें।</p>
                     <Link
                       href={buildLoginUrl(typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/')}
-                      className="inline-flex items-center justify-center px-6 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
+                      className="inline-flex items-center justify-center px-6 py-3 bg-foreground text-accent-contrast rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
                     >
                       लॉगिन करें
                     </Link>
@@ -765,20 +765,20 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
                 )}
 
                 {!commentsLoaded ? (
-                  <p className="text-sm font-medium text-gray-400 py-6">टिप्पणियाँ लोड हो रही हैं…</p>
+                  <p className="text-sm font-medium text-muted py-6">टिप्पणियाँ लोड हो रही हैं…</p>
                 ) : commentsError ? (
                   <div className="py-6">
-                    <p className="text-sm font-medium text-gray-500 mb-3">टिप्पणियाँ लोड नहीं हो सकीं।</p>
+                    <p className="text-sm font-medium text-muted mb-3">टिप्पणियाँ लोड नहीं हो सकीं।</p>
                     <button
                       type="button"
                       onClick={() => void loadComments()}
-                      className="px-5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all"
+                      className="px-5 py-2.5 bg-surface border border-line rounded-xl text-sm font-bold text-text-soft hover:border-purple-600 hover:text-purple-600 transition-all"
                     >
                       फिर से प्रयास करें
                     </button>
                   </div>
                 ) : comments.length === 0 ? (
-                  <p className="text-sm font-medium text-gray-400 py-6">अभी कोई टिप्पणी नहीं है। पहली टिप्पणी करें।</p>
+                  <p className="text-sm font-medium text-muted py-6">अभी कोई टिप्पणी नहीं है। पहली टिप्पणी करें।</p>
                 ) : (
                   <div className="space-y-4">
                     {topLevelComments.map((c) => (
@@ -797,24 +797,24 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
 
               {relatedPosts.length > 0 && (
                 <section className="mt-16">
-                  <h3 className="text-2xl font-bold font-space text-gray-900 mb-6">संबंधित लेख</h3>
+                  <h3 className="text-2xl font-bold font-space text-foreground mb-6">संबंधित लेख</h3>
                   <div className="space-y-6">
                     {relatedPosts.map((related: any) => (
                       <Link
                         key={related.id}
                         href={articleHref(related)}
-                        className="flex gap-5 items-start bg-gray-50 rounded-3xl border border-gray-100 p-5 hover:shadow-md hover:border-purple-200 transition-all group"
+                        className="flex gap-5 items-start bg-background rounded-3xl border border-surface-2 p-5 hover:shadow-md hover:border-purple-200 transition-all group"
                       >
                         {related.cover_image_url && (
-                          <div className="relative w-28 h-20 shrink-0 rounded-2xl overflow-hidden bg-gray-100">
+                          <div className="relative w-28 h-20 shrink-0 rounded-2xl overflow-hidden bg-surface-2">
                             <Image src={related.cover_image_url} alt={related.title} fill sizes="112px" className="object-cover" />
                           </div>
                         )}
                         <div className="min-w-0">
                           <p className="text-[11px] font-bold uppercase tracking-widest text-purple-600 mb-1">{related.category_name}</p>
-                          <h4 className="text-lg font-bold font-space leading-snug text-gray-900 group-hover:text-purple-600 transition-colors">{related.title}</h4>
+                          <h4 className="text-lg font-bold font-space leading-snug text-foreground group-hover:text-purple-600 transition-colors">{related.title}</h4>
                           {postExcerpt(related) && (
-                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">{postExcerpt(related)}</p>
+                            <p className="text-sm text-muted mt-1 line-clamp-2">{postExcerpt(related)}</p>
                           )}
                         </div>
                       </Link>
@@ -829,10 +829,10 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
       </main>
 
       {/* Mobile Share Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-gray-100 py-4 px-6 z-50 flex justify-between items-center shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-surface/80 backdrop-blur-xl border-t border-surface-2 py-4 px-6 z-50 flex justify-between items-center shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
         <div className="flex items-center gap-2">
           <Share2 size={16} className="text-purple-600" />
-          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Share Story</span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-muted">Share Story</span>
         </div>
         <div className="flex gap-4">
           <button 
@@ -849,7 +849,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
           </button>
           <button 
             onClick={copyLink}
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${copied ? 'bg-purple-600 text-white' : 'bg-purple-50 text-purple-600'}`}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${copied ? 'bg-purple-600 text-accent-contrast' : 'bg-purple-50 text-purple-600'}`}
           >
             <LinkIcon size={16} />
           </button>

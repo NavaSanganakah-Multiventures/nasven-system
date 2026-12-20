@@ -17,7 +17,7 @@ export default function NumerologyToolPage() {
   const [error, setError] = useState('');
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   const run = async () => {
     setLoading(true);
@@ -30,21 +30,21 @@ export default function NumerologyToolPage() {
 
   return (
     <ToolShell title="अंक ज्योतिष" subtitle="मूलांक, भाग्यांक और चाल्डियन नामांक।">
-      <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl border border-line bg-surface/40 p-5 md:grid-cols-5">
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">दिन</span>
+          <span className="mb-1 block text-xs text-muted">दिन</span>
           <input aria-label="दिन" type="number" min={1} max={31} className={inputCls} value={day} onChange={(e) => setDay(Number(e.target.value))} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">माह</span>
+          <span className="mb-1 block text-xs text-muted">माह</span>
           <input aria-label="माह" type="number" min={1} max={12} className={inputCls} value={month} onChange={(e) => setMonth(Number(e.target.value))} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">वर्ष</span>
+          <span className="mb-1 block text-xs text-muted">वर्ष</span>
           <input aria-label="वर्ष" type="number" className={inputCls} value={year} onChange={(e) => setYear(Number(e.target.value))} />
         </label>
         <label className="col-span-2 block">
-          <span className="mb-1 block text-xs text-slate-400">नाम (वैकल्पिक, अंग्रेज़ी में)</span>
+          <span className="mb-1 block text-xs text-muted">नाम (वैकल्पिक, अंग्रेज़ी में)</span>
           <input aria-label="नाम (वैकल्पिक, अंग्रेज़ी में)" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ramesh" />
         </label>
       </div>
@@ -53,7 +53,7 @@ export default function NumerologyToolPage() {
         type="button"
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
       >
         {loading ? 'गणना हो रही है…' : 'गणना करें'}
       </button>
@@ -61,17 +61,17 @@ export default function NumerologyToolPage() {
 
       {result && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-amber-500/25 bg-slate-900/40 p-6 text-center">
-            <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">मूलांक</p>
+          <div className="rounded-xl border border-amber-500/25 bg-surface/40 p-6 text-center">
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">मूलांक</p>
             <p className="text-4xl font-bold text-amber-400">{result.radicalNumber}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center">
-            <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">भाग्यांक</p>
-            <p className="text-4xl font-bold text-white">{result.destinyNumber}</p>
+          <div className="rounded-xl border border-line bg-surface/40 p-6 text-center">
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">भाग्यांक</p>
+            <p className="text-4xl font-bold text-foreground">{result.destinyNumber}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center">
-            <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">नामांक</p>
-            <p className="text-4xl font-bold text-white">{result.nameNumber ?? '—'}</p>
+          <div className="rounded-xl border border-line bg-surface/40 p-6 text-center">
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">नामांक</p>
+            <p className="text-4xl font-bold text-foreground">{result.nameNumber ?? '—'}</p>
           </div>
         </div>
       )}

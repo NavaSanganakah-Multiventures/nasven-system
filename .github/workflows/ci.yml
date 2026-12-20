@@ -57,6 +57,15 @@ jobs:
       - name: Enforce Frontend Topology (Workers only, never Pages)
         run: npx tsx backend/scripts/ci/check-frontend-topology.ts
 
+      - name: Enforce Cowork Product Separation & Design Contract
+        run: npm run ci:check-cowork-guards
+
+      - name: Enforce UI Design System SSOT (Rule 25)
+        run: npm run ci:check-ui-guards
+
+      - name: Execute Cowork Regression Suite
+        run: npm run test:cowork
+
       - name: Validate scraper compose file
         env:
           CRAWL4AI_API_TOKEN: ci-compose-check
@@ -96,6 +105,45 @@ jobs:
 
       - name: Strict TypeScript Compilation Check
         run: npm run typecheck
+
+      - name: Execute Linter
+        run: npm run lint
+
+      - name: Build Production Bundle
+        run: npm run build
+
+  frontend-cowork:
+    name: Cowork App Build, Typecheck & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend/apps/cowork
+
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NASVEN_API_ORIGIN: https://api.nasven.com
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/apps/cowork/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Audit Production Dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Strict TypeScript Compilation Check
+        run: npx tsc --noEmit
 
       - name: Execute Linter
         run: npm run lint
@@ -369,6 +417,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-consultation-verify-idempotency.ts
 
+      # Verify-payment must refuse BEFORE the gateway on a wrong token, a
+      # missing order, a free appointment, or a mismatched/underpaid order.
+      - name: Execute Consultation Verify Guards Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-consultation-verify-guards.ts
+
       - name: Execute Billing Receipt Idempotency Suite
         env:
           NODE_ENV: test
@@ -393,6 +448,65 @@ jobs:
           PGUSER: 'nasven_user'
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
+
+      # Saved kundlis feed later calculations: wrong types or out-of-range
+      # coordinates must be rejected at save time, not stored.
+      - name: Execute Astrology Kundli Validation Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-kundli-validation.ts
+
+      # Gochar is also called from the deep-report pipeline, where a bad
+      # targetDate must fall back instead of producing NaN positions.
+      - name: Execute Astrology Gochar Target Date Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-gochar-target-date.ts
+
+      # Vivah muhurat must reject bad/reversed ranges and return one entry
+      # per day; midnight and zero coordinates are valid inputs.
+      - name: Execute Astrology Muhurat Range Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-muhurat-range.ts
+
+      # Dasha is also called from the deep-report pipeline: an invalid
+      # targetDate must fall back to now instead of NaN (no active dasha).
+      - name: Execute Astrology Dasha Target Date Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-dasha-target-date.ts
+
+      # Lal Kitab reads hour/minute/offset with ??: midnight and a zero
+      # offset are valid values that || used to replace with defaults.
+      - name: Execute Astrology Lal Kitab Midnight Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-lalkitab-midnight.ts
+
+      # Capitalised planet aliases (Sun, Jupiter, ...) must carry the same
+      # degree data as the lowercase entries that shadbala reads them from.
+      - name: Execute Astrology Position Aliases Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-position-aliases.ts
+
+      # Pure engine suites (no server/db): these cover the calculation core
+      # itself, so a regression in an engine fails CI instead of only a dev box.
+      - name: Execute Astrology Engines Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-engines.ts
+
+      - name: Execute Astrology Sidereal Frame Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-sidereal-frame.ts
+
+      - name: Execute Astrology Calculation Fixes Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-calc-fixes.ts
 
       - name: Execute Configurable Session Expiry & Slide Suite
         env:

@@ -5,6 +5,7 @@
 ## कब किस agent को लगाएँ (role-based)
 
 - **Plan / architecture पहले**: बड़ा feature या refactor → `planner`; system design/trade-off → global `architect` (user का custom agent) + ECC `ecc-architect`/`code-architect`।
+- **Frontend UI / docs बदलाव से पहले (अनिवार्य)**: `frontend/DESIGN.md` पढ़ें + `frontend-ui-engineering` skill load करें; visual polish के लिए `impeccable`/`oil-ui`, tokens/components के लिए `shadcn`/`oh-my-design` (references `oh-my-design/references/`); accessibility के लिए `frontend-a11y` + `a11y-architect`।
 - **Code लिखते समय**: feature/fix में पहले `tdd-guide` से tests; stack अनुसार skills load करें — frontend: `frontend-patterns`, `react-patterns`, `typescript-patterns`; backend API: `backend-patterns`, `api-design`; Postgres query/schema: `postgres-patterns`, `database-migrations`; Flutter: `dart-flutter-patterns`, `flutter-dart-code-review`।
 - **Code के बाद (ज़रूर)**: `code-reviewer`; stack-specific — React: `react-reviewer`, Flutter: `flutter-reviewer`, Python (heavy-worker): `python-reviewer`, TS types: `typescript-reviewer`/`type-design-analyzer`।
 - **Security**: auth/payment/user-input छूने पर `security-reviewer` + skill `security-review`।

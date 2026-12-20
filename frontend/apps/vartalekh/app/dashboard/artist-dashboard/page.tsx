@@ -135,26 +135,26 @@ export default function ArtistDashboardPage() {
   if (loading) return <DashboardSkeleton label="आर्टिस्ट डैशबोर्ड लोड हो रहा है…" />;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-background flex flex-col md:flex-row">
       <DashboardSidebar user={user} />
       <main className="flex-1 p-6 md:p-10 overflow-y-auto">
         <div className="max-w-6xl mx-auto space-y-6">
 
           {/* Header */}
-          <div className="bg-white border rounded-3xl p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-surface border rounded-3xl p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-extrabold flex items-center gap-3">
                 <BadgeCheck className="text-purple-600" /> Artist Dashboard
               </h1>
-              <p className="text-gray-600 mt-2">
+              <p className="text-text-soft mt-2">
                 Welcome back, {user?.name}. {user?.username ? `@${user.username}` : ''}
               </p>
             </div>
             <div className="flex gap-3">
-              <Link href="/dashboard/write" className="flex items-center gap-2 px-5 py-3 bg-purple-600 text-white rounded-xl font-bold text-sm hover:bg-purple-700 transition-all shadow-sm">
+              <Link href="/dashboard/write" className="flex items-center gap-2 px-5 py-3 bg-purple-600 text-accent-contrast rounded-xl font-bold text-sm hover:bg-purple-700 transition-all shadow-sm">
                 <Edit3 size={16} /> Full Editor
               </Link>
-              <Link href="/dashboard/profile" className="flex items-center gap-2 px-5 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold text-sm hover:bg-gray-200 transition-all">
+              <Link href="/dashboard/profile" className="flex items-center gap-2 px-5 py-3 bg-surface-2 text-text-soft rounded-xl font-bold text-sm hover:bg-line transition-all">
                 <UserPlus size={16} /> Profile
               </Link>
             </div>
@@ -162,17 +162,17 @@ export default function ArtistDashboardPage() {
 
           {/* Username Setup Banner */}
           {needsUsername && !showUsernameForm && (
-            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl p-6 text-white shadow-lg">
+            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl p-6 text-accent-contrast shadow-lg">
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-white/20 rounded-xl"><UserPlus size={24} /></div>
+                <div className="p-3 bg-surface/20 rounded-xl"><UserPlus size={24} /></div>
                 <div className="flex-1">
                   <h3 className="text-lg font-bold">Create Your Artist Identity</h3>
-                  <p className="text-white/80 text-sm mt-1">
+                  <p className="text-accent-contrast/80 text-sm mt-1">
                     Apna unique username set karein. Yahi aapki public identity hogi (@username).
                   </p>
                   <button
                     onClick={() => setShowUsernameForm(true)}
-                    className="mt-4 px-6 py-2.5 bg-white text-purple-700 rounded-xl font-bold text-sm hover:bg-purple-50 transition-all inline-flex items-center gap-2"
+                    className="mt-4 px-6 py-2.5 bg-surface text-purple-700 rounded-xl font-bold text-sm hover:bg-purple-50 transition-all inline-flex items-center gap-2"
                   >
                     <UserPlus size={16} /> Create Username
                   </button>
@@ -183,22 +183,22 @@ export default function ArtistDashboardPage() {
 
           {/* Username Form */}
           {showUsernameForm && (
-            <div className="bg-white border rounded-2xl p-6 shadow-sm">
+            <div className="bg-surface border rounded-2xl p-6 shadow-sm">
               <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><UserPlus size={20} className="text-purple-600" /> Choose Your Username</h3>
               <div className="flex gap-3">
                 <div className="relative flex-1">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-sm">@</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted font-mono text-sm">@</span>
                   <input
                     type="text"
                     value={usernameInput}
                     onChange={e => setUsernameInput(e.target.value.toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9_-]/g, ''))}
                     placeholder="your-artist-name"
-                    className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono text-sm"
+                    className="w-full pl-8 pr-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono text-sm"
                     maxLength={30}
                   />
                 </div>
                 <button onClick={handleSaveUsername} disabled={savingUsername || !usernameInput.trim()}
-                  className="px-6 py-3 bg-purple-600 text-white rounded-xl font-bold text-sm hover:bg-purple-700 disabled:opacity-50 transition-all flex items-center gap-2">
+                  className="px-6 py-3 bg-purple-600 text-accent-contrast rounded-xl font-bold text-sm hover:bg-purple-700 disabled:opacity-50 transition-all flex items-center gap-2">
                   {savingUsername ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                   Save
                 </button>
@@ -214,51 +214,51 @@ export default function ArtistDashboardPage() {
           {/* Quick Post Creation */}
           {!showPostForm ? (
             <button onClick={() => setShowPostForm(true)}
-              className="w-full border-2 border-dashed border-gray-300 rounded-2xl p-8 text-gray-500 hover:border-purple-400 hover:text-purple-600 hover:bg-purple-50/30 transition-all flex items-center justify-center gap-3 group">
+              className="w-full border-2 border-dashed border-line-strong rounded-2xl p-8 text-muted hover:border-purple-400 hover:text-purple-600 hover:bg-purple-50/30 transition-all flex items-center justify-center gap-3 group">
               <PlusCircle size={28} className="group-hover:scale-110 transition-transform" />
               <span className="font-bold text-lg">Write a New Post</span>
             </button>
           ) : (
-            <div className="bg-white border rounded-2xl p-6 md:p-8 shadow-sm">
+            <div className="bg-surface border rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-xl font-bold flex items-center gap-2"><FileText size={20} className="text-purple-600" /> New Post</h3>
                 <button onClick={() => { setShowPostForm(false); setPostMsg(''); }}
-                  className="text-sm text-gray-400 hover:text-gray-600 font-medium">Cancel</button>
+                  className="text-sm text-muted hover:text-text-soft font-medium">Cancel</button>
               </div>
               <form onSubmit={handleCreatePost} className="space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">Title *</label>
+                    <label className="block text-sm font-bold text-text-soft mb-1">Title *</label>
                     <input type="text" required value={postTitle}
                       onChange={e => { setPostTitle(e.target.value); if (!postSlug) setPostSlug(slugify(e.target.value)); }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-medium text-sm"
+                      className="w-full px-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-medium text-sm"
                       placeholder="Article title..." />
                   </div>
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">URL Slug</label>
+                    <label className="block text-sm font-bold text-text-soft mb-1">URL Slug</label>
                     <input type="text" value={postSlug} onChange={e => setPostSlug(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono text-sm bg-gray-50"
+                      className="w-full px-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono text-sm bg-background"
                       placeholder="article-url-slug" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Category *</label>
+                  <label className="block text-sm font-bold text-text-soft mb-1">Category *</label>
                   <select required value={postCategory} onChange={e => setPostCategory(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
+                    className="w-full px-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
                     <option value="">Select category</option>
                     {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Cover Image URL (optional)</label>
+                  <label className="block text-sm font-bold text-text-soft mb-1">Cover Image URL (optional)</label>
                   <input type="url" value={postCover} onChange={e => setPostCover(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm"
+                    className="w-full px-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm"
                     placeholder="https://picsum.photos/seed/article/1200/630" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Content *</label>
+                  <label className="block text-sm font-bold text-text-soft mb-1">Content *</label>
                   <textarea required rows={10} value={postContent} onChange={e => setPostContent(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-medium text-sm resize-y"
+                    className="w-full px-4 py-3 border border-line-strong rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-medium text-sm resize-y"
                     placeholder="Write your article content here... (HTML supported)" />
                 </div>
                 {postMsg && (
@@ -267,7 +267,7 @@ export default function ArtistDashboardPage() {
                   </div>
                 )}
                 <button type="submit" disabled={submittingPost}
-                  className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3.5 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-all disabled:opacity-50 shadow-sm">
+                  className="w-full flex items-center justify-center gap-2 bg-foreground text-accent-contrast py-3.5 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-all disabled:opacity-50 shadow-sm">
                   {submittingPost ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                   {submittingPost ? 'Publishing...' : 'Publish Post'}
                 </button>
@@ -284,41 +284,41 @@ export default function ArtistDashboardPage() {
           </div>
 
           {/* My Posts */}
-          <div className="bg-white border rounded-2xl shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+          <div className="bg-surface border rounded-2xl shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-surface-2 flex items-center justify-between">
               <h2 className="font-bold text-lg flex items-center gap-2"><FileText size={18} className="text-purple-600" /> My Posts</h2>
               <Link href="/dashboard/posts" className="text-sm font-bold text-purple-600 hover:text-purple-800 transition-colors">Manage All →</Link>
             </div>
             {myPosts.length === 0 ? (
-              <div className="p-12 text-center text-gray-400">
+              <div className="p-12 text-center text-muted">
                 <FileText size={40} className="mx-auto mb-3 opacity-30" />
                 <p className="font-medium">No posts yet. Create your first post above!</p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-50">
+              <div className="divide-y divide-background">
                 {myPosts.map((post: any) => (
                   <div key={post.id} className="px-6 py-4 flex items-center justify-between hover:bg-purple-50/30 transition-colors group">
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-gray-900 truncate group-hover:text-purple-700 transition-colors">{post.title}</p>
+                      <p className="font-bold text-foreground truncate group-hover:text-purple-700 transition-colors">{post.title}</p>
                       <div className="flex items-center gap-3 mt-1">
-                        <span className="text-xs text-gray-500">{post.category_name}</span>
+                        <span className="text-xs text-muted">{post.category_name}</span>
                         <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full border ${
                           post.status === 'Published' ? 'bg-green-50 text-green-600 border-green-200' :
                           post.status === 'Pending Review' ? 'bg-yellow-50 text-yellow-600 border-yellow-200' :
                           post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
-                          'bg-gray-50 text-gray-600 border-gray-200'
+                          'bg-background text-text-soft border-line'
                         }`}>{post.status}</span>
                       </div>
                     </div>
                     <div className="flex gap-2 ml-4">
                       {post.slug && (
                         <a href={articleHref(post)} target="_blank"
-                          className="p-2 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all" title="View">
+                          className="p-2 text-muted hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all" title="View">
                           <Eye size={16} />
                         </a>
                       )}
                       <Link href={`/dashboard/write?id=${post.id}`}
-                        className="p-2 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all" title="Edit">
+                        className="p-2 text-muted hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all" title="Edit">
                         <Edit3 size={16} />
                       </Link>
                     </div>
@@ -367,10 +367,10 @@ function Card({ title, value, icon: Icon, tone }: any) {
     yellow: 'bg-yellow-100 text-yellow-700'
   };
   return (
-    <div className="bg-white rounded-2xl border p-4 md:p-5 flex items-center gap-4 shadow-sm">
+    <div className="bg-surface rounded-2xl border p-4 md:p-5 flex items-center gap-4 shadow-sm">
       <div className={`p-3 rounded-xl ${tones[tone] || tones.purple}`}><Icon size={20} /></div>
       <div className="min-w-0">
-        <p className="text-[10px] text-gray-500 uppercase tracking-wider font-bold">{title}</p>
+        <p className="text-[10px] text-muted uppercase tracking-wider font-bold">{title}</p>
         <p className="font-bold text-lg capitalize truncate">{value}</p>
       </div>
     </div>

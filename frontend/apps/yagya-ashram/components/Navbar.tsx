@@ -18,13 +18,13 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <nav className="sticky top-0 z-40 bg-[#080c16]/95 backdrop-blur-md border-b border-amber-500/20 shadow-xl">
+    <nav className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-amber-500/20 shadow-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Logo & Title */}
           <Link href="/" className="flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-600 via-amber-500 to-amber-300 p-0.5 shadow-lg shadow-orange-500/20 group-hover:scale-105 transition">
-              <div className="w-full h-full bg-[#090d19] rounded-[14px] flex items-center justify-center">
+              <div className="w-full h-full bg-surface-2 rounded-[14px] flex items-center justify-center">
                 <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
               </div>
             </div>
@@ -44,7 +44,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
           </Link>
 
           {/* Desktop Nav Links */}
-          <div className="hidden xl:flex items-center gap-5 text-xs font-semibold text-slate-300">
+          <div className="hidden xl:flex items-center gap-5 text-xs font-semibold text-soft">
             <a href="#services" className="hover:text-amber-300 transition">यज्ञ अनुष्ठान</a>
             <a href="#panchang" className="hover:text-amber-300 transition">पंचांग व मुहूर्त</a>
             <a href="#vidhi" className="hover:text-amber-300 transition">अग्निहोत्र विधि</a>
@@ -59,21 +59,21 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
           <div className="hidden sm:flex items-center gap-2.5">
             <button
               onClick={onOpenShiksha}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-surface hover:bg-surface-2 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <HeartHandshake className="w-4 h-4 text-amber-400" />
               <span>वेद-शिक्षा</span>
             </button>
             <button
               onClick={onOpenBooking}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-black text-xs font-bold shadow-lg shadow-orange-600/30 transition cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-accent-contrast text-xs font-bold shadow-lg shadow-orange-600/30 transition cursor-pointer flex items-center gap-1.5"
             >
               <Flame className="w-4 h-4" />
               <span>यज्ञ संकल्प</span>
             </button>
             <Link
               href="/auth"
-              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-400 transition"
+              className="p-2 rounded-xl bg-surface hover:bg-surface-2 border border-line text-soft hover:text-amber-400 transition"
               title="सदस्य प्रवेश (SSO Login)"
               aria-label="सदस्य प्रवेश"
             >
@@ -85,7 +85,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
           <div className="flex xl:hidden items-center gap-2">
             <button
               onClick={onOpenBooking}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-bold sm:hidden"
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-accent-contrast text-xs font-bold sm:hidden"
             >
               संकल्प
             </button>
@@ -94,7 +94,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
               aria-expanded={isOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={isOpen ? 'मेन्यू बंद करें' : 'मेन्यू खोलें'}
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+              className="p-2 rounded-lg bg-surface border border-line text-soft"
             >
               {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -104,7 +104,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div id="mobile-nav-drawer" className="xl:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-slate-200">
+        <div id="mobile-nav-drawer" className="xl:hidden bg-surface border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-foreground">
           <a href="#services" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">यज्ञ अनुष्ठान</a>
           <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">पंचांग व मुहूर्त</a>
           <a href="#vidhi" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">अग्निहोत्र विधि व मन्त्र</a>
@@ -113,10 +113,10 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
           <a href="#testimonials" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">यजमान अनुभव</a>
           <a href="#faq" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">शास्त्रीय समाधान</a>
           <a href="#shiksha" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">वैदिक शिक्षा संकाय</a>
-          <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
+          <div className="pt-3 border-t border-line flex flex-col gap-2">
             <button
               onClick={() => { setIsOpen(false); onOpenShiksha(); }}
-              className="w-full py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 rounded-xl bg-surface border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <HeartHandshake className="w-4 h-4" /> वेद-ज्ञान संकाय
             </button>

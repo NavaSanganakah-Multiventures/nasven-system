@@ -8,7 +8,7 @@ export function GlobalDisclaimer({ className = '' }: { className?: string }) {
   return (
     <p
       id="global-disclaimer"
-      className={`text-[11px] leading-relaxed text-slate-500 ${className}`.trim()}
+      className={`text-[11px] leading-relaxed text-muted ${className}`.trim()}
     >
       {GLOBAL_FOOTER_DISCLAIMER}
     </p>

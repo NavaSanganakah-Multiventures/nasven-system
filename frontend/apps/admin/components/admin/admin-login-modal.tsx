@@ -31,18 +31,18 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-2xl bg-[#090e1c] border border-amber-500/30 p-8 shadow-2xl relative overflow-hidden">
+    <main className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+      <div className="w-full max-w-md rounded-2xl bg-surface border border-amber-500/30 p-8 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600" />
 
         <div className="text-center space-y-2 mb-6">
           <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-inner">
             <Shield className="w-6 h-6 text-amber-400" />
           </div>
-          <h2 className="text-xl font-bold font-serif text-slate-100 tracking-tight">
+          <h2 className="text-xl font-bold font-serif text-foreground tracking-tight">
             NASVEN मास्टर सुपरएडमिन कंसोल
           </h2>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-muted leading-relaxed">
             नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में NASVEN OpenID Connect (PKCE + 2FA) द्वारा प्रवेश करें।
           </p>
         </div>
@@ -57,7 +57,7 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
           type="button"
           onClick={handleOidcLogin}
           disabled={isLoading}
-          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-background font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
         >
           {isLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -68,6 +68,6 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
           )}
         </button>
       </div>
-    </div>
+    </main>
   );
 }

@@ -61,7 +61,7 @@ const organizationJsonLd = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="en" className="dark scroll-smooth">
-      <body className="bg-[#070b14] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200" suppressHydrationWarning>
+      <body className="bg-background text-foreground antialiased selection:bg-cyan-500/30 selection:text-cyan-200" suppressHydrationWarning>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c') }}

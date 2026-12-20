@@ -7,24 +7,25 @@
  */
 
 import { integrations } from '../../core/config/env.integrations';
-import { CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
+import { env } from '../../core/config/env';
+import { ChatMention, CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
 import {
   extractReplyText,
   getThreadId,
   setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
-import { loadUserSkillsContext } from './cowork-skills.service';
+import { stripDuplicateUserTurn } from './cowork-thread';
+import { withConversationContext } from './cowork-chat-context';
+import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
+import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
 function langgraphUrl(): string {
   return integrations.coworkLanggraphUrl();
 }
 
-async function lgFetch(
-  path: string,
-  init: RequestInit = {},
-  timeoutMs = 120000
-): Promise<Response> {
+/** Validate LangGraph base URL + production secret, return base URL. */
+export function requireLanggraphBase(): string {
   const base = langgraphUrl();
   if (!base) {
     throw new CoworkError(
@@ -33,17 +34,38 @@ async function lgFetch(
       'एजेंट सेवा अभी जुड़ी नहीं है (COWORK_LANGGRAPH_URL सेट करें)'
     );
   }
+  const secret = integrations.coworkLanggraphSecret();
+  if (!secret && env.NODE_ENV === 'production') {
+    throw new CoworkError(
+      503,
+      'NOT_CONFIGURED',
+      'COWORK_LANGGRAPH_SECRET production में आवश्यक है'
+    );
+  }
+  return base;
+}
+
+/** Shared service auth headers (plus optional transient provider headers). */
+export function langgraphHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const secret = integrations.coworkLanggraphSecret();
+  return { ...extra, ...(secret ? { 'x-cowork-secret': secret } : {}) };
+}
+
+export async function lgFetch(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 240000
+): Promise<Response> {
+  const base = requireLanggraphBase();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const secret = integrations.coworkLanggraphSecret();
   try {
     return await fetch(`${base}${path}`, {
       ...init,
       redirect: 'error',
-      headers: {
-        ...((init.headers as Record<string, string> | undefined) ?? {}),
-        ...(secret ? { 'x-cowork-secret': secret } : {}),
-      },
+      headers: langgraphHeaders(
+        (init.headers as Record<string, string> | undefined) ?? {}
+      ),
       signal: controller.signal,
     });
   } catch {
@@ -56,19 +78,26 @@ async function lgFetch(
 export async function langgraphStatus(): Promise<{
   configured: boolean;
   reachable: boolean;
+  secretConfigured: boolean;
   graphs: string[];
 }> {
   const graphs = [...VALID_GRAPHS];
-  if (!langgraphUrl()) return { configured: false, reachable: false, graphs };
+  const secretConfigured = Boolean(integrations.coworkLanggraphSecret());
+  if (!langgraphUrl()) return { configured: false, reachable: false, secretConfigured, graphs };
   try {
     const res = await lgFetch('/ok', {}, 3000);
-    return { configured: true, reachable: res.ok, graphs };
+    return { configured: true, reachable: res.ok, secretConfigured, graphs };
   } catch {
-    return { configured: true, reachable: false, graphs };
+    return { configured: true, reachable: false, secretConfigured, graphs };
   }
 }
 
 const assistantCache = new Map<string, string>();
+
+/** Drop a cached assistant id (upstream restarted / graph redeployed). */
+export function invalidateAssistant(graphId: string): void {
+  assistantCache.delete(graphId);
+}
 
 export async function ensureAssistant(graphId: string): Promise<string> {
   const cached = assistantCache.get(graphId);
@@ -77,7 +106,7 @@ export async function ensureAssistant(graphId: string): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ graph_id: graphId, limit: 1 }),
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,
@@ -102,7 +131,7 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,
@@ -133,43 +162,34 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
   return created.thread_id;
 }
 
-/**
- * Per-user skill injection: the conversation owner's OWN enabled skills
- * are prepended as a system message for skill_agent runs only. System
- * skills reach the agent via its files; other users' skills never enter.
- */
-export async function withUserSkillsContext(
-  conversation: CoworkConversationRow,
-  content: ChatContent
-): Promise<Array<{ role: string; content: unknown }>> {
-  const userMessages = [{ role: 'user', content }];
-  if (conversation.graph_id !== 'skill_agent') return userMessages;
-  const ctx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
-  if (!ctx) return userMessages;
-  return [{ role: 'system', content: ctx }, ...userMessages];
-}
-
 export type ChatContent = string | Array<Record<string, unknown>>;
 
 export async function sendConversationMessage(
   conversation: CoworkConversationRow,
-  content: ChatContent
+  content: ChatContent,
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): Promise<string> {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
+  const startedAt = Date.now();
+  try {
+  let payloadMessages = await withConversationContext(conversation, content, mentions);
+  payloadMessages = await stripDuplicateUserTurn(conversation, payloadMessages);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     if (!threadId) threadId = await ensureThreadId(conversation);
     const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
         assistant_id: assistantId,
         input: { messages: payloadMessages },
       }),
     });
     if (res.status === 404 && attempt === 0) {
-      // Thread vanished (service restart) — recreate once and retry.
+      // Thread or assistant vanished (service restart) - recreate both once.
+      invalidateAssistant(conversation.graph_id);
       threadId = null;
       conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);
@@ -187,37 +207,30 @@ export async function sendConversationMessage(
     if (!text) {
       throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
     }
+    const usage = extractUsageFromMessages(result?.messages ?? []);
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'message_sent',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      tokensIn: usage.tokensIn,
+      tokensOut: usage.tokensOut,
+      latencyMs: Date.now() - startedAt,
+    });
     return text;
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
-}
-
-export async function fetchThreadMessages(
-  conversation: CoworkConversationRow
-): Promise<unknown[]> {
-  if (!conversation.langgraph_thread_id) return [];
-  const res = await lgFetch(
-    `/threads/${conversation.langgraph_thread_id}/state`,
-    {},
-    15000
-  );
-  if (!res.ok) return [];
-  const data = (await res.json().catch(() => null)) as
-    | { values?: { messages?: unknown[] }; messages?: unknown[] }
-    | null;
-  return data?.values?.messages ?? data?.messages ?? [];
-}
-
-/** Best-effort upstream thread deletion (privacy on conversation delete). */
-export async function deleteLangGraphThread(
-  conversation: CoworkConversationRow
-): Promise<boolean> {
-  const threadId = conversation.langgraph_thread_id;
-  if (!threadId) return false;
-  try {
-    const res = await lgFetch(`/threads/${threadId}`, { method: 'DELETE' }, 10000);
-    return res.ok;
-  } catch {
-    return false;
+  } catch (e) {
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'run_failed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      latencyMs: Date.now() - startedAt,
+    });
+    throw e;
   }
 }
+

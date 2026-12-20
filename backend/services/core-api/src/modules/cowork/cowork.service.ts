@@ -6,6 +6,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { recordUsage } from './cowork-usage.service';
 import {
   CoworkAgentRow,
   CoworkConversationRow,
@@ -42,6 +43,7 @@ export function extractReplyText(messages: unknown[]): string {
   }
   return '';
 }
+
 
 export async function getAgent(
   userId: string,
@@ -84,6 +86,13 @@ export async function createConversation(
      VALUES ($1, $2, $3, $4) RETURNING *`,
     [userId, agentId ?? null, graphId, DEFAULT_CONVERSATION_TITLE]
   );
+  await recordUsage({
+    userId,
+    eventType: 'conversation_created',
+    conversationId: rows[0].id,
+    agentId: agentId ?? null,
+    graphId,
+  });
   return rows[0];
 }
 

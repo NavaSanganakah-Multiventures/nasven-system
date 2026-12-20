@@ -71,11 +71,12 @@ export default function DiscoveryPage() {
       </section>
 
       {/* Filters */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-surface p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <input
               className="input-field"
+              aria-label="ज्योतिषी खोजें"
               placeholder="नाम या विषय खोजें…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -84,6 +85,7 @@ export default function DiscoveryPage() {
           </div>
           <select
             className="input-field"
+            aria-label="भाषा"
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
           >
@@ -93,6 +95,7 @@ export default function DiscoveryPage() {
           </select>
           <select
             className="input-field"
+            aria-label="अधिकतम शुल्क"
             value={maxFeePaise}
             onChange={(e) => setMaxFeePaise(Number(e.target.value))}
           >
@@ -144,7 +147,7 @@ export default function DiscoveryPage() {
       {/* Empty */}
       {!loading && items.length === 0 && !error && (
         hasActiveFilters ? (
-          <div className="mt-8 rounded-2xl border border-[var(--border)] bg-white p-10 text-center">
+          <div className="mt-8 rounded-2xl border border-[var(--border)] bg-surface p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
             <p className="mt-3 text-sm text-[var(--text-muted)]">
               इस फ़िल्टर से कोई ज्योतिषी नहीं मिला। फ़िल्टर हटाकर दोबारा देखें।
@@ -158,8 +161,8 @@ export default function DiscoveryPage() {
             </button>
           </div>
         ) : (
-          <div className="mt-8 overflow-hidden rounded-2xl border border-[var(--border)] bg-white text-center">
-            <div className="bg-gradient-to-br from-orange-50 to-amber-50 px-6 py-10">
+          <div className="mt-8 overflow-hidden rounded-2xl border border-[var(--border)] bg-surface text-center">
+            <div className="bg-gradient-to-br from-accent-soft to-surface px-6 py-10">
               <span className="text-5xl">🕉️</span>
               <h2 className="mt-4 text-xl font-extrabold text-[var(--text)]">नए ज्योतिषी जुड़ रहे हैं</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">

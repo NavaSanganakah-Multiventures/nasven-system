@@ -1,27 +1,68 @@
 @import "tailwindcss";
+@import "@nasven/ui/tokens.css";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  NASVEN Client Portal — same sovereign palette as the Account app
-  (obsidian ground, saffron gold, emerald accents) so every NASVEN
-  surface feels like one product.
-*/
-@theme {
-  --color-ink-950: #03060d;
-  --color-ink-900: #060b16;
-  --color-ink-800: #0c1425;
-  --color-ink-700: #1a2744;
-  --color-mist-100: #eef3fb;
-  --color-mist-300: #b9c6dd;
-  --color-mist-400: #8394b4;
-  --color-signal-400: #34d399;
-  --color-signal-500: #10b981;
-  --color-saffron-200: #fef08a;
-  --color-saffron-300: #fcd34d;
-  --color-saffron-400: #fbbf24;
-  --color-saffron-500: #f59e0b;
-  --color-alert-400: #f87171;
-  --font-sans: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+ * NASVEN Client Portal (Shell B — Karya-Kshetra Workspace, dark-first).
+ * Canonical color values live in @nasven/ui/tokens.css (Rule 25 SSOT).
+ * The legacy ink/mist/saffron/signal/alert family names below are ALIASES
+ * ONLY — zero raw values here — so existing screens follow the tokens while
+ * they migrate screen-by-screen to canonical semantic utilities (bg-surface,
+ * bg-background, text-foreground, text-muted, bg-accent, text-ok, …).
+ * The portal is dark-first: <html className="dark"> pins the dark token set.
+ */
+@theme inline {
+  /* Canonical NASVEN semantic utilities */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-muted: var(--muted);
+  --color-text-soft: var(--text-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-hover: var(--hover);
+  --color-chip-bg: var(--chip-bg);
+  --color-ok: var(--ok);
+  --color-ok-strong: var(--ok-strong);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+
+  /* Legacy ink/mist/saffron/signal/alert families -> canonical tokens (alias-only) */
+  --color-ink-950: var(--background);
+  --color-ink-900: var(--surface);
+  --color-ink-800: var(--surface-2);
+  --color-ink-700: var(--line-strong);
+  --color-mist-100: var(--foreground);
+  --color-mist-300: var(--text-soft);
+  --color-mist-400: var(--muted);
+  --color-signal-300: var(--ok-strong);
+  --color-signal-400: var(--ok);
+  --color-signal-500: var(--ok);
+  --color-saffron-200: var(--accent-pressed);
+  --color-saffron-300: var(--accent);
+  --color-saffron-400: var(--accent);
+  --color-saffron-500: var(--accent-strong);
+  --color-alert-400: var(--danger);
+  --font-sans: "Noto Sans Devanagari", "Nirmala UI", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 html,
@@ -30,18 +71,29 @@ body {
 }
 
 body {
-  background-color: var(--color-ink-950);
-  color: var(--color-mist-100);
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .bg-celestial-grid {
   background-image:
-    radial-gradient(circle at 16% 18%, rgba(251, 191, 36, 0.11), transparent 36%),
-    radial-gradient(circle at 84% 82%, rgba(16, 185, 129, 0.1), transparent 40%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    radial-gradient(circle at 16% 18%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 36%),
+    radial-gradient(circle at 84% 82%, color-mix(in srgb, var(--ok) 10%, transparent), transparent 40%),
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
 }
 

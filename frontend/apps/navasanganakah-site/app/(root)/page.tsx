@@ -28,8 +28,8 @@ export default function RootIndex() {
         }}
       />
       <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-        <p className="text-sm text-white/60">
-          <a href={`/${DEFAULT_LOCALE}`} className="underline underline-offset-4 hover:text-white">
+        <p className="text-sm text-foreground/60">
+          <a href={`/${DEFAULT_LOCALE}`} className="underline underline-offset-4 hover:text-foreground">
             Continue to NavaSanganakah Multiventures
           </a>
         </p>

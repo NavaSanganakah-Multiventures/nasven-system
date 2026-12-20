@@ -1,0 +1,272 @@
+name: Deploy Vishtuti (local AI) to Oracle VPS
+
+# Versioned, idempotent install of the self-hosted Vishtuti model server
+# (OpenAI-compatible /v1 on :2025, CPU-only) on the Oracle VPS where the
+# Cowork LangGraph service already runs (deploy-cowork.yml).
+#
+# The model zip lives in a PRIVATE Cloudflare R2 bucket. The operator only
+# types the FILE NAME (e.g. vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip);
+# the workflow downloads it with the R2 API credentials below and installs
+# it on the Oracle host. Nothing about the model is public.
+#
+# INTELLIGENT / PRODUCTION-SAFE behaviour:
+#   * Version = zip FILE NAME (immutable identity): …v1.2-vach-hd.zip →
+#     v1.2-vach-hd. A changed file name = a new version to deploy.
+#   * Same version already installed → SKIP (never overwrite/replace).
+#   * New version → download, unpack to staging, validate, swap the
+#     `current` symlink, health-check, and ROLL BACK on failure.
+#
+# Secrets (Rule 24 registry): ORACLE_HOST, ORACLE_USERNAME, ORACLE_SSH_KEY,
+# ORACLE_PORT, VISHTUTI_TOKEN, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY, R2_BUCKET. VPS_HOST is only used for the ufw rule.
+# Oracle Security List must allow TCP 2025 from the AWS VPS IP only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_file:
+        description: 'R2 में मॉडल zip का file name (version इसी नाम से बनता है)'
+        required: true
+        default: 'vishtuti-v1.2-vach-hd.zip'
+        type: string
+      force_redeploy:
+        description: 'वही version होने पर भी फिर से deploy करें'
+        required: false
+        default: false
+        type: boolean
+      use_token:
+        description: 'Bearer token अनिवार्य करें (port पहले से AWS VPS तक सीमित है, इसलिए default बंद)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vishtuti-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-vishtuti:
+    name: Versioned install & health-check Vishtuti on Oracle VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check required secrets (Rule 24)
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          MODEL_FILE: ${{ inputs.model_file }}
+        run: |
+          missing=0
+          [ -z "$ORACLE_HOST" ] && echo "::error::ORACLE_HOST is not set." && missing=1
+          [ -z "$ORACLE_KEY" ] && echo "::error::ORACLE_SSH_KEY is not set." && missing=1
+          [ -z "$R2_ACCOUNT_ID" ] && echo "::error::R2_ACCOUNT_ID is not set." && missing=1
+          [ -z "$R2_ACCESS_KEY_ID" ] && echo "::error::R2_ACCESS_KEY_ID is not set." && missing=1
+          [ -z "$R2_SECRET_ACCESS_KEY" ] && echo "::error::R2_SECRET_ACCESS_KEY is not set." && missing=1
+          [ -z "$R2_BUCKET" ] && echo "::error::R2_BUCKET is not set." && missing=1
+          case "$MODEL_FILE" in
+            *.zip) ;;
+            *) echo "::error::model_file must end with .zip (got: $MODEL_FILE)"; missing=1 ;;
+          esac
+          case "$MODEL_FILE" in
+            */*|*\\*|..*) echo "::error::model_file must be a plain file name, no path (got: $MODEL_FILE)"; missing=1 ;;
+          esac
+          exit "$missing"
+
+      - name: Download model zip from R2 (private)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # AWS CLI reads these standard names (R2 is S3-compatible).
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          # Fixed layout of the private bucket: no variable needed.
+          R2_PREFIX: 'vishtuti-v1.2-vach'
+          MODEL_FILE: ${{ inputs.model_file }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet awscli
+          KEY="${R2_PREFIX:+$R2_PREFIX/}$MODEL_FILE"
+          echo "Downloading $MODEL_FILE from the private R2 bucket (key: $KEY)"
+          aws s3 cp "s3://$R2_BUCKET/$KEY" "./$MODEL_FILE" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          ls -l "./$MODEL_FILE"
+
+      - name: SSH → versioned install on Oracle
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
+          ORACLE_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
+          APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
+          AWS_HOST: ${{ secrets.VPS_HOST }}
+          MODEL_FILE: ${{ inputs.model_file }}
+          FORCE: ${{ inputs.force_redeploy }}
+          USE_TOKEN: ${{ inputs.use_token }}
+          VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$ORACLE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
+          ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
+            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' USE_TOKEN='$USE_TOKEN' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
+            set -e
+            APP_DIR="${APP_DIR:-/home/ubuntu/nasven-system}"
+            MODEL_FILE="${MODEL_FILE:?model file name missing}"
+            MODEL_ZIP="/tmp/$MODEL_FILE"
+            MODELS_DIR=/opt/vishtuti/models
+            CURRENT="$MODELS_DIR/current"
+
+            # ---- version from file name (immutable identity) ----
+            ZIP_BASE="$(basename "$MODEL_FILE" .zip)"
+            # "vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd" -> "v1.2-vach:hd"
+            # (the first model name's version + the second segment's suffix),
+            # so …vach-hd and …master never collapse into the same version.
+            VERSION="$(printf '%s' "$ZIP_BASE" | sed -E 's/^vishtuti-//; s/_vishtuti-/_/; s/^([^-]+-[^-]+-[^-]+)-([^_]+)_\1-/\1:/; s/_/:/g; s/[^A-Za-z0-9._:-]/-/g')"
+            VERSION="$(printf '%s' "$VERSION" | sed -E 's/-+$//')"
+            if [ -z "$VERSION" ]; then
+              echo "::error::Could not derive a version from the zip file name: $ZIP_BASE"
+              exit 1
+            fi
+            echo "== Model version: $VERSION"
+
+            sudo mkdir -p "$MODELS_DIR"
+            if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
+              echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING (existing model is never replaced)."
+              echo "   (Use force_redeploy=true only if you really want to re-deploy the same version.)"
+              rm -f "$MODEL_ZIP"
+              exit 0
+            fi
+            if [ ! -f "$MODEL_ZIP" ]; then
+              echo "::error::uploaded zip not found on Oracle host: $MODEL_ZIP"
+              exit 1
+            fi
+
+            # ---- unpack to staging, validate layout ----
+            STAGE="$MODELS_DIR/.stage-$VERSION-$$"
+            sudo rm -rf "$STAGE"; sudo mkdir -p "$STAGE"
+            echo "== Unpacking $MODEL_FILE"
+            (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d "$STAGE") || \
+              sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" "$STAGE"
+            rm -f "$MODEL_ZIP"
+            MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
+            if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+            SAFETENSORS="$(find "$(dirname "$MODEL_INNER")" -name '*.safetensors' | head -1)"
+            if [ -z "$SAFETENSORS" ]; then echo "::error::no *.safetensors found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+            echo "== Validated model layout (config.json + $(basename "$SAFETENSORS"))"
+
+            # ---- remember the previous version for rollback ----
+            PREV=""
+            if [ -L "$CURRENT" ]; then PREV="$(basename "$(readlink "$CURRENT")")"; fi
+            echo "== Previous version: ${PREV:-none}"
+
+            # ---- swap in the new version (immutable dir) ----
+            # ---- install the new version (immutable: other versions kept) ----
+            # NEVER overwrite an existing version dir: that is the "replace"
+            # guarantee. After staging validation the dir is expected to be
+            # absent (the SKIP above), so this guard is a last line of defence.
+            # force_redeploy=true is the explicit override (operator asked).
+            if [ -d "$MODELS_DIR/$VERSION" ]; then
+              if [ "${FORCE:-false}" = "true" ]; then
+                echo "== force_redeploy: replacing $MODELS_DIR/$VERSION"
+                sudo rm -rf "$MODELS_DIR/$VERSION"
+              else
+                echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
+                sudo rm -rf "$STAGE"
+                exit 1
+              fi
+            fi
+            sudo mv "$(dirname "$MODEL_INNER")" "$MODELS_DIR/$VERSION"
+            sudo rm -rf "$STAGE"
+            # `current` points at the newest installed version; other versions
+            # stay on disk and the server serves all of them by model id.
+            sudo ln -sfn "$MODELS_DIR/$VERSION" "$CURRENT"
+            echo "== current -> $VERSION"
+
+            # ---- service files + deps ----
+            if [ -d "$APP_DIR/infrastructure/vishtuti" ]; then
+              sudo cp "$APP_DIR/infrastructure/vishtuti/server.py" /opt/vishtuti/server.py
+              sudo cp "$APP_DIR/infrastructure/vishtuti/requirements.txt" /opt/vishtuti/requirements.txt
+              sudo cp "$APP_DIR/infrastructure/vishtuti/vishtuti.service" /etc/systemd/system/vishtuti.service
+            else
+              echo "::warning::repo mirror not found at $APP_DIR — using already-installed server.py"
+            fi
+            if [ ! -x /opt/vishtuti/venv/bin/python ]; then
+              echo "== Creating venv"
+              sudo apt-get install -y python3-venv >/dev/null 2>&1 || true
+              sudo python3 -m venv /opt/vishtuti/venv
+            fi
+            echo "== Installing Python deps (CPU torch)"
+            sudo /opt/vishtuti/venv/bin/pip install --quiet --upgrade pip
+            sudo /opt/vishtuti/venv/bin/pip install --quiet -r /opt/vishtuti/requirements.txt
+            if [ "${USE_TOKEN:-false}" = "true" ] && [ -n "${VISHTUTI_TOKEN:-}" ]; then
+              printf 'VISHTUTI_TOKEN=%s\n' "$VISHTUTI_TOKEN" | sudo tee /etc/vishtuti.env >/dev/null
+              sudo chmod 600 /etc/vishtuti.env
+              echo "== Token auth enabled"
+            else
+              # Default: no token. The port is only open from the core-api VPS.
+              sudo rm -f /etc/vishtuti.env
+              sudo touch /etc/vishtuti.env
+              echo "== Token auth disabled (port restriction is the boundary)"
+            fi
+            sudo chown -R "$USER:$USER" /opt/vishtuti
+
+            # ---- ufw: 2025 from the AWS core-api VPS only ----
+            if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
+              if [ -n "${AWS_HOST:-}" ]; then
+                sudo ufw allow from "$AWS_HOST" to any port 2025 proto tcp || true
+                echo "ufw rule added for $AWS_HOST"
+              fi
+            else
+              echo "ufw not active — Oracle Security List must still restrict 2025 to the AWS VPS IP."
+            fi
+
+            # ---- restart + health check, rollback on failure ----
+            rollback() {
+              if [ -n "$PREV" ] && [ -d "$MODELS_DIR/$PREV" ]; then
+                echo "== ROLLING BACK to $PREV"
+                sudo ln -sfn "$MODELS_DIR/$PREV" "$CURRENT"
+                sudo systemctl restart vishtuti || true
+              else
+                echo "== No previous version to roll back to; stopping the service."
+                sudo systemctl stop vishtuti || true
+              fi
+            }
+            sudo systemctl daemon-reload
+            sudo systemctl enable vishtuti >/dev/null 2>&1 || true
+            sudo systemctl restart vishtuti
+            echo "== Waiting for /health on $VERSION"
+            ok=0
+            for i in $(seq 1 60); do
+              if curl -sf --max-time 5 "http://127.0.0.1:2025/health" >/dev/null; then ok=1; break; fi
+              sleep 2
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Vishtuti $VERSION did not become healthy in 120s"
+              sudo journalctl -u vishtuti -n 40 --no-pager || true
+              rollback
+              exit 1
+            fi
+            echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:2025/health)"
+            if ! curl -s http://127.0.0.1:2025/health | grep -q "$VERSION"; then
+              echo "::error::Server healthy but $VERSION is not in its model list"
+              exit 1
+            fi
+            echo "== Installed versions:"
+            ls -1 "$MODELS_DIR" | grep -v '^\.' || true
+          EOF

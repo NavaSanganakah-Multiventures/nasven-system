@@ -18,7 +18,7 @@ import {
 const STATUSES = ['intake', 'scraping', 'design', 'development', 'review', 'live', 'paused', 'archived'] as const;
 
 const inputCls =
-  'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+  'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
 export function ClientsView({ token }: { token: string | null }) {
   const [projects, setProjects] = useState<ClientProject[]>([]);
@@ -180,17 +180,17 @@ export function ClientsView({ token }: { token: string | null }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-[#090d1a] border border-amber-500/20 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-surface border border-amber-500/20 shadow-xl">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
               CLIENT WORK
             </span>
-            <h2 className="text-xl font-bold text-slate-100 font-serif flex items-center gap-2">
+            <h2 className="text-xl font-bold text-foreground font-serif flex items-center gap-2">
               <Users className="h-5 w-5 text-amber-400" /> Client Projects
             </h2>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted mt-1">
             Central client management — project process, GitHub connections, scrape jobs. Clients see their own portal at client.nasven.com.
           </p>
         </div>
@@ -207,27 +207,27 @@ export function ClientsView({ token }: { token: string | null }) {
       {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300" role="alert">{error}</p>}
 
       {/* Create project */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
+      <div className="rounded-2xl border border-line bg-surface/40 p-5 space-y-3">
         <h3 className="text-sm font-semibold text-white flex items-center gap-2"><Plus className="h-4 w-4 text-amber-400" /> New Client Project</h3>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">Organization ID (Tenants tab से लें)</span>
+            <span className="mb-1 block text-xs text-muted">Organization ID (Tenants tab से लें)</span>
             <input aria-label="Organization ID" className={inputCls} value={orgId} onChange={(e) => setOrgId(e.target.value)} placeholder="org uuid" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">Client Name *</span>
+            <span className="mb-1 block text-xs text-muted">Client Name *</span>
             <input aria-label="Client Name" className={inputCls} value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Acme Traders" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">Client Email</span>
+            <span className="mb-1 block text-xs text-muted">Client Email</span>
             <input aria-label="Client Email" className={inputCls} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} placeholder="owner@example.com" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">Website URL</span>
+            <span className="mb-1 block text-xs text-muted">Website URL</span>
             <input aria-label="Website URL" className={inputCls} value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://client-site.example" />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">GitHub Repo (owner/repo)</span>
+            <span className="mb-1 block text-xs text-muted">GitHub Repo (owner/repo)</span>
             <input aria-label="GitHub Repo" className={inputCls} value={githubRepo} onChange={(e) => setGithubRepo(e.target.value)} placeholder="acme/site" />
           </label>
         </div>
@@ -238,22 +238,22 @@ export function ClientsView({ token }: { token: string | null }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Project list */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-3">
+        <div className="rounded-2xl border border-line bg-surface/40 p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white">Projects ({projects.length})</h3>
-          {projects.length === 0 && <p className="text-xs text-slate-500">No client projects yet.</p>}
+          {projects.length === 0 && <p className="text-xs text-muted">No client projects yet.</p>}
           {projects.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => setSelectedId(p.id)}
               aria-pressed={selectedId === p.id}
-              className={`w-full rounded-xl border p-3 text-left transition ${selectedId === p.id ? 'border-amber-500/50 bg-amber-500/10' : 'border-slate-800 bg-slate-950/40 hover:border-slate-600'}`}
+              className={`w-full rounded-xl border p-3 text-left transition ${selectedId === p.id ? 'border-amber-500/50 bg-amber-500/10' : 'border-line bg-background/40 hover:border-text-soft'}`}
             >
               <span className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-white">{p.client_name}</span>
                 <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">{p.status}</span>
               </span>
-              <span className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+              <span className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-muted">
                 {p.website_url && <span className="inline-flex items-center gap-1"><Globe className="h-3 w-3" />{p.website_url}</span>}
                 {p.github_repo && <span className="inline-flex items-center gap-1"><Github className="h-3 w-3" />{p.github_repo}</span>}
               </span>
@@ -262,14 +262,14 @@ export function ClientsView({ token }: { token: string | null }) {
         </div>
 
         {/* Detail */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5 space-y-5">
-          {!detail && <p className="text-xs text-slate-500">Select a project to manage its process.</p>}
+        <div className="rounded-2xl border border-line bg-background/60 p-5 space-y-5">
+          {!detail && <p className="text-xs text-muted">Select a project to manage its process.</p>}
           {detail && (
             <>
               <div>
                 <p className="text-base font-semibold text-white">{detail.project.client_name}</p>
                 <label className="mt-2 block">
-                  <span className="mb-1 block text-xs text-slate-400">Process Status</span>
+                  <span className="mb-1 block text-xs text-muted">Process Status</span>
                   <select aria-label="Process Status" className={inputCls} value={detail.project.status} onChange={(e) => changeStatus(e.target.value)}>
                     {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
@@ -277,10 +277,10 @@ export function ClientsView({ token }: { token: string | null }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-slate-300">GitHub Connections</p>
-                {detail.githubConnections.length === 0 && <p className="text-[11px] text-slate-500">Not connected yet.</p>}
+                <p className="text-xs font-semibold text-text-soft">GitHub Connections</p>
+                {detail.githubConnections.length === 0 && <p className="text-[11px] text-muted">Not connected yet.</p>}
                 {detail.githubConnections.map((g) => (
-                  <p key={g.id} className="text-[11px] text-slate-400">
+                  <p key={g.id} className="text-[11px] text-muted">
                     @{g.github_login}{g.repo_full_name ? ` · ${g.repo_full_name}` : ''} · <span className="text-amber-300">{g.status}</span>
                   </p>
                 ))}
@@ -288,16 +288,16 @@ export function ClientsView({ token }: { token: string | null }) {
                   <input aria-label="GitHub Login" className={inputCls} value={ghLogin} onChange={(e) => setGhLogin(e.target.value)} placeholder="github-username" />
                   <input aria-label="GitHub Repo Full Name" className={inputCls} value={ghRepo} onChange={(e) => setGhRepo(e.target.value)} placeholder="owner/repo" />
                 </div>
-                <button type="button" onClick={submitGithub} className="mt-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400">
+                <button type="button" onClick={submitGithub} className="mt-2 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400">
                   Record GitHub Connection
                 </button>
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-slate-300">Scrape Jobs</p>
-                {detail.scrapeJobs.length === 0 && <p className="text-[11px] text-slate-500">No scrape jobs yet.</p>}
+                <p className="text-xs font-semibold text-text-soft">Scrape Jobs</p>
+                {detail.scrapeJobs.length === 0 && <p className="text-[11px] text-muted">No scrape jobs yet.</p>}
                 {detail.scrapeJobs.slice(0, 5).map((j) => (
-                  <p key={j.id} className="text-[11px] text-slate-400">
+                  <p key={j.id} className="text-[11px] text-muted">
                     {j.target_url} · <span className="text-amber-300">{j.status}</span>
                     {j.result_summary ? ` · ${JSON.stringify(j.result_summary).slice(0, 140)}` : ''}
                     {j.error ? ` · ${j.error}` : ''}
@@ -312,17 +312,17 @@ export function ClientsView({ token }: { token: string | null }) {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-slate-300">Process Timeline</p>
-                {detail.events.length === 0 && <p className="text-[11px] text-slate-500">No events yet.</p>}
+                <p className="text-xs font-semibold text-text-soft">Process Timeline</p>
+                {detail.events.length === 0 && <p className="text-[11px] text-muted">No events yet.</p>}
                 {detail.events.slice(0, 10).map((e) => (
-                  <p key={e.id} className="text-[11px] text-slate-400">
-                    <span className="text-slate-200">{e.title}</span>{e.detail ? ` — ${e.detail}` : ''}
+                  <p key={e.id} className="text-[11px] text-muted">
+                    <span className="text-foreground">{e.title}</span>{e.detail ? ` — ${e.detail}` : ''}
                   </p>
                 ))}
                 <div className="mt-2 space-y-2">
                   <input aria-label="Event Title" className={inputCls} value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Event title (e.g. Design shared)" />
                   <input aria-label="Event Detail" className={inputCls} value={eventDetail} onChange={(e) => setEventDetail(e.target.value)} placeholder="Detail (optional)" />
-                  <button type="button" onClick={submitEvent} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400">
+                  <button type="button" onClick={submitEvent} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400">
                     Add Timeline Event
                   </button>
                 </div>

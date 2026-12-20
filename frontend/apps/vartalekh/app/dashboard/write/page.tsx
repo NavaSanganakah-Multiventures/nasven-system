@@ -554,15 +554,15 @@ function WriteDashboardClient() {
   if (loading) return <EditorSkeleton label="एडिटर लोड हो रहा है…" />;
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">
+    <div className="min-h-screen flex flex-col md:flex-row bg-background text-foreground font-sans selection:bg-purple-200">
       <ClientPolyfill />
       <DashboardSidebar user={user} />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        <header className="h-16 border-b border-gray-200 flex items-center justify-between px-8 bg-white/80 backdrop-blur-md">
+        <header className="h-16 border-b border-line flex items-center justify-between px-8 bg-surface/80 backdrop-blur-md">
           <div className="flex items-center gap-4">
-            <h2 className="text-sm font-bold tracking-tight text-gray-800">Editorial Workspace</h2>
+            <h2 className="text-sm font-bold tracking-tight text-foreground">Editorial Workspace</h2>
             {isSaving && (
               <span className="flex items-center gap-1.5 text-[10px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full font-bold animate-pulse">
                 <Loader2 size={10} className="animate-spin" />
@@ -570,7 +570,7 @@ function WriteDashboardClient() {
               </span>
             )}
             {!isSaving && lastSaved && (
-              <span className="text-[10px] text-gray-400 font-medium italic">
+              <span className="text-[10px] text-muted font-medium italic">
                 Saved at {lastSaved.toLocaleTimeString()}
               </span>
             )}
@@ -581,9 +581,9 @@ function WriteDashboardClient() {
         <div className="flex-1 overflow-y-auto p-8 md:p-12">
           <div className="max-w-4xl mx-auto">
             {usernameReady === false && (
-              <div className="mb-8 bg-white border border-purple-200 rounded-2xl p-6 shadow-sm">
-                <p className="font-bold text-gray-900 mb-1">लिखने से पहले अपना publisher नाम (@username) तय करें — यही आपकी पहचान होगी</p>
-                <p className="text-sm text-gray-500 mb-4">3–30 अक्षर, केवल छोटे अक्षर, अंक, _ और -।</p>
+              <div className="mb-8 bg-surface border border-purple-200 rounded-2xl p-6 shadow-sm">
+                <p className="font-bold text-foreground mb-1">लिखने से पहले अपना publisher नाम (@username) तय करें — यही आपकी पहचान होगी</p>
+                <p className="text-sm text-muted mb-4">3–30 अक्षर, केवल छोटे अक्षर, अंक, _ और -।</p>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input
                     type="text"
@@ -591,13 +591,13 @@ function WriteDashboardClient() {
                     onChange={(e) => setPublisherName(e.target.value.toLowerCase().replace(/[@\s]+/g, ''))}
                     maxLength={30}
                     placeholder="e.g. jules_architect"
-                    className="flex-1 bg-white border border-gray-300 rounded-xl px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                    className="flex-1 bg-surface border border-line-strong rounded-xl px-4 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
                   />
                   <button
                     type="button"
                     onClick={handleSavePublisherName}
                     disabled={savingPublisherName || !publisherName.trim()}
-                    className="inline-flex items-center justify-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple-600 transition-colors disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 bg-foreground text-accent-contrast px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple-600 transition-colors disabled:opacity-50"
                   >
                     {savingPublisherName ? 'सहेजा जा रहा है…' : 'नाम सहेजें'}
                   </button>
@@ -610,20 +610,20 @@ function WriteDashboardClient() {
                 Publisher नाम सहेजा गया — अब आप अपना लेख प्रकाशित कर सकते हैं।
               </div>
             )}
-            <div className="flex items-center justify-between mb-8 border-b border-gray-200 pb-4">
+            <div className="flex items-center justify-between mb-8 border-b border-line pb-4">
               <div>
                 <h3 className="text-3xl font-bold tracking-tight font-space">Draft Editor</h3>
               </div>
               <button 
                 onClick={() => setShowAiModal(true)}
-                className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-sm hover:shadow-md"
+                className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-accent-contrast px-5 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-sm hover:shadow-md"
               >
                 <Sparkles size={16} />
                 Generate with AI
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-8 bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
+            <form onSubmit={handleSubmit} className="space-y-8 bg-surface p-8 rounded-2xl border border-surface-2 shadow-sm">
               {clarificationReason && (
                 <div className="p-4 rounded-xl bg-orange-50 border border-orange-200 text-sm text-orange-800">
                   <span className="font-bold">AI समीक्षा — सुधार आवश्यक:</span> {clarificationReason}
@@ -632,7 +632,7 @@ function WriteDashboardClient() {
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700">Article Title</label>
+                  <label className="text-sm font-semibold text-text-soft">Article Title</label>
                   <input 
                     required 
                     type="text" 
@@ -641,31 +641,31 @@ function WriteDashboardClient() {
                       setTitle(e.target.value);
                       if (!slug) setSlug(slugify(e.target.value));
                     }} 
-                    className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                    className="w-full bg-surface border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
                     placeholder="Enter Title..."
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700">URL Slug</label>
+                  <label className="text-sm font-semibold text-text-soft">URL Slug</label>
                   <input 
                     required 
                     type="text" 
                     value={slug} 
                     onChange={e => setSlug(e.target.value)} 
-                    className="w-full bg-gray-50 border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-mono text-sm"
+                    className="w-full bg-background border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-mono text-sm"
                     placeholder="article-url-slug"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-gray-700">Category</label>
+                <label className="text-sm font-semibold text-text-soft">Category</label>
                 <select 
                   required 
                   value={categoryId} 
                   onChange={e => setCategoryId(e.target.value)} 
-                  className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                  className="w-full bg-surface border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
                 >
                   <option value="" disabled>Select Category</option>
                   {categories.map(cat => (
@@ -675,29 +675,29 @@ function WriteDashboardClient() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-gray-700">Tags / टैग</label>
+                <label className="text-sm font-semibold text-text-soft">Tags / टैग</label>
                 <input
                   type="text"
                   value={tagsInput}
                   onChange={e => { setTagsInput(e.target.value); setTagsDirty(true); }}
                   placeholder="technology, india, स्वास्थ्य"
-                  className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                  className="w-full bg-surface border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
                 />
-                <p className="text-xs text-gray-400">अल्पविराम (comma) से अलग करके कई टैग लिख सकते हैं।</p>
+                <p className="text-xs text-muted">अल्पविराम (comma) से अलग करके कई टैग लिख सकते हैं।</p>
               </div>
 
               {/* Featured Image Section */}
               <div className="space-y-4">
-                <label className="text-sm font-semibold text-gray-700 block">Featured Cover Image</label>
+                <label className="text-sm font-semibold text-text-soft block">Featured Cover Image</label>
                 
                 {coverImageUrl ? (
-                  <div className="relative rounded-2xl overflow-hidden border border-gray-200 group aspect-video bg-gray-100">
+                  <div className="relative rounded-2xl overflow-hidden border border-line group aspect-video bg-surface-2">
                     <Image src={coverImageUrl} alt="Cover Preview" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" unoptimized />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                    <div className="absolute inset-0 bg-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
                       <button 
                         type="button"
                         onClick={() => setCoverImageUrl('')}
-                        className="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition-colors"
+                        className="bg-red-500 text-accent-contrast p-2 rounded-full hover:bg-red-600 transition-colors"
                       >
                         <CloseIcon size={20} />
                       </button>
@@ -705,13 +705,13 @@ function WriteDashboardClient() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-gray-200 rounded-2xl hover:border-purple-400 hover:bg-purple-50/30 transition-all cursor-pointer group">
-                      <div className="p-3 bg-gray-50 rounded-xl text-gray-400 group-hover:text-purple-600 group-hover:bg-purple-50 transition-colors">
+                    <label className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-line rounded-2xl hover:border-purple-400 hover:bg-purple-50/30 transition-all cursor-pointer group">
+                      <div className="p-3 bg-background rounded-xl text-muted group-hover:text-purple-600 group-hover:bg-purple-50 transition-colors">
                         {isUploading ? <Loader2 className="animate-spin" size={24} /> : <Upload size={24} />}
                       </div>
                       <div className="text-center">
-                        <p className="text-sm font-bold text-gray-700">Upload Manually</p>
-                        <p className="text-xs text-gray-400 mt-1">PNG, JPG up to 5MB</p>
+                        <p className="text-sm font-bold text-text-soft">Upload Manually</p>
+                        <p className="text-xs text-muted mt-1">PNG, JPG up to 5MB</p>
                       </div>
                       <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading || isGeneratingImage} />
                     </label>
@@ -720,14 +720,14 @@ function WriteDashboardClient() {
                       type="button"
                       onClick={handleGenerateImage}
                       disabled={isUploading || isGeneratingImage || !title}
-                      className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-gray-200 rounded-2xl hover:border-indigo-400 hover:bg-indigo-50/30 transition-all group disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-line rounded-2xl hover:border-indigo-400 hover:bg-indigo-50/30 transition-all group disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <div className="p-3 bg-gray-50 rounded-xl text-gray-400 group-hover:text-indigo-600 group-hover:bg-indigo-50 transition-colors">
+                      <div className="p-3 bg-background rounded-xl text-muted group-hover:text-indigo-600 group-hover:bg-indigo-50 transition-colors">
                         {isGeneratingImage ? <Loader2 className="animate-spin" size={24} /> : <Wand2 size={24} />}
                       </div>
                       <div className="text-center">
-                        <p className="text-sm font-bold text-gray-700 text-left">Magic Generate</p>
-                        <p className="text-xs text-gray-400 mt-1">AI-powered illustration</p>
+                        <p className="text-sm font-bold text-text-soft text-left">Magic Generate</p>
+                        <p className="text-xs text-muted mt-1">AI-powered illustration</p>
                       </div>
                     </button>
                   </div>
@@ -735,10 +735,10 @@ function WriteDashboardClient() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-gray-700 flex justify-between">
+                <label className="text-sm font-semibold text-text-soft flex justify-between">
                   <span>Content Body</span>
                 </label>
-                <div className="bg-white text-gray-900 border border-gray-300 rounded-xl overflow-hidden">
+                <div className="bg-surface text-foreground border border-line-strong rounded-xl overflow-hidden">
                   <ReactQuill 
                     theme="snow" 
                     value={content} 
@@ -758,11 +758,11 @@ function WriteDashboardClient() {
               </div>
 
               {/* SEO & FAQ Enhanced Section */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8 border-t border-gray-100">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8 border-t border-surface-2">
                 {/* SEO Optimization */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                    <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                       <Sparkles size={16} className="text-amber-500" />
                       SEO Analysis
                     </h4>
@@ -776,36 +776,36 @@ function WriteDashboardClient() {
                     </button>
                   </div>
 
-                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4">
+                  <div className="bg-background rounded-2xl p-6 border border-surface-2 space-y-4">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">SEO Score</span>
+                      <span className="text-xs font-bold text-muted uppercase tracking-widest">SEO Score</span>
                       <span className={`text-lg font-black ${seoScore > 80 ? 'text-green-600' : seoScore > 50 ? 'text-amber-600' : 'text-red-500'}`}>
                         {seoScore}%
                       </span>
                     </div>
-                    <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                    <div className="w-full bg-line h-2 rounded-full overflow-hidden">
                       <div className="bg-purple-600 h-full transition-all duration-1000" style={{ width: `${seoScore}%` }}></div>
                     </div>
 
                     <div className="space-y-3 pt-2">
                       <div className="space-y-1">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Meta Title</span>
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Meta Title</span>
                         <input 
                           type="text" 
                           value={metaData.title}
                           onChange={e => setMetaData({...metaData, title: e.target.value})}
                           placeholder="Optimized meta title..."
-                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none"
+                          className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none"
                         />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Meta Description</span>
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-widest">Meta Description</span>
                         <textarea 
                           rows={2}
                           value={metaData.description}
                           onChange={e => setMetaData({...metaData, description: e.target.value})}
                           placeholder="SEO meta description..."
-                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none resize-none"
+                          className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none resize-none"
                         />
                       </div>
                     </div>
@@ -815,7 +815,7 @@ function WriteDashboardClient() {
                 {/* FAQ Generation */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                    <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                       <FileText size={16} className="text-blue-500" />
                       Article FAQs
                     </h4>
@@ -829,18 +829,18 @@ function WriteDashboardClient() {
                     </button>
                   </div>
 
-                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4 min-h-[200px]">
+                  <div className="bg-background rounded-2xl p-6 border border-surface-2 space-y-4 min-h-[200px]">
                     {faqs.length > 0 ? (
                       <div className="space-y-4">
                         {faqs.map((faq, idx) => (
-                          <div key={idx} className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
-                            <p className="text-[11px] font-bold text-gray-900 mb-1">Q: {faq.question}</p>
-                            <p className="text-[10px] text-gray-500 leading-relaxed italic">{faq.answer}</p>
+                          <div key={idx} className="bg-surface p-3 rounded-xl border border-surface-2 shadow-sm">
+                            <p className="text-[11px] font-bold text-foreground mb-1">Q: {faq.question}</p>
+                            <p className="text-[10px] text-muted leading-relaxed italic">{faq.answer}</p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center py-8 text-center text-gray-400">
+                      <div className="flex flex-col items-center justify-center py-8 text-center text-muted">
                         <p className="text-[10px] font-bold uppercase tracking-widest mb-2">No FAQs Yet</p>
                         <p className="text-[9px] leading-relaxed">Click auto-generate to create structured FAQs from your content.</p>
                       </div>
@@ -849,13 +849,13 @@ function WriteDashboardClient() {
                 </div>
               </div>
 
-              <div className="pt-8 border-t border-gray-100 space-y-4">
+              <div className="pt-8 border-t border-surface-2 space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-gray-700">Publish Action / प्रकाशन विकल्प</label>
+                  <label className="text-sm font-semibold text-text-soft">Publish Action / प्रकाशन विकल्प</label>
                   <select
                     value={publishAction}
                     onChange={e => setPublishAction(e.target.value as 'submit' | 'draft' | 'scheduled')}
-                    className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                    className="w-full bg-surface border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
                   >
                     <option value="submit">{user?.isSuperAdmin ? 'Publish Now / अभी प्रकाशित करें' : 'Submit for Review / समीक्षा के लिए भेजें'}</option>
                     <option value="draft">Save as Draft / ड्राफ़्ट सहेजें</option>
@@ -865,15 +865,15 @@ function WriteDashboardClient() {
 
                 {publishAction === 'scheduled' && (
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700">Scheduled date &amp; time / प्रकाशन तिथि-समय</label>
+                    <label className="text-sm font-semibold text-text-soft">Scheduled date &amp; time / प्रकाशन तिथि-समय</label>
                     <input
                       required
                       type="datetime-local"
                       value={scheduledAt}
                       onChange={e => setScheduledAt(e.target.value)}
-                      className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                      className="w-full bg-surface border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
                     />
-                    <p className="text-xs text-gray-400">लेख केवल भविष्य के चुने गए समय पर प्रकाशित होगा।</p>
+                    <p className="text-xs text-muted">लेख केवल भविष्य के चुने गए समय पर प्रकाशित होगा।</p>
                   </div>
                 )}
               </div>
@@ -882,7 +882,7 @@ function WriteDashboardClient() {
                 <button
                   type="submit"
                   disabled={publishAction !== 'draft' && !usernameReady}
-                  className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full flex items-center justify-center gap-2 bg-foreground text-accent-contrast py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={18} />
                   {publishAction === 'draft'
@@ -892,7 +892,7 @@ function WriteDashboardClient() {
                       : user?.isSuperAdmin ? 'Publish Now' : 'Submit for Review'}
                 </button>
                 {publishAction !== 'draft' && !usernameReady && (
-                  <p className="mt-3 text-center text-xs text-gray-400">पहले ऊपर अपना publisher नाम तय करें, फिर लेख प्रकाशित करें।</p>
+                  <p className="mt-3 text-center text-xs text-muted">पहले ऊपर अपना publisher नाम तय करें, फिर लेख प्रकाशित करें।</p>
                 )}
               </div>
             </form>
@@ -908,30 +908,30 @@ function WriteDashboardClient() {
 
       {/* AI Modal */}
       {showAiModal && (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden border border-gray-100">
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="text-xl font-bold tracking-tight font-space flex items-center gap-2 text-gray-900">
+        <div className="fixed inset-0 bg-foreground/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-surface rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden border border-surface-2">
+            <div className="p-6 border-b border-surface-2 flex justify-between items-center bg-background">
+              <h3 className="text-xl font-bold tracking-tight font-space flex items-center gap-2 text-foreground">
                 <Sparkles className="text-purple-600" />
                 VartaAI <span className="text-[10px] bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Hindi Editorial Grade</span>
               </h3>
-              <button onClick={() => setShowAiModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+              <button onClick={() => setShowAiModal(false)} className="text-muted hover:text-text-soft transition-colors">
                 ✕
               </button>
             </div>
             <div className="p-8 space-y-6">
-              <p className="text-sm font-medium text-gray-500">Describe the Hindi article you want to write. Our AI will generate a professional-grade, long-form draft with automated titles and SEO slugs.</p>
+              <p className="text-sm font-medium text-muted">Describe the Hindi article you want to write. Our AI will generate a professional-grade, long-form draft with automated titles and SEO slugs.</p>
               <textarea 
                 rows={5}
                 value={aiPrompt}
                 onChange={e => setAiPrompt(e.target.value)}
                 placeholder="उदाहण: आधुनिक जीवनशैली में आयुर्वेद के लाभों पर एक विस्‍तृत लेख लिखें..."
-                className="w-full bg-gray-50 border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors resize-none font-medium sm:text-sm"
+                className="w-full bg-background border border-line-strong rounded-xl px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors resize-none font-medium sm:text-sm"
               />
               <button 
                 onClick={handleGenerateAI}
                 disabled={isGenerating || !aiPrompt}
-                className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white py-3 px-4 rounded-xl font-bold text-sm transition-colors shadow-sm"
+                className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-accent-contrast py-3 px-4 rounded-xl font-bold text-sm transition-colors shadow-sm"
               >
                 {isGenerating ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />}
                 {isGenerating ? 'GENERATING DRAFT...' : 'GENERATE CONTENT'}

@@ -175,8 +175,8 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
       {/* Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-100 font-serif">सत्र एवं 2FA सुरक्षा नियंत्रण (Security & Sessions)</h2>
-          <p className="text-xs text-slate-400">
+          <h2 className="text-lg font-bold text-foreground font-serif">सत्र एवं 2FA सुरक्षा नियंत्रण (Security & Sessions)</h2>
+          <p className="text-xs text-muted">
             सुपरएडमिन खाते के सक्रिय सत्र, सुरक्षा ऑडिट ट्रेल, ब्रूट-फोर्स प्रिवेंशन एवं क्रेडेंशियल प्रबंधन।
           </p>
         </div>
@@ -186,7 +186,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
               <button
                 onClick={fetchSessions}
                 disabled={isLoading}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-slate-100 text-xs flex items-center gap-1.5 transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-surface border border-line text-text-soft hover:text-foreground text-xs flex items-center gap-1.5 transition cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> रीफ्रेश
               </button>
@@ -212,12 +212,12 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
       {/* Security Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/30 space-y-3">
+        <div className="p-5 rounded-2xl bg-surface border border-amber-500/30 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
             <KeyRound className="w-4 h-4" />
             <span>2FA प्रमाणीकरण स्थिति</span>
           </div>
-          <div className="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
+          <div className="text-sm font-semibold text-foreground flex items-center gap-1.5">
             {effectiveTwoFactorEnabled === null ? (
               <>
                 <AlertTriangle className="w-4 h-4 text-amber-400" /> स्थिति अज्ञात — पुनः लॉगिन करें
@@ -233,7 +233,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
               </>
             )}
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-muted">
             {isSuperAdmin
               ? `मास्टर एडमिन के लिए 2FA सदैव लागू रहता है — हर लॉगिन पर ${adminEmail} पर OTP अनिवार्य है और इसे निष्क्रिय किया नहीं जा सकता।`
               : effectiveTwoFactorEnabled
@@ -260,7 +260,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                       value={disablePassword}
                       onChange={(e) => setDisablePassword(e.target.value)}
                       placeholder="वर्तमान पासवर्ड"
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-100 outline-none focus:border-rose-500"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-background border border-line-strong text-foreground outline-none focus:border-rose-500"
                     />
                     <div className="flex gap-2">
                       <button
@@ -275,7 +275,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                         type="button"
                         disabled={is2faBusy}
                         onClick={() => { setShowDisableBox(false); setDisablePassword(''); }}
-                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-700 text-slate-300 hover:border-slate-500 disabled:opacity-50 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-line-strong text-text-soft hover:border-muted disabled:opacity-50 cursor-pointer"
                       >
                         रद्द
                       </button>
@@ -294,7 +294,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                     onChange={(e) => setEnablePassword(e.target.value)}
                     placeholder="वर्तमान पासवर्ड (पुनः प्रमाणीकरण)"
                     aria-label="खाता पासवर्ड (पुनः प्रमाणीकरण)"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-100 outline-none focus:border-amber-500"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-background border border-line-strong text-foreground outline-none focus:border-amber-500"
                   />
                   <div className="flex gap-2">
                     <button
@@ -309,7 +309,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                       type="button"
                       disabled={is2faBusy}
                       onClick={() => { setShowEnableReauth(false); setEnablePassword(''); }}
-                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-700 text-slate-300 hover:border-slate-500 disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-line-strong text-text-soft hover:border-muted disabled:opacity-50 cursor-pointer"
                     >
                       रद्द
                     </button>
@@ -329,48 +329,48 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           )}
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-line space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
             <Lock className="w-4 h-4" />
             <span>ब्रूट-फोर्स प्रिवेंशन गार्ड</span>
           </div>
-          <div className="text-sm font-semibold text-slate-100">सक्रिय (Rate Limiter Armed)</div>
-          <p className="text-[11px] text-slate-400">5 लगातार असफल प्रयासों पर खाता 15 मिनट के लिए ऑटो-लॉक हो जाता है।</p>
+          <div className="text-sm font-semibold text-foreground">सक्रिय (Rate Limiter Armed)</div>
+          <p className="text-[11px] text-muted">5 लगातार असफल प्रयासों पर खाता 15 मिनट के लिए ऑटो-लॉक हो जाता है।</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-line space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-sky-400">
             <ShieldCheck className="w-4 h-4" />
             <span>कुल सक्रिय सत्र</span>
           </div>
-          <div className="text-sm font-semibold text-slate-100">{sessions.length} डिवाइस ऑनलाइन</div>
-          <p className="text-[11px] text-slate-400">30-दिवसीय सुरक्षित रिफ्रेश टोकन चक्र पर आधारित।</p>
+          <div className="text-sm font-semibold text-foreground">{sessions.length} डिवाइस ऑनलाइन</div>
+          <p className="text-[11px] text-muted">30-दिवसीय सुरक्षित रिफ्रेश टोकन चक्र पर आधारित।</p>
         </div>
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-line pb-2">
         <button
           onClick={() => setActiveTab('sessions')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'sessions' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'sessions' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-muted hover:text-foreground'}`}
         >
           <Laptop className="w-3.5 h-3.5" /> सक्रिय सत्र ({sessions.length})
         </button>
         <button
           onClick={() => setActiveTab('ip-perimeter')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'ip-perimeter' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'ip-perimeter' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-muted hover:text-foreground'}`}
         >
           <Globe className="w-3.5 h-3.5" /> IP परिधि सुरक्षा
         </button>
         <button
           onClick={() => setActiveTab('audit')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'audit' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'audit' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-muted hover:text-foreground'}`}
         >
           <Shield className="w-3.5 h-3.5" /> सुरक्षा ऑडिट ट्रेल
         </button>
         <button
           onClick={() => setActiveTab('credentials')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'credentials' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'credentials' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-muted hover:text-foreground'}`}
         >
           <Key className="w-3.5 h-3.5" /> पासवर्ड व क्रेडेंशियल
         </button>
@@ -378,20 +378,20 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
       {/* Tab 1: Active Sessions List */}
       {activeTab === 'sessions' && (
-        <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-200 tracking-wide uppercase">सक्रिय डिवाइसेज एवं लॉगिन इतिहास</h3>
-            <span className="text-[11px] text-slate-400 font-mono">Total: {sessions.length}</span>
+        <div className="rounded-2xl bg-surface border border-line/80 overflow-hidden">
+          <div className="px-5 py-4 border-b border-line/80 flex items-center justify-between">
+            <h3 className="text-xs font-bold text-foreground tracking-wide uppercase">सक्रिय डिवाइसेज एवं लॉगिन इतिहास</h3>
+            <span className="text-[11px] text-muted font-mono">Total: {sessions.length}</span>
           </div>
 
           {sessions.length === 0 && !isLoading ? (
-            <div className="p-8 text-center text-xs text-slate-500">कोई अन्य सक्रिय सत्र नहीं मिला।</div>
+            <div className="p-8 text-center text-xs text-muted">कोई अन्य सक्रिय सत्र नहीं मिला।</div>
           ) : (
-            <div className="divide-y divide-slate-800/60">
+            <div className="divide-y divide-line/60">
               {sessions.map((s, idx) => (
-                <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-900/30 transition">
+                <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface/30 transition">
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400 shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-background border border-line flex items-center justify-center text-muted shrink-0">
                       {s.deviceSummary.includes('Mobile') || s.deviceSummary.includes('iPhone') ? (
                         <Smartphone className="w-4 h-4 text-amber-400" />
                       ) : (
@@ -400,14 +400,14 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-200">{s.deviceSummary}</span>
+                        <span className="text-xs font-semibold text-foreground">{s.deviceSummary}</span>
                         {idx === 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-medium">
                             वर्तमान उपकरण (This Session)
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-1 font-mono">
+                      <div className="flex items-center gap-3 text-[11px] text-muted mt-1 font-mono">
                         <span>IP: {s.ipAddress}</span>
                         <span>•</span>
                         <span>लॉगिन: {new Date(s.createdAt).toLocaleString('hi-IN')}</span>

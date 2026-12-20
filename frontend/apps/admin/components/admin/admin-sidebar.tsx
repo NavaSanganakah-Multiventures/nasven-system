@@ -48,16 +48,16 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const navItems = allNavItems;
 
   return (
-    <aside className="w-64 bg-[#070b16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 select-none">
+    <aside className="w-64 bg-surface-2 border-r border-line/80 flex flex-col justify-between shrink-0 select-none">
       <div>
         {/* Brand Header */}
-        <div className="h-16 px-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="h-16 px-6 border-b border-line/80 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20">
-              <Shield className="w-4 h-4 text-slate-950" />
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-background font-bold text-sm shadow-lg shadow-amber-500/20">
+              <Shield className="w-4 h-4 text-background" />
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-wider text-slate-100 font-serif">NASVEN</h1>
+              <h1 className="text-sm font-bold tracking-wider text-foreground font-serif">NASVEN</h1>
               <p className="text-[10px] text-amber-400/90 font-mono">
                 SUPERADMIN CONSOLE
               </p>
@@ -67,7 +67,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
 
         {/* Navigation Section */}
         <div className="p-4 space-y-1">
-          <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-slate-400 uppercase">
+          <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-muted uppercase">
             Platform Governance
           </p>
           {navItems.map((item) => {
@@ -79,10 +79,10 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
                 onClick={() => onTabChange(item.id)}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${isActive
                     ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent'
+                    : 'text-muted hover:text-foreground hover:bg-surface/60 border border-transparent'
                   }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
+                <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-muted'}`} />
                 <span>{item.label}</span>
               </button>
             );
@@ -91,26 +91,26 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
 
         {/* Quick App Switcher */}
         <div className="p-4 pt-0 space-y-1">
-          <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-slate-400 uppercase">
+          <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-muted uppercase">
             Domain Applications
           </p>
           <Link
             href="/"
-            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 transition"
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-muted hover:text-foreground hover:bg-surface/60 transition"
           >
             <span className="flex items-center gap-2.5">
               <Database className="w-3.5 h-3.5 text-emerald-500" />
               <span>Root Backend Gateway</span>
             </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+            <ExternalLink className="w-3.5 h-3.5 text-text-soft" />
           </Link>
         </div>
       </div>
 
       {/* Corporate Metadata Footer */}
-      <div className="p-4 border-t border-slate-800/80 bg-[#050811] text-[10px] text-slate-400 space-y-1">
-        <p className="font-semibold text-slate-300 truncate">NAVASANGANAKAH MULTIVENTURES</p>
-        <p className="font-mono text-slate-400">CIN: U62011MP2026OPC087708</p>
+      <div className="p-4 border-t border-line/80 bg-surface-2 text-[10px] text-muted space-y-1">
+        <p className="font-semibold text-text-soft truncate">NAVASANGANAKAH MULTIVENTURES</p>
+        <p className="font-mono text-muted">CIN: U62011MP2026OPC087708</p>
         <p className="text-[9px] text-amber-500/80">Director: Acharya Pandit Dheerendra Tripathi</p>
       </div>
     </aside>

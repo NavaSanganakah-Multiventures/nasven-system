@@ -7,12 +7,20 @@
 
 import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
-import { listZohoInvoices } from './cowork-zoho';
+import * as moreConnectors from './cowork-more-connectors';
+import { listZohoInvoices, saveZohoOrgId } from './cowork-zoho';
+import {
+  listGithubWorkflowRuns,
+  listGithubWorkflows,
+  parseGithubRepoTarget,
+} from './cowork-github-actions';
+import { resolveZohoOrgId, listZohoOrganizations } from './cowork-zoho-org';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
 import { CoworkError } from './cowork.types';
-import { fail, ok, userId } from './cowork-http';
+import { recordUsage } from './cowork-usage.service';
+import { fail, ok, oauthStateCookie, userId } from './cowork-http';
 
 const STATE_COOKIE = 'cowork_zoauth_state';
 
@@ -31,11 +39,15 @@ export class CoworkConnectorsController {
           configured: connectors.zohoBooksConfigured(),
           connection: connectors.publicConnectionView(conn),
         },
-        { id: 'gmail', name: 'जीमेल', configured: false, connection: null, comingSoon: true },
-        { id: 'google_drive', name: 'गूगल ड्राइव', configured: false, connection: null, comingSoon: true },
-        { id: 'slack', name: 'स्लैक', configured: false, connection: null, comingSoon: true },
-        { id: 'github', name: 'गिटहब', configured: false, connection: null, comingSoon: true },
-        { id: 'notion', name: 'नोट्शन', configured: false, connection: null, comingSoon: true },
+        ...(await Promise.all(
+          moreConnectors.MORE_CONNECTOR_PROVIDERS.map(async (provider) => ({
+            id: provider,
+            name: moreConnectors.moreConnectorName(provider),
+            configured: moreConnectors.moreConnectorConfigured(provider),
+            connection: moreConnectors.publicMoreConnectionView(await moreConnectors.getMoreConnection(userId(c), provider)),
+            comingSoon: false,
+          }))
+        )),
       ]);
     } catch (e) {
       return fail(c, e);
@@ -52,11 +64,7 @@ export class CoworkConnectorsController {
         );
       }
       const state = await connectors.createZohoState(userId(c));
-      const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
-      c.header(
-        'Set-Cookie',
-        `${STATE_COOKIE}=${CryptoEngine.sha256(state)}; HttpOnly; Path=/api/v1/cowork/connectors; Max-Age=600; SameSite=Lax${secure}`
-      );
+      c.header('Set-Cookie', oauthStateCookie(c, STATE_COOKIE, CryptoEngine.sha256(state), env.NODE_ENV === 'production'));
       const authorizeUrl = connectors.buildZohoAuthorizeUrl(state);
       if (c.req.query('format') === 'json') return ok(c, { authorizeUrl });
       return c.redirect(authorizeUrl, 302);
@@ -71,7 +79,7 @@ export class CoworkConnectorsController {
       c.html(
         `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${title}</title></head>` +
           `<body style="font-family:sans-serif;padding:40px;text-align:center;background:#f7f6f3;color:#211d18">${body}</body></html>`,
-        status as 200 | 400 | 502
+        status as 200 | 400 | 503
       );
     try {
       const state = c.req.query('state');
@@ -100,6 +108,7 @@ export class CoworkConnectorsController {
       }
       const tokens = await connectors.exchangeZohoCode(code);
       await connectors.upsertZohoConnection(userIdFromState, tokens);
+      await recordUsage({ userId: userIdFromState, eventType: 'connector_connected' });
       const front = integrations.coworkFrontendUrl();
       if (front) {
         return c.redirect(`${front}/cowork?cowork=connected`, 302);
@@ -109,11 +118,17 @@ export class CoworkConnectorsController {
         '<h1>ज़ोहो बुक्स जुड़ गया</h1><p>अब आप कोवर्क पर लौटकर इनवॉयस देख सकते हैं।</p>'
       );
     } catch (e) {
-      const raw = e instanceof CoworkError ? e.message : 'कनेक्शन में त्रुटि हुई';
+      // Keep the real reason visible: a CoworkError carries the Hindi cause,
+      // and a raw DB/network error still gets its message appended so the
+      // page is never an opaque "कुछ त्रुटि हुई" dead end.
+      const raw =
+        e instanceof CoworkError
+          ? e.message
+          : `कनेक्शन में त्रुटि हुई${e instanceof Error && e.message ? `: ${e.message.slice(0, 160)}` : ''}`;
       return page(
         'त्रुटि',
         `<p>${escapeHtml(raw)}</p><p>कृपया कोवर्क से फिर प्रयास करें।</p>`,
-        502
+        503
       );
     }
   }
@@ -121,7 +136,63 @@ export class CoworkConnectorsController {
   public static async disconnectZohoBooks(c: Context) {
     try {
       await connectors.deleteZohoConnection(userId(c));
+      await recordUsage({ userId: userId(c), eventType: 'connector_disconnected' });
       return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async saveZohoOrg(c: Context) {
+    try {
+      const body = (await c.req.json().catch(() => ({}))) as { organizationId?: unknown };
+      const organizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : '';
+      if (!/^\d{6,32}$/.test(organizationId)) {
+        throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
+      }
+      const saved = await saveZohoOrgId(userId(c), organizationId);
+      if (!saved) {
+        throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
+      }
+      await recordUsage({
+        userId: userId(c),
+        eventType: 'connector_org_saved',
+        metadata: { provider: connectors.ZOHO_BOOKS_PROVIDER },
+      });
+      return ok(c, { external_org_id: organizationId });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listZohoOrganizations(c: Context) {
+    try {
+      return ok(c, await listZohoOrganizations(userId(c)));
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listGithubWorkflows(c: Context) {
+    try {
+      const target = parseGithubRepoTarget(c.req.query('repo') ?? '');
+      return ok(c, await listGithubWorkflows(userId(c), target.owner, target.repo));
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listGithubWorkflowRuns(c: Context) {
+    try {
+      const target = parseGithubRepoTarget(c.req.query('repo') ?? '');
+      const workflowId = (c.req.query('workflow_id') ?? '').trim();
+      if (workflowId && !/^[A-Za-z0-9_.\-/]+$/.test(workflowId)) {
+        throw new CoworkError(400, 'INVALID_INPUT', 'workflow_id अमान्य है');
+      }
+      return ok(
+        c,
+        await listGithubWorkflowRuns(userId(c), target.owner, target.repo, workflowId || undefined)
+      );
     } catch (e) {
       return fail(c, e);
     }
@@ -130,11 +201,34 @@ export class CoworkConnectorsController {
   public static async listZohoInvoices(c: Context) {
     try {
       const pageNum = Number(c.req.query('page') ?? 1);
+      const requestedOrg = (c.req.query('organization_id') ?? '').trim();
+      // Empty input is fine: saved org wins, else a single-org token is
+      // auto-detected (and saved) server-side.
+      let orgId = requestedOrg || (await resolveZohoOrgId(userId(c)));
+      if (!orgId) {
+        // Distinguish "session expired" (409 with a reconnect message) and
+        // upstream failures from the plain "pick an organization" guidance.
+        const orgs = await listZohoOrganizations(userId(c));
+        if (orgs.length !== 1) {
+          throw new CoworkError(
+            400,
+            'INVALID_INPUT',
+            'organization_id चाहिए — Connectors में संगठन चुनकर Save करें या आईडी लिखें'
+          );
+        }
+        orgId = orgs[0].id;
+        void saveZohoOrgId(userId(c), orgId).catch(() => undefined);
+      }
       const invoices = await listZohoInvoices(
         userId(c),
-        c.req.query('organization_id') ?? '',
+        orgId,
         Number.isFinite(pageNum) && pageNum > 0 ? Math.floor(pageNum) : 1
       );
+      await recordUsage({
+        userId: userId(c),
+        eventType: 'invoice_listed',
+        metadata: { count: invoices.length },
+      });
       return ok(c, invoices);
     } catch (e) {
       return fail(c, e);

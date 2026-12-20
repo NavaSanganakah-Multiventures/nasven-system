@@ -1,10 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Cowork connectors — Zoho Books OAuth state, token exchange and encrypted
- * per-user connection storage (migration 0090). Patterns reused:
- * modules/payments/zoho.client.ts (token endpoint) and client-work GitHub
- * connect (CryptoEngine AES-256-GCM encrypted columns). Zoho API reads
- * live in cowork-zoho.ts.
+ * Cowork connectors — Zoho Books OAuth state, token exchange and encrypted per-user connection storage (migration 0090).
+ * Patterns reused: modules/payments/zoho.client.ts (token endpoint) and client-work GitHub connect (CryptoEngine AES-256-GCM encrypted columns). Zoho API reads live in cowork-zoho.ts.
  */
 
 import crypto from 'node:crypto';
@@ -13,12 +10,14 @@ import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
+import { ZOHO_BOOKS_SCOPE, zohoScopesSatisfied } from './cowork-zoho-modules';
 
 export const ZOHO_BOOKS_PROVIDER = 'zoho_books';
 
 const ZOHO_AUTH_URL = 'https://accounts.zoho.in/oauth/v2/auth';
 const ZOHO_TOKEN_URL = 'https://accounts.zoho.in/oauth/v2/token';
-export const ZOHO_BOOKS_SCOPE = 'ZohoBooks.invoices.READ';
+// Zoho Books scope lives with the module registry (cowork-zoho-modules.ts).
+export { ZOHO_BOOKS_SCOPE };
 
 export function zohoBooksConfigured(): boolean {
   return Boolean(integrations.zohoBooksClientId() && integrations.zohoBooksClientSecret());
@@ -71,8 +70,8 @@ export async function consumeZohoState(rawState: string | undefined): Promise<st
   if (!rawState) return null;
   const rows = await q<{ user_id: string }>(
     `DELETE FROM cowork_oauth_states
-     WHERE state_hash = $1 AND expires_at > CURRENT_TIMESTAMP RETURNING user_id`,
-    [CryptoEngine.sha256(rawState)]
+     WHERE state_hash = $1 AND provider = $2 AND expires_at > CURRENT_TIMESTAMP RETURNING user_id`,
+    [CryptoEngine.sha256(rawState), ZOHO_BOOKS_PROVIDER]
   );
   return rows[0]?.user_id ?? null;
 }
@@ -84,6 +83,10 @@ export function buildZohoAuthorizeUrl(state: string): string {
     scope: ZOHO_BOOKS_SCOPE,
     redirect_uri: zohoRedirectUri(),
     state,
+    // Zoho only returns a refresh_token when the consent screen is shown;
+    // without this, a re-connect after Disconnect stores access-only and
+    // the session dies when the 1-hour access token expires.
+    prompt: 'consent',
   });
   return `${ZOHO_AUTH_URL}?${params.toString()}`;
 }
@@ -218,6 +221,7 @@ export function publicConnectionView(conn: ConnectionRow | null) {
     provider: conn.provider,
     status: conn.status,
     scopes: conn.scopes,
+    scopes_current: zohoScopesSatisfied(conn.scopes),
     external_org_id: conn.external_org_id,
     connected_at: conn.created_at,
     updated_at: conn.updated_at,

@@ -32,7 +32,7 @@ const STATUS_META: Record<
   },
   ROADMAP: {
     label: 'ROADMAP',
-    className: 'border-slate-500/40 text-slate-300 bg-slate-500/10',
+    className: 'border-muted/40 text-text-soft bg-muted/10',
     Icon: Map
   }
 };

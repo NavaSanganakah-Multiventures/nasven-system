@@ -113,10 +113,10 @@ export function HostingDomainsView({
       />
 
       {/* Domains Table */}
-      <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
+      <div className="bg-surface border border-line/80 rounded-xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#070b16] text-slate-400 font-mono uppercase text-[10px] border-b border-slate-800">
+            <thead className="bg-surface-2 text-muted font-mono uppercase text-[10px] border-b border-line">
               <tr>
                 <th className="py-3 px-4">Domain</th>
                 <th className="py-3 px-4">Internal Port</th>
@@ -125,12 +125,12 @@ export function HostingDomainsView({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-sans">
+            <tbody className="divide-y divide-line/60 font-sans">
               {domains.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-900/50 transition">
+                <tr key={d.id} className="hover:bg-surface/50 transition">
                   <td className="py-3 px-4">
-                    <p className="font-semibold text-slate-200">{d.domain}</p>
-                    <p className="text-[11px] text-slate-500">{d.notes || '—'}</p>
+                    <p className="font-semibold text-foreground">{d.domain}</p>
+                    <p className="text-[11px] text-muted">{d.notes || '—'}</p>
                     {d.redirect_to && (
                       <span className="mt-1 inline-block px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-300 font-mono text-[10px]">
                         → {d.redirect_to}
@@ -159,7 +159,7 @@ export function HostingDomainsView({
                       className={`px-2.5 py-1 rounded border text-[11px] font-mono cursor-pointer transition ${
                         d.is_enabled
                           ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                          : 'bg-slate-900 text-slate-500 border-slate-700'
+                          : 'bg-surface text-muted border-line-strong'
                       }`}
                     >
                       {d.is_enabled ? 'ENABLED' : 'DISABLED'}
@@ -170,14 +170,14 @@ export function HostingDomainsView({
                       <button
                         onClick={() => setCertFor(d)}
                         title="Upload Origin CA certificate"
-                        className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-sky-300 transition cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-surface hover:bg-line border border-line-strong text-text-soft hover:text-sky-300 transition cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => onDeleteDomain(d.id)}
                         title="Delete domain"
-                        className="px-2.5 py-1 rounded bg-slate-900 hover:bg-rose-500/10 border border-slate-700 text-slate-300 hover:text-rose-300 transition cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-surface hover:bg-rose-500/10 border border-line-strong text-text-soft hover:text-rose-300 transition cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -187,7 +187,7 @@ export function HostingDomainsView({
               ))}
               {domains.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={5} className="py-8 text-center text-muted">
                     कोई डोमेन नहीं — ऊपर पहला डोमेन जोड़ें।
                   </td>
                 </tr>

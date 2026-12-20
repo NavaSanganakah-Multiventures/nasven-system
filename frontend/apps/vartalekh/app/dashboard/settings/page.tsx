@@ -103,22 +103,22 @@ export default function SiteSettings() {
   if (loading) return <DashboardSkeleton label="सेटिंग्स लोड हो रही हैं…" />;
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans flex flex-col md:flex-row">
+    <div className="min-h-screen bg-background text-foreground font-sans flex flex-col md:flex-row">
       <DashboardSidebar user={user} />
 
       <main className="flex-1 p-8 md:p-12 overflow-y-auto">
         <div className="max-w-4xl mx-auto">
-          <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
+          <div className="flex justify-between items-end mb-8 border-b border-line pb-4">
             <h2 className="text-3xl font-bold tracking-tight font-space flex items-center gap-3">
               <Settings size={32} className="text-purple-600" />
               Site Configuration
             </h2>
-            <p className="text-sm font-medium text-gray-500 italic">Global Environment Variables</p>
+            <p className="text-sm font-medium text-muted italic">Global Environment Variables</p>
           </div>
 
           <form onSubmit={handleSave} className="space-y-8">
             {/* General Info */}
-            <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
+            <div className="bg-surface rounded-2xl p-8 shadow-sm border border-surface-2">
               <div className="flex items-center gap-2 mb-6 text-purple-600">
                 <Globe size={20} />
                 <h3 className="font-bold text-lg">General Information</h3>
@@ -126,20 +126,20 @@ export default function SiteSettings() {
               
               <div className="grid grid-cols-1 gap-6">
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">Platform Title</label>
+                  <label className="block text-sm font-bold text-text-soft mb-2">Platform Title</label>
                   <input
                     type="text"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all font-medium"
+                    className="w-full px-4 py-3 rounded-xl border border-line focus:ring-2 focus:ring-purple-500 outline-none transition-all font-medium"
                     value={settings.site_title}
                     onChange={(e) => setSettings({ ...settings, site_title: e.target.value })}
                     placeholder="e.g. VartaLekh"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">Meta Description</label>
+                  <label className="block text-sm font-bold text-text-soft mb-2">Meta Description</label>
                   <textarea
                     rows={3}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all font-medium"
+                    className="w-full px-4 py-3 rounded-xl border border-line focus:ring-2 focus:ring-purple-500 outline-none transition-all font-medium"
                     value={settings.site_description}
                     onChange={(e) => setSettings({ ...settings, site_description: e.target.value })}
                     placeholder="Describe your site for search engines..."
@@ -150,16 +150,16 @@ export default function SiteSettings() {
 
             {/* Contact & Social */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
+              <div className="bg-surface rounded-2xl p-8 shadow-sm border border-surface-2">
                 <div className="flex items-center gap-2 mb-6 text-blue-600">
                   <Mail size={20} />
                   <h3 className="font-bold text-lg">Support Channel</h3>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">Official Email</label>
+                  <label className="block text-sm font-bold text-text-soft mb-2">Official Email</label>
                   <input
                     type="email"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium"
+                    className="w-full px-4 py-3 rounded-xl border border-line focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium"
                     value={settings.contact_email}
                     onChange={(e) => setSettings({ ...settings, contact_email: e.target.value })}
                     placeholder="admin@vartalekh.in"
@@ -167,7 +167,7 @@ export default function SiteSettings() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
+              <div className="bg-surface rounded-2xl p-8 shadow-sm border border-surface-2">
                 <div className="flex items-center gap-2 mb-6 text-green-600">
                   <Share2 size={20} />
                   <h3 className="font-bold text-lg">Social Integration</h3>
@@ -175,21 +175,21 @@ export default function SiteSettings() {
                 <div className="space-y-4">
                   <input
                     type="text"
-                    className="w-full px-4 py-2 rounded-lg border border-gray-100 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
+                    className="w-full px-4 py-2 rounded-lg border border-surface-2 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
                     placeholder="Twitter URL"
                     value={settings.social_links.twitter}
                     onChange={(e) => setSettings({ ...settings, social_links: { ...settings.social_links, twitter: e.target.value } })}
                   />
                   <input
                     type="text"
-                    className="w-full px-4 py-2 rounded-lg border border-gray-100 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
+                    className="w-full px-4 py-2 rounded-lg border border-surface-2 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
                     placeholder="Facebook URL"
                     value={settings.social_links.facebook}
                     onChange={(e) => setSettings({ ...settings, social_links: { ...settings.social_links, facebook: e.target.value } })}
                   />
                   <input
                     type="text"
-                    className="w-full px-4 py-2 rounded-lg border border-gray-100 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
+                    className="w-full px-4 py-2 rounded-lg border border-surface-2 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
                     placeholder="Instagram URL"
                     value={settings.social_links.instagram || ''}
                     onChange={(e) => setSettings({ ...settings, social_links: { ...settings.social_links, instagram: e.target.value } })}
@@ -209,7 +209,7 @@ export default function SiteSettings() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 px-8 py-4 bg-gray-900 text-white rounded-2xl font-bold hover:bg-purple-600 transition-all shadow-lg hover:shadow-purple-200 disabled:opacity-50"
+                className="flex items-center gap-2 px-8 py-4 bg-foreground text-accent-contrast rounded-2xl font-bold hover:bg-purple-600 transition-all shadow-lg hover:shadow-purple-200 disabled:opacity-50"
               >
                 {saving ? <Loader2 className="animate-spin" size={20} /> : <Save size={20} />}
                 Deploy Changes

@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#080c16',
+  themeColor: '#070a14',
   colorScheme: 'dark',
 };
 
@@ -47,8 +47,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="hi" className="scroll-smooth">
-      <body className="antialiased font-sans text-slate-100 bg-[#080c16]">
+    <html lang="hi" className="dark scroll-smooth">
+      <body className="antialiased font-sans text-foreground bg-background">
         {children}
       </body>
     </html>

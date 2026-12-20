@@ -51,17 +51,17 @@ export default function DashaCalculatorPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">नौ महादशाएँ और उनकी अवधि</h2>
-        <div className="overflow-hidden rounded-xl border border-slate-800">
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">नौ महादशाएँ और उनकी अवधि</h2>
+        <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900 text-slate-300">
+            <thead className="bg-surface text-text-soft">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">महादशा</th>
                 <th className="px-4 py-2.5 font-semibold">अवधि</th>
                 <th className="px-4 py-2.5 font-semibold">प्रमुख फल-क्षेत्र</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 bg-slate-950/40 text-slate-300">
+            <tbody className="divide-y divide-line bg-background/40 text-text-soft">
               {MAHADASHAS.map(([graha, duration, phal]) => (
                 <tr key={graha}>
                   <td className="px-4 py-2.5 font-semibold text-amber-300">{graha}</td>
@@ -72,27 +72,27 @@ export default function DashaCalculatorPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           क्रम चक्रीय है — आपकी जन्म-नक्षत्र के स्वामी से आरंभ होकर यही क्रम चलता है।
         </p>
       </section>
 
       <section className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">दशा ज्ञात हुई — अब आगे क्या?</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-300">
+        <h2 className="text-lg font-bold text-foreground">दशा ज्ञात हुई — अब आगे क्या?</h2>
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           शुभ दशा का लाभ उठाने या कठिन दशा के उपाय जानने हेतु अपनी कुंडली के साथ सत्यापित ज्योतिषी से
           व्यक्तिगत विश्लेषण कराएँ।
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link
             href="/astrologers"
-            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-black hover:bg-amber-400"
+            className="rounded-xl bg-accent px-5 py-2 text-sm font-bold text-accent-contrast hover:bg-accent-strong"
           >
             ज्योतिषी से पूछें
           </Link>
           <Link
             href="/free-kundli"
-            className="rounded-xl border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-amber-500"
+            className="rounded-xl border border-line-strong px-5 py-2 text-sm font-semibold text-foreground hover:border-amber-500"
           >
             फ्री कुंडली बनाएँ
           </Link>

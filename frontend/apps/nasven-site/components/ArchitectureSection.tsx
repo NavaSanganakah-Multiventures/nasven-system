@@ -89,26 +89,26 @@ export function ArchitectureSection() {
   return (
     <section 
       id="infrastructure" 
-      className="py-24 sm:py-32 relative bg-[#070b14] border-t border-slate-800/80"
+      className="py-24 sm:py-32 relative bg-background border-t border-line/80"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-12 border-b border-slate-800">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-12 border-b border-line">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-3">
               <Cpu className="w-3.5 h-3.5 text-cyan-400" />
               <span>Technical Foundations</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
               Enterprise Edge Architecture
             </h2>
-            <p className="mt-2 text-slate-300 text-sm sm:text-base max-w-xl">
+            <p className="mt-2 text-text-soft text-sm sm:text-base max-w-xl">
               Target state and current state, side by side. Nothing on this page is a measured guarantee — every layer carries a LIVE / BETA / ROADMAP label.
             </p>
           </div>
 
-          <div className="text-xs font-mono text-slate-400">
+          <div className="text-xs font-mono text-muted">
             Unit of: <span className="whitespace-nowrap font-medium text-cyan-400">NavaSanganakah Multiventures (OPC) Private Limited</span>
           </div>
         </div>
@@ -134,20 +134,20 @@ export function ArchitectureSection() {
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`w-full p-4 rounded-xl text-left transition-all flex items-center justify-between border cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-900 border-cyan-500/60 shadow-lg shadow-cyan-950/40 text-white'
-                      : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                      ? 'bg-surface border-cyan-500/60 shadow-lg shadow-cyan-950/40 text-foreground'
+                      : 'bg-background/60 border-line/80 text-muted hover:text-foreground hover:border-line-strong'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${isSelected ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-900 text-slate-400'}`}>
+                    <div className={`p-2 rounded-lg ${isSelected ? 'bg-cyan-500/20 text-cyan-300' : 'bg-surface text-muted'}`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="text-sm font-semibold">{tab.title}</div>
-                      <div className="text-[11px] font-mono text-slate-400">{tab.badge}</div>
+                      <div className="text-[11px] font-mono text-muted">{tab.badge}</div>
                     </div>
                   </div>
-                  <ArrowRight className={`w-4 h-4 ${isSelected ? 'text-cyan-400 translate-x-0.5' : 'text-slate-600'}`} />
+                  <ArrowRight className={`w-4 h-4 ${isSelected ? 'text-cyan-400 translate-x-0.5' : 'text-muted'}`} />
                 </button>
               );
             })}
@@ -160,12 +160,12 @@ export function ArchitectureSection() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-[#080e1b] border border-slate-800 shadow-xl"
+              className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-surface to-surface-2 border border-line shadow-xl"
             >
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-line">
                 <div>
                   <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">{current.tag}</span>
-                  <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">{current.title}</h3>
+                  <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-1">{current.title}</h3>
                   <div className="text-sm text-cyan-300 font-medium">{current.subtitle}</div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -176,28 +176,28 @@ export function ArchitectureSection() {
                 </div>
               </div>
 
-              <p className="mt-5 text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
+              <p className="mt-5 text-sm sm:text-base text-text-soft leading-relaxed font-normal">
                 {current.description}
               </p>
 
               <div className="mt-6 space-y-3">
                 {current.details.map((detail, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800/60">
+                  <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-background/60 border border-line/60">
                     <Zap className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                    <span className="text-xs sm:text-sm text-slate-300">{detail}</span>
+                    <span className="text-xs sm:text-sm text-text-soft">{detail}</span>
                   </div>
                 ))}
               </div>
 
               {/* Status info bar */}
-              <div className="mt-8 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-3">
+              <div className="mt-8 pt-5 border-t border-line/80 flex flex-wrap items-center justify-between text-xs text-muted gap-3">
                 <span className="flex items-center gap-1.5">
-                  <span className={`w-2 h-2 rounded-full ${current.status === 'LIVE' ? 'bg-emerald-400' : current.status === 'BETA' ? 'bg-amber-400' : 'bg-slate-400'}`} />
+                  <span className={`w-2 h-2 rounded-full ${current.status === 'LIVE' ? 'bg-emerald-400' : current.status === 'BETA' ? 'bg-amber-400' : 'bg-muted'}`} />
                   {current.status === 'LIVE' && 'Running in production today'}
                   {current.status === 'BETA' && 'Running with limited scope — not yet at production scale'}
                 </span>
-                <span className="font-mono text-slate-300">
-                  Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                <span className="font-mono text-text-soft">
+                  Unit of: <span className="sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
                 </span>
               </div>
             </motion.div>

@@ -2,23 +2,39 @@
 
 Python graphs that core-api calls over HTTP (`COWORK_LANGGRAPH_URL`).
 This service owns **no users and no database** — identity, agents, skills
-registry, schedules and knowledge bases all live in core-api (migration
-0089). Checkpoints are the LangGraph dev/production server's own.
+registry, schedules, AI provider credentials and knowledge bases all live in
+core-api (migrations 0089–0096). Checkpoints are the LangGraph dev/production
+server's own.
 
 ## Graphs
 
 | Graph | Kaam |
 |---|---|
-| `chat_agent` | Saamanya chat — google-genai direct (image blocks sahit), bina key ke demo fallback |
+| `chat_agent` | Saamanya chat — configured AI provider per request, warna google-genai direct (image blocks sahit); bina key ke dev demo fallback |
 | `skill_agent` | DeepAgents + `skills/` — `SKILL.md` frontmatter se discovery, kaam aane par poori skill padhna. Production me backend **read-only** hai (koi shell); `COWORK_SKILL_EXECUTE=1` sirf local trusted dev ke liye hai |
 | `smoke_agent` | Checkpoint + approval interrupt ka saboot |
+
+## AI providers (per request)
+
+Users apni API keys Cowork settings me jodte hain. core-api unhe encrypted
+(AES-256-GCM) rakhta hai aur har run par loopback headers se bhejta hai:
+
+`x-cowork-ai-provider`, `x-cowork-ai-model`, `x-cowork-ai-key`,
+`x-cowork-ai-project`, `x-cowork-ai-location`, `x-cowork-ai-region`
+
+`auth.py` inhe verify ke baad transient `langgraph_auth_user` par rakhta hai
+(langgraph_api ise checkpoint me persist nahi karta). `graph.py` ka
+`DynamicProviderMiddleware` aur `_chat_reply` us user se per-run model banate
+hain: Sarvam AI, Vertex AI, Oracle Cloud AI, Groq, OpenCode aur Gemini.
+Provider configure na ho to env default (`GOOGLE_API_KEY` / `GOOGLE_MODEL`)
+chalta hai; production me bina key ke run loudly fail hota hai. Raw keys
+logs, checkpoint ya responses me kabhi nahi jaati.
 
 ## Skills folder
 
 `skills/<skill-name>/SKILL.md` (YAML frontmatter `name:` + `description:`
 zaroori hai) aur saath me `scripts/`, `references/` ja sakte hain.
-Abhi do built-in jyotish skills hain:
-`samagra-jyotish-vishleshan-paddhati`, `jyotish-ganana-engine`.
+Yeh folder system skills ke liye hai (abhi khali — `.gitkeep`).
 
 UI se bani user skills core-api DB me registry hoti hain aur **core-api unhe usi user ke runs me inject karta hai**
 (per-user isolation — shared folder sync jaan-bujh kar nahi hai, cross-tenant leak hota). Is folder ki files sirf
@@ -52,6 +68,6 @@ endpoints saaf 503 error denge — UI tootegi nahi.
 2. Ye seva public internet par kabhi expose na karein — loopback/private network
    hi kaafi hai (sirf core-api ko pahunchni chahiye).
 3. `COWORK_SKILL_EXECUTE` prod me **unset** rakhein (read-only backend).
-4. Migrations 0089–0091 deploy pipeline se lagayein; pehle core-api, phir ye seva.
+4. Migrations 0089–0096 deploy pipeline se lagayein; pehle core-api, phir ye seva.
 5. Ye seva heavy-worker image me nahi hai (us image ki deps compat alag hai) —
    iske liye alag container/env banayein jahan `requirements.txt` (is folder wali) lage.

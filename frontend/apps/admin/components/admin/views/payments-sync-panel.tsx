@@ -51,15 +51,15 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
   };
 
   return (
-    <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 p-5 space-y-4">
+    <div className="rounded-2xl bg-surface border border-line/80 p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CreditCard className="w-5 h-5 text-amber-400" />
           <div>
-            <h3 className="text-sm font-bold text-slate-100">
+            <h3 className="text-sm font-bold text-foreground">
               एस्ट्रोलॉजी पेमेंट गेटवे व Razorpay / Zoho प्लान सिंक
             </h3>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-muted">
               डेटाबेस प्लान्स को Razorpay से जोड़ें और सक्रिय सब्सक्रिप्शन की स्थिति देखें।
             </p>
           </div>
@@ -78,7 +78,7 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
 
       {overview && (
         <div className="flex flex-wrap gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-background/60 px-3 py-1.5">
             {overview.gateways.razorpay ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
@@ -86,7 +86,7 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
             )}
             <span>Razorpay: {overview.gateways.razorpay ? 'सक्रिय' : 'कुंजी शेष'}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-background/60 px-3 py-1.5">
             {overview.gateways.zoho ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
@@ -106,19 +106,19 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-500">गेटवे स्थिति लोड हो रही है…</p>
+        <p className="text-xs text-muted">गेटवे स्थिति लोड हो रही है…</p>
       ) : overview && overview.razorpayPlans.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
+              <tr className="border-b border-line text-muted">
                 <th className="py-2 pr-3 font-medium">Plan Code</th>
                 <th className="py-2 pr-3 font-medium">टियर</th>
                 <th className="py-2 pr-3 font-medium">राशि / अवधि</th>
                 <th className="py-2 font-medium">Razorpay Plan ID</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-slate-300">
+            <tbody className="divide-y divide-line/60 text-text-soft">
               {overview.razorpayPlans.map((rp) => (
                 <tr key={rp.plan_code}>
                   <td className="py-2 pr-3 font-mono text-[11px] text-amber-300">{rp.plan_code}</td>
@@ -130,7 +130,7 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
                     {rp.razorpay_plan_id ? (
                       <span className="text-emerald-400">{rp.razorpay_plan_id}</span>
                     ) : (
-                      <span className="text-slate-500">सिंक लंबित (Zoho तैयार)</span>
+                      <span className="text-muted">सिंक लंबित (Zoho तैयार)</span>
                     )}
                   </td>
                 </tr>

@@ -112,7 +112,7 @@ export default function AboutPage() {
 
               <div className="mt-5 grid grid-cols-2 gap-3">
                 {STATS.slice(0, 2).map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-ink/10 bg-white/60 p-4 text-center">
+                  <div key={stat.label} className="rounded-2xl border border-ink/10 bg-surface/60 p-4 text-center">
                     <p className="font-serif text-2xl font-semibold text-maroon">{stat.value}</p>
                     <p className="mt-1 text-[10px] leading-snug text-ink-soft">{stat.label}</p>
                   </div>
@@ -181,7 +181,7 @@ export default function AboutPage() {
                 const Icon = pillar.icon;
                 return (
                   <Reveal key={pillar.title} delay={index * 0.07}>
-                    <div className="h-full rounded-[1.75rem] border border-ink/10 bg-white/70 p-7">
+                    <div className="h-full rounded-[1.75rem] border border-ink/10 bg-surface/70 p-7">
                       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-maroon">
                         <Icon size={22} />
                       </span>
@@ -314,7 +314,7 @@ export default function AboutPage() {
                   'शास्त्र-सम्मत विधि',
                   'व्यावहारिक उपाय',
                 ].map((value) => (
-                  <div key={value} className="flex items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-4 py-3 text-sm font-medium text-ink">
+                  <div key={value} className="flex items-center gap-2.5 rounded-xl border border-ink/10 bg-surface/70 px-4 py-3 text-sm font-medium text-ink">
                     <Sparkles size={15} className="text-gold" />
                     {value}
                   </div>

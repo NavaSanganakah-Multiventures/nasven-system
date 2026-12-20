@@ -10,6 +10,7 @@
     "clean": "next clean"
   },
   "dependencies": {
+    "@nasven/ui": "file:../../packages/ui",
     "autoprefixer": "^10.4.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

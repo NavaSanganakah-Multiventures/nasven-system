@@ -22,14 +22,14 @@ function DashaRow({ node, depth }: { node: DashaNode; depth: number }) {
     <div>
       <div
         className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
-          node.isActive ? 'bg-amber-500/15 text-amber-200' : 'bg-slate-900/40 text-slate-300'
+          node.isActive ? 'bg-amber-500/15 text-amber-200' : 'bg-surface/40 text-text-soft'
         }`}
         style={{ marginLeft: depth * 16 }}
       >
         <span className="font-medium">{label}</span>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-muted">
           {new Date(node.start).toLocaleDateString('en-IN')} → {new Date(node.end).toLocaleDateString('en-IN')}
-          {node.isActive && <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-black">सक्रिय</span>}
+          {node.isActive && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-contrast">सक्रिय</span>}
         </span>
       </div>
       {node.sub?.map((child, i) => (
@@ -59,7 +59,7 @@ export default function DashaToolPage() {
 
   return (
     <ToolShell title="दशा गणना" subtitle="जन्म विवरण से 5-स्तरीय दशा वृक्ष — सक्रिय महादशा पूरी तरह विस्तृत।">
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <div className="mb-4 flex flex-wrap gap-2">
           {SYSTEMS.map((s) => (
             <button
@@ -67,7 +67,7 @@ export default function DashaToolPage() {
               type="button"
               onClick={() => setSystem(s.key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                system === s.key ? 'bg-amber-500 text-black' : 'border border-slate-700 text-slate-300 hover:border-amber-500'
+                system === s.key ? 'bg-accent text-accent-contrast' : 'border border-line-strong text-text-soft hover:border-amber-500'
               }`}
             >
               {s.label}
@@ -79,11 +79,11 @@ export default function DashaToolPage() {
       </div>
 
       {result && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <div className="mb-4 flex flex-wrap gap-4 text-sm text-slate-400">
-            <span>पद्धति: <span className="text-white">{result.dashaSystem}</span></span>
+        <div className="rounded-xl border border-line bg-surface/40 p-5">
+          <div className="mb-4 flex flex-wrap gap-4 text-sm text-muted">
+            <span>पद्धति: <span className="text-foreground">{result.dashaSystem}</span></span>
             <span>जन्म नक्षत्र: <span className="text-amber-300">{result.startingNakshatra}</span></span>
-            <span>चंद्र निरयण: <span className="text-white">{result.moonNirayana?.toFixed(2)}°</span></span>
+            <span>चंद्र निरयण: <span className="text-foreground">{result.moonNirayana?.toFixed(2)}°</span></span>
           </div>
           <div className="space-y-1">
             {result.dashas?.map((d, i) => (

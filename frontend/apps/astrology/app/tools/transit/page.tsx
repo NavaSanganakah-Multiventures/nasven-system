@@ -34,7 +34,7 @@ export default function TransitToolPage() {
   const [error, setError] = useState('');
 
   const inputCls =
-    'rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   const runGochar = async (birth: BirthInput) => {
     setLoading(true);
@@ -69,7 +69,7 @@ export default function TransitToolPage() {
       subtitle="जन्म कुंडली से गोचर फल, ग्रह राशि-प्रवेश का सटीक समय, और सौर संक्रांति।"
       showResearchNotice={false}
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <h2 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h2>
         <BirthDetailsForm onSubmit={runGochar} loading={loading} />
       </div>
@@ -77,10 +77,10 @@ export default function TransitToolPage() {
 
       {gochar && (
         <div className="mb-8 space-y-3">
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40">
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface/40">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
+                <tr className="border-b border-line text-xs uppercase text-muted">
                   <th className="px-4 py-3">ग्रह</th>
                   <th className="px-4 py-3">गोचर राशि</th>
                   <th className="px-4 py-3">नक्षत्र</th>
@@ -90,12 +90,12 @@ export default function TransitToolPage() {
               </thead>
               <tbody>
                 {Object.entries(gochar.gochar).map(([key, g]) => (
-                  <tr key={key} className="border-b border-slate-800/60">
-                    <td className="px-4 py-2.5 font-medium text-white">{g.name}</td>
+                  <tr key={key} className="border-b border-line/60">
+                    <td className="px-4 py-2.5 font-medium text-foreground">{g.name}</td>
                     <td className="px-4 py-2.5 text-amber-300">{g.transitRashiName}</td>
-                    <td className="px-4 py-2.5 text-slate-300">{g.transitNakshatraName}</td>
-                    <td className="px-4 py-2.5 text-slate-300">{g.bhavFromLagna}</td>
-                    <td className="px-4 py-2.5 text-slate-300">{g.bhavFromMoon}</td>
+                    <td className="px-4 py-2.5 text-text-soft">{g.transitNakshatraName}</td>
+                    <td className="px-4 py-2.5 text-text-soft">{g.bhavFromLagna}</td>
+                    <td className="px-4 py-2.5 text-text-soft">{g.bhavFromMoon}</td>
                   </tr>
                 ))}
               </tbody>
@@ -105,7 +105,7 @@ export default function TransitToolPage() {
         </div>
       )}
 
-      <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-8 rounded-xl border border-line bg-surface/40 p-5">
         <h2 className="mb-3 text-sm font-semibold text-amber-300">2️⃣ ग्रह राशि-प्रवेश (सटीक समय खोज)</h2>
         <div className="flex flex-wrap gap-3">
           <select aria-label="ग्रह" className={inputCls} value={transitPlanet} onChange={(e) => setTransitPlanet(e.target.value)}>
@@ -123,24 +123,24 @@ export default function TransitToolPage() {
             ))}
           </select>
           <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear} onChange={(e) => setTransitYear(Number(e.target.value))} />
-          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
             प्रवेश काल खोजें
           </button>
         </div>
         {transit && (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-slate-300">
-              <span className="font-medium text-white">{transit.planet}</span> का{' '}
+            <p className="text-sm text-text-soft">
+              <span className="font-medium text-foreground">{transit.planet}</span> का{' '}
               <span className="text-amber-300">{transit.targetName}</span> में प्रवेश:{' '}
               <span className="text-emerald-300">{new Date(transit.timestampUTC).toLocaleString('en-IN')}</span>{' '}
-              <span className="text-slate-500">({transit.timestampIST})</span>
+              <span className="text-muted">({transit.timestampIST})</span>
             </p>
             <ResearchOutputNotice className="mt-0" />
           </div>
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="rounded-xl border border-line bg-surface/40 p-5">
         <h2 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h2>
         <div className="flex flex-wrap gap-3">
           <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear} onChange={(e) => setSankYear(Number(e.target.value))} />
@@ -149,13 +149,13 @@ export default function TransitToolPage() {
               <option key={i} value={i}>{r} संक्रांति</option>
             ))}
           </select>
-          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
             संक्रांति काल खोजें
           </button>
         </div>
         {sankranti && (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-text-soft">
               <span className="text-amber-300">{sankranti.rashiName}</span> संक्रांति:{' '}
               <span className="text-emerald-300">{new Date(sankranti.timestampUTC).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
             </p>

@@ -227,13 +227,13 @@ export default function ManagePosts() {
   if (loading) return <DashboardSkeleton label="लेख लोड हो रहे हैं…" />;
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-purple-200 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-purple-200 flex flex-col md:flex-row">
       <DashboardSidebar user={user} />
 
       {/* Main Content */}
       <main className="flex-1 p-8 md:p-12 overflow-y-auto">
         <div className="max-w-6xl mx-auto">
-          <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
+          <div className="flex justify-between items-end mb-8 border-b border-line pb-4">
             <div className="flex items-center gap-6">
               <h2 className="text-3xl font-bold tracking-tight font-space">Manage Articles</h2>
             </div>
@@ -249,7 +249,7 @@ export default function ManagePosts() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="शीर्षक या सामग्री से लेख खोजें…"
               aria-label="लेख खोजें"
-              className="w-full sm:w-96 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+              className="w-full sm:w-96 border border-line rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
             />
           </div>
           
@@ -259,34 +259,34 @@ export default function ManagePosts() {
             </div>
           )}
           
-          <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-50 overflow-hidden">
+          <div className="bg-surface rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-background overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/50">
-                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Title</th>
-                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Author</th>
-                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Category</th>
-                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Status</th>
-                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest text-right">Actions</th>
+                  <tr className="border-b border-surface-2 bg-background/50">
+                    <th className="py-5 px-6 font-extrabold text-muted text-[10px] uppercase tracking-widest">Title</th>
+                    <th className="py-5 px-6 font-extrabold text-muted text-[10px] uppercase tracking-widest">Author</th>
+                    <th className="py-5 px-6 font-extrabold text-muted text-[10px] uppercase tracking-widest">Category</th>
+                    <th className="py-5 px-6 font-extrabold text-muted text-[10px] uppercase tracking-widest">Status</th>
+                    <th className="py-5 px-6 font-extrabold text-muted text-[10px] uppercase tracking-widest text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-background">
                     {posts.map(post => {
                       const safeSlug = articleHref(post);
                       return (
                         <tr key={post.id} className="hover:bg-purple-50/30 transition-colors group">
-                          <td className="py-4 px-6 font-bold text-gray-900 group-hover:text-purple-700 transition-colors">{post.title}</td>
+                          <td className="py-4 px-6 font-bold text-foreground group-hover:text-purple-700 transition-colors">{post.title}</td>
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-2">
                               <div className="w-6 h-6 rounded-full bg-purple-100 flex items-center justify-center font-bold text-[10px] text-purple-600 border border-purple-200">
                                 {post.author_name?.charAt(0)}
                               </div>
-                              <span className="text-sm text-gray-600 font-bold">{post.author_name}</span>
+                              <span className="text-sm text-text-soft font-bold">{post.author_name}</span>
                             </div>
                           </td>
                           <td className="py-4 px-6">
-                            <span className="px-3 py-1 bg-gray-100/80 text-gray-600 border border-gray-200/50 rounded-lg text-[10px] font-extrabold uppercase tracking-widest">
+                            <span className="px-3 py-1 bg-surface-2/80 text-text-soft border border-line/50 rounded-lg text-[10px] font-extrabold uppercase tracking-widest">
                               {post.category_name}
                             </span>
                           </td>
@@ -298,7 +298,7 @@ export default function ManagePosts() {
                                 post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
                                 post.status === 'Scheduled' ? 'bg-blue-50 text-blue-600 border-blue-200' :
                                 post.status === 'Needs Clarification' ? 'bg-orange-50 text-orange-600 border-orange-200' :
-                                'bg-gray-50 text-gray-600 border-gray-200'
+                                'bg-background text-text-soft border-line'
                               }`}>
                                 {post.status}
                               </span>
@@ -311,7 +311,7 @@ export default function ManagePosts() {
                                 </span>
                               )}
                               {post.status === 'Scheduled' && post.scheduled_at && (
-                                <span className="text-[11px] text-gray-400 font-medium">
+                                <span className="text-[11px] text-muted font-medium">
                                   {new Date(post.scheduled_at).toLocaleString('en-IN')}
                                 </span>
                               )}
@@ -331,7 +331,7 @@ export default function ManagePosts() {
                             <a
                               href={safeSlug}
                               target="_blank"
-                              className="px-4 py-2 bg-white border border-gray-200 shadow-sm rounded-xl text-xs font-bold text-gray-600 hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all"
+                              className="px-4 py-2 bg-surface border border-line shadow-sm rounded-xl text-xs font-bold text-text-soft hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all"
                             >
                               View
                             </a>
@@ -339,20 +339,20 @@ export default function ManagePosts() {
                               onClick={() => handleCreatePreviewLink(post, safeSlug)}
                               disabled={previewingPostId === post.id}
                               title="Preview link बनाएँ और copy करें"
-                              className="px-4 py-2 bg-white border border-gray-200 shadow-sm rounded-xl text-xs font-bold text-gray-600 hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all disabled:opacity-50"
+                              className="px-4 py-2 bg-surface border border-line shadow-sm rounded-xl text-xs font-bold text-text-soft hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all disabled:opacity-50"
                             >
                               {previewingPostId === post.id ? '…' : 'Preview link'}
                             </button>
                             <Link
                               href={`/dashboard/write?id=${post.id}`}
-                              className="px-4 py-2 bg-purple-50 border border-purple-100 shadow-sm rounded-xl text-xs font-bold text-purple-600 hover:bg-purple-600 hover:text-white transition-all"
+                              className="px-4 py-2 bg-purple-50 border border-purple-100 shadow-sm rounded-xl text-xs font-bold text-purple-600 hover:bg-purple-600 hover:text-accent-contrast transition-all"
                             >
                               Edit
                             </Link>
                             <button
                               onClick={() => handleDeletePost(post.id, post.title)}
                               disabled={deletingPostId === post.id}
-                              className="px-4 py-2 bg-red-50 border border-red-100 shadow-sm rounded-xl text-xs font-bold text-red-600 hover:bg-red-600 hover:text-white transition-all disabled:opacity-50"
+                              className="px-4 py-2 bg-red-50 border border-red-100 shadow-sm rounded-xl text-xs font-bold text-red-600 hover:bg-red-600 hover:text-accent-contrast transition-all disabled:opacity-50"
                             >
                               {deletingPostId === post.id ? '…' : 'Delete'}
                             </button>
@@ -362,7 +362,7 @@ export default function ManagePosts() {
                             <button
                               onClick={() => handleAiFixSlug(post.id)}
                               disabled={fixingPostId === post.id}
-                              className="flex items-center gap-1 px-3 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-indigo-600 hover:text-white transition-all shadow-sm disabled:opacity-50"
+                              className="flex items-center gap-1 px-3 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-indigo-600 hover:text-accent-contrast transition-all shadow-sm disabled:opacity-50"
                               title="AI Optimize Slug & Publish"
                             >
                               {fixingPostId === post.id ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
@@ -371,7 +371,7 @@ export default function ManagePosts() {
                             {post.status !== 'Published' && (
                               <button 
                                 onClick={() => handleStatusChange(post.id, 'Published')}
-                                className="px-4 py-2 bg-green-50 text-green-600 border border-green-100 rounded-xl text-xs font-bold hover:bg-green-600 hover:text-white transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(22,163,74,0.2)]"
+                                className="px-4 py-2 bg-green-50 text-green-600 border border-green-100 rounded-xl text-xs font-bold hover:bg-green-600 hover:text-accent-contrast transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(22,163,74,0.2)]"
                               >
                                 Approve
                               </button>
@@ -379,7 +379,7 @@ export default function ManagePosts() {
                             {post.status !== 'Rejected' && (
                               <button 
                                 onClick={() => handleStatusChange(post.id, 'Rejected')}
-                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-xs font-bold hover:bg-red-600 hover:text-white transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(220,38,38,0.2)]"
+                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-xs font-bold hover:bg-red-600 hover:text-accent-contrast transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(220,38,38,0.2)]"
                               >
                                 Reject
                               </button>
@@ -392,13 +392,13 @@ export default function ManagePosts() {
                     })}
                   {posts.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-gray-500 font-medium">
+                      <td colSpan={5} className="py-12 text-center text-muted font-medium">
                         {searchQuery ? (
                           <p>इस खोज के लिए कोई लेख नहीं मिला।</p>
                         ) : (
                           <div>
                             <p className="mb-4">अभी आपका कोई लेख नहीं है</p>
-                            <Link href="/dashboard/write" className="inline-block px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all">पहला लेख लिखें</Link>
+                            <Link href="/dashboard/write" className="inline-block px-5 py-2.5 bg-foreground text-accent-contrast rounded-xl text-sm font-bold hover:bg-purple-600 transition-all">पहला लेख लिखें</Link>
                           </div>
                         )}
                       </td>

@@ -61,7 +61,11 @@ export function calculateGochar(input: GocharInput): {
   const natalLagnaRashi = natalPositions['lagna'].rashi;
   const natalMoonRashi = natalPositions['moon'].rashi;
 
-  const transitDateObj = targetDate ? new Date(targetDate) : new Date();
+  // The controller validates targetDate, but this service is also called by
+  // the deep-report pipeline: a bad date must not crash the whole report.
+  const parsedTarget = targetDate ? new Date(targetDate) : null;
+  const transitDateObj =
+    parsedTarget && !Number.isNaN(parsedTarget.getTime()) ? parsedTarget : new Date();
   const transitPositions = getPlanetaryPositions(transitDateObj, latitude, longitude);
 
   const gochar: Record<string, GocharBodyResult> = {};

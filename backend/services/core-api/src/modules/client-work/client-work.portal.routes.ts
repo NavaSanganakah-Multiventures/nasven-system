@@ -152,7 +152,7 @@ clientWorkPortalRouter.get('/github/connect', async (c) => {
   }
   const redirectUri = `${env.API_PUBLIC_URL}/api/v1/client-work/portal/github/callback`;
   const params = new URLSearchParams({
-    client_id: env.GITHUB_OAUTH_CLIENT_ID,
+    client_id: env.COWORK_GITHUB_CLIENT_ID,
     redirect_uri: redirectUri,
     scope: 'repo read:user',
     state: createGithubState(orgId, projectId, userOf(c).userId),
@@ -179,8 +179,8 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: env.GITHUB_OAUTH_CLIENT_ID,
-        client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
+        client_id: env.COWORK_GITHUB_CLIENT_ID,
+        client_secret: env.COWORK_GITHUB_CLIENT_SECRET,
         code,
         redirect_uri: `${env.API_PUBLIC_URL}/api/v1/client-work/portal/github/callback`,
       }),

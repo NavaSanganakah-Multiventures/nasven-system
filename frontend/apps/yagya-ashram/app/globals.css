@@ -1,9 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@nasven/ui/tokens.css";
 
 /*
- * यज्ञ आश्रम — Sovereign Vedic Portal
- * Tailwind CSS v4 theme tokens (do not switch back to @tailwind directives).
+ * यज्ञ आश्रम — Sovereign Vedic Portal (Sovereign Portal Shell).
+ * Canonical color values live in @nasven/ui/tokens.css (Rule 25 SSOT).
+ * The legacy Tailwind palette family names below are ALIASES ONLY — zero raw
+ * values here — so existing screens follow the tokens while they migrate
+ * screen-by-screen to canonical semantic utilities (bg-surface, bg-background,
+ * text-foreground, text-muted, bg-accent, text-ok, text-info, text-danger, …).
+ * The portal is dark-first: <html className="dark"> pins the dark token set.
  */
 @theme {
   --font-sans: "Noto Sans Devanagari", "Nirmala UI", "Mangal", ui-sans-serif,
@@ -12,16 +18,92 @@
     "Nirmala UI", ui-serif, Georgia, Cambria, "Times New Roman", serif;
 }
 
+@theme inline {
+  /* Canonical NASVEN semantic utilities */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-muted: var(--muted);
+  --color-text-soft: var(--text-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-hover: var(--hover);
+  --color-chip-bg: var(--chip-bg);
+  --color-ok: var(--ok);
+  --color-ok-strong: var(--ok-strong);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+
+  /* Legacy Tailwind families -> canonical tokens (alias-only) */
+  --color-slate-950: var(--background);
+  --color-slate-900: var(--surface);
+  --color-slate-800: var(--line);
+  --color-slate-700: var(--line-strong);
+  --color-slate-600: color-mix(in srgb, var(--muted) 65%, var(--background) 35%);
+  --color-slate-500: color-mix(in srgb, var(--muted) 80%, var(--background) 20%);
+  --color-slate-400: var(--muted);
+  --color-slate-300: var(--text-soft);
+  --color-slate-200: var(--foreground);
+  --color-slate-100: var(--foreground);
+
+  --color-amber-100: var(--accent-pressed);
+  --color-amber-200: var(--accent-pressed);
+  --color-amber-300: var(--accent-pressed);
+  --color-amber-400: var(--accent);
+  --color-amber-500: var(--accent-strong);
+  --color-amber-600: var(--accent-strong);
+  --color-amber-950: color-mix(in srgb, var(--accent) 14%, var(--background) 86%);
+
+  --color-orange-300: var(--warn);
+  --color-orange-400: var(--warn);
+  --color-orange-500: var(--warn);
+  --color-orange-600: var(--warn);
+
+  --color-emerald-300: var(--ok-strong);
+  --color-emerald-400: var(--ok);
+  --color-emerald-500: var(--ok);
+  --color-emerald-600: color-mix(in srgb, var(--ok) 65%, var(--background) 35%);
+
+  --color-sky-300: var(--info);
+  --color-sky-400: var(--info);
+  --color-sky-500: var(--info);
+  --color-sky-600: color-mix(in srgb, var(--info) 75%, var(--background) 25%);
+
+  --color-red-300: var(--danger-strong);
+  --color-red-400: var(--danger);
+  --color-red-500: var(--danger);
+  --color-rose-400: var(--danger);
+  --color-rose-500: var(--danger);
+  --color-rose-950: var(--danger-soft);
+  --color-red-950: var(--danger-soft);
+}
+
 @layer base {
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #080c16;
-    color: #e2e8f0;
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
     overflow-x: hidden;
     text-rendering: optimizeLegibility;
@@ -40,18 +122,18 @@
   }
 
   ::selection {
-    background-color: #f59e0b;
-    color: #000;
+    background-color: var(--accent-strong);
+    color: var(--accent-contrast);
   }
 
   :focus-visible {
-    outline: 2px solid #f59e0b;
+    outline: 2px solid var(--accent-strong);
     outline-offset: 2px;
   }
 
   select option {
-    background-color: #0f172a;
-    color: #e2e8f0;
+    background-color: var(--surface);
+    color: var(--foreground);
   }
 
   input[type="date"]::-webkit-calendar-picker-indicator {
@@ -65,16 +147,16 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #070b14;
+    background: var(--background);
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: var(--line);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #b45309;
+    background: var(--accent-strong);
   }
 }
 
@@ -82,21 +164,33 @@
   .bg-grid-pattern {
     background-size: 44px 44px;
     background-image:
-      linear-gradient(to right, rgba(245, 158, 11, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(245, 158, 11, 0.05) 1px, transparent 1px);
+      linear-gradient(
+        to right,
+        color-mix(in srgb, var(--accent) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--accent) 5%, transparent) 1px,
+        transparent 1px
+      );
   }
 
   .text-glow-amber {
-    text-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
+    text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 35%, transparent);
   }
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #b45309 #070b14;
+    scrollbar-color: var(--accent-strong) var(--background);
   }
 }
 
-/* Sankalp certificate printing: print only the certificate, not the whole portal */
+/*
+ * Sankalp certificate printing: print only the certificate, not the whole
+ * portal. The certificate is a fixed light-ink document (like paper), so it
+ * intentionally overrides the dark token palette for print output.
+ */
 @media print {
   body {
     background: #fff !important;

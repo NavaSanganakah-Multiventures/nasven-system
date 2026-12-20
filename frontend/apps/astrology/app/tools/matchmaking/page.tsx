@@ -41,7 +41,7 @@ export default function MatchmakingToolPage() {
   const [error, setError] = useState('');
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   const run = async () => {
     setLoading(true);
@@ -71,11 +71,11 @@ export default function MatchmakingToolPage() {
     >
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Boy Profile */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+        <div className="rounded-xl border border-line bg-surface/40 p-5">
           <h2 className="mb-3 text-sm font-semibold text-amber-300">वर (लड़का) का विवरण</h2>
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
+              <span className="mb-1 block text-xs text-muted">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
               <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={boyDateIST}
@@ -84,7 +84,7 @@ export default function MatchmakingToolPage() {
               />
             </label>
             <div>
-              <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
+              <span className="mb-1 block text-xs text-muted">जन्म स्थान नगर:</span>
               <CitySearchInput
                 selectedCityName={boyCity}
                 onSelect={(c) => {
@@ -98,11 +98,11 @@ export default function MatchmakingToolPage() {
         </div>
 
         {/* Girl Profile */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+        <div className="rounded-xl border border-line bg-surface/40 p-5">
           <h2 className="mb-3 text-sm font-semibold text-amber-300">वधु (लड़की) का विवरण</h2>
           <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
+              <span className="mb-1 block text-xs text-muted">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
               <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={girlDateIST}
@@ -111,7 +111,7 @@ export default function MatchmakingToolPage() {
               />
             </label>
             <div>
-              <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
+              <span className="mb-1 block text-xs text-muted">जन्म स्थान नगर:</span>
               <CitySearchInput
                 selectedCityName={girlCity}
                 onSelect={(c) => {
@@ -129,7 +129,7 @@ export default function MatchmakingToolPage() {
         type="button"
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
       >
         {loading ? 'मिलान हो रहा है…' : 'कुंडली मिलान करें'}
       </button>
@@ -137,11 +137,11 @@ export default function MatchmakingToolPage() {
       {error && <p className="mb-6 text-sm text-red-400">{error}</p>}
 
       {ashtakoot && (
-        <div className="mb-6 rounded-xl border border-amber-500/30 bg-slate-900/50 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="mb-6 rounded-xl border border-amber-500/30 bg-surface/50 p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div>
-              <h2 className="text-lg font-bold text-white">अष्टकूट गुण मिलान</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-lg font-bold text-foreground">अष्टकूट गुण मिलान</h2>
+              <p className="text-xs text-muted">
                 वर: {ashtakoot.boyDetails.moonSign} ({ashtakoot.boyDetails.nakshatra} पाद {ashtakoot.boyDetails.pada}) • 
                 वधु: {ashtakoot.girlDetails.moonSign} ({ashtakoot.girlDetails.nakshatra} पाद {ashtakoot.girlDetails.pada})
               </p>
@@ -159,7 +159,7 @@ export default function MatchmakingToolPage() {
                 {ashtakoot.totalScore >= 28 ? 'अति उत्तम मिलान' : ashtakoot.totalScore >= 18 ? 'मध्यम/स्वीकार्य' : 'अशुभ मिलान'}
               </span>
               <p className="text-3xl font-bold text-amber-400 font-mono">
-                {ashtakoot.totalScore}<span className="text-sm text-slate-500"> / 36</span>
+                {ashtakoot.totalScore}<span className="text-sm text-muted"> / 36</span>
               </p>
             </div>
           </div>
@@ -167,10 +167,10 @@ export default function MatchmakingToolPage() {
           {/* 8 Kootas */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {Object.entries(ashtakoot.ashtakootScore).map(([key, k]) => (
-              <div key={key} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-center">
-                <p className="text-xs text-slate-400">{KOOTA_LABELS[key] || key}</p>
-                <p className={`text-xl font-bold font-mono my-1 ${k.hasDosha ? 'text-red-400' : 'text-white'}`}>
-                  {k.score}<span className="text-xs text-slate-500">/{k.max}</span>
+              <div key={key} className="rounded-lg border border-line bg-background/60 p-3 text-center">
+                <p className="text-xs text-muted">{KOOTA_LABELS[key] || key}</p>
+                <p className={`text-xl font-bold font-mono my-1 ${k.hasDosha ? 'text-red-400' : 'text-foreground'}`}>
+                  {k.score}<span className="text-xs text-muted">/{k.max}</span>
                 </p>
                 {k.pariharaApplied ? (
                   <span className="inline-flex items-center gap-0.5 rounded bg-emerald-950/50 px-1.5 py-0.5 text-[10px] text-emerald-400">
@@ -181,13 +181,13 @@ export default function MatchmakingToolPage() {
                     <AlertTriangle className="h-3 w-3" /> दोष
                   </span>
                 ) : (
-                  <span className="text-[10px] text-slate-500">शुभ</span>
+                  <span className="text-[10px] text-muted">शुभ</span>
                 )}
               </div>
             ))}
           </div>
 
-          <div className="mt-4 rounded-lg bg-slate-950/60 p-3 text-sm leading-relaxed text-slate-200 border border-slate-800">
+          <div className="mt-4 rounded-lg bg-background/60 p-3 text-sm leading-relaxed text-foreground border border-line">
             <strong className="block text-amber-300 mb-1">ज्योतिषीय निष्कर्ष:</strong>
             {ashtakoot.finalConclusion}
           </div>
@@ -195,15 +195,15 @@ export default function MatchmakingToolPage() {
       )}
 
       {synastry && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
-            <h2 className="text-base font-semibold text-white">ग्रह दृष्टि साम्य (Synastry)</h2>
+        <div className="rounded-xl border border-line bg-surface/40 p-5">
+          <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
+            <h2 className="text-base font-semibold text-foreground">ग्रह दृष्टि साम्य (Synastry)</h2>
             <span className="text-xl font-bold text-emerald-400 font-mono">{synastry.percentageScore}% सामंजस्य</span>
           </div>
           {synastry.specialYogas?.length > 0 && (
             <ul className="mb-3 space-y-1">
               {synastry.specialYogas.map((y, i) => (
-                <li key={i} className="text-xs text-slate-300">✦ {y}</li>
+                <li key={i} className="text-xs text-text-soft">✦ {y}</li>
               ))}
             </ul>
           )}
