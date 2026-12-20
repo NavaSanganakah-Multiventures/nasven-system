@@ -105,3 +105,27 @@ export async function markScheduleRun(userId: string, id: string): Promise<void>
     [id, userId]
   );
 }
+
+/**
+ * Atomic claim for "run now": stamps last_run_at only when the schedule has
+ * not run in the last minute, so two parallel clicks cannot both start a run
+ * (the old read-then-run check raced). Returns false when already running.
+ */
+export async function claimScheduleRun(userId: string, id: string): Promise<boolean> {
+  const rows = await q<{ id: string }>(
+    `UPDATE cowork_schedules SET last_run_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND user_id = $2
+       AND (last_run_at IS NULL OR last_run_at < CURRENT_TIMESTAMP - INTERVAL '1 minute')
+     RETURNING id`,
+    [id, userId]
+  );
+  return rows.length > 0;
+}
+
+/** Releases a claim after a failed run so the user can retry immediately. */
+export async function releaseScheduleRun(userId: string, id: string, previous: string | Date | null): Promise<void> {
+  await q(
+    'UPDATE cowork_schedules SET last_run_at = $3 WHERE id = $1 AND user_id = $2',
+    [id, userId, previous]
+  );
+}
