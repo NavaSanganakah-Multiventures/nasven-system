@@ -1,4 +1,22 @@
 /**
+ * Plain text from stored article HTML for meta descriptions and word counts.
+ * CodeQL-safe: decode the common entities first, then drop only the `<` and
+ * `>` characters (a regex removing whole tags can leave partial ones like
+ * `<script` behind). No HTML is ever rendered from the result.
+ */
+export function htmlToPlainText(html: string): string {
+  return (html || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/[<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Builds the public article URL for a post. Stored slugs may already be in
  * the legacy /@<author>/<category>/a?a=<part> form; plain slugs are wrapped
  * into it so the [username]/[category]/[slug] route resolves them via the

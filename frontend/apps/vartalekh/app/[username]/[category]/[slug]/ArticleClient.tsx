@@ -34,7 +34,7 @@ import {
   type VartalekhPostComment,
 } from '@/lib/api-client';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
-import { articleHref, postExcerpt } from '@/lib/utils';
+import { articleHref, htmlToPlainText, postExcerpt } from '@/lib/utils';
 
 function formatHindiCount(value: unknown): string {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -195,7 +195,7 @@ export default function ArticleClient({ initialPost, relatedPosts = [] }: { init
     );
   }
 
-  const wordCount = post.content ? post.content.replace(/<[^>]*>/g, '').split(/\s+/).length : 0;
+  const wordCount = post.content ? htmlToPlainText(post.content).split(/\s+/).filter(Boolean).length : 0;
   const readingTime = Math.ceil(wordCount / 225);
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
   // Author page accepts the central user UUID (GET /authors/:id); the
