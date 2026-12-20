@@ -44,11 +44,22 @@ function internalArgs(b: Body): Record<string, unknown> {
 }
 
 export class CoworkInternalController {
+  /** The internal caller is trusted for the secret, never for ownership:
+   *  the server must belong to the claimed userId (else 404, no leak). */
+  private static async ownedServer(b: Body) {
+    const userId = requiredString(b, 'userId', 64);
+    const server = await getMcpServer(userId, requiredString(b, 'serverId', 64));
+    if (server.user_id !== userId) {
+      throw new CoworkError(404, 'NOT_FOUND', 'MCP सर्वर नहीं मिला');
+    }
+    return server;
+  }
+
   public static async listMcpTools(c: Context) {
     try {
       requireInternalSecret(c);
       const b = await body(c);
-      const server = await getMcpServer(requiredString(b, 'userId', 64), requiredString(b, 'serverId', 64));
+      const server = await CoworkInternalController.ownedServer(b);
       return ok(c, { tools: await listMcpTools(server) });
     } catch (e) {
       return fail(c, e);
@@ -59,7 +70,7 @@ export class CoworkInternalController {
     try {
       requireInternalSecret(c);
       const b = await body(c);
-      const server = await getMcpServer(requiredString(b, 'userId', 64), requiredString(b, 'serverId', 64));
+      const server = await CoworkInternalController.ownedServer(b);
       const toolName = requiredString(b, 'toolName', 120);
       const text = await callMcpTool(server, toolName, internalArgs(b));
       return ok(c, { text });
