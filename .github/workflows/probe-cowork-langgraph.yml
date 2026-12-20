@@ -69,4 +69,13 @@ jobs:
           echo
           echo "== provider env names present (values hidden)"
           sudo docker compose -f ~/nasven-system/backend/services/heavy-worker/langgraph_cowork/docker-compose.yml exec -T langgraph-cowork sh -c 'env | grep -E "^(VISHTUTI|GOOGLE)" | cut -d= -f1' 2>/dev/null || true
+          echo "== vishtuti timing (max_tokens=8)"
+          curl -s -m 180 -o /tmp/vt.json -w 'total:%{time_total}s first_byte:%{time_starttransfer}s http:%{http_code}\n' \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"master","messages":[{"role":"user","content":"नमस्ते"}],"max_tokens":8}' \
+            http://127.0.0.1:2025/v1/chat/completions || true
+          head -c 400 /tmp/vt.json 2>/dev/null || true
+          echo
+          echo "== cpu info"
+          nproc; grep -m1 'model name' /proc/cpuinfo | cut -c1-80
           EOF
