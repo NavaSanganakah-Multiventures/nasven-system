@@ -120,6 +120,11 @@ ok &= check(
     {},
 )
 ok &= check(
+    "local_ai provider accepted (keyless)",
+    auth.ai_provider_config({"x-cowork-ai-provider": "local_ai", "x-cowork-ai-model": "master"}),
+    {"provider": "local_ai", "model": "master"},
+)
+ok &= check(
     "missing provider -> no config",
     auth.ai_provider_config({"x-cowork-ai-key": "k"}),
     {},

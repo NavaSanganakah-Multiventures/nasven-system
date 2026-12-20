@@ -30,7 +30,7 @@ auth = Auth()
 # Fails closed: production boots only with a real secret.
 require_secret_in_production()
 
-AI_PROVIDERS = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini")
+AI_PROVIDERS = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini", "local_ai")
 
 _AI_FIELDS = (
     ("model", "x-cowork-ai-model", 160),
