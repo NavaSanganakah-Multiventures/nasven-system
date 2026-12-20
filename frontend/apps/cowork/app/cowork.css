@@ -1141,6 +1141,17 @@
   margin-top: 18px;
   flex-wrap: wrap;
 }
+.cw-limitnote {
+  display: block;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 0 2px 4px;
+}
+.cw-limit-near {
+  color: var(--warn);
+  font-weight: 600;
+}
 .cw-modalactions button {
   min-height: 44px;
 }
