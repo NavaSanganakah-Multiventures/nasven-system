@@ -89,6 +89,7 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
       });
       setMName('');
       setMUrl('');
+      setMTransport('http');
       setMHeader('');
       setMSecret('');
       setMOauthId('');
