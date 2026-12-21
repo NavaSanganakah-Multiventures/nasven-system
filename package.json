@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
-    "dev:backend": "tsx backend/services/core-api/src/server.ts",
+    "dev:backend": "tsx --env-file=.env.development backend/services/core-api/src/server.ts",
     "dev:admin": "npm --prefix frontend/apps/admin run dev -- -p 3100",
     "dev:astrology": "npm --prefix frontend/apps/astrology run dev -- -p 3104",
     "build": "next build",
