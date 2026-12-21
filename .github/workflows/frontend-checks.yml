@@ -51,7 +51,13 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
-      - run: ./node_modules/.bin/tsc --noEmit
+      - name: Typecheck using app-specific route generation when configured
+        run: |
+          if node -e "process.exit(require('./package.json').scripts.typecheck ? 0 : 1)"; then
+            npm run typecheck
+          else
+            ./node_modules/.bin/tsc --noEmit
+          fi
       - run: npm run lint
       - run: npm run build
 
