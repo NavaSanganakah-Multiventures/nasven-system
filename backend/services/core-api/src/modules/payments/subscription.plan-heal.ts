@@ -28,16 +28,19 @@ export interface PlanRow {
 
 /**
  * True when Razorpay refused the subscription because the plan id itself is
- * not usable on this account (400 whose reason mentions the plan). Anything
- * else — auth, validation, outage — must reach the caller untouched.
+ * not usable on this account. Razorpay phrases this two ways:
+ *   - 400 "...plan id..." (validation wording)
+ *   - 400 "The ID provided is invalid or could not be found." (live wording,
+ *     observed in production after the two-account split)
+ * `plan_id` is the only id this call sends, so the generic ID message is a
+ * plan failure here too. Anything else — auth (401), amount/period
+ * validation, outage — must reach the caller untouched.
  */
 export function isPlanMissingOnAccount(error: unknown): boolean {
-  return (
-    error instanceof RazorpayError &&
-    error.status === 400 &&
-    error.description !== null &&
-    /\bplan\b/i.test(error.description)
-  );
+  if (!(error instanceof RazorpayError) || error.status !== 400 || error.description === null) {
+    return false;
+  }
+  return /\bplan\b/i.test(error.description) || /id provided is invalid/i.test(error.description);
 }
 
 /**

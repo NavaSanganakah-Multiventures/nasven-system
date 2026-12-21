@@ -86,8 +86,10 @@ async function main() {
       createSubscriptionCalls += 1;
       if (createSubscriptionCalls === 1) {
         assert.equal(input.planId, 'plan_stale_platform_id');
+        // Exact wording observed in production (2026-12-21) for a plan id that
+        // belongs to another Razorpay account.
         throw new RazorpayError(400, {
-          error: { code: 'BAD_REQUEST_ERROR', description: 'The plan id sent is invalid' },
+          error: { code: 'BAD_REQUEST_ERROR', description: 'The ID provided is invalid or could not be found.' },
         });
       }
       assert.equal(input.planId, 'plan_repushed_001', 'retry must use the re-pushed plan id');
