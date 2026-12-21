@@ -17,7 +17,7 @@ on:
 
 concurrency:
   group: vps-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test-and-validate:
@@ -36,7 +36,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Run Linter
         run: npm run lint
@@ -70,9 +70,12 @@ jobs:
         run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
 
   deploy-to-vps:
+    concurrency:
+      group: nasven-production-schema
+      cancel-in-progress: false
     name: Deploy to Linux VPS Custom Server
     needs: test-and-validate
-    if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -173,8 +176,8 @@ jobs:
           NASVEN_GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
-            echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
-            exit 0
+            echo "::error::Deployment requires VPS_HOST and VPS_SSH_KEY."
+            exit 1
           fi
           if [ -z "$NEON_DATABASE_URL" ]; then
             echo "::error::NEON_DATABASE_URL is not set. The Docker stack needs DATABASE_URL."
@@ -233,7 +236,7 @@ jobs:
           echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
           # shellcheck disable=SC2086  # SSH_HOSTKEY_OPTS is an options list, not paths
           ssh $SSH_HOSTKEY_OPTS -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
+            "RELEASE_SHA='$GITHUB_SHA' APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
             # Private-repo auth: the VPS stores no GitHub credential (no
@@ -269,8 +272,14 @@ jobs:
               git reset --hard HEAD
             fi
 
-            echo "Pulling latest code on VPS..."
-            git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
+            echo "Verifying tested main revision..."
+            git_auth fetch --no-tags origin main
+            if [ "$(git rev-parse FETCH_HEAD)" != "$RELEASE_SHA" ]; then
+              echo "::error::main has advanced. Release the newer tested revision."
+              exit 1
+            fi
+            git merge --ff-only "$RELEASE_SHA"
+            test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
 
             # Fresh machine: keep the host bootstrap (swap, Caddy config, certs,
             # storage vault). Docker then takes over the application processes.

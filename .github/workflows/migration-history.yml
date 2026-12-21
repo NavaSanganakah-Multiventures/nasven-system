@@ -1,0 +1,23 @@
+name: Migration history
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  history:
+    name: Preserve applied SQL files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: node --test backend/tests/migration-history.test.mjs
+      - name: Check the proposed merge against its base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node backend/scripts/ci/check-migration-history.mjs
