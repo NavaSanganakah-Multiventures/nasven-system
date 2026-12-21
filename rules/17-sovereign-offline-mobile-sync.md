@@ -7,10 +7,13 @@
 
 ## 1. Mobile Repository Standard
 
-1. **Approved external repository (`nasven-astrology-offline`):**
-   The Vedic offline app lives in its own private repository,
-   `NavaSanganakah-Multiventures/nasven-astrology-offline`, with its own CI and
-   release pipeline. It is the single approved external mobile repo.
+1. **Offline release ownership — PARTIAL.** The approved external location
+   is the private `NavaSanganakah-Multiventures/nasven-astrology-offline`
+   repository. This checkout also contains `flutter/astrology-offline` and a
+   Play upload workflow. Before a release, the Director must confirm one
+   authoritative source, visibility and upload pipeline. Record the decision
+   before moving source or changing publication settings. Keep the other
+   pipeline from uploading a second build.
 2. **Shared contracts stay in the monorepo (`mobile/`):**
    Reusable sync/API contracts and schema notes that both the app and backend
    need live under `mobile/packages/` (or `backend/docs/mobile*.md`). The backend
@@ -33,7 +36,11 @@
 
 ---
 
-## 3. Sovereign Cloud Sync Protocol (Default ON with Sovereign User Override)
+## 3. Sovereign Cloud Sync Protocol (PLANNED for the offline app)
+
+The offline build keeps sync hidden and has no network permission. The
+following contract describes a future sync-enabled build only. It does not
+authorize enabling network access in the offline release.
 
 1. **Default Enabled State (`sync_enabled = true`):**
    - By default, Cloud Synchronization is turned **ON** upon application setup.

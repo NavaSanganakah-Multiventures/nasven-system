@@ -25,23 +25,28 @@ The entire digital ecosystem is consolidated within this single sovereign monore
 nasven-system/
 ├── backend/                       [Pure Central Backend Gateway & Compute Engine]
 │   ├── services/
-│   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
+│   │   ├── core-api/              (Node.js 20 in Docker and CI + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
-│   ├── shared/database/           (PostgreSQL Schemas & Migrations 0001-0066; Neon is the production DB)
+│   ├── shared/database/           (PostgreSQL schemas and numbered migrations; Neon is the production DB)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
 │   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
 │   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)
 │
-├── frontend/                      [Turborepo + pnpm Sovereign Monorepo Workspace]
+├── frontend/                      [Separate npm installs per application]
 │   ├── turbo.json                 (Monorepo build cache orchestration)
-│   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared Design System, Tailwind Primitives, SDK & Types)
-│   └── apps/                      (Sovereign Next.js Apps — retained platform and Vedic products; deployed to Cloudflare Workers)
+│   └── apps/                      (Next.js and Vite apps — retained platform and Vedic products; deployed to Cloudflare Workers)
 │       ├── admin/                 (@nasven/admin - Superadmin Command Console → admin.nasven.com)
 │       ├── account/               (@nasven/account - Unified Auth & Profile App)
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris → astrology.nasven.com)
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal → www.yagyaashram.com)
 │       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal → www.navasanganakah.com)
+│       ├── acharypdt-site/        (Vite static assets)
+│       ├── client-portal/
+│       ├── consult/
+│       ├── cowork/
+│       ├── docs/
+│       ├── vartalekh/
 │       └── nasven-site/           (@nasven/nasven-site - Brand & Public Portal → www.nasven.com)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
@@ -122,21 +127,36 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * Backend `/api/v1/marketplace/*` extension/Plivo/WhatsApp routes, providers (`modules/marketplace/*`), and frontend `marketplace` app have been retired under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Database tables (`marketplace_extensions`, `organization_extensions`, `extension_activity_logs`) were dropped in Phase D4 by migration `0060` per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md).
 
 ### J. Sovereign Offline Mobile Architecture & Delta Sync (Rule 17)
-* **100% Offline-First Mobile App (`nasven-astrology-offline` repo):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
+* **100% Offline-First Mobile App (`flutter/astrology-offline`, release ownership pending per Rule 17):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
 * **Sovereign Delta Sync API (`/api/v1/mobile/sync/*`):** Bidirectional delta push/pull (`mobile_sync_records`, `sync_audit_logs` via migration `0054`) with strict JWT `org_id` isolation, microsecond server-clock cursors, deletion permanence, and manual conflict flagging *(legacy `crm_contacts` / `books_invoices` sync links removed in Phase D1; `crm_contact_id` column dropped in D4)*.
-* **Instant Air-Gap Toggle:** Turning Cloud Sync OFF executes zero background or foreground network requests cleanly.
+* **Offline build:** Sync is hidden. A visible cloud toggle is PLANNED.
 
 ---
 
 ## 3. Getting Started & Development Commands
 
+**PARTIAL** — CI covers selected apps. Run checks inside the affected app.
+Use Rule 01 for branch controls, Rule 04 for historical migration recovery,
+Rule 17 for mobile release ownership, Rule 21 for Play versions and notes,
+and Rules 19 and 24 for local settings and CI credentials.
+
+Install dependencies at the root and separately for each app you run.
+The optional root Next.js server and Core API both default to port 3000.
+Set `PORT=3001 npm run dev:backend` and configure the local API client
+accordingly when running both.
+
+
 ### Running Individual Services Locally
 ```bash
+npm ci --legacy-peer-deps
+npm --prefix frontend/apps/admin ci --legacy-peer-deps
+npm --prefix frontend/apps/astrology ci --legacy-peer-deps
+
 # Backend Core API (Port 3000)
 npm run dev:backend
 
 # Python FastAPI Heavy Worker (Port 8000)
-npm run start:worker
+(cd backend/services/heavy-worker && python -m uvicorn app.main:app --port 8000)
 
 # Individual Frontend Applications
 npm run dev:admin       # Superadmin Command Console (Port 3100)
@@ -153,7 +173,7 @@ Merge readiness requires at least 15 minutes from PR opening or latest substanti
 Before pushing to any branch, developers and AI agents must run:
 ```bash
 npm run ci:check-limits    # Enforces Rule 12 (< 250 lines per backend file)
-npm run ci:verify-db       # Database Schema Symmetry & Drift Verifier (134 components incl. D4 absence checks)
+npm run ci:verify-db       # Database Schema Symmetry & Drift Verifier (requires configured test PostgreSQL)
 npx tsc --noEmit          # Root TypeScript Quality Check
 npm run lint              # ESLint Quality Gate
 ```

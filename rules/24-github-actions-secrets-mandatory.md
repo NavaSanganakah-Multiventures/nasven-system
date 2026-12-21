@@ -17,6 +17,11 @@ Status: **enforced** · Applies to every workflow, every VPS, every module.
    used. An unregistered reference fails the audit — register first, then use.
 4. Secret **values** are never printed by the audit. It reports names only.
 
+Disposable test fixtures may be generated within a single isolated CI job.
+Mask them before exporting, use loopback access, tear down the test database
+and never send their values to logs, artifacts or another job. No application
+or deployment credential may be substituted as a CI fixture.
+
 ## Naming convention (module VPS pattern)
 
 `<PLATFORM>_HOST`, `<PLATFORM>_USERNAME`, `<PLATFORM>_SSH_KEY`, optional
