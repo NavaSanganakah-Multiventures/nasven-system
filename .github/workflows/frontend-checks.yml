@@ -1,0 +1,74 @@
+name: Affected frontend checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --test scripts/frontend/affected-apps.test.mjs
+      - id: apps
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          list=$(node scripts/frontend/affected-apps.mjs --include-static)
+          echo "apps=$list" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: resolve
+    if: needs.resolve.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        app: ${{ fromJSON(needs.resolve.outputs.apps) }}
+    defaults:
+      run:
+        working-directory: frontend/apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: ./node_modules/.bin/tsc --noEmit
+      - run: npm run lint
+      - run: npm run build
+
+  result:
+    name: Affected frontend result
+    needs: [resolve, check]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESOLVED: ${{ needs.resolve.result }}
+          APPS: ${{ needs.resolve.outputs.apps }}
+          CHECKED: ${{ needs.check.result }}
+        run: |
+          test "$RESOLVED" = success
+          if [ "$APPS" = "[]" ]; then
+            test "$CHECKED" = skipped
+          else
+            test "$CHECKED" = success
+          fi
