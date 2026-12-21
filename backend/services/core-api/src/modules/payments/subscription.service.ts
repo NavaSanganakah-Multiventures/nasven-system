@@ -6,17 +6,10 @@
  */
 
 import { db } from '../../core/db/pool';
-import {
-  razorpay,
-  razorpayConfigured,
-  razorpayKeyId,
-  RazorpayError,
-  type RazorpayAccount,
-} from './razorpay.client';
+import { razorpay, razorpayConfigured, razorpayKeyId, type RazorpayAccount } from './razorpay.client';
+import { isPlanMissingOnAccount, repushPlanToAccount } from './subscription.plan-heal';
 import { grantPlanToUser, hasOtherActiveSubscription, revokePlanForUser } from './entitlement.service';
 import { logger, sanitizeLogError } from '../../core/observability/logger';
-
-const VALID_PERIODS = new Set(['daily', 'weekly', 'monthly', 'quarterly', 'yearly']);
 
 export interface CreateSubscriptionInput {
   userId?: string;
@@ -136,73 +129,6 @@ export async function createSubscription(
     planName: String(row.name),
     description: row.description ? String(row.description) : null,
   };
-}
-
-/**
- * True when Razorpay refused the subscription because the plan id itself is
- * not usable on this account (400 whose reason mentions the plan). Anything
- * else — auth, validation, outage — must reach the caller untouched.
- */
-function isPlanMissingOnAccount(error: unknown): boolean {
-  return (
-    error instanceof RazorpayError &&
-    error.status === 400 &&
-    error.description !== null &&
-    /\bplan\b/i.test(error.description)
-  );
-}
-
-/**
- * Creates the plan on the target account straight from the database row (the
- * table is the source of truth for price and cadence) and writes the new id
- * back into the same row. The astrology catalogue is only ever used by the
- * astrology account, so overwriting the stale id cannot break the other one.
- */
-async function repushPlanToAccount(
-  row: {
-    plan_code: string;
-    name: string;
-    description: string | null;
-    amount_paise: string | number;
-    currency: string;
-    period: string;
-    interval_count: string | number;
-  },
-  account: RazorpayAccount = 'platform'
-): Promise<string> {
-  const amountPaise = Number(row.amount_paise);
-  const interval = Number(row.interval_count);
-  const period = String(row.period);
-
-  if (!Number.isInteger(amountPaise) || amountPaise < 100) {
-    throw new Error(`Plan ${row.plan_code} has an invalid amount and cannot be re-pushed`);
-  }
-  if (!Number.isInteger(interval) || interval < 1 || !VALID_PERIODS.has(period)) {
-    throw new Error(`Plan ${row.plan_code} has an invalid period or interval and cannot be re-pushed`);
-  }
-
-  const created = await razorpay.createPlan(
-    {
-      name: String(row.name),
-      description: row.description ?? undefined,
-      amountPaise,
-      currency: String(row.currency || 'INR'),
-      period: period as 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly',
-      interval,
-      notes: { plan_code: String(row.plan_code) },
-    },
-    account
-  );
-
-  await db.query(
-    `UPDATE razorpay_plans
-        SET razorpay_plan_id = $2, source = 'code', synced_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-      WHERE plan_code = $1`,
-    [row.plan_code, created.id]
-  );
-
-  return created.id;
 }
 
 function toTimestamp(value: unknown): string | null {
