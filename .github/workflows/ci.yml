@@ -156,21 +156,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: nasven_user
-          POSTGRES_PASSWORD: ${{ secrets.CI_PG_PASSWORD }}
-          POSTGRES_DB: nasven_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -184,6 +169,9 @@ jobs:
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: Start isolated PostgreSQL 17
+        run: bash backend/scripts/ci/start-test-postgres.sh
+
       - name: Execute Database Migration Pipeline
         env:
           USE_REAL_DB: 'true'
@@ -191,7 +179,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Run Schema Drift & Symmetry Verifier
@@ -201,34 +188,17 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/verify-database-schema.ts
+
+      - name: Remove test database
+        if: always() && env.PGPASSWORD != ''
+        run: docker stop nasven-ci-db
 
   api-integration-tests:
     name: API Integration & Regression Test Suite
     needs: [code-quality, database-schema-integrity]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Fixture admin password for the seeded test superadmin (audit 2026-12-13:
-    # was a literal in ci.yml + test files). Tests read CI_ADMIN_PASSWORD.
-    env:
-      CI_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
-
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: nasven_user
-          POSTGRES_PASSWORD: ${{ secrets.CI_PG_PASSWORD }}
-          POSTGRES_DB: nasven_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -242,6 +212,9 @@ jobs:
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: Start isolated PostgreSQL 17
+        run: bash backend/scripts/ci/start-test-postgres.sh
+
       - name: Execute Database Migration Pipeline
         env:
           USE_REAL_DB: 'true'
@@ -249,29 +222,17 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
-      # CI-only fixture: this database is an ephemeral service container that
-      # is destroyed with the job and is never populated with production data.
-      # Passwords come from GitHub secrets (CI_PG_PASSWORD / CI_ADMIN_PASSWORD)
-      # — never literals in tracked files (Rule 19, security audit 2026-12-13).
       - name: Restore CI-only Master Admin Fixture
-        env:
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
-          CI_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
         run: |
-          # Heredoc (not psql -v/-c): psql variable interpolation does not
-          # reliably apply inside -c strings. The password is generated
-          # base64url ([A-Za-z0-9_-] only), so shell expansion into the SQL
-          # literal cannot break out of the quotes.
-          cat > /tmp/ci-fixture.sql <<SQL
+          psql -X -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 <<'SQL'
+          \getenv fixture_password CI_ADMIN_PASSWORD
           UPDATE users
-          SET password_hash = crypt('$CI_ADMIN_PASSWORD', gen_salt('bf', 12)),
+          SET password_hash = crypt(:'fixture_password', gen_salt('bf', 12)),
               is_verified = TRUE
           WHERE email = 'dheetantra@nasven.com';
           SQL
-          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -f /tmp/ci-fixture.sql
 
       - name: Start Ephemeral Core API Server
         env:
@@ -282,7 +243,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: |
           npx tsx backend/services/core-api/src/server.ts &
           echo "Waiting for Core API Server on http://127.0.0.1:3000/health..."
@@ -356,7 +316,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-mobile-sync.ts
 
       - name: Execute Astrology Consultations & Appointment Suite
@@ -366,7 +325,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-consultations.ts
 
       - name: Execute Astrology Dual-Gateway Billing Suite
@@ -376,7 +334,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-dual-gateway-billing.ts
 
       # Webhook idempotency: a captured delivery replayed under a fresh
@@ -388,7 +345,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
       # A signature proves the payment id, not the amount: a partially paid
@@ -446,7 +402,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
 
       # Saved kundlis feed later calculations: wrong types or out-of-range
@@ -515,7 +470,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-session-inactivity-expiry.ts
 
       - name: Execute Universal Auto-Refresh & SSO Cookie Suite
@@ -525,7 +479,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
       - name: Execute Device Sessions Suite
@@ -535,7 +488,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-device-sessions.ts
 
       - name: Execute Recovery + Step-Up Suite
@@ -545,7 +497,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-recovery-stepup.ts
 
       - name: Execute CORS Device Headers Suite
@@ -562,7 +513,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-auth-attempt-caps.ts
 
       # Registration must prove the address: no session before the emailed
@@ -592,7 +542,6 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-public-isolation.ts
 
       # Client-work platform: central-admin projects, org-isolated client
@@ -629,3 +578,7 @@ jobs:
       - name: Teardown Ephemeral Test Server
         if: always()
         run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
+
+      - name: Remove test database
+        if: always() && env.PGPASSWORD != ''
+        run: docker stop nasven-ci-db
