@@ -85,6 +85,51 @@ async function main() {
   const badTz = await get(`${base}/panchang?tz=99`);
   assert(badTz.res.status === 400, 'invalid timezone returns 400', String(badTz.res.status));
 
+  // 4b. POST calculation range validation: invalid coordinates and absurd
+  // years must be rejected with 400 before the engine runs. Regression:
+  // latitude 999 used to reach the service and crash with 500
+  // GOCHAR_CALCULATION_FAILED, and year 99999 burned ~27s CPU per
+  // unauthenticated request (normal years take ~8ms).
+  const postJson = async (path: string, body: Record<string, unknown>) => {
+    const res = await app.request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json: any = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    return { res, json };
+  };
+
+  const goodBirth = {
+    year: 1990, month: 1, day: 1, hour: 10, minute: 30,
+    timezoneOffset: 5.5, latitude: 28.6139, longitude: 77.209, ayanamsa: 'LAHIRI',
+  };
+
+  const gocharOk = await postJson(`${base}/gochar`, goodBirth);
+  assert(gocharOk.res.status === 200, 'gochar valid input still returns 200', String(gocharOk.res.status));
+
+  const badLatPost = await postJson(`${base}/gochar`, { ...goodBirth, latitude: 999 });
+  assert(badLatPost.res.status === 400, 'gochar latitude 999 returns 400 (was 500)', String(badLatPost.res.status));
+  assert(badLatPost.json?.error?.code === 'INVALID_INPUT', 'gochar bad latitude error code', String(badLatPost.json?.error?.code));
+
+  const badLonPost = await postJson(`${base}/gochar`, { ...goodBirth, longitude: -500 });
+  assert(badLonPost.res.status === 400, 'gochar longitude -500 returns 400', String(badLonPost.res.status));
+
+  const hugeYear = await postJson(`${base}/gochar`, { ...goodBirth, year: 99999 });
+  assert(hugeYear.res.status === 400, 'gochar year 99999 returns 400 (CPU guard)', String(hugeYear.res.status));
+
+  const month13 = await postJson(`${base}/gochar`, { ...goodBirth, month: 13 });
+  assert(month13.res.status === 400, 'gochar month 13 returns 400', String(month13.res.status));
+
+  const day32 = await postJson(`${base}/gochar`, { ...goodBirth, day: 32 });
+  assert(day32.res.status === 400, 'gochar day 32 returns 400', String(day32.res.status));
+
   // 5. Muhurat.
   const muhurat = await get(`${base}/muhurat/today?date=2026-12-05`);
   assert(muhurat.res.status === 200, 'muhurat returns HTTP 200 without auth');
