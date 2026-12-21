@@ -18,6 +18,7 @@ import {
 } from '../payments/billing-overview.service';
 import { razorpayConfigured } from '../payments/razorpay.client';
 import { zohoConfigured } from '../payments/zoho.client';
+import { logger } from '../../core/observability/logger';
 
 interface AstrologyAuthContextLike {
   userId?: string;
@@ -43,6 +44,17 @@ async function cyclesForPlan(planCode: string): Promise<number> {
 }
 
 function fail(c: Context, code: string, message: string, status: 400 | 401 | 500 | 503) {
+  // Gateway and storage failures used to vanish without a trace — the client
+  // saw a bare status and the logs had nothing to diagnose. Log every real
+  // failure (validation and expected 401s stay out of the noise).
+  if (status === 500 || status === 503 || code.endsWith('_FAILED')) {
+    logger.error('astrology.billing_failed', {
+      path: c.req.path,
+      code,
+      status,
+      message: message.slice(0, 300),
+    });
+  }
   return c.json({ success: false, error: { code, message } }, status);
 }
 
