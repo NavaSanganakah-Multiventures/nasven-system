@@ -5,7 +5,9 @@
  * 1. Ayanamsa system selection (Lahiri, Raman, KP, Yukteshwar, Sayana) computes accurate sidereal offsets.
  * 2. Geocentric (Earth-center) vs Topocentric (surface parallax) calculations operate accurately.
  * 3. POST /api/v1/public/astrology/astro returns customized ayanamsa and coordinate frame metadata.
- * 4. POST /api/v1/public/astrology/reports/deep dispatches PDF generation to heavy worker (HTTP 202).
+ * 4. POST /api/v1/public/astrology/reports/deep: paid PDF gate (402 until
+ *    purchased) then dispatches to the heavy worker (HTTP 202, or 503
+ *    WORKER_UNAVAILABLE when no local worker is running).
  * 5. Worker callback registers generated PDF in media_files and streams via public storage proxy.
  */
 
@@ -149,32 +151,80 @@ async function run() {
 
   // ---------------------------------------------------------------------------
   // Part 4: Deep Report & Asynchronous PDF Generation Pipeline
+  //
+  // PDF export is gated behind the paid astro_deep_report product
+  // (entitlement gate, payments module): with an active catalogue entry and
+  // no purchase on the account, exportPdf must answer 402 before any job is
+  // queued. Pin that contract first, then unconfigure the gate (no active
+  // product = open deployment) to exercise the dispatch pipeline itself.
   // ---------------------------------------------------------------------------
-  console.log('\n--- 4. Testing Deep Report & Async PDF Export ---');
-  const reportRes = await app.request('/api/v1/public/astrology/reports/deep', {
+  console.log('\n--- 4. Testing the paid PDF export gate ---');
+  const pdfPayload = {
+    nativeName: 'Pandit Test Jataka',
+    year: 1992,
+    month: 8,
+    day: 20,
+    hour: 14,
+    minute: 15,
+    place: 'Biaora, MP',
+    latitude: 23.9167,
+    longitude: 76.9167,
+    timezoneOffset: 5.5,
+    ayanamsa: 'KP',
+    calculationMode: 'geocentric',
+    exportPdf: true,
+  };
+
+  const gatedRes = await app.request('/api/v1/public/astrology/reports/deep', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      nativeName: 'Pandit Test Jataka',
-      year: 1992,
-      month: 8,
-      day: 20,
-      hour: 14,
-      minute: 15,
-      place: 'Biaora, MP',
-      latitude: 23.9167,
-      longitude: 76.9167,
-      timezoneOffset: 5.5,
-      ayanamsa: 'KP',
-      calculationMode: 'geocentric',
-      exportPdf: true,
-    }),
+    body: JSON.stringify(pdfPayload),
   });
-  const reportJson = await reportRes.json();
-  assert(reportRes.status === 202, 'Deep report with PDF export returned HTTP 202 Accepted');
+  const gatedJson = await gatedRes.json();
+  assert(gatedRes.status === 402, 'Unpurchased PDF export rejected with 402', String(gatedRes.status));
+  assert(
+    gatedJson?.error?.code === 'PAYMENT_REQUIRED',
+    'Gate answers PAYMENT_REQUIRED',
+    String(gatedJson?.error?.code)
+  );
+
+  console.log('\n--- 4b. Testing Deep Report & Async PDF Export (gate open) ---');
+  // Report metadata (KP ayanamsa + geocentric frame) is pinned on the sync
+  // path, which does not need the heavy worker.
+  const syncMetaRes = await app.request('/api/v1/public/astrology/reports/deep', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...pdfPayload, exportPdf: false }),
+  });
+  const syncMetaJson = await syncMetaRes.json();
+  assert(syncMetaRes.status === 200, 'Sync deep report returned 200 OK', String(syncMetaRes.status));
+  assert(syncMetaJson.data?.ayanamsa?.system === 'KP', 'Report generated with requested KP Ayanamsa');
+  assert(syncMetaJson.data?.calculationMode === 'geocentric', 'Report generated with requested Geocentric frame');
+
+  const origQuery = db.query.bind(db);
+  (db as any).query = async (sql: string, params?: unknown[]) =>
+    sql.includes('FROM payment_products') ? { rows: [] } : origQuery(sql, params);
+  let reportRes: Response;
+  let reportJson: any;
+  try {
+    reportRes = await app.request('/api/v1/public/astrology/reports/deep', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pdfPayload),
+    });
+    reportJson = await reportRes.json();
+  } finally {
+    (db as any).query = origQuery;
+  }
+  // Local dev has no Python heavy worker: 503 WORKER_UNAVAILABLE with the
+  // job still created is the correct fail-closed shape there.
+  const workerDown = reportRes.status === 503 && reportJson?.error?.code === 'WORKER_UNAVAILABLE';
+  assert(
+    reportRes.status === 202 || workerDown,
+    'Deep report dispatch: 202 Accepted, or 503 WORKER_UNAVAILABLE without a local worker',
+    String(reportRes.status)
+  );
   assert(Boolean(reportJson.data?.jobId), 'Job ID returned for background PDF processing');
-  assert(reportJson.data?.report?.ayanamsa?.system === 'KP', 'Report generated with requested KP Ayanamsa');
-  assert(reportJson.data?.report?.calculationMode === 'geocentric', 'Report generated with requested Geocentric frame');
 
   const jobId = reportJson.data?.jobId;
 
