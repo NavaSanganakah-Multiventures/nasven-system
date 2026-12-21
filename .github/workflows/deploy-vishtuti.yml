@@ -40,7 +40,7 @@ on:
         default: false
         type: boolean
       force_redeploy:
-        description: 'वही version हो तो भी फिर से deploy करें'
+        description: 'सिर्फ़ निष्क्रिय version को दोबारा install करें। सक्रिय version के लिए नया नाम दें।'
         required: false
         default: false
         type: boolean
@@ -164,7 +164,7 @@ jobs:
             sudo mkdir -p "$MODELS_DIR"
             if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
               echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING (existing model is never replaced)."
-              echo "   (Use force_redeploy=true only if you really want to re-deploy the same version.)"
+              echo "   (force_redeploy can only replace an inactive version.)"
               rm -f "$MODEL_ZIP" "$HOME/.$MODEL_FILE.server.py"
               exit 0
             fi
@@ -283,6 +283,7 @@ jobs:
               rollback
               exit 1
             fi
+            # YAML removes the ten-space block margin, leaving Python at column zero.
             # Health only lists directories. Load the actual weights using Cowork's alias.
             if ! VERSION="$VERSION" USE_TOKEN="$USE_TOKEN" VISHTUTI_TOKEN="$VISHTUTI_TOKEN" python3 - <<'PYTHON'
           import json, os, urllib.request
@@ -303,7 +304,10 @@ jobs:
 
             # ---- remove old model versions (only after new one is healthy) ----
             if [ "${REMOVE_OLD:-false}" = "true" ]; then
-              test "$(readlink -f "$CURRENT")" = "$MODELS_DIR/$VERSION"
+              if [ "$(readlink -f "$CURRENT")" != "$MODELS_DIR/$VERSION" ]; then
+                echo "::error::Promotion changed during verification. Preserving every model."
+                exit 1
+              fi
               echo "== Keeping $VERSION and rollback version ${PREV:-none}"
               for d in "$MODELS_DIR"/*; do
                 [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/config.json" ] || continue
