@@ -15,6 +15,7 @@ import '../theme/design_tokens.dart';
 import 'client_form_screen.dart';
 import 'report_preview_screen.dart';
 import 'research/research_screen.dart';
+import 'dosha_info_screen.dart';
 import 'tabs/chart_view_tab.dart';
 import 'tabs/chara_dasha_tab.dart';
 import 'tabs/dasha_tab.dart';
@@ -231,6 +232,17 @@ class _ChartScreenState extends State<ChartScreen> {
                   MaterialPageRoute<void>(
                     builder: (_) =>
                         AnalysisScreen(client: widget.client, d1: _d1Chart),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              tooltip: 'दोष / मूल जानकारी',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DoshaInfoScreen(client: widget.client, d1: _d1Chart),
                   ),
                 );
               },
