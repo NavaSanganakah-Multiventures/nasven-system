@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import SeoLandingHero from '@/components/SeoLandingHero';
 import PageFaqSection from '@/components/PageFaqSection';
+import QuickKundliHero from '@/components/QuickKundliHero';
 
 const STEPS = [
   {
@@ -53,6 +54,13 @@ export default function FreeKundliPage() {
         ]}
       />
 
+      <section aria-labelledby="instant-kundli" className="mx-auto max-w-xl">
+        <h2 id="instant-kundli" className="mb-4 text-center text-xl font-bold text-foreground">
+          अभी अपनी कुंडली बनाएँ
+        </h2>
+        <QuickKundliHero />
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl font-bold text-foreground sm:text-2xl">आपकी कुंडली में क्या-क्या मिलेगा?</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -64,9 +72,9 @@ export default function FreeKundliPage() {
             ['विम्शोत्तरी दशा', 'जन्म से क्रमशः महादशा-अंतर्दशा काल-तालिका और वर्तमान दशा।'],
             ['सहेजें व साझा करें', 'अपने खाते में कुंडली सहेजें और आवश्यकता पर पुनः देखें।'],
           ].map(([title, body]) => (
-            <div key={title} className="rounded-xl border border-line bg-surface/40 p-4">
-              <h3 className="text-sm font-bold text-amber-300">{title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-text-soft">{body}</p>
+            <div key={title} className="rounded-xl border border-line bg-surface p-4">
+              <h3 className="text-sm font-bold text-accent">{title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">{body}</p>
             </div>
           ))}
         </div>
@@ -77,7 +85,7 @@ export default function FreeKundliPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {STEPS.map((step, index) => (
             <div key={step.title} className="rounded-xl border border-line bg-background/50 p-5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-sm font-bold text-amber-300">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-sm font-bold text-accent">
                 {index + 1}
               </span>
               <h3 className="mt-3 text-sm font-bold text-foreground">{step.title}</h3>
@@ -89,7 +97,7 @@ export default function FreeKundliPage() {
 
       <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-6 text-center">
         <h2 className="text-lg font-bold text-foreground">कुंडली पढ़ना सीखें या विशेषज्ञ से पूछें</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-muted">
           अपनी कुंडली की गहरी व्याख्या चाहिए? हमारे सत्यापित ज्योतिषी विवाह, करियर, स्वास्थ्य या मुहूर्त —
           किसी भी विषय पर व्यक्तिगत सत्र देते हैं।
         </p>
