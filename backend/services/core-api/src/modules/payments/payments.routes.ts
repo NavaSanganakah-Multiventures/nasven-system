@@ -19,6 +19,14 @@ import { createSubscription } from './subscription.service';
 import { getAdminPaymentsOverview } from './billing-overview.service';
 import { zohoConfigured } from './zoho.client';
 import { webhooksRouter } from './webhooks.routes';
+import { logger } from '../../core/observability/logger';
+
+/** Gateway failures must leave a trace: status-only errors are undiagnosable. */
+function logOrderFailure(path: string, code: string, status: number, message: string) {
+  if (status === 500 || status === 503 || code.endsWith('_FAILED')) {
+    logger.error('payments.order_failed', { path, code, status, message: message.slice(0, 300) });
+  }
+}
 
 export const paymentsRouter = new Hono();
 
@@ -143,6 +151,7 @@ paymentsRouter.post('/orders', authMiddleware, async (c: Context) => {
   } catch (error) {
     const message = (error as Error).message;
     const status = message === 'Razorpay is not configured' ? 503 : 400;
+    logOrderFailure(c.req.path, 'ORDER_FAILED', status, message);
     return c.json({ success: false, error: { code: 'ORDER_FAILED', message } }, status);
   }
 });
@@ -170,6 +179,7 @@ paymentsRouter.post('/subscriptions', authMiddleware, async (c: Context) => {
   } catch (error) {
     const message = (error as Error).message;
     const status = message === 'Razorpay is not configured' ? 503 : 400;
+    logOrderFailure(c.req.path, 'SUBSCRIPTION_FAILED', status, message);
     return c.json({ success: false, error: { code: 'SUBSCRIPTION_FAILED', message } }, status);
   }
 });
@@ -198,6 +208,7 @@ paymentsRouter.post('/orders/verify', authMiddleware, async (c: Context) => {
   } catch (error) {
     const message = (error as Error).message;
     const status = message === 'Razorpay is not configured' ? 503 : 400;
+    logOrderFailure(c.req.path, 'VERIFY_FAILED', status, message);
     return c.json({ success: false, error: { code: 'VERIFY_FAILED', message } }, status);
   }
 });

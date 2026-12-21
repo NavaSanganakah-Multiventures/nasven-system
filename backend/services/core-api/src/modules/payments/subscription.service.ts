@@ -7,6 +7,7 @@
 
 import { db } from '../../core/db/pool';
 import { razorpay, razorpayConfigured, razorpayKeyId, type RazorpayAccount } from './razorpay.client';
+import { isPlanMissingOnAccount, repushPlanToAccount } from './subscription.plan-heal';
 import { grantPlanToUser, hasOtherActiveSubscription, revokePlanForUser } from './entitlement.service';
 import { logger, sanitizeLogError } from '../../core/observability/logger';
 
@@ -54,7 +55,8 @@ export async function createSubscription(
   }
 
   const plan = await db.query(
-    `SELECT plan_code, razorpay_plan_id, name, description, amount_paise, currency, status
+    `SELECT plan_code, razorpay_plan_id, name, description, amount_paise, currency, status,
+            period, interval_count
        FROM razorpay_plans
       WHERE plan_code = $1 AND status = 'ACTIVE'
       LIMIT 1`,
@@ -68,7 +70,7 @@ export async function createSubscription(
     throw new Error(`Plan ${input.planCode} is not synced to Razorpay yet`);
   }
 
-  const remote = await razorpay.createSubscription({
+  const subscriptionInput = {
     planId: String(row.razorpay_plan_id),
     totalCount: input.totalCount,
     notes: {
@@ -76,7 +78,29 @@ export async function createSubscription(
       org_id: input.orgId ?? '',
       user_id: input.userId ?? '',
     },
-  }, input.account);
+  };
+
+  let remote: Awaited<ReturnType<typeof razorpay.createSubscription>>;
+  try {
+    remote = await razorpay.createSubscription(subscriptionInput, input.account);
+  } catch (error) {
+    if (!isPlanMissingOnAccount(error)) throw error;
+    // The stored plan id is not valid on THIS Razorpay account — typically a
+    // plan pushed before the two-account split, or a plan deleted on the
+    // dashboard. Re-push the plan from the database row to this account and
+    // retry once instead of failing every checkout until an operator resyncs.
+    const healedPlanId = await repushPlanToAccount(row, input.account);
+    logger.warn('payments.subscription_plan_repushed', {
+      planCode: input.planCode,
+      account: input.account ?? 'platform',
+      previousPlanId: subscriptionInput.planId,
+      reason: (error as Error).message,
+    });
+    remote = await razorpay.createSubscription(
+      { ...subscriptionInput, planId: healedPlanId },
+      input.account
+    );
+  }
 
   await db.query(
     `INSERT INTO razorpay_subscriptions

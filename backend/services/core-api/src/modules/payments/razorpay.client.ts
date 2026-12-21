@@ -46,17 +46,10 @@ export interface RazorpayPlanEntity {
   notes?: Record<string, string>;
 }
 
-export class RazorpayError extends Error {
-  public readonly status: number;
-  public readonly body: unknown;
-
-  constructor(status: number, body: unknown) {
-    super(`Razorpay request failed with status ${status}`);
-    this.name = 'RazorpayError';
-    this.status = status;
-    this.body = body;
-  }
-}
+// Split out (Rule 12): re-exported here so existing `razorpay.client` imports
+// keep working while the error type lives in its own module.
+export { RazorpayError, razorpayErrorDescription } from './razorpay.errors';
+import { RazorpayError } from './razorpay.errors';
 
 /** Two separate Razorpay accounts: the platform and the astrology business. */
 export type RazorpayAccount = 'platform' | 'astrology';
