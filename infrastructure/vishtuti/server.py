@@ -11,7 +11,7 @@ Serves every installed Vishtuti checkpoint (self-trained LlamaForCausalLM,
 
 The model id in a request (`model`) is matched against the directory name
 (e.g. "v1.2-master") or a prefix ("master", "vach"); the newest match wins.
-No match -> the current version. Requests load a model lazily and keep a
+Cowork alias master and unmatched names use the current symlink. Requests load a model lazily and keep a
 bounded cache, so both speech-oriented and text-oriented checkpoints can
 run side by side.
 
@@ -72,23 +72,22 @@ def _version_dirs():
 
 
 def resolve_model_id(requested):
-    """Pure: map a requested model id to an installed version name.
-
-    Exact dir name wins; otherwise the newest version whose name contains
-    the requested token (case-insensitive); otherwise the newest version."""
+    """Pin Cowork's master alias to the promoted checkpoint, including rollback."""
     versions = [v for v, _ in _version_dirs()]
     if not versions:
         return None
+    link = os.path.join(MODELS_DIR, "current")
+    active = os.path.basename(os.path.realpath(link))
     want = (requested or "").strip().lower()
-    if not want:
-        return versions[-1]
-    for v in versions:
-        if v.lower() == want:
-            return v
-    for v in reversed(versions):
-        if want in v.lower():
-            return v
-    return versions[-1]
+    if active in versions and want in ("", "master", "current"):
+        return active
+    for version in versions:
+        if version.lower() == want:
+            return version
+    for version in reversed(versions):
+        if want and want in version.lower():
+            return version
+    return active if active in versions else versions[-1]
 
 
 _loaded = {}  # version -> (tokenizer, model, path)

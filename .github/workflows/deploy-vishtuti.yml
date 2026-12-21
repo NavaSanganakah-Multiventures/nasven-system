@@ -35,9 +35,9 @@ on:
         default: 'vishtuti-v2.1-pure'
         type: string
       remove_old_models:
-        description: 'नया model healthy होने के बाद पुराने model versions हटाएँ'
+        description: 'सफल परीक्षण के बाद पुरानी प्रतियाँ हटाएँ, पिछली प्रति सुरक्षित रखें'
         required: false
-        default: true
+        default: false
         type: boolean
       force_redeploy:
         description: 'वही version हो तो भी फिर से deploy करें'
@@ -59,6 +59,7 @@ concurrency:
 
 jobs:
   deploy-vishtuti:
+    if: github.ref == 'refs/heads/main'
     name: Versioned install & health-check Vishtuti on Oracle VPS
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -67,6 +68,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Verify promotion and rollback routing
+        run: python3 infrastructure/vishtuti/test_models.py
 
       - name: Check required secrets (Rule 24)
         env:
@@ -85,13 +89,10 @@ jobs:
           [ -z "$R2_ACCESS_KEY_ID" ] && echo "::error::R2_ACCESS_KEY_ID is not set." && missing=1
           [ -z "$R2_SECRET_ACCESS_KEY" ] && echo "::error::R2_SECRET_ACCESS_KEY is not set." && missing=1
           [ -z "$R2_BUCKET" ] && echo "::error::R2_BUCKET is not set." && missing=1
-          case "$MODEL_FILE" in
-            *.zip) ;;
-            *) echo "::error::model_file must end with .zip (got: $MODEL_FILE)"; missing=1 ;;
-          esac
-          case "$MODEL_FILE" in
-            */*|*\\*|..*) echo "::error::model_file must be a plain file name, no path (got: $MODEL_FILE)"; missing=1 ;;
-          esac
+          if ! [[ "$MODEL_FILE" =~ ^vishtuti-v[0-9][A-Za-z0-9_.-]*\.zip$ ]]; then
+            echo "::error::Expected a versioned Vishtuti zip filename"
+            missing=1
+          fi
           exit "$missing"
 
       - name: Download model zip from R2 (private)
@@ -132,6 +133,11 @@ jobs:
           printf '%s\n' "$ORACLE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          if [ "$USE_TOKEN" = true ] && [ -z "$VISHTUTI_TOKEN" ]; then
+            echo "::error::Token authentication requested but VISHTUTI_TOKEN is unavailable"
+            exit 1
+          fi
+          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/server.py "$ORACLE_USER@$ORACLE_HOST:.$MODEL_FILE.server.py"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
             "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' USE_TOKEN='$USE_TOKEN' REMOVE_OLD='$REMOVE_OLD' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
@@ -159,7 +165,7 @@ jobs:
             if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
               echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING (existing model is never replaced)."
               echo "   (Use force_redeploy=true only if you really want to re-deploy the same version.)"
-              rm -f "$MODEL_ZIP"
+              rm -f "$MODEL_ZIP" "$HOME/.$MODEL_FILE.server.py"
               exit 0
             fi
             if [ ! -f "$MODEL_ZIP" ]; then
@@ -177,13 +183,18 @@ jobs:
             MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
             if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
             SAFETENSORS="$(find "$(dirname "$MODEL_INNER")" -name '*.safetensors' | head -1)"
-            if [ -z "$SAFETENSORS" ]; then echo "::error::no *.safetensors found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+            if [ -z "$SAFETENSORS" ] || head -c 128 "$SAFETENSORS" | grep -aqF "version https://git-lfs.github.com/spec/"; then echo "::error::no *.safetensors found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
             echo "== Validated model layout (config.json + $(basename "$SAFETENSORS"))"
 
             # ---- remember the previous version for rollback ----
             PREV=""
             if [ -L "$CURRENT" ]; then PREV="$(basename "$(readlink "$CURRENT")")"; fi
             echo "== Previous version: ${PREV:-none}"
+
+            if [ "$PREV" = "$VERSION" ] || [ -L "$MODELS_DIR/$VERSION" ]; then
+              echo "::error::Refusing to replace the active model or a symlink. Use a new version."
+              exit 1
+            fi
 
             # ---- swap in the new version (immutable dir) ----
             # ---- install the new version (immutable: other versions kept) ----
@@ -205,16 +216,15 @@ jobs:
             sudo rm -rf "$STAGE"
             # `current` points at the newest installed version; other versions
             # stay on disk and the server serves all of them by model id.
-            sudo ln -sfn "$MODELS_DIR/$VERSION" "$CURRENT"
-            echo "== current -> $VERSION"
 
             # ---- service files + deps ----
+            sudo install -m 0644 "$HOME/.$MODEL_FILE.server.py" /opt/vishtuti/server.py
+            rm -f "$HOME/.$MODEL_FILE.server.py"
             if [ -d "$APP_DIR/infrastructure/vishtuti" ]; then
-              sudo cp "$APP_DIR/infrastructure/vishtuti/server.py" /opt/vishtuti/server.py
               sudo cp "$APP_DIR/infrastructure/vishtuti/requirements.txt" /opt/vishtuti/requirements.txt
               sudo cp "$APP_DIR/infrastructure/vishtuti/vishtuti.service" /etc/systemd/system/vishtuti.service
             else
-              echo "::warning::repo mirror not found at $APP_DIR — using already-installed server.py"
+              echo "::warning::repo mirror not found at $APP_DIR — using installed requirements and service"
             fi
             if [ ! -x /opt/vishtuti/venv/bin/python ]; then
               echo "== Creating venv"
@@ -259,7 +269,8 @@ jobs:
             }
             sudo systemctl daemon-reload
             sudo systemctl enable vishtuti >/dev/null 2>&1 || true
-            sudo systemctl restart vishtuti
+            sudo ln -sfn "$MODELS_DIR/$VERSION" "$CURRENT"
+            sudo systemctl restart vishtuti || { rollback; exit 1; }
             echo "== Waiting for /health on $VERSION"
             ok=0
             for i in $(seq 1 60); do
@@ -272,19 +283,33 @@ jobs:
               rollback
               exit 1
             fi
-            echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:2025/health)"
-            if ! curl -s http://127.0.0.1:2025/health | grep -q "$VERSION"; then
-              echo "::error::Server healthy but $VERSION is not in its model list"
+            # Health only lists directories. Load the actual weights using Cowork's alias.
+            if ! VERSION="$VERSION" USE_TOKEN="$USE_TOKEN" VISHTUTI_TOKEN="$VISHTUTI_TOKEN" python3 - <<'PYTHON'
+          import json, os, urllib.request
+          body = {"model": "master", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 8}
+          headers = {"Content-Type": "application/json"}
+          if os.environ["USE_TOKEN"] == "true":
+              headers["Authorization"] = "Bearer " + os.environ["VISHTUTI_TOKEN"]
+          req = urllib.request.Request("http://127.0.0.1:2025/v1/chat/completions", json.dumps(body).encode(), headers)
+          with urllib.request.urlopen(req, timeout=150) as response:
+              data = json.load(response)
+          if data["model"] != "vishtuti-" + os.environ["VERSION"] or not data["choices"][0]["message"]["content"].strip():
+              raise SystemExit("Cowork generation check failed")
+          PYTHON
+            then
+              rollback
               exit 1
             fi
 
             # ---- remove old model versions (only after new one is healthy) ----
             if [ "${REMOVE_OLD:-false}" = "true" ]; then
-              echo "== Removing old model versions (keeping $VERSION) "
+              test "$(readlink -f "$CURRENT")" = "$MODELS_DIR/$VERSION"
+              echo "== Keeping $VERSION and rollback version ${PREV:-none}"
               for d in "$MODELS_DIR"/*; do
-                [ -d "$d" ] || continue
+                [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/config.json" ] || continue
                 base="$(basename "$d")"
-                [ "$base" = "." ] && continue
+                [[ "$base" =~ ^v[0-9][A-Za-z0-9._:-]*$ ]] || continue
+                [ "$base" = "$PREV" ] && continue
                 [ "$base" = "$VERSION" ] && continue
                 echo "   removing old version: $base"
                 sudo rm -rf "$d"
