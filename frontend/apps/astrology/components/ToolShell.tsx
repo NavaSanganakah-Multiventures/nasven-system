@@ -150,7 +150,7 @@ export default function ToolShell({
             विस्तृत जन्मपत्रिका विश्लेषण, दशा चक्र एवं शास्त्रीय मार्गदर्शन हेतु अपॉइंटमेंट लें।
           </p>
         </div>
-        <Link href="/consult" className={cn(buttonVariants({ size: 'sm' }), 'shrink-0')}>
+        <Link href="https://consult.astro.nasven.com" className={cn(buttonVariants({ size: 'sm' }), 'shrink-0')}>
           परामर्श बुक करें <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </section>

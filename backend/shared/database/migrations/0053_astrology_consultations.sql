@@ -74,12 +74,30 @@ CREATE INDEX IF NOT EXISTS idx_astro_appointments_slot
 INSERT INTO payment_products (product_code, name, description, product_kind, amount_paise, currency, status)
 VALUES
     ('astro_consult_kundli', 'संपूर्ण जन्मपत्रिका एवं दशा परामर्श (30 मिनट)', 'जन्मपत्रिका, महादशा/अंतर्दशा व शास्त्रीय शोध आधारित आचार्य परामर्श।', 'astrology_consultation', 110000, 'INR', 'ACTIVE'),
-    ('astro_consult_vivah', 'विवाह मिलान एवं मुहूर्त विचार (30 मिनट)', 'अष्टकूट मिलान, मांगलिक परिहार व शुभ विवाह 15, 30, 45 मिनट विकल्प।', 'astrology_consultation', 110000, 'INR', 'ACTIVE'),
-    ('astro_consult_deep', 'गहरी परामर्श सत्र (45 मिनट)', '४५ मिनट का गहन ज्योतिषीय विश्लेषण और मार्गदर्शन।', 'astrology_consultation', 210000, 'INR', 'ACTIVE')
+    ('astro_consult_vivah', 'विवाह मिलान एवं मुहूर्त विचार (30 मिनट)', 'अष्टकूट मिलान, मांगलिक परिहार व शुभ विवाह मुहूर्त परामर्श।', 'astrology_consultation', 110000, 'INR', 'ACTIVE'),
+    ('astro_consult_deep', 'गहन जीवन, करियर व वास्तु परामर्श (45 मिनट)', 'दीर्घकालिक करियर, व्यवसाय, शिक्षा एवं पारिवारिक विषयों का विस्तृत शास्त्रीय विचार।', 'astrology_consultation', 210000, 'INR', 'ACTIVE')
 ON CONFLICT (product_code) DO NOTHING;
 
--- Deep-report product for astrology_report gate
+-- Deep-report product for astrology_report gate (additive; keeps consultation services intact)
 INSERT INTO payment_products (product_code, name, description, product_kind, amount_paise, currency, status)
 VALUES
     ('astro_deep_report', 'गहरा ज्योतिषीय विश्लेषण (Deep Report)', 'व्यक्तिगत जन्मपत्रिका विश्लेषण, दशा/अंतर्दशा रिपोर्ट, और उपाय सिफ़ारिशें।', 'astrology_report', 50000, 'INR', 'ACTIVE')
 ON CONFLICT (product_code) DO NOTHING;
+
+-- Seed default consultation services for the master organization
+INSERT INTO astrology_consultation_services (
+    org_id, slug, title, subtitle, duration_minutes, fee_paise, currency, product_code, supported_modes, sort_order
+)
+SELECT
+    '00000000-0000-0000-0000-000000000001'::uuid,
+    v.slug, v.title, v.subtitle, v.duration_minutes, v.fee_paise, 'INR', v.product_code, v.supported_modes, v.sort_order
+FROM (VALUES
+    ('initial-callback', 'प्रारंभिक परामर्श अनुरोध (निःशुल्क)', 'अपनी जन्म-तिथि व प्रश्न दर्ज करें — हमारे आचार्य/टीम द्वारा प्रारंभिक मार्गदर्शन कॉल।', 15, 0::bigint, NULL::varchar, ARRAY['call'], 1),
+    ('kundli-vichar', 'संपूर्ण जन्मपत्रिका एवं दशा विचार', 'लग्न, नवग्रह स्थिति, विंशोत्तरी दशा एवं वर्तमान गोचर पर 30 मिनट का व्यक्तिगत परामर्श।', 30, 110000::bigint, 'astro_consult_kundli'::varchar, ARRAY['video', 'call', 'in_person'], 2),
+    ('vivah-muhurat', 'विवाह मिलान एवं मुहूर्त चयन', 'वर-वधु अष्टकूट मिलान, नाड़ी/भकूट परिहार तथा शुभ कार्य मुहूर्त विचार (30 मिनट)।', 30, 110000::bigint, 'astro_consult_vivah'::varchar, ARRAY['video', 'call', 'in_person'], 3),
+    ('deep-counsel', 'गहन करियर, व्यवसाय एवं वास्तु परामर्श', 'करियर, व्यवसाय, शिक्षा एवं समग्र वैदिक काल-चक्र पर 45 मिनट का विस्तृत सत्र।', 45, 210000::bigint, 'astro_consult_deep'::varchar, ARRAY['video', 'call', 'in_person'], 4)
+) AS v(slug, title, subtitle, duration_minutes, fee_paise, product_code, supported_modes, sort_order)
+WHERE EXISTS (
+    SELECT 1 FROM organizations WHERE id = '00000000-0000-0000-0000-000000000001'::uuid
+)
+ON CONFLICT (org_id, slug) DO NOTHING;

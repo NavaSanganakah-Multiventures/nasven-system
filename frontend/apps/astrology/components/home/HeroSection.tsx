@@ -57,6 +57,13 @@ export default function HeroSection({
           >
             सभी 21 उपकरण देखें
           </Link>
+
+          <Link
+            href="https://consult.astro.nasven.com"
+            className={buttonVariants({ variant: 'secondary', size: 'lg' })}
+          >
+            परामर्श बुक करें
+          </Link>
         </div>
 
         <dl className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
