@@ -86,6 +86,51 @@ export const STANDARD_OPTIONAL_NUMERIC_FIELDS = [
   'longitude',
 ] as const;
 
+/**
+ * Inclusive ranges for known calculation fields, enforced before the engine
+ * runs. Physically-invalid coordinates used to reach the service (latitude
+ * 999 → unhandled exception → 500 GOCHAR_CALCULATION_FAILED) and absurd
+ * years burned CPU superlinearly (year 99999 ≈ 27s per unauthenticated
+ * request vs ~8ms for a normal year — a cheap CPU-DoS vector the 50/day
+ * guest limit only bounds per IP). Month/day/hour/minute mirror the birth
+ * form's own min/max attributes.
+ */
+export const NUMERIC_FIELD_RANGES: Record<string, { min: number; max: number }> = {
+  year: { min: 1, max: 9999 },
+  startYear: { min: 1, max: 9999 },
+  month: { min: 1, max: 12 },
+  startMonth: { min: 1, max: 12 },
+  day: { min: 1, max: 31 },
+  startDay: { min: 1, max: 31 },
+  hour: { min: 0, max: 23 },
+  minute: { min: 0, max: 59 },
+  timezoneOffset: { min: -14, max: 14 },
+  latitude: { min: -90, max: 90 },
+  lat: { min: -90, max: 90 },
+  longitude: { min: -180, max: 180 },
+  lon: { min: -180, max: 180 },
+};
+
+/**
+ * First known field outside its inclusive range, or null. Absent fields are
+ * skipped (endpoints decide which are required); non-finite values are
+ * skipped here because the finite-number checks above own that error.
+ */
+function findNumericRangeViolation(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null;
+  const rec = body as Record<string, unknown>;
+  for (const [field, range] of Object.entries(NUMERIC_FIELD_RANGES)) {
+    const value = rec[field];
+    if (value === undefined || value === null || value === '') continue;
+    const n = Number(value);
+    if (!Number.isFinite(n)) continue;
+    if (n < range.min || n > range.max) {
+      return `Invalid range: ${field} must be between ${range.min} and ${range.max}.`;
+    }
+  }
+  return null;
+}
+
 export interface CalculationRunOptions<B, R> {
   endpoint: string;
   errorCode: string;
@@ -136,6 +181,10 @@ export async function runCalculation<B, R>(c: Context, opts: CalculationRunOptio
         opts.invalidNumericMessage ?? 'Invalid numeric parameters: numeric fields must be numbers.',
         400
       );
+    }
+    const rangeViolation = findNumericRangeViolation(body);
+    if (rangeViolation) {
+      return fail(c, 'INVALID_INPUT', rangeViolation, 400);
     }
     if (opts.optionalDateFields) {
       const rec = body as Record<string, unknown> | null;
