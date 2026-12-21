@@ -64,7 +64,7 @@ export default function ConsultationBanner() {
 
           <div className="mt-5 space-y-2.5">
             <Link
-              href="/consult"
+              href="https://consult.astro.nasven.com"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs sm:text-sm font-bold text-accent-contrast shadow-lg hover:from-amber-400 hover:to-amber-500 transition"
             >
               <CalendarCheck className="h-4 w-4" />
