@@ -52,3 +52,41 @@ CREATE INDEX IF NOT EXISTS idx_sync_audit_org_created ON sync_audit_logs (org_id
 CREATE INDEX IF NOT EXISTS idx_zoho_sessions_org_status ON zoho_payment_sessions (org_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_zoho_sessions_user ON zoho_payment_sessions (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_zoho_webhook_events_type ON zoho_webhook_events (event_type, received_at DESC);
+
+-- Cowork query indexes after migration replay.
+CREATE INDEX IF NOT EXISTS idx_cowork_agents_user
+    ON cowork_agents (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_cowork_ai_providers_user
+    ON cowork_ai_providers (user_id, is_default DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_approvals_user_status
+    ON cowork_approvals (user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_connections_user
+    ON cowork_connections (user_id, provider);
+CREATE INDEX IF NOT EXISTS idx_cowork_conversations_user
+    ON cowork_conversations (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_custom_api_user
+    ON cowork_custom_apis (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_kb_docs_kb
+    ON cowork_kb_documents (kb_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_kb_user
+    ON cowork_knowledge_bases (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_mcp_user
+    ON cowork_mcp_servers (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_oauth_states_expiry
+    ON cowork_oauth_states (expires_at);
+CREATE INDEX IF NOT EXISTS idx_cowork_schedules_user
+    ON cowork_schedules (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_skills_system
+    ON cowork_skills (source) WHERE (user_id IS NULL);
+CREATE INDEX IF NOT EXISTS idx_cowork_skills_user
+    ON cowork_skills (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_usage_graph_time
+    ON cowork_usage_events (graph_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_usage_type_time
+    ON cowork_usage_events (event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cowork_usage_user_time
+    ON cowork_usage_events (user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cowork_agents_system_name
+    ON cowork_agents (user_id, name) WHERE ((source)::text = 'system'::text);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cowork_ai_providers_one_default
+    ON cowork_ai_providers (user_id) WHERE (is_default = true);

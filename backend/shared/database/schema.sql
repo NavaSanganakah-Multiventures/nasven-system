@@ -585,3 +585,269 @@ CREATE TABLE IF NOT EXISTS zoho_webhook_events (
     received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     processed_at TIMESTAMPTZ
 );
+
+-- Cowork bootstrap mirror, migrations 0089–0105. Identity is user-scoped.
+-- Run all migrations before serving traffic. Migration 0091 creates the
+-- (id, user_id) uniqueness constraint and matching document FK exactly once.
+
+CREATE TABLE IF NOT EXISTS cowork_skills (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid,
+    name VARCHAR(200) NOT NULL,
+    description text NOT NULL,
+    instructions text,
+    source VARCHAR(30) DEFAULT 'ui' NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_skills_source_check CHECK (source IN (
+        'system', 'ui', 'library'
+    )),
+    CONSTRAINT cowork_skills_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_skills_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_skill_preferences (
+    user_id uuid NOT NULL,
+    skill_id uuid NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_skill_preferences_pkey PRIMARY KEY (user_id, skill_id),
+    CONSTRAINT cowork_skill_preferences_skill_id_fkey FOREIGN KEY (skill_id) REFERENCES cowork_skills(id) ON DELETE CASCADE,
+    CONSTRAINT cowork_skill_preferences_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_agents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    skills jsonb DEFAULT '[]'::jsonb NOT NULL,
+    graph_id VARCHAR(60) DEFAULT 'chat_agent' NOT NULL,
+    source VARCHAR(30) DEFAULT 'ui' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_agents_graph_id_check CHECK (graph_id IN (
+        'chat_agent', 'skill_agent'
+    )),
+    CONSTRAINT cowork_agents_source_check CHECK (source IN (
+        'system', 'ui'
+    )),
+    CONSTRAINT cowork_agents_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_agents_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_schedules (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    prompt text NOT NULL,
+    cron_expr VARCHAR(120) DEFAULT '0 9 * * *' NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    last_run_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_schedules_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_schedules_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_knowledge_bases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_knowledge_bases_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_knowledge_bases_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_kb_documents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    kb_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    title VARCHAR(300) NOT NULL,
+    body text NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    source VARCHAR(24) DEFAULT 'manual' NOT NULL,
+    source_ref VARCHAR(500),
+    CONSTRAINT cowork_kb_documents_source_check CHECK (source IN (
+        'manual', 'url', 'custom_api', 'mcp',
+        'zoho', 'connector'
+    )),
+    CONSTRAINT cowork_kb_documents_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_kb_documents_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_conversations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    agent_id uuid,
+    graph_id VARCHAR(60) DEFAULT 'chat_agent' NOT NULL,
+    langgraph_thread_id VARCHAR(160),
+    title VARCHAR(200) DEFAULT 'नवीन वार्तालाप' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_conversations_graph_id_check CHECK (graph_id IN (
+        'chat_agent', 'skill_agent'
+    )),
+    CONSTRAINT cowork_conversations_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_conversations_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES cowork_agents(id) ON DELETE SET NULL,
+    CONSTRAINT cowork_conversations_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_connections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    provider VARCHAR(40) NOT NULL,
+    status VARCHAR(20) DEFAULT 'connected' NOT NULL,
+    access_token_encrypted text,
+    refresh_token_encrypted text,
+    token_expires_at TIMESTAMPTZ,
+    scopes text,
+    external_org_id VARCHAR(120),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_connections_provider_check CHECK (provider IN (
+        'zoho_books', 'gmail', 'google_drive', 'slack',
+        'github', 'notion', 'zoho_mail', 'zoho_projects'
+    )),
+    CONSTRAINT cowork_connections_status_check CHECK (status IN (
+        'connected', 'disconnected', 'error'
+    )),
+    CONSTRAINT cowork_connections_pkey PRIMARY KEY (id),
+    CONSTRAINT uq_cowork_connections_user_provider UNIQUE (user_id, provider),
+    CONSTRAINT cowork_connections_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_oauth_states (
+    state_hash VARCHAR(128) NOT NULL,
+    user_id uuid NOT NULL,
+    provider VARCHAR(40) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_oauth_states_pkey PRIMARY KEY (state_hash),
+    CONSTRAINT cowork_oauth_states_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_usage_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    conversation_id uuid,
+    agent_id uuid,
+    event_type VARCHAR(40) NOT NULL,
+    graph_id VARCHAR(60),
+    tokens_in integer,
+    tokens_out integer,
+    latency_ms integer,
+    metadata jsonb,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_usage_events_event_type_check CHECK (event_type IN (
+        'conversation_created', 'conversation_deleted', 'message_sent', 'message_streamed',
+        'run_failed', 'schedule_fired', 'schedule_run_now', 'agent_created',
+        'skill_created', 'skill_toggled', 'connector_connected', 'connector_disconnected',
+        'connector_org_saved', 'invoice_listed', 'connector_write_requested', 'connector_write_allowed',
+        'connector_write_denied', 'connector_write_executed', 'ai_provider_saved', 'ai_provider_deleted',
+        'ai_provider_tested', 'integration_tested', 'document_attached'
+    )),
+    CONSTRAINT cowork_usage_events_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_usage_events_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES cowork_agents(id) ON DELETE SET NULL,
+    CONSTRAINT cowork_usage_events_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES cowork_conversations(id) ON DELETE SET NULL,
+    CONSTRAINT cowork_usage_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_ai_providers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    provider VARCHAR(40) NOT NULL,
+    api_key_encrypted text NOT NULL,
+    model VARCHAR(160) DEFAULT '' NOT NULL,
+    project VARCHAR(160),
+    location VARCHAR(80),
+    region VARCHAR(80),
+    enabled boolean DEFAULT true NOT NULL,
+    is_default boolean DEFAULT false NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_ai_providers_provider_check CHECK (provider IN (
+        'sarvam', 'vertex', 'oracle', 'groq',
+        'opencode', 'gemini'
+    )),
+    CONSTRAINT cowork_ai_providers_pkey PRIMARY KEY (id),
+    CONSTRAINT uq_cowork_ai_providers_user_provider UNIQUE (user_id, provider),
+    CONSTRAINT cowork_ai_providers_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_mcp_servers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    transport VARCHAR(16) DEFAULT 'http' NOT NULL,
+    url VARCHAR(500) NOT NULL,
+    auth_header_name VARCHAR(80),
+    auth_value_encrypted text,
+    enabled boolean DEFAULT true NOT NULL,
+    last_status VARCHAR(20),
+    last_checked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    oauth_client_id VARCHAR(200),
+    oauth_client_secret_encrypted text,
+    oauth_access_token_encrypted text,
+    oauth_refresh_token_encrypted text,
+    oauth_expires_at TIMESTAMPTZ,
+    oauth_token_endpoint VARCHAR(500),
+    oauth_scope text,
+    oauth_pkce_verifier_encrypted text,
+    CONSTRAINT cowork_mcp_servers_transport_check CHECK (transport IN (
+        'http', 'sse'
+    )),
+    CONSTRAINT cowork_mcp_servers_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_mcp_servers_user_id_name_key UNIQUE (user_id, name),
+    CONSTRAINT cowork_mcp_servers_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_custom_apis (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    base_url VARCHAR(500) NOT NULL,
+    http_method VARCHAR(8) DEFAULT 'GET' NOT NULL,
+    auth_type VARCHAR(16) DEFAULT 'none' NOT NULL,
+    auth_key_name VARCHAR(80),
+    auth_value_encrypted text,
+    documents_path VARCHAR(200) DEFAULT 'documents' NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    last_status VARCHAR(20),
+    last_checked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT cowork_custom_apis_auth_type_check CHECK (auth_type IN (
+        'none', 'bearer', 'header', 'query'
+    )),
+    CONSTRAINT cowork_custom_apis_http_method_check CHECK (http_method IN (
+        'GET', 'POST'
+    )),
+    CONSTRAINT cowork_custom_apis_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_custom_apis_user_id_name_key UNIQUE (user_id, name),
+    CONSTRAINT cowork_custom_apis_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cowork_approvals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    provider VARCHAR(40) NOT NULL,
+    action VARCHAR(60) NOT NULL,
+    payload jsonb NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL,
+    result_message text,
+    expires_at TIMESTAMPTZ DEFAULT (CURRENT_TIMESTAMP + '00:15:00'::interval) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    decided_at TIMESTAMPTZ,
+    executed_at TIMESTAMPTZ,
+    CONSTRAINT cowork_approvals_status_check CHECK (status IN (
+        'pending', 'allowed', 'denied', 'executed',
+        'expired'
+    )),
+    CONSTRAINT cowork_approvals_pkey PRIMARY KEY (id),
+    CONSTRAINT cowork_approvals_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
