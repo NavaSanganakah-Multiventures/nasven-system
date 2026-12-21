@@ -5,6 +5,9 @@ coverage/
 *.log
 .env*
 !.env.example
+# Committed local-dev defaults (NODE_ENV=development for loopback CORS);
+# loaded by `npm run dev:backend` via tsx --env-file.
+!.env.development
 storage_vault/
 panel_staging/
 .agents/
