@@ -15,7 +15,7 @@ for attempt in {1..60}; do
   if PGPASSWORD="$pg_password" docker exec -e PGPASSWORD nasven-ci-db \
       psql -X -h 127.0.0.1 -U nasven_user -d nasven_db -c 'SELECT 1' >/dev/null 2>&1; then
     {
-      echo "PGPASSWORD=$pg_password"
+      echo "CI_PG_PASSWORD=$pg_password"
       echo "CI_ADMIN_PASSWORD=$admin_password"
     } >> "$GITHUB_ENV"
     exit 0

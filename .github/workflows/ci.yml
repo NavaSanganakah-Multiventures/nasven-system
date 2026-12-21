@@ -179,6 +179,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Run Schema Drift & Symmetry Verifier
@@ -188,10 +189,11 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/verify-database-schema.ts
 
       - name: Remove test database
-        if: always() && env.PGPASSWORD != ''
+        if: always() && env.CI_PG_PASSWORD != ''
         run: docker stop nasven-ci-db
 
   api-integration-tests:
@@ -222,9 +224,12 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Restore CI-only Master Admin Fixture
+        env:
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: |
           psql -X -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 <<'SQL'
           \getenv fixture_password CI_ADMIN_PASSWORD
@@ -243,6 +248,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: |
           npx tsx backend/services/core-api/src/server.ts &
           echo "Waiting for Core API Server on http://127.0.0.1:3000/health..."
@@ -316,6 +322,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-mobile-sync.ts
 
       - name: Execute Astrology Consultations & Appointment Suite
@@ -325,6 +332,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-astrology-consultations.ts
 
       - name: Execute Astrology Dual-Gateway Billing Suite
@@ -334,6 +342,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-astrology-dual-gateway-billing.ts
 
       # Webhook idempotency: a captured delivery replayed under a fresh
@@ -345,6 +354,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
       # A signature proves the payment id, not the amount: a partially paid
@@ -402,6 +412,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
 
       # Saved kundlis feed later calculations: wrong types or out-of-range
@@ -470,6 +481,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-session-inactivity-expiry.ts
 
       - name: Execute Universal Auto-Refresh & SSO Cookie Suite
@@ -479,6 +491,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
       - name: Execute Device Sessions Suite
@@ -488,6 +501,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-device-sessions.ts
 
       - name: Execute Recovery + Step-Up Suite
@@ -497,6 +511,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-recovery-stepup.ts
 
       - name: Execute CORS Device Headers Suite
@@ -513,6 +528,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-auth-attempt-caps.ts
 
       # Registration must prove the address: no session before the emailed
@@ -542,6 +558,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-astrology-public-isolation.ts
 
       # Client-work platform: central-admin projects, org-isolated client
@@ -580,5 +597,5 @@ jobs:
         run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
 
       - name: Remove test database
-        if: always() && env.PGPASSWORD != ''
+        if: always() && env.CI_PG_PASSWORD != ''
         run: docker stop nasven-ci-db
