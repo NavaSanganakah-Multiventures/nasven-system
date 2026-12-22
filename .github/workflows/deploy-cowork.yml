@@ -61,7 +61,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           GOOGLE_MODEL: ${{ vars.GOOGLE_MODEL || 'gemini-3.5-flash-lite' }}
-          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:2025/v1', secrets.ORACLE_HOST) || '' }}
+          VISHTUTI_BASE_URL: 'http://host.docker.internal:2025/v1'
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail
@@ -175,6 +175,8 @@ jobs:
               sudo ufw allow from "$AWS_HOST" to any port 2024 proto tcp || true
               echo "ufw rule added for $AWS_HOST"
             fi
+            sudo ufw allow from 172.16.0.0/12 to any port 2025 proto tcp || true
+            echo "ufw rule added for local Docker bridge -> Vishtuti :2025"
           else
             echo "ufw not active — Oracle Security List must still restrict 2024 to the AWS VPS IP."
           fi
