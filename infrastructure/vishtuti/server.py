@@ -53,6 +53,8 @@ MODELS_DIR = os.environ.get("VISHTUTI_MODELS_DIR") or os.environ.get(
 PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
 TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
 MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "128"))
+REPETITION_PENALTY = max(1.0, float(os.environ.get("VISHTUTI_REPETITION_PENALTY", "1.15")))
+NO_REPEAT_NGRAM = max(0, int(os.environ.get("VISHTUTI_NO_REPEAT_NGRAM", "3")))
 MAX_LOADED = 3
 
 # ---- model discovery -------------------------------------------------------
@@ -150,23 +152,35 @@ def _get_model(version):
         return _loaded[version]
 
 
+def _gen_kwargs(tok, max_tokens, temperature, streamer=None):
+    """Build generation kwargs with repetition guards and valid sampling flags."""
+    temp = float(temperature or 0)
+    pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    kwargs = dict(
+        max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
+        use_cache=True,
+        repetition_penalty=REPETITION_PENALTY,
+        no_repeat_ngram_size=NO_REPEAT_NGRAM,
+        do_sample=temp > 0,
+        pad_token_id=pad_id,
+    )
+    if tok.eos_token_id is not None:
+        kwargs["eos_token_id"] = tok.eos_token_id
+    if temp > 0:
+        kwargs["temperature"] = temp
+    if streamer is not None:
+        kwargs["streamer"] = streamer
+    return kwargs
+
+
 def _generate_stream(version, messages, max_tokens, temperature):
     """Token-by-token generation: yields text pieces as they are produced, so
     the UI shows words immediately instead of waiting for the whole answer."""
     tok, mdl, _ = _get_model(version)
     prompt = _render_prompt(messages)
     inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
-    limit = max(1, min(int(max_tokens or MAX_NEW), 512))
     streamer = TextIteratorStreamer(tok, skip_prompt=True, skip_special_tokens=True)
-    kwargs = dict(
-        **inputs,
-        max_new_tokens=limit,
-        use_cache=True,
-        do_sample=float(temperature or 0) > 0,
-        temperature=max(float(temperature or 0), 0.01),
-        pad_token_id=tok.pad_token_id or tok.eos_token_id,
-        streamer=streamer,
-    )
+    kwargs = {**inputs, **_gen_kwargs(tok, max_tokens, temperature, streamer=streamer)}
     with _gen_lock:
         thread = threading.Thread(target=mdl.generate, kwargs=kwargs, daemon=True)
         thread.start()
@@ -193,15 +207,9 @@ def _generate(version, messages, max_tokens, temperature):
     tok, mdl, _ = _get_model(version)
     prompt = _render_prompt(messages)
     inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
+    kwargs = {**inputs, **_gen_kwargs(tok, max_tokens, temperature)}
     with _gen_lock, torch.no_grad():
-        out = mdl.generate(
-            **inputs,
-            max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
-            use_cache=True,
-            do_sample=float(temperature or 0) > 0,
-            temperature=max(float(temperature or 0), 0.01),
-            pad_token_id=tok.pad_token_id or tok.eos_token_id,
-        )
+        out = mdl.generate(**kwargs)
     gen = out[0][inputs["input_ids"].shape[1]:]
     return tok.decode(gen, skip_special_tokens=True).strip()
 
