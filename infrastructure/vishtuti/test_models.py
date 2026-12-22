@@ -40,6 +40,23 @@ class PromotionTest(unittest.TestCase):
         self.assertEqual(dtype_kwarg(torch_mock, "4.49.0"), {"torch_dtype": "BF16"})
         self.assertEqual(dtype_kwarg(torch_mock, "5.20.2"), {"dtype": "BF16"})
 
+    def test_gen_kwargs_repetition_and_sampling(self):
+        tok = MagicMock(pad_token_id=1, eos_token_id=0)
+        with patch.dict("sys.modules", torch=MagicMock(), transformers=MagicMock()):
+            gen_kwargs = runpy.run_path(str(Path(__file__).with_name("server.py")))["_gen_kwargs"]
+        greedy = gen_kwargs(tok, 64, 0)
+        self.assertEqual(greedy["repetition_penalty"], 1.15)
+        self.assertEqual(greedy["no_repeat_ngram_size"], 3)
+        self.assertTrue(greedy["use_cache"])
+        self.assertFalse(greedy["do_sample"])
+        self.assertNotIn("temperature", greedy)
+        self.assertEqual(greedy["pad_token_id"], 1)
+        self.assertEqual(greedy["eos_token_id"], 0)
+        sampled = gen_kwargs(tok, 64, 0.4, streamer="S")
+        self.assertTrue(sampled["do_sample"])
+        self.assertEqual(sampled["temperature"], 0.4)
+        self.assertEqual(sampled["streamer"], "S")
+
 
 if __name__ == "__main__":
     unittest.main()
