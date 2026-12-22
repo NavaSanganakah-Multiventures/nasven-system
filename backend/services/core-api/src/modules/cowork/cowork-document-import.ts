@@ -8,7 +8,7 @@
 
 import { CoworkError } from './cowork.types';
 import { getCustomApi, getMcpServer } from './cowork-integrations.service';
-import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secrets';
+import { assertSafeIntegrationUrl, integrationSecret } from './cowork-integration-secrets';
 import { callMcpTool } from './cowork-mcp';
 import { assertPublicFetchUrl } from './cowork-document-ssrf';
 
@@ -35,11 +35,31 @@ async function readCapped(res: Response): Promise<string> {
   if (contentLength > MAX_BYTES) {
     throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
   }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MAX_BYTES) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
+  if (!res.body) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX_BYTES) {
+      throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
+    }
+    return buf.toString('utf8');
   }
-  return buf.toString('utf8');
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+  return Buffer.concat(chunks, total).toString('utf8');
 }
 
 export async function fetchDocumentFromUrl(url: string): Promise<ImportedDocument> {
@@ -98,6 +118,7 @@ export function documentsFromJson(
   const docs: ImportedDocument[] = [];
   for (const item of list.slice(0, 50)) {
     if (typeof item === 'string') {
+      if (!item.trim()) continue;
       docs.push({ title: path || 'दस्तावेज़', body: capBody(item), sourceRef });
       continue;
     }
@@ -119,7 +140,7 @@ export async function importFromCustomApi(
   apiId: string
 ): Promise<ImportedDocument[]> {
   const api = await getCustomApi(userId, apiId);
-  const url = new URL(safeIntegrationUrl(api.base_url));
+  const url = new URL(await assertSafeIntegrationUrl(api.base_url));
   const secret = integrationSecret(api.auth_value_encrypted);
   const headers: Record<string, string> = { Accept: 'application/json, text/plain' };
   if (secret) {

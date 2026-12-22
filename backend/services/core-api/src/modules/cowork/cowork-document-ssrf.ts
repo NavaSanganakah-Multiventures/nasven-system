@@ -78,6 +78,9 @@ export function isPrivateHost(hostname: string): boolean {
       host === '::' ||
       host.startsWith('fc') ||
       host.startsWith('fd') ||
+      host.startsWith('64:ff9b:') || // NAT64 RFC 6052 / RFC 8215
+      host.startsWith('100::') || // discard-only prefix RFC 6666
+      /^ff[0-9a-f]{2}:/.test(host) || // multicast ff00::/8
       /^fe[89ab]/.test(host) // link-local fe80::/10
     );
   }

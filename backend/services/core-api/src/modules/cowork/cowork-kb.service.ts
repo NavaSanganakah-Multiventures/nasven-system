@@ -103,8 +103,8 @@ export async function addKbDocument(
   );
   if (!kb.length) throw new CoworkError(404, 'NOT_FOUND', 'ज्ञान आधार नहीं मिला');
   const count = await q<{ c: number }>(
-    'SELECT COUNT(*)::int AS c FROM cowork_kb_documents WHERE kb_id = $1',
-    [kbId]
+    'SELECT COUNT(*)::int AS c FROM cowork_kb_documents WHERE kb_id = $1 AND user_id = $2',
+    [kbId, userId]
   );
   if ((count[0]?.c ?? 0) >= MAX_DOCS_PER_KB) {
     throw new CoworkError(409, 'LIMIT_EXCEEDED', `दस्तावेज़ सीमा पूर्ण है (अधिकतम ${MAX_DOCS_PER_KB} प्रति ज्ञान आधार)`);

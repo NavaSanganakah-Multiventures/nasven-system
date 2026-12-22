@@ -88,12 +88,18 @@ export interface McpServerInput {
 }
 
 export async function saveMcpServer(userId: string, input: McpServerInput) {
-  const count = await q<{ c: number }>(
-    'SELECT COUNT(*)::int AS c FROM cowork_mcp_servers WHERE user_id = $1',
-    [userId]
+  const existing = await q<{ id: string }>(
+    'SELECT id FROM cowork_mcp_servers WHERE user_id = $1 AND name = $2',
+    [userId, input.name]
   );
-  if ((count[0]?.c ?? 0) >= MAX_PER_KIND) {
-    throw new CoworkError(409, 'LIMIT_EXCEEDED', `MCP सर्वर सीमा पूर्ण है (अधिकतम ${MAX_PER_KIND})`);
+  if (!existing.length) {
+    const count = await q<{ c: number }>(
+      'SELECT COUNT(*)::int AS c FROM cowork_mcp_servers WHERE user_id = $1',
+      [userId]
+    );
+    if ((count[0]?.c ?? 0) >= MAX_PER_KIND) {
+      throw new CoworkError(409, 'LIMIT_EXCEEDED', `MCP सर्वर सीमा पूर्ण है (अधिकतम ${MAX_PER_KIND})`);
+    }
   }
   const transport = input.transport === 'sse' ? 'sse' : 'http';
   const rows = await q<CoworkMcpServerRow>(
@@ -157,12 +163,18 @@ export interface CustomApiInput {
 const AUTH_TYPES = new Set(['none', 'bearer', 'header', 'query']);
 
 export async function saveCustomApi(userId: string, input: CustomApiInput) {
-  const count = await q<{ c: number }>(
-    'SELECT COUNT(*)::int AS c FROM cowork_custom_apis WHERE user_id = $1',
-    [userId]
+  const existing = await q<{ id: string }>(
+    'SELECT id FROM cowork_custom_apis WHERE user_id = $1 AND name = $2',
+    [userId, input.name]
   );
-  if ((count[0]?.c ?? 0) >= MAX_PER_KIND) {
-    throw new CoworkError(409, 'LIMIT_EXCEEDED', `कस्टम API सीमा पूर्ण है (अधिकतम ${MAX_PER_KIND})`);
+  if (!existing.length) {
+    const count = await q<{ c: number }>(
+      'SELECT COUNT(*)::int AS c FROM cowork_custom_apis WHERE user_id = $1',
+      [userId]
+    );
+    if ((count[0]?.c ?? 0) >= MAX_PER_KIND) {
+      throw new CoworkError(409, 'LIMIT_EXCEEDED', `कस्टम API सीमा पूर्ण है (अधिकतम ${MAX_PER_KIND})`);
+    }
   }
   const authType = AUTH_TYPES.has(input.authType ?? '') ? (input.authType as string) : 'none';
   if (authType !== 'none' && !(input.authKeyName ?? '').trim() && authType !== 'bearer') {

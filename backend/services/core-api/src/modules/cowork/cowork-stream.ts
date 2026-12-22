@@ -38,19 +38,37 @@ function chunkText(content: unknown): string {
   return '';
 }
 
+interface StreamHandle {
+  res: Response;
+  resetIdle: () => void;
+  cleanup: () => void;
+}
+
 async function lgStreamFetch(
   path: string,
   body: string,
   signal?: AbortSignal,
   extraHeaders: Record<string, string> = {},
   timeoutMs = 300000
-): Promise<Response> {
+): Promise<StreamHandle> {
   const base = requireLanggraphBase();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  signal?.addEventListener('abort', () => controller.abort(), { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const resetIdle = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  };
+  const onAbort = () => controller.abort();
+  const cleanup = () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    signal?.removeEventListener('abort', onAbort);
+  };
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', onAbort, { once: true });
+  resetIdle();
   try {
-    return await fetch(`${base}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'error',
       headers: langgraphHeaders({
@@ -61,10 +79,10 @@ async function lgStreamFetch(
       body,
       signal: controller.signal,
     });
+    return { res, resetIdle, cleanup };
   } catch {
+    cleanup();
     throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -85,7 +103,7 @@ export async function* streamConversationMessage(
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
-    const res = await lgStreamFetch(
+    const handle = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
       JSON.stringify({
         assistant_id: assistantId,
@@ -97,7 +115,9 @@ export async function* streamConversationMessage(
       // Self-hosted CPU model: fail fast instead of an endless spinner.
       aiHeaders['x-cowork-ai-provider'] === 'local_ai' ? 90000 : 300000
     );
+    const { res } = handle;
     if (res.status === 404 && attempt === 0) {
+      handle.cleanup();
       // Thread or assistant vanished (service restart) - recreate both once.
       invalidateAssistant(conversation.graph_id);
       conversation.langgraph_thread_id = null;
@@ -105,6 +125,7 @@ export async function* streamConversationMessage(
       continue;
     }
     if (!res.ok || !res.body) {
+      handle.cleanup();
       throw new CoworkError(
         502,
         'AGENT_UPSTREAM_ERROR',
@@ -164,6 +185,7 @@ export async function* streamConversationMessage(
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        handle.resetIdle();
         buffer += decoder.decode(value, { stream: true });
         if (buffer.length > 1_000_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
@@ -178,6 +200,7 @@ export async function* streamConversationMessage(
       }
       if (buffer.trim()) yield* drainLines(buffer);
     } finally {
+      handle.cleanup();
       try {
         await reader.cancel();
       } catch {

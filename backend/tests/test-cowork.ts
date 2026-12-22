@@ -634,6 +634,9 @@ const ssrfBad = [
   'https://0.0.0.0/a',
   'https://sub.localhost/a',
   'https://224.0.0.1/a', // multicast
+  'https://[64:ff9b::7f00:1]/a', // NAT64
+  'https://[ff02::1]/a', // IPv6 multicast
+  'https://[100::1]/a', // IPv6 discard-only
 ];
 for (const bad of ssrfBad) {
   threw = false;
@@ -645,7 +648,7 @@ for (const bad of ssrfBad) {
 assert(resolvePath({ data: { documents: [{ title: 'x' }] } }, 'data.documents') instanceof Array, 'resolvePath nested');
 assert(resolvePath({ items: [] }, 'missing') === undefined, 'resolvePath missing -> undefined');
 const extracted = documentsFromJson(
-  { documents: [{ title: 'नीति', content: 'सामग्री' }, { name: 'Only body', text: 'नमूना' }, { title: 'skip' }] },
+  { documents: ['   ', { title: 'नीति', content: 'सामग्री' }, { name: 'Only body', text: 'नमूना' }, { title: 'skip' }] },
   'documents',
   'test-ref'
 );
