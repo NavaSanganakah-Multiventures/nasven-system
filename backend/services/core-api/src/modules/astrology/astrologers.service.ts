@@ -40,17 +40,37 @@ const PROFILE_COLUMNS = `a.*,
      FROM astrologer_services s
     WHERE s.astrologer_id = a.id AND s.is_active = TRUE AND s.org_id = a.org_id) AS min_fee_paise`;
 
+const SPECIALTY_ALIASES: Record<string, string[]> = {
+  vivah: ['vivah', 'विवाह', 'विवाह एवं मिलान'],
+  prem: ['prem', 'प्रेम', 'प्रेम एवं संबंध'],
+  career: ['career', 'करियर', 'करियर एवं व्यवसाय'],
+  business: ['business', 'व्यवसाय', 'करियर एवं व्यवसाय'],
+  health: ['health', 'स्वास्थ्य'],
+  vastu: ['vastu', 'वास्तु', 'वास्तु व गृह'],
+  muhurat: ['muhurat', 'मुहूर्त'],
+};
+
+function expandSpecialtyFilter(raw: string): string[] {
+  const key = raw.trim().toLowerCase();
+  if (!key) return [];
+  return SPECIALTY_ALIASES[key] ?? [key];
+}
+
 export async function listPublicAstrologers(
   orgId: string,
   filters: DiscoveryFilters
 ): Promise<AstrologerRow[]> {
+  const specialtyTerms = expandSpecialtyFilter(filters.specialty || '');
   const res = await db.query<AstrologerRow>(
     `SELECT ${PROFILE_COLUMNS}
        FROM astrologers a
       WHERE a.org_id = $1
         AND a.is_active = TRUE
         AND a.kyc_status = 'VERIFIED'
-        AND ($2 = '' OR $2 = ANY(a.specialties))
+        AND (cardinality($2::text[]) = 0 OR EXISTS (
+              SELECT 1 FROM unnest(a.specialties) AS sp
+               WHERE LOWER(sp) = ANY($2::text[])
+            ))
         AND ($3 = '' OR $3 = ANY(a.languages))
         AND ($4::bigint = 0 OR EXISTS (
               SELECT 1 FROM astrologer_services s
@@ -62,7 +82,7 @@ export async function listPublicAstrologers(
       LIMIT $6 OFFSET $7`,
     [
       orgId,
-      filters.specialty || '',
+      specialtyTerms,
       filters.language || '',
       filters.maxFeePaise || 0,
       filters.query || '',

@@ -10,7 +10,7 @@ import {
   VALID_APPOINTMENT_STATUSES,
   type AppointmentStatus,
 } from './consultations.types';
-import { DATE_RE } from './consultations.controller';
+import { isValidIsoDate } from './consultations.controller';
 import { failConsult, handleConsultError } from './consultations.errors';
 import { resolveConsultOrgId } from './consultations.service';
 import {
@@ -85,7 +85,7 @@ export class AstrologyConsultationsAdminController {
     if (body.status && !VALID_APPOINTMENT_STATUSES.includes(body.status)) {
       return failConsult(c, 400, 'INVALID_STATUS', 'status must be PENDING, CONFIRMED, COMPLETED, or CANCELLED.');
     }
-    if (body.preferredDate && !DATE_RE.test(body.preferredDate)) {
+    if (body.preferredDate && !isValidIsoDate(body.preferredDate)) {
       return failConsult(c, 400, 'INVALID_DATE', 'preferredDate must use YYYY-MM-DD format.');
     }
     if (

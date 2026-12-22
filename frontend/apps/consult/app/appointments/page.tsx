@@ -22,6 +22,14 @@ function safeMeetingLink(raw: string | null | undefined): string | null {
   }
 }
 
+function formatInr(paise: number): string {
+  const rupees = paise / 100;
+  return rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function AppointmentsPage() {
   const { isLoggedIn, isAuthReady } = useAuth();
   const [items, setItems] = useState<Appointment[]>([]);
@@ -106,7 +114,7 @@ export default function AppointmentsPage() {
             {a.preferred_date} • {a.preferred_slot} ({a.consultation_mode})
           </p>
           {a.fee_paise > 0 && (
-            <p className="text-xs text-[var(--text-muted)]">₹{Math.round(a.fee_paise / 100)} ({a.payment_status})</p>
+            <p className="text-xs text-[var(--text-muted)]">₹{formatInr(a.fee_paise)} ({a.payment_status})</p>
           )}
           <p className="mt-1 font-mono text-xs text-[var(--accent)]">{a.token}</p>
         </div>
@@ -114,6 +122,15 @@ export default function AppointmentsPage() {
           {a.status}
         </span>
       </div>
+
+      {a.payment_status === 'PENDING' && a.fee_paise > 0 && a.status !== 'CANCELLED' && (
+        <a
+          href={`https://astrology.nasven.com/pay/${encodeURIComponent(a.token)}`}
+          className="btn-primary mt-3 mr-2 inline-flex items-center gap-1 text-xs"
+        >
+          ₹{formatInr(a.fee_paise)} भुगतान करें
+        </a>
+      )}
 
       {safeMeetingLink(a.meeting_link) && (
         <a
@@ -131,7 +148,16 @@ export default function AppointmentsPage() {
       {canReview(a) && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           {reviewOpen !== a.id ? (
-            <button type="button" onClick={() => setReviewOpen(a.id)} className="btn-outline text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setReviewOpen(a.id);
+                setRating(0);
+                setComment('');
+                setReviewError('');
+              }}
+              className="btn-outline text-xs"
+            >
               <Star className="mr-1 inline h-3 w-3" /> समीक्षा दें
             </button>
           ) : (
@@ -178,9 +204,11 @@ export default function AppointmentsPage() {
     <main className="mx-auto max-w-3xl px-4 py-8 space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="section-title">मेरे अपॉइंटमेंट</h1>
-        <button type="button" onClick={() => void load()} className="btn-outline text-xs">
-          <RefreshCw className="mr-1 inline h-3 w-3" /> रीफ्रेश
-        </button>
+        {isLoggedIn && (
+          <button type="button" onClick={() => void load()} className="btn-outline text-xs">
+            <RefreshCw className="mr-1 inline h-3 w-3" /> रीफ्रेश
+          </button>
+        )}
       </div>
 
       {error && (
