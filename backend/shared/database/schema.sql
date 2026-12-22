@@ -378,18 +378,10 @@ INSERT INTO astrology_plans (name, dashboard_limit, api_limit, price_inr) VALUES
     ('enterprise', 100000, 1000000, -1)
 ON CONFLICT (name) DO NOTHING;
 
-CREATE TABLE IF NOT EXISTS astrology_api_keys (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    api_key_hash VARCHAR(64),
-    api_key_last4 VARCHAR(4),
-    status VARCHAR(20) NOT NULL DEFAULT 'active',
-    plan_type VARCHAR(50) NOT NULL DEFAULT 'free' REFERENCES astrology_plans(name),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_astro_api_keys_hash
-    ON astrology_api_keys (api_key_hash) WHERE api_key_hash IS NOT NULL;
+-- Bootstrap exception: let 0018 create astrology_api_keys. Migrations 0019
+-- and 0020 require its original layout. 0064 creates api_key_hash,
+-- api_key_last4 and uq_astro_api_keys_hash, then 0065 removes api_key.
+-- Creating the final layout here prevents a fresh replay from reaching 0064.
 
 -- =============================================================================
 -- Astrology Consultancy Services & Appointment Bookings (migration 0053)
