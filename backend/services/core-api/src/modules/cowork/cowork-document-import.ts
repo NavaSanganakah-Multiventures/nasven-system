@@ -8,9 +8,9 @@
 
 import { CoworkError } from './cowork.types';
 import { getCustomApi, getMcpServer } from './cowork-integrations.service';
-import { assertSafeIntegrationUrl, integrationSecret } from './cowork-integration-secrets';
+import { integrationSecret } from './cowork-integration-secrets';
 import { callMcpTool } from './cowork-mcp';
-import { assertPublicFetchUrl } from './cowork-document-ssrf';
+import { fetchPinnedHttps, resolvePinnedPublicUrl } from './cowork-document-ssrf';
 
 export { assertPublicHttpsUrl, assertPublicFetchUrl, isPrivateHost } from './cowork-document-ssrf';
 
@@ -30,61 +30,22 @@ function capBody(text: string): string {
   return cleaned.length > MAX_DOC_CHARS ? cleaned.slice(0, MAX_DOC_CHARS) : cleaned;
 }
 
-async function readCapped(res: Response): Promise<string> {
-  const contentLength = Number(res.headers.get('content-length') ?? 0);
-  if (contentLength > MAX_BYTES) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
-  }
-  if (!res.body) {
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_BYTES) {
-      throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
-    }
-    return buf.toString('utf8');
-  }
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try { reader.releaseLock(); } catch { /* already released */ }
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
-
 export async function fetchDocumentFromUrl(url: string): Promise<ImportedDocument> {
-  const safe = await assertPublicFetchUrl(url);
-  let res: Response;
-  try {
-    res = await fetch(safe, {
-      redirect: 'error',
-      headers: { Accept: 'text/plain, text/markdown, application/json;q=0.9, text/html;q=0.5' },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-  } catch {
-    throw new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL से संपर्क नहीं हो पाया');
-  }
-  if (!res.ok) {
+  const { url: safe, pinned } = await resolvePinnedPublicUrl(url);
+  const res = await fetchPinnedHttps(safe, pinned, {
+    headers: { Accept: 'text/plain, text/markdown, application/json;q=0.9, text/html;q=0.5' },
+    maxBytes: MAX_BYTES,
+    timeoutMs: FETCH_TIMEOUT_MS,
+  });
+  if (res.status < 200 || res.status >= 300) {
     throw new CoworkError(502, 'IMPORT_UPSTREAM_ERROR', `URL से दस्तावेज़ नहीं मिला (HTTP ${res.status})`);
   }
-  const type = (res.headers.get('content-type') ?? '').toLowerCase();
-  if (!/^(text\/|application\/json|application\/xml)/.test(type)) {
+  if (!/^(text\/|application\/json|application\/xml)/.test(res.contentType)) {
     throw new CoworkError(400, 'INVALID_INPUT', 'केवल पाठ/JSON दस्तावेज़ समर्थित हैं');
   }
-  const text = await readCapped(res);
   return {
     title: (() => { try { return decodeURIComponent(safe.pathname.split('/').filter(Boolean).pop() || safe.hostname); } catch { return safe.hostname; } })().slice(0, 300),
-    body: capBody(text),
+    body: capBody(res.body),
     sourceRef: safe.toString().slice(0, 500),
   };
 }
@@ -140,7 +101,7 @@ export async function importFromCustomApi(
   apiId: string
 ): Promise<ImportedDocument[]> {
   const api = await getCustomApi(userId, apiId);
-  const url = new URL(await assertSafeIntegrationUrl(api.base_url));
+  const { url, pinned } = await resolvePinnedPublicUrl(api.base_url);
   const secret = integrationSecret(api.auth_value_encrypted);
   const headers: Record<string, string> = { Accept: 'application/json, text/plain' };
   if (secret) {
@@ -148,22 +109,17 @@ export async function importFromCustomApi(
     else if (api.auth_type === 'header' && api.auth_key_name) headers[api.auth_key_name] = secret;
     else if (api.auth_type === 'query' && api.auth_key_name) url.searchParams.set(api.auth_key_name, secret);
   }
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: api.http_method,
-      redirect: 'error',
-      headers,
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-  } catch {
-    throw new CoworkError(502, 'IMPORT_UNREACHABLE', 'कस्टम API से संपर्क नहीं हो पाया');
-  }
-  if (!res.ok) {
+  const res = await fetchPinnedHttps(url, pinned, {
+    method: api.http_method,
+    headers,
+    maxBytes: MAX_BYTES,
+    timeoutMs: FETCH_TIMEOUT_MS,
+  });
+  if (res.status < 200 || res.status >= 300) {
     throw new CoworkError(502, 'IMPORT_UPSTREAM_ERROR', `कस्टम API त्रुटि (HTTP ${res.status})`);
   }
-  const text = await readCapped(res);
-  const type = (res.headers.get('content-type') ?? '').toLowerCase();
+  const text = res.body;
+  const type = res.contentType;
   const ref = `${api.name} · ${api.base_url}`.slice(0, 500);
   if (type.includes('application/json')) {
     let parsed: unknown;

@@ -9,10 +9,11 @@
 
 import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
-import { assertZohoOrgId } from './cowork-zoho';
+import { assertZohoOrgId, getZohoAccessToken } from './cowork-zoho';
 import { isInvoiceStatusAction, updateZohoInvoiceStatus } from './cowork-zoho-write';
 import type { InvoiceStatusAction } from './cowork-zoho-write';
 import { dispatchGithubWorkflow, validateGithubDispatchPayload } from './cowork-github-actions';
+import { getMoreAccessToken } from './cowork-more-connectors';
 
 export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'executed' | 'expired';
 
@@ -183,14 +184,21 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
     throw new CoworkError(409, 'NOT_ALLOWED', 'पहले अनुमति (Allow) दें — बिना अनुमति कोई बदलाव नहीं होगा');
   }
   let resultMessage: string;
+  let externalSent = false;
   try {
     if (row.action === APPROVAL_ACTION_INVOICE_STATUS) {
       const payload = validateZohoInvoiceStatusPayload(row.payload);
+      // Resolve/refresh OAuth token before marking write as in-flight so a
+      // token-refresh 502 reverts cleanly to 'allowed' for retry.
+      await getZohoAccessToken(userId);
+      externalSent = true;
       const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
       const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
       resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
     } else if (row.action === APPROVAL_ACTION_GITHUB_DISPATCH) {
       const payload = validateGithubDispatchPayload(row.payload);
+      await getMoreAccessToken(userId, 'github');
+      externalSent = true;
       await dispatchGithubWorkflow(userId, payload);
       resultMessage = `workflow चलाया गया: ${payload.workflowId} @ ${payload.ref} (${payload.owner}/${payload.repo})`.slice(0, 300);
     } else {
@@ -198,8 +206,8 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
     }
   } catch (e) {
     const detail = e instanceof Error ? e.message.slice(0, 220) : 'अज्ञात त्रुटि';
-    if (e instanceof CoworkError && e.status < 500) {
-      // Guaranteed pre-send validation/auth rejection: allow safe retry.
+    if (!externalSent || (e instanceof CoworkError && e.status < 500)) {
+      // Guaranteed pre-send failure (validation or token refresh): allow retry.
       await q(
         "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2",
         [id, userId, `असफल: ${detail}`.slice(0, 300)]
