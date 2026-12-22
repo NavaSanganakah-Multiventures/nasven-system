@@ -73,7 +73,7 @@ function getSiderealAscendant(dateUTC: Date, latitude: number, longitude: number
 export function getNavamshaSign(longitude: number): number {
   const rashi = Math.floor(longitude / 30);
   const degreeInRashi = longitude % 30;
-  const pada = Math.floor(degreeInRashi / 3.33333333);
+  const pada = Math.min(8, Math.floor(degreeInRashi / (30 / 9)));
 
   const offsets = [0, 9, 6, 3];
   return (offsets[rashi % 4] + pada) % 12;

@@ -5,7 +5,7 @@
  * Rule 12 compliant: Sub-250 lines modular service.
  */
 
-import { AstroTime, Observer, Body } from 'astronomy-engine';
+import { AstroTime, Observer, Body, SearchRiseSet } from 'astronomy-engine';
 import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, normalizeAngle, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
 import {
   calcUchchaBala,
@@ -77,12 +77,12 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
 
   for (const p of PLANETS) {
     const body = BODY_MAP[p];
-    const ecl = getEclipticOfDate(body, time, observer, 'topocentric');
+    const ecl = getEclipticOfDate(body, time, observer, 'geocentric');
     const nirayana = normalizeAngle(ecl.elon - ayanamsa);
 
     // Calculate daily motion for cheshta bala
     const timeLater = new AstroTime(new Date(dateObj.getTime() + 3600000));
-    const eclLater = getEclipticOfDate(body, timeLater, observer, 'topocentric');
+    const eclLater = getEclipticOfDate(body, timeLater, observer, 'geocentric');
     const nirayanaLater = normalizeAngle(eclLater.elon - ayanamsa);
 
     let speedPerHour = nirayanaLater - nirayana;
@@ -98,16 +98,27 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
 
   const sunNirayana = positions['Sun'].nirayana;
   const moonNirayana = positions['Moon'].nirayana;
-  const weekday = dateObj.getUTCDay();
+  // Vedic weekday (Vaar) changes at local sunrise, not UTC midnight
+  let weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  try {
+    const localMidnight = new AstroTime(localToUTC(year, month, day, 0, 0, timezoneOffset));
+    const sunrise = SearchRiseSet(Body.Sun, observer, +1, localMidnight, 1);
+    if (sunrise && dateObj.getTime() < sunrise.date.getTime()) {
+      weekday = (weekday + 6) % 7;
+    }
+  } catch {
+    // Polar fallback keeps local calendar weekday
+  }
 
   const result: Record<string, ShadbalaBody> = {};
 
   for (const p of PLANETS) {
     const { nirayana, rashi, degInSign, isRetro, speed } = positions[p];
 
-    // Navamsha rashi for Ojha-Yugma
-    const navamshaIndex = Math.floor(degInSign / (30 / 9));
-    const navamshaRashi = (((rashi - 1) % 4) * 3 + navamshaIndex) % 12 + 1;
+    // Navamsha rashi for Ojha-Yugma: Fire->Aries(0), Earth->Capricorn(9), Air->Libra(6), Water->Cancer(3)
+    const navamshaIndex = Math.min(8, Math.floor(degInSign / (30 / 9)));
+    const navamshaStartSigns = [0, 9, 6, 3];
+    const navamshaRashi = ((navamshaStartSigns[(rashi - 1) % 4] + navamshaIndex) % 12) + 1;
 
     // 1. Sthana Bala
     const uchcha = calcUchchaBala(p, nirayana);

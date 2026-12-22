@@ -4,6 +4,7 @@
  * Ported from astrology-api reference: functions/utils/muhuratLogic.js
  */
 
+import { localToUTC } from './engine/astro-engine-core';
 import { getPlanetaryPositions } from './engine/astro-logic';
 import { getRashiFromName } from './engine/name-to-rashi';
 import { findShubhLagnasForDate } from './engine/lagna-logic';
@@ -24,6 +25,7 @@ export interface MuhuratDetails {
   day?: number;
   hour?: number;
   minute?: number;
+  timezoneOffset?: number;
   latitude?: number;
   longitude?: number;
 }
@@ -45,11 +47,14 @@ const MAX_DAYS = 180;
 function resolveRashi(details: MuhuratDetails, lat: number, lon: number): number {
   let rashi = details.rashiNum;
   if (!rashi && details.year && details.month && details.day) {
-    // ?? not ||: midnight (hour 0), minute 0 and the equator/prime meridian
-    // (latitude/longitude 0) are valid values that || silently replaced with
-    // the noon/observer defaults.
-    const time = new Date(
-      Date.UTC(details.year, details.month - 1, details.day, details.hour ?? 12, details.minute ?? 0)
+    // ?? not ||: midnight (hour 0), minute 0 and zero offset/coords are valid values
+    const time = localToUTC(
+      details.year,
+      details.month,
+      details.day,
+      details.hour ?? 12,
+      details.minute ?? 0,
+      details.timezoneOffset ?? 0
     );
     const positions = getPlanetaryPositions(time, details.latitude ?? lat, details.longitude ?? lon);
     rashi = positions['Moon'].rashiNum;

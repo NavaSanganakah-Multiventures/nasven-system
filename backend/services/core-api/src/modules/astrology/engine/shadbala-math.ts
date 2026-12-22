@@ -64,9 +64,11 @@ export function calcKendradiBala(planetRashi: number, lagnaRashi: number): numbe
 export function calcOjhaYugmaBala(planet: string, rashi: number, navamshaRashi: number): number {
   const isOddRashi = rashi % 2 !== 0;
   const isOddNav = navamshaRashi % 2 !== 0;
-  const male = ['Sun', 'Mars', 'Jupiter', 'Mercury'].includes(planet);
+  // BPHS Ch. 27 (Yugmayugmabala): only Moon & Venus gain in even signs/navamshas;
+  // Sun, Mars, Mercury, Jupiter, and Saturn gain in odd signs/navamshas.
+  const oddStrong = ['Sun', 'Mars', 'Mercury', 'Jupiter', 'Saturn'].includes(planet);
   let score = 0;
-  if (male) {
+  if (oddStrong) {
     if (isOddRashi) score += 15;
     if (isOddNav) score += 15;
   } else {
@@ -101,13 +103,12 @@ export function calcKalaBala(
     else if (planet === 'Mercury') nathonnatha = 60;
   }
 
-  // Paksha Bala (Moon-Sun phase angle)
+  // Paksha Bala (Moon-Sun phase angle: 0 at Amavasya -> 60 at Purnima for benefics & Moon)
   let moonSunDiff = moonNirayana - sunNirayana;
   if (moonSunDiff < 0) moonSunDiff += 360;
-  const isBenefic = ['Jupiter', 'Venus'].includes(planet) ||
-    (planet === 'Moon' && moonSunDiff <= 180) ||
-    (planet === 'Mercury');
-  let paksha = (moonSunDiff <= 180 ? moonSunDiff : 360 - moonSunDiff) / 3.0;
+  const phase = moonSunDiff <= 180 ? moonSunDiff : 360 - moonSunDiff;
+  const isBenefic = ['Moon', 'Jupiter', 'Venus', 'Mercury'].includes(planet);
+  let paksha = phase / 3.0;
   if (!isBenefic) paksha = 60 - paksha;
   paksha = parseFloat(paksha.toFixed(2));
 

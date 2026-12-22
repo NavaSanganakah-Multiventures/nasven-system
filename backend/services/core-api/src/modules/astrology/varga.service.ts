@@ -5,7 +5,7 @@
  */
 
 import { AstroTime, Observer, Body } from 'astronomy-engine';
-import { normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import { localToUTC, normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
 import { calculateVarga, VARGA_DIVISIONS, VARGA_NAMES_HINDI, VargaResult } from './engine/varga-logic';
 
 export interface VargaInput {
@@ -53,9 +53,7 @@ export function calculateVargas(input: VargaInput): Record<string, VargaChart> {
   const lat = input.lat ?? input.latitude ?? 0;
   const lon = input.lon ?? input.longitude ?? 0;
 
-  const tzHours = Math.floor(timezoneOffset);
-  const tzMinutes = Math.round((timezoneOffset - tzHours) * 60);
-  const dateObj = new Date(Date.UTC(year, month - 1, day, hour - tzHours, minute - tzMinutes, 0));
+  const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
 
   const astroTime = new AstroTime(dateObj);
   const observer = new Observer(lat, lon, 0);

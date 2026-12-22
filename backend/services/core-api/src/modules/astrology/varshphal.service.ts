@@ -5,8 +5,9 @@
  * Rule 12 compliant: Sub-250 lines modular service.
  */
 
+import { AstroTime, Body, Observer, SearchRiseSet } from 'astronomy-engine';
 import { getPlanetaryPositions } from './engine/astro-logic';
-import { localToUTC } from './engine/astro-engine-core';
+import { localToUTC, funnelSearch, hasCrossedTarget, getEclipticOfDate, getAyanamsaFromTime, normalizeAngle } from './engine/astro-engine-core';
 import {
   calculateMuntha,
   calculateVarsheshwara,
@@ -60,20 +61,57 @@ export function calculateVarshphalService(input: VarshphalInput): VarshphalRespo
   const bDate = localToUTC(birthYear, birthMonth, birthDay, birthHour, birthMinute, timezoneOffset);
   const bPositions = getPlanetaryPositions(bDate, latitude, longitude);
   const bLagnaRashi = bPositions['lagna']?.rashi ?? 1;
+  const birthSunLon = bPositions['sun']?.nirayana ?? 0;
 
-  // Varshpravesh date (approximate to same month/day in targetYear)
-  const vDate = localToUTC(targetYear, birthMonth, birthDay, birthHour, birthMinute, timezoneOffset);
+  // Exact Tajika Varshpravesh (Solar Return): Sun returns to natal sidereal longitude
+  const obs = new Observer(latitude, longitude, 0);
+  const getSunNirayana = (d: Date): number => {
+    const t = new AstroTime(d);
+    const ecl = getEclipticOfDate(Body.Sun, t, obs, 'geocentric');
+    return normalizeAngle(ecl.elon - getAyanamsaFromTime(t));
+  };
+  const fallbackDate = localToUTC(targetYear, birthMonth, birthDay, birthHour, birthMinute, timezoneOffset);
+  const searchStart = new Date(fallbackDate.getTime() - 3 * 24 * 3600000);
+  const vDate =
+    funnelSearch(
+      searchStart,
+      (curr, prev) => hasCrossedTarget(getSunNirayana(prev), getSunNirayana(curr), birthSunLon),
+      10
+    ) ?? fallbackDate;
   const vPositions = getPlanetaryPositions(vDate, latitude, longitude);
   const vLagnaRashi = vPositions['lagna']?.rashi ?? 1;
 
-  const isDay = birthHour >= 6 && birthHour < 18;
+  // Determine day/night from local sunrise/sunset at Varshpravesh
+  const vLocal = new Date(vDate.getTime() + timezoneOffset * 3600000);
+  const vMidnightUtc = localToUTC(vLocal.getUTCFullYear(), vLocal.getUTCMonth() + 1, vLocal.getUTCDate(), 0, 0, timezoneOffset);
+  let isDay = vLocal.getUTCHours() >= 6 && vLocal.getUTCHours() < 18;
+  try {
+    const rise = SearchRiseSet(Body.Sun, obs, +1, new AstroTime(vMidnightUtc), 1);
+    const set = SearchRiseSet(Body.Sun, obs, -1, new AstroTime(vMidnightUtc), 1);
+    if (rise && set) isDay = vDate.getTime() >= rise.date.getTime() && vDate.getTime() < set.date.getTime();
+  } catch {
+    // Polar fallback keeps hour-based isDay
+  }
+
   const muntha = calculateMuntha(bLagnaRashi, vLagnaRashi, birthYear, targetYear);
   const varsheshwara = calculateVarsheshwara(bLagnaRashi, vLagnaRashi, muntha.munthaRashi, isDay);
 
-  // Detect Tajika Yogas between Fast planet (Moon) and Slow planet (Jupiter)
-  const moon = { name: 'Moon', speed: 13.2, nirayana: vPositions['moon']?.nirayana ?? 0 };
-  const jupiter = { name: 'Jupiter', speed: 0.08, nirayana: vPositions['jupiter']?.nirayana ?? 0 };
-  const tajikaYogas = detectTajikaYogas(moon, jupiter);
+  // Detect Tajika Yogas across all 7 classical planets using actual daily speeds
+  const prevPositions = getPlanetaryPositions(new Date(vDate.getTime() - 24 * 3600000), latitude, longitude);
+  const planetList = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'].map((key) => {
+    const currLon = vPositions[key]?.nirayana ?? 0;
+    const prevLon = prevPositions[key]?.nirayana ?? currLon;
+    let speed = currLon - prevLon;
+    if (speed < -180) speed += 360;
+    if (speed > 180) speed -= 360;
+    return { name: key.charAt(0).toUpperCase() + key.slice(1), speed, nirayana: currLon };
+  });
+  const tajikaYogas: TajikaYoga[] = [];
+  for (let i = 0; i < planetList.length; i++) {
+    for (let j = i + 1; j < planetList.length; j++) {
+      tajikaYogas.push(...detectTajikaYogas(planetList[i], planetList[j]));
+    }
+  }
 
   const sunN = vPositions['sun']?.nirayana ?? 0;
   const moonN = vPositions['moon']?.nirayana ?? 0;
@@ -86,13 +124,15 @@ export function calculateVarshphalService(input: VarshphalInput): VarshphalRespo
 }
 
 export function calculatePrashnaService(input: PrashnaInput): Record<string, unknown> {
-  const now = new Date();
-  const y = input.year ?? now.getUTCFullYear();
-  const m = input.month ?? now.getUTCMonth() + 1;
-  const d = input.day ?? now.getUTCDate();
-  const h = input.hour ?? now.getUTCHours();
-  const min = input.minute ?? now.getUTCMinutes();
   const tz = input.timezoneOffset ?? 5.5;
+  const now = new Date();
+  // Shift current instant by tz before reading default wall-clock fields so omitted time means "now"
+  const localNow = new Date(now.getTime() + tz * 3600000);
+  const y = input.year ?? localNow.getUTCFullYear();
+  const m = input.month ?? localNow.getUTCMonth() + 1;
+  const d = input.day ?? localNow.getUTCDate();
+  const h = input.hour ?? localNow.getUTCHours();
+  const min = input.minute ?? localNow.getUTCMinutes();
   const lat = input.latitude ?? 28.6139;
   const lon = input.longitude ?? 77.209;
 

@@ -19,8 +19,8 @@ const GRAHA_MAITRI_MATRIX: number[][] = [
   [5.0, 5.0, 5.0, 4.0, 5.0, 0.0, 0.0], // Sun
   [5.0, 5.0, 4.0, 1.0, 4.0, 0.5, 0.5], // Moon
   [5.0, 4.0, 5.0, 0.5, 5.0, 3.0, 0.5], // Mars
-  [4.0, 1.0, 0.5, 5.0, 3.0, 5.0, 4.0], // Mercury
-  [5.0, 4.0, 5.0, 3.0, 5.0, 0.5, 3.0], // Jupiter
+  [4.0, 1.0, 0.5, 5.0, 0.5, 5.0, 4.0], // Mercury (Jupiter->Mercury Enemy, Mercury->Jupiter Neutral = 0.5)
+  [5.0, 4.0, 5.0, 0.5, 5.0, 0.5, 3.0], // Jupiter
   [0.0, 0.5, 3.0, 5.0, 0.5, 5.0, 5.0], // Venus
   [0.0, 0.5, 0.5, 4.0, 3.0, 5.0, 5.0], // Saturn
 ];
@@ -112,7 +112,8 @@ export function getTara(bNak: number, gNak: number): KootaResult {
 
 // 4. Yoni (Max 4)
 export function getYoni(bNak: number, gNak: number): KootaResult {
-  const yoniMap = [0, 1, 2, 3, 3, 4, 5, 2, 5, 6, 6, 7, 8, 9, 8, 9, 10, 10, 4, 11, 12, 11, 13, 0, 13, 7, 12];
+  // Revati (index 26) is Elephant (1 / Gaja), paired with Bharani (index 1); enemy is Lion (13)
+  const yoniMap = [0, 1, 2, 3, 3, 4, 5, 2, 5, 6, 6, 7, 8, 9, 8, 9, 10, 10, 4, 11, 12, 11, 13, 0, 13, 7, 1];
   const enemyPairs: number[][] = [
     [0, 8], [1, 13], [2, 11], [3, 12], [4, 10], [5, 6], [7, 9],
   ];
