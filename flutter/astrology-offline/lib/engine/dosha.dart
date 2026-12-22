@@ -120,9 +120,10 @@ class DoshaEngine {
     bool allBackward = true;
     for (final String name in main) {
       final PlanetPosition? p = planets[name];
-      if (p == null)
+      if (p == null) {
         return const KaalSarpResult(
             isPossible: false, note: 'ग्रह स्थिति अधूरी है।');
+      }
       final double x = p.nirayanaLon % 360;
       final bool inForward = _isBetweenArc(x, r, k); // rahu -> ketu forward
       final bool inBackward = _isBetweenArc(x, k, r); // ketu -> rahu forward
