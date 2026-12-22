@@ -67,21 +67,13 @@ class DoshaEngine {
     return h <= 0 ? h + 12 : h;
   }
 
-  static MangalDoshaResult mangalDosha({
+  static MangalDoshaResult? mangalDosha({
     required int lagnaRashi,
     required int moonRashi,
     required Map<String, PlanetPosition> planets,
   }) {
     final PlanetPosition? mars = planets['mars'];
-    if (mars == null) {
-      return const MangalDoshaResult(
-        isDosha: false,
-        fromLagna: false,
-        fromMoon: false,
-        lagnaHouse: null,
-        moonHouse: null,
-      );
-    }
+    if (mars == null) return null;
     final int fromLagnaHouse = houseFrom(lagnaRashi, mars.rashi);
     final int fromMoonHouse = houseFrom(moonRashi, mars.rashi);
     final bool fromLagna = _mangalHouses.contains(fromLagnaHouse);

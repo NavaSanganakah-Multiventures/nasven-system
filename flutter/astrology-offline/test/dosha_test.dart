@@ -22,13 +22,18 @@ void main() {
     }
   });
 
+  test('missing Mars is unknown, never a negative finding', () {
+    expect(DoshaEngine.mangalDosha(lagnaRashi: 1, moonRashi: 1, planets: {}),
+        isNull);
+  });
+
   test('Mangal uses the Moon and Lagna independently', () {
     final result = DoshaEngine.mangalDosha(
       lagnaRashi: 1,
       moonRashi: 4,
       planets: {'mars': position('mars', 30)},
     );
-    expect(result.lagnaHouse, 2);
+    expect(result!.lagnaHouse, 2);
     expect(result.moonHouse, 11);
     expect(result.fromLagna, isTrue);
     expect(result.fromMoon, isFalse);

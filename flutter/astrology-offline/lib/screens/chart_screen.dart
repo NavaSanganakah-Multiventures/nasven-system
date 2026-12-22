@@ -158,7 +158,8 @@ class _ChartScreenState extends State<ChartScreen> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Hero(
-                tag: widget.heroTag ?? 'jatak-avatar-list-${widget.client.id ?? widget.client.name}',
+                tag: widget.heroTag ??
+                    'jatak-avatar-list-${widget.client.id ?? widget.client.name}',
                 child: CircleAvatar(
                   radius: 17,
                   backgroundColor: Theme.of(context)
@@ -197,55 +198,30 @@ class _ChartScreenState extends State<ChartScreen> {
                 );
               },
             ),
-            IconButton(
-              tooltip: 'रिपोर्ट (प्रिंट / PDF)',
-              icon: const Icon(Icons.print_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ReportPreviewScreen(client: widget.client),
-                ),
+            PopupMenuButton<WidgetBuilder>(
+              tooltip: 'कुण्डली के विकल्प',
+              onSelected: (builder) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: builder),
               ),
-            ),
-            IconButton(
-              tooltip: 'गोचर (जन्म-चन्द्र से)',
-              icon: const Icon(Icons.route_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => NatalGocharScreen(client: widget.client),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Research / आकाश मानचित्र',
-              icon: const Icon(Icons.science_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ResearchScreen(client: widget.client),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'विश्लेषण',
-              icon: const Icon(Icons.insights),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
+              itemBuilder: (context) => <PopupMenuEntry<WidgetBuilder>>[
+                PopupMenuItem(
+                    value: (_) => ReportPreviewScreen(client: widget.client),
+                    child: const Text('रिपोर्ट (प्रिंट / PDF)')),
+                PopupMenuItem(
+                    value: (_) => NatalGocharScreen(client: widget.client),
+                    child: const Text('गोचर (जन्म-चन्द्र से)')),
+                PopupMenuItem(
+                    value: (_) => ResearchScreen(client: widget.client),
+                    child: const Text('Research / आकाश मानचित्र')),
+                PopupMenuItem(
+                    value: (_) =>
                         AnalysisScreen(client: widget.client, d1: _d1Chart),
-                  ),
-                );
-              },
-            ),
-            IconButton(
-              tooltip: 'दोष / मूल जानकारी',
-              icon: const Icon(Icons.info_outline),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => DoshaInfoScreen(client: widget.client, d1: _d1Chart),
-                  ),
-                );
-              },
+                    child: const Text('विश्लेषण')),
+                PopupMenuItem(
+                    value: (_) =>
+                        DoshaInfoScreen(client: widget.client, d1: _d1Chart),
+                    child: const Text('दोष / मूल जानकारी')),
+              ],
             ),
           ],
           bottom: const TabBar(
