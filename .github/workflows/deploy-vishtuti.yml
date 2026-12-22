@@ -177,7 +177,7 @@ jobs:
             printf 'VISHTUTI_TOKEN=%s\n' "$VISHTUTI_TOKEN" > "$TOKEN_FILE"
           fi
 
-          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "$TOKEN_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.token.env"
+          scp -p -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "$TOKEN_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.token.env"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/server.py "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.server.py"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/requirements.txt "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.requirements.txt"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/vishtuti.service "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.vishtuti.service"
@@ -350,12 +350,13 @@ jobs:
             echo "== /health: $(curl -s http://127.0.0.1:2025/health)"
 
             # Load actual weights and verify Cowork's default `master` alias returns the new version.
-            if ! VERSION="$VERSION" USE_TOKEN="$USE_TOKEN" python3 - <<'PY'
+            if ! VERSION="$VERSION" USE_TOKEN="$USE_TOKEN" TOKEN_FILE="$TOKEN_UPLOAD" python3 - <<'PY'
           import json, os, urllib.request
           body = {"model": "master", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 8}
           headers = {"Content-Type": "application/json"}
-          if os.environ.get("USE_TOKEN") == "true" and os.path.isfile("/etc/vishtuti.env"):
-              for line in open("/etc/vishtuti.env", encoding="utf-8"):
+          token_file = os.environ.get("TOKEN_FILE", "")
+          if os.environ.get("USE_TOKEN") == "true" and token_file and os.path.isfile(token_file):
+              for line in open(token_file, encoding="utf-8"):
                   if line.startswith("VISHTUTI_TOKEN="):
                       tok = line.split("=", 1)[1].strip()
                       if tok:
