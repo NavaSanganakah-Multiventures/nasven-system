@@ -68,8 +68,12 @@ jobs:
             const { spawnSync } = require("node:child_process");
             const u = new URL(process.env.NEON_DATABASE_URL);
             const pgPassword = decodeURIComponent(u.password);
-            if (pgPassword && !/[\r\n]/.test(pgPassword)) {
-              console.log(`::add-mask::${pgPassword}`);
+            if (pgPassword) {
+              const escapedMask = pgPassword
+                .replace(/%/g, "%25")
+                .replace(/\r/g, "%0D")
+                .replace(/\n/g, "%0A");
+              console.log(`::add-mask::${escapedMask}`);
             }
             const childEnv = {
               ...process.env,
