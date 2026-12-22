@@ -119,8 +119,7 @@ class DoshaInfoScreen extends StatelessWidget {
           _infoCard(context, <_RowData>[
             _RowData(
                 'काल सर्प (मूल नियम)',
-                kaalSarp.note.contains('अधूरी') ||
-                        kaalSarp.note.contains('उपलब्ध नहीं')
+                !kaalSarp.isDataComplete
                     ? 'ग्रह स्थिति अधूरी'
                     : (kaalSarp.isPossible ? 'संभावित' : 'नहीं')),
           ]),

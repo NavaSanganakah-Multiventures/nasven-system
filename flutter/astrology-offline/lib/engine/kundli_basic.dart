@@ -78,22 +78,6 @@ class KundliBasicEngine {
     'ब्राह्मण',
   ];
 
-  // Vashya by rashi
-  static const List<String> _vashyaByRashi = <String>[
-    'चतुष्पद',
-    'चतुष्पद',
-    'द्विपद',
-    'जलचर',
-    'वनचर',
-    'द्विपद',
-    'द्विपद',
-    'कीट',
-    'द्विपद/चतुष्पद',
-    'जलचर/चतुष्पद',
-    'द्विपद',
-    'जलचर',
-  ];
-
   static NakshatraProfile fromMoon(PlanetPosition moon) {
     final int idx = (moon.nakshatra - 1).clamp(0, 26);
     final int rashiIdx = (moon.rashi - 1).clamp(0, 11);
@@ -106,7 +90,7 @@ class KundliBasicEngine {
       yoni: GunMilanEngine.yoniNameForNakshatra(moon.nakshatra),
       nadi: _nadi[idx],
       varna: _varnaByRashi[rashiIdx],
-      vashya: _vashyaByRashi[rashiIdx],
+      vashya: GunMilanEngine.vashyaName(moon),
     );
   }
 

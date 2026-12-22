@@ -22,10 +22,12 @@ class MangalDoshaResult {
 class KaalSarpResult {
   const KaalSarpResult({
     required this.isPossible,
+    this.isDataComplete = true,
     required this.note,
   });
 
   final bool isPossible;
+  final bool isDataComplete;
   final String note;
 }
 
@@ -95,7 +97,9 @@ class DoshaEngine {
     final PlanetPosition? ketu = planets['ketu'];
     if (rahu == null || ketu == null) {
       return const KaalSarpResult(
-          isPossible: false, note: 'राहु/केतु उपलब्ध नहीं।');
+          isPossible: false,
+          isDataComplete: false,
+          note: 'राहु/केतु उपलब्ध नहीं।');
     }
     const List<String> main = <String>[
       'sun',
@@ -114,7 +118,9 @@ class DoshaEngine {
       final PlanetPosition? p = planets[name];
       if (p == null) {
         return const KaalSarpResult(
-            isPossible: false, note: 'ग्रह स्थिति अधूरी है।');
+            isPossible: false,
+            isDataComplete: false,
+            note: 'ग्रह स्थिति अधूरी है।');
       }
       final double x = p.nirayanaLon % 360;
       final bool inForward = _isBetweenArc(x, r, k); // rahu -> ketu forward

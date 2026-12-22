@@ -12,6 +12,23 @@ PlanetPosition position(String id, double longitude) =>
     );
 
 void main() {
+  test('Vashya resolves both halves of Sagittarius and Capricorn', () {
+    for (final longitude in [254.9, 255.1, 284.9, 285.1]) {
+      final moon = position('moon', longitude);
+      expect(KundliBasicEngine.fromMoon(moon).vashya,
+          GunMilanEngine.vashyaName(moon));
+    }
+  });
+  test('Kaal Sarp exposes incomplete data explicitly', () {
+    expect(DoshaEngine.kaalSarp(planets: {}).isDataComplete, isFalse);
+    expect(
+        DoshaEngine.kaalSarp(planets: {
+          'rahu': position('rahu', 0),
+          'ketu': position('ketu', 180)
+        }).isDataComplete,
+        isFalse);
+  });
+
   test('all nakshatras show a paya and agree with match profile', () {
     for (int nakshatra = 1; nakshatra <= 27; nakshatra++) {
       final moon = position('moon', (nakshatra - 1) * (360 / 27) + 0.1);
