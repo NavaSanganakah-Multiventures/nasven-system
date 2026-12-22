@@ -65,7 +65,8 @@ const Map<String, Map<String, List<int>>> ashtakavargaTables = <String, Map<Stri
   'venus': <String, List<int>>{
     'sun': <int>[8, 11, 12],
     'moon': <int>[1, 2, 3, 4, 5, 8, 9, 11, 12],
-    'mars': <int>[3, 4, 6, 9, 11, 12],
+    // BPHS (Pathak v.7 & Santhanam Ch. 66): Venus from Mars = 3,5,6,9,11,12.
+    'mars': <int>[3, 5, 6, 9, 11, 12],
     'mercury': <int>[3, 5, 6, 9, 11],
     'jupiter': <int>[5, 8, 9, 10, 11],
     'venus': <int>[1, 2, 3, 4, 5, 8, 9, 10, 11],
