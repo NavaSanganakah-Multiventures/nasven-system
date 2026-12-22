@@ -110,7 +110,7 @@ export async function importFromCustomApi(
     else if (api.auth_type === 'query' && api.auth_key_name) url.searchParams.set(api.auth_key_name, secret);
   }
   const res = await fetchPinnedHttps(url, pinned, {
-    method: api.http_method,
+    method: api.http_method === 'POST' ? 'POST' : 'GET',
     headers,
     maxBytes: MAX_BYTES,
     timeoutMs: FETCH_TIMEOUT_MS,
