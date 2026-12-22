@@ -1,7 +1,6 @@
 // Dosha / basic kundli info helpers.
 // NASVEN Jyotish Offline. 100% offline pure Dart.
 
-import 'constants.dart';
 import 'ephemeris.dart';
 
 class MangalDoshaResult {
@@ -103,17 +102,28 @@ class DoshaEngine {
     final PlanetPosition? rahu = planets['rahu'];
     final PlanetPosition? ketu = planets['ketu'];
     if (rahu == null || ketu == null) {
-      return const KaalSarpResult(isPossible: false, note: 'राहु/केतु उपलब्ध नहीं।');
+      return const KaalSarpResult(
+          isPossible: false, note: 'राहु/केतु उपलब्ध नहीं।');
     }
-    const List<String> main = <String>['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
-    final double r = rahu.longitude % 360;
-    final double k = ketu.longitude % 360;
+    const List<String> main = <String>[
+      'sun',
+      'moon',
+      'mars',
+      'mercury',
+      'jupiter',
+      'venus',
+      'saturn'
+    ];
+    final double r = rahu.nirayanaLon % 360;
+    final double k = ketu.nirayanaLon % 360;
     bool allForward = true;
     bool allBackward = true;
     for (final String name in main) {
       final PlanetPosition? p = planets[name];
-      if (p == null) return const KaalSarpResult(isPossible: false, note: 'ग्रह स्थिति अधूरी है।');
-      final double x = p.longitude % 360;
+      if (p == null)
+        return const KaalSarpResult(
+            isPossible: false, note: 'ग्रह स्थिति अधूरी है।');
+      final double x = p.nirayanaLon % 360;
       final bool inForward = _isBetweenArc(x, r, k); // rahu -> ketu forward
       final bool inBackward = _isBetweenArc(x, k, r); // ketu -> rahu forward
       allForward = allForward && inForward;
@@ -122,12 +132,14 @@ class DoshaEngine {
     if (allForward || allBackward) {
       return const KaalSarpResult(
         isPossible: true,
-        note: 'सभी मुख्य ग्रह राहु-केतु अक्ष के एक ओर हैं (मूल नियम)। अंतिम निर्णय विद्वान से लें।',
+        note:
+            'सभी मुख्य ग्रह राहु-केतु अक्ष के एक ओर हैं (मूल नियम)। अंतिम निर्णय विद्वान से लें।',
       );
     }
     return const KaalSarpResult(
       isPossible: false,
-      note: 'सभी मुख्य ग्रह राहु-केतु अक्ष के एक ओर नहीं हैं (मूल नियम के अनुसार काल सर्प नहीं बनता)।',
+      note:
+          'सभी मुख्य ग्रह राहु-केतु अक्ष के एक ओर नहीं हैं (मूल नियम के अनुसार काल सर्प नहीं बनता)।',
     );
   }
 
@@ -157,19 +169,39 @@ class DoshaEngine {
   /// Nakshatra Paya (common traditional mapping).
   static PayaResult paya(PlanetPosition moon) {
     const Map<String, String> byNakshatra = <String, String>{
-      'अश्विनी': 'स्वर्ण', 'आर्द्रा': 'स्वर्ण', 'पुनर्वसु': 'स्वर्ण', 'पुष्य': 'स्वर्ण',
-      'अश्लेषा': 'स्वर्ण', 'मघा': 'स्वर्ण', 'पूर्वाफाल्गुनी': 'स्वर्ण',
-      'भरणी': 'रजत', 'मृगशिरा': 'रजत', 'पूर्वाषाढ़ा': 'रजत', 'उत्तराषाढ़ा': 'रजत',
-      'श्रवण': 'रजत', 'शतभिषा': 'रजत',
-      'कृत्तिका': 'ताम्र', 'रोहिणी': 'ताम्र', 'हस्त': 'ताम्र', 'स्वाति': 'ताम्र',
-      'विशाखा': 'ताम्र', 'उत्तराफाल्गुनी': 'ताम्र',
-      'ज्येष्ठा': 'लौह', 'मूल': 'लौह', 'अनुराधा': 'लौह', 'चित्रा': 'लौह',
-      'धनिष्ठा': 'लौह', 'पूर्वाभाद्रपद': 'लौह', 'उत्तराभाद्रपद': 'लौह', 'रेवती': 'लौह',
+      'अश्विनी': 'स्वर्ण',
+      'आर्द्रा': 'स्वर्ण',
+      'पुनर्वसु': 'स्वर्ण',
+      'पुष्य': 'स्वर्ण',
+      'अश्लेषा': 'स्वर्ण',
+      'मघा': 'स्वर्ण',
+      'पूर्वाफाल्गुनी': 'स्वर्ण',
+      'भरणी': 'रजत',
+      'मृगशिरा': 'रजत',
+      'पूर्वाषाढ़ा': 'रजत',
+      'उत्तराषाढ़ा': 'रजत',
+      'श्रवण': 'रजत',
+      'शतभिषा': 'रजत',
+      'कृत्तिका': 'ताम्र',
+      'रोहिणी': 'ताम्र',
+      'हस्त': 'ताम्र',
+      'स्वाति': 'ताम्र',
+      'विशाखा': 'ताम्र',
+      'उत्तराफाल्गुनी': 'ताम्र',
+      'ज्येष्ठा': 'लौह',
+      'मूल': 'लौह',
+      'अनुराधा': 'लौह',
+      'चित्रा': 'लौह',
+      'धनिष्ठा': 'लौह',
+      'पूर्वाभाद्रपद': 'लौह',
+      'उत्तराभाद्रपद': 'लौह',
+      'रेवती': 'लौह',
     };
     final String name = byNakshatra[moon.nakshatraName] ?? '—';
     final String note = name == '—'
         ? 'नक्षत्र के अनुसार पाया उपलब्ध नहीं।'
         : '${moon.nakshatraName} नक्षत्र का पाया: $name।';
-    return PayaResult(name: name, nakshatraName: moon.nakshatraName, note: note);
+    return PayaResult(
+        name: name, nakshatraName: moon.nakshatraName, note: note);
   }
 }
