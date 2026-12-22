@@ -33,8 +33,8 @@ export function verify(base, head) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const base = process.env.BASE_SHA;
   if (!base || !/^[a-f0-9]{40}$/.test(base)) throw new Error('Missing PR base SHA');
-  const head = process.env.HEAD_SHA;
-  if (!head || !/^[a-f0-9]{40}$/.test(head)) throw new Error('Missing PR head SHA');
-  verify(inventory(base), inventory(head));
+  const merge = process.env.MERGE_SHA;
+  if (!merge || !/^[a-f0-9]{40}$/.test(merge)) throw new Error('Missing PR merge SHA');
+  verify(inventory(base), inventory(merge));
   console.log('Migration history unchanged and versions unique');
 }

@@ -16,17 +16,19 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
-          persist-credentials: false
-      - name: Fetch proposed head without executing its files
+      - name: Fetch proposed merge without executing its files
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-review"
-          test "$(git rev-parse refs/remotes/origin/pr-review)" = "$HEAD_SHA"
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/merge:refs/remotes/origin/pr-merge"
+          read -r MERGE_SHA MERGE_BASE MERGE_HEAD < <(git rev-list --parents -n 1 refs/remotes/origin/pr-merge)
+          test "$MERGE_BASE" = "$BASE_SHA"
+          test "$MERGE_HEAD" = "$HEAD_SHA"
+          echo "MERGE_SHA=$MERGE_SHA" >> "$GITHUB_ENV"
       - run: node --test backend/tests/migration-history.test.mjs
       - name: Check the proposed merge against its base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node backend/scripts/ci/check-migration-history.mjs
