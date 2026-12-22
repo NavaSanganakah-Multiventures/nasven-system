@@ -1,7 +1,7 @@
 name: Migration history
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
 
 permissions:
@@ -14,10 +14,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
           persist-credentials: false
+      - name: Fetch proposed head without executing its files
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-review"
+          test "$(git rev-parse refs/remotes/origin/pr-review)" = "$HEAD_SHA"
       - run: node --test backend/tests/migration-history.test.mjs
       - name: Check the proposed merge against its base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node backend/scripts/ci/check-migration-history.mjs
