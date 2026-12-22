@@ -115,6 +115,7 @@ export default function DiscoveryPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
+            aria-pressed={!specialty}
             onClick={() => setSpecialty('')}
             className={`chip ${!specialty ? 'chip-active' : ''}`}
           >
@@ -124,6 +125,7 @@ export default function DiscoveryPage() {
             <button
               key={s.value}
               type="button"
+              aria-pressed={specialty === s.value}
               onClick={() => setSpecialty(s.value)}
               className={`chip ${specialty === s.value ? 'chip-active' : ''}`}
             >

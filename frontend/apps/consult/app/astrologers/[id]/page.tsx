@@ -211,6 +211,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             <button
               key={svc.id}
               type="button"
+              aria-pressed={selectedService?.id === svc.id}
               onClick={() => {
                 setSelectedService(svc);
                 const allowed = Array.isArray(svc.supported_modes) && svc.supported_modes.length ? svc.supported_modes : ['call'];
@@ -285,6 +286,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                 <button
                   key={v}
                   type="button"
+                  aria-pressed={mode === v}
                   onClick={() => setMode(v)}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold ${
                     mode === v

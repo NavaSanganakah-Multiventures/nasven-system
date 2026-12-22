@@ -143,10 +143,17 @@ export async function updateAstrologerAppointment(
               ELSE confirmed_at
             END,
             updated_at = CURRENT_TIMESTAMP
-      WHERE org_id = $1 AND astrologer_id = $2 AND id = $3
+      WHERE org_id = $1 AND astrologer_id = $2 AND id = $3 AND status = $6
       RETURNING *`,
-    [orgId, astrologerId, appointmentId, status, generateMeetingLink(existing.rows[0].token)]
+    [orgId, astrologerId, appointmentId, status, generateMeetingLink(existing.rows[0].token), currentStatus]
   );
+  if (!res.rows[0]) {
+    throw new AstrologerServiceError(
+      'INVALID_STATUS_TRANSITION',
+      'यह अपॉइंटमेंट स्थिति अभी बदल चुकी है। कृपया रीफ्रेश करके पुनः प्रयास करें।',
+      409
+    );
+  }
   const row = { ...res.rows[0], fee_paise: Number(res.rows[0].fee_paise) };
   if (status === 'CONFIRMED') {
     void notifyAppointmentConfirmed(row);

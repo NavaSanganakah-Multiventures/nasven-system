@@ -30,7 +30,8 @@ export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function isValidIsoDate(raw: string): boolean {
   if (!DATE_RE.test(raw)) return false;
   const [y, m, d] = raw.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

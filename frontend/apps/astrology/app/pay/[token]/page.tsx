@@ -211,17 +211,29 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             </div>
 
             {paid ? (
-              <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+              <div
+                className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4"
+                role="status"
+                aria-live="polite"
+              >
                 <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
                   <CheckCircle2 className="h-4 w-4" />{' '}
                   {appointment.status === 'CONFIRMED'
                     ? 'भुगतान सफल — बुकिंग confirm हो गई'
-                    : 'भुगतान प्राप्त — स्लॉट की पुष्टि लंबित है'}
+                    : appointment.status === 'COMPLETED'
+                      ? 'भुगतान सफल — यह परामर्श पूर्ण हो चुका है'
+                      : appointment.status === 'CANCELLED'
+                        ? 'यह बुकिंग रद्द हो चुकी है (भुगतान प्राप्त)'
+                        : 'भुगतान प्राप्त — स्लॉट की पुष्टि लंबित है'}
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {appointment.status === 'CONFIRMED'
                     ? 'ज्योतिषी को सूचना भेज दी गई है। समय पर कॉल में जुड़ें।'
-                    : 'यह स्लॉट अभी भरा मिला; हमारी टीम शीघ्र वैकल्पिक समय की पुष्टि करेगी।'}
+                    : appointment.status === 'COMPLETED'
+                      ? 'आप अपने अपॉइंटमेंट पृष्ठ पर विवरण देख सकते हैं या समीक्षा दे सकते हैं।'
+                      : appointment.status === 'CANCELLED'
+                        ? 'रिफ़ंड या पुनः बुकिंग के लिए कृपया हमारे सहयोग से संपर्क करें।'
+                        : 'यह स्लॉट अभी भरा मिला; हमारी टीम शीघ्र वैकल्पिक समय की पुष्टि करेगी।'}
                 </p>
                 <Link href={`${CONSULT_URL}/appointments`} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-contrast">
                   अपने अपॉइंटमेंट देखें <ArrowRight className="h-3.5 w-3.5" />
