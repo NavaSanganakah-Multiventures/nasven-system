@@ -210,6 +210,7 @@ jobs:
 
             cleanup_uploads() {
               rm -f "$MODEL_ZIP" "$TOKEN_UPLOAD" "$SERVER_UPLOAD" "$REQ_UPLOAD" "$UNIT_UPLOAD"
+              sudo rm -f /opt/vishtuti/.server.py.bak-$$ /opt/vishtuti/.requirements.txt.bak-$$ /etc/systemd/system/.vishtuti.service.bak-$$ 2>/dev/null || true
             }
             trap cleanup_uploads EXIT
 
@@ -282,6 +283,11 @@ jobs:
               sudo rm -rf "$STAGE"
             fi
 
+            # ---- backup active service files so rollback restores code too ----
+            if [ -f /opt/vishtuti/server.py ]; then sudo cp -a /opt/vishtuti/server.py /opt/vishtuti/.server.py.bak-$$; fi
+            if [ -f /opt/vishtuti/requirements.txt ]; then sudo cp -a /opt/vishtuti/requirements.txt /opt/vishtuti/.requirements.txt.bak-$$; fi
+            if [ -f /etc/systemd/system/vishtuti.service ]; then sudo cp -a /etc/systemd/system/vishtuti.service /etc/systemd/system/.vishtuti.service.bak-$$; fi
+
             # ---- service files from this workflow checkout + deps ----
             sudo install -m 0644 "$SERVER_UPLOAD" /opt/vishtuti/server.py
             sudo install -m 0644 "$REQ_UPLOAD" /opt/vishtuti/requirements.txt
@@ -342,6 +348,17 @@ jobs:
 
             # ---- promote symlink, restart, health + Cowork alias generation probe ----
             rollback() {
+              if [ -f /opt/vishtuti/.server.py.bak-$$ ]; then
+                echo "== Restoring previous server.py / unit files"
+                sudo mv -f /opt/vishtuti/.server.py.bak-$$ /opt/vishtuti/server.py
+              fi
+              if [ -f /opt/vishtuti/.requirements.txt.bak-$$ ]; then
+                sudo mv -f /opt/vishtuti/.requirements.txt.bak-$$ /opt/vishtuti/requirements.txt
+              fi
+              if [ -f /etc/systemd/system/.vishtuti.service.bak-$$ ]; then
+                sudo mv -f /etc/systemd/system/.vishtuti.service.bak-$$ /etc/systemd/system/vishtuti.service
+                sudo systemctl daemon-reload || true
+              fi
               if [ -n "$PREV" ] && [ -d "$MODELS_DIR/$PREV" ]; then
                 echo "== ROLLING BACK to $PREV"
                 sudo ln -sfn "$MODELS_DIR/$PREV" "$CURRENT"
@@ -401,7 +418,9 @@ jobs:
             fi
 
             # ---- remove old model versions (only after verified generation; keeps PREV for rollback) ----
-            if [ "${REMOVE_OLD:-false}" = "true" ]; then
+            if [ "${UPDATE_SERVER_ONLY:-false}" = "true" ]; then
+              echo "== Skipping old-model cleanup in update_server_only mode (preserves rollback model)"
+            elif [ "${REMOVE_OLD:-false}" = "true" ]; then
               if [ "$(readlink -f "$CURRENT")" != "$MODELS_DIR/$VERSION" ]; then
                 echo "::error::Promotion changed during verification. Preserving every model."
                 exit 1
