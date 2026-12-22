@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/dosha.dart';
 import 'package:nasven_astrology_offline/engine/ephemeris.dart';
+import 'package:nasven_astrology_offline/engine/gun_milan.dart';
+import 'package:nasven_astrology_offline/engine/kundli_basic.dart';
 
 PlanetPosition position(String id, double longitude) =>
     PlanetPosition.fromLongitude(
@@ -10,6 +12,16 @@ PlanetPosition position(String id, double longitude) =>
     );
 
 void main() {
+  test('all nakshatras show a paya and agree with match profile', () {
+    for (int nakshatra = 1; nakshatra <= 27; nakshatra++) {
+      final moon = position('moon', (nakshatra - 1) * (360 / 27) + 0.1);
+      expect(DoshaEngine.paya(moon).name, isNot('—'), reason: '$nakshatra');
+      final profile = KundliBasicEngine.fromMoon(moon);
+      expect(profile.gana, GunMilanEngine.ganaNameForNakshatra(nakshatra));
+      expect(profile.yoni, GunMilanEngine.yoniNameForNakshatra(nakshatra));
+    }
+  });
+
   test('Mangal uses the Moon and Lagna independently', () {
     final result = DoshaEngine.mangalDosha(
       lagnaRashi: 1,

@@ -3,6 +3,7 @@
 
 import 'constants.dart';
 import 'ephemeris.dart';
+import 'gun_milan.dart';
 
 class NakshatraProfile {
   const NakshatraProfile({
@@ -31,34 +32,66 @@ class NakshatraProfile {
 class KundliBasicEngine {
   const KundliBasicEngine._();
 
-  static const List<String> _gana = <String>[
-    'देव', 'मनुष्य', 'राक्षस', 'मनुष्य', 'देव', 'राक्षस', 'देव', 'देव', 'राक्षस',
-    'राक्षस', 'मनुष्य', 'देव', 'राक्षस', 'देव', 'राक्षस', 'राक्षस', 'देव', 'राक्षस',
-    'राक्षस', 'मनुष्य', 'मनुष्य', 'राक्षस', 'राक्षस', 'राक्षस', 'मनुष्य', 'मनुष्य', 'देव',
-  ];
-
-  static const List<String> _yoni = <String>[
-    'अश्व', 'गज', 'मेष', 'सर्प', 'सर्प', 'श्वान', 'मार्जार', 'मेष', 'मार्जार',
-    'मूषक', 'मूषक', 'गौ', 'महिष', 'व्याघ्र', 'महिष', 'मृग', 'मृग', 'श्वान',
-    'वानर', 'नकुल', 'वानर', 'सिंह', 'अश्व', 'सिंह', 'गौ', 'गज', 'गज',
-  ];
-
   static const List<String> _nadi = <String>[
-    'आदि', 'मध्य', 'अन्त्य', 'अन्त्य', 'मध्य', 'आदि', 'आदि', 'मध्य', 'अन्त्य',
-    'अन्त्य', 'मध्य', 'आदि', 'आदि', 'मध्य', 'अन्त्य', 'अन्त्य', 'मध्य', 'आदि',
-    'आदि', 'मध्य', 'अन्त्य', 'अन्त्य', 'मध्य', 'आदि', 'आदि', 'मध्य', 'अन्त्य',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
   ];
 
   // Varna by rashi (1..12): Mesha-Leo-Sag=Kshatriya, Taurus-Virgo-Cap=Vaishya, Gemini-Libra-Aqu=Shudra, Cancer-Scorp-Pisces=Brahmin
   static const List<String> _varnaByRashi = <String>[
-    'क्षत्रिय', 'वैश्य', 'शूद्र', 'ब्राह्मण', 'क्षत्रिय', 'वैश्य',
-    'शूद्र', 'ब्राह्मण', 'क्षत्रिय', 'वैश्य', 'शूद्र', 'ब्राह्मण',
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
   ];
 
   // Vashya by rashi
   static const List<String> _vashyaByRashi = <String>[
-    'चतुष्पद', 'चतुष्पद', 'द्विपद', 'जलचर', 'वनचर', 'द्विपद',
-    'द्विपद', 'कीट', 'द्विपद/चतुष्पद', 'जलचर/चतुष्पद', 'द्विपद', 'जलचर',
+    'चतुष्पद',
+    'चतुष्पद',
+    'द्विपद',
+    'जलचर',
+    'वनचर',
+    'द्विपद',
+    'द्विपद',
+    'कीट',
+    'द्विपद/चतुष्पद',
+    'जलचर/चतुष्पद',
+    'द्विपद',
+    'जलचर',
   ];
 
   static NakshatraProfile fromMoon(PlanetPosition moon) {
@@ -69,8 +102,8 @@ class KundliBasicEngine {
       nakshatraName: moon.nakshatraName,
       pada: moon.pada,
       lord: moon.nakshatraLord,
-      gana: _gana[idx],
-      yoni: _yoni[idx],
+      gana: GunMilanEngine.ganaNameForNakshatra(moon.nakshatra),
+      yoni: GunMilanEngine.yoniNameForNakshatra(moon.nakshatra),
       nadi: _nadi[idx],
       varna: _varnaByRashi[rashiIdx],
       vashya: _vashyaByRashi[rashiIdx],
