@@ -77,7 +77,8 @@ export class AstrologyBillingController {
         },
       });
     } catch (error) {
-      return fail(c, 'PRODUCTS_UNAVAILABLE', (error as Error).message, 500);
+      logger.error('astrology.billing_products_failed', { message: (error as Error).message.slice(0, 300) });
+      return fail(c, 'PRODUCTS_UNAVAILABLE', 'Products are temporarily unavailable.', 500);
     }
   }
 
@@ -205,7 +206,8 @@ export class AstrologyBillingController {
       const overview = await getUserBillingOverview(auth.userId);
       return c.json({ success: true, data: overview });
     } catch (error) {
-      return fail(c, 'STATUS_FAILED', (error as Error).message, 500);
+      logger.error('astrology.billing_status_failed', { message: (error as Error).message.slice(0, 300) });
+      return fail(c, 'STATUS_FAILED', 'Billing status is temporarily unavailable.', 500);
     }
   }
 

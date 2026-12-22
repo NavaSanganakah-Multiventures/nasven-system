@@ -55,6 +55,9 @@ async function main() {
   const badDate = await req(`${BASE}/${VALID_UUID}/availability?date=20-12-2026`);
   assert(badDate.status === 400 && badDate.json?.error?.code === 'INVALID_DATE', 'availability rejects non-ISO date');
 
+  const impossibleDate = await req(`${BASE}/${VALID_UUID}/availability?date=2026-02-31`);
+  assert(impossibleDate.status === 400 && impossibleDate.json?.error?.code === 'INVALID_DATE', 'availability rejects impossible calendar date (2026-02-31)');
+
   const missingDate = await req(`${BASE}/${VALID_UUID}/availability`);
   assert(missingDate.status === 400 && missingDate.json?.error?.code === 'INVALID_DATE', 'availability requires date');
 

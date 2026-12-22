@@ -5,6 +5,19 @@ import { Star, BadgeCheck, Clock, Languages, Calendar, Phone, Video, User } from
 import { fetchAstrologer, fetchAvailability, createBooking } from '@/lib/astrologers';
 import type { AstrologerService, AstrologerReview, Astrologer, SlotAvailability } from '@/lib/types';
 
+function formatInr(paise: number): string {
+  const rupees = paise / 100;
+  return rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function localTodayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function AstrologerDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [astrologer, setAstrologer] = useState<Astrologer | null>(null);
@@ -43,20 +56,28 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
   }, [loadSlots]);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     fetchAstrologer(id).then((res) => {
+      if (!active) return;
       setLoading(false);
       if (res.success && res.data) {
         setAstrologer(res.data.astrologer);
         setServices(res.data.services);
         setReviews(res.data.reviews);
         if (res.data.services.length) {
-          setSelectedService(res.data.services[0]);
+          const first = res.data.services[0];
+          setSelectedService(first);
+          const allowed = Array.isArray(first.supported_modes) && first.supported_modes.length ? first.supported_modes : ['call'];
+          setMode(allowed[0]);
         }
       } else {
         setError(res.error?.message || 'प्रोफ़ाइल नहीं मिली।');
       }
     });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const submit = async () => {
@@ -99,7 +120,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
   }
 
   if (booked) {
-    const bookedFee = selectedService ? Math.round(selectedService.fee_paise / 100) : 0;
+    const bookedFee = selectedService ? selectedService.fee_paise : 0;
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <div className="trust-card p-8">
@@ -118,7 +139,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                 href={`https://astrology.nasven.com/pay/${encodeURIComponent(booked.token)}`}
                 className="btn-primary mt-6 inline-block"
               >
-                ₹{bookedFee.toLocaleString('en-IN')} भुगतान करें
+                ₹{formatInr(bookedFee)} भुगतान करें
               </a>
             </>
           ) : (
@@ -134,7 +155,11 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
     );
   }
 
-  const fee = selectedService ? Math.round(selectedService.fee_paise / 100) : 0;
+  const feePaise = selectedService ? selectedService.fee_paise : 0;
+  const supportedModes =
+    selectedService && Array.isArray(selectedService.supported_modes) && selectedService.supported_modes.length
+      ? selectedService.supported_modes
+      : ['call'];
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 space-y-6">
@@ -173,25 +198,33 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       </section>
 
       {/* Service picker */}
-      {services.length > 0 && (
-        <section>
-          <h2 className="section-title">सेवा चुनें</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {services.map((svc) => (
-              <button
-                key={svc.id}
-                type="button"
-                onClick={() => setSelectedService(svc)}
-                className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-accent-border' : ''}`}
-              >
-                <p className="text-sm font-bold">{svc.title}</p>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">{svc.duration_minutes} मिनट</p>
-                <p className="mt-1 text-lg font-extrabold text-[var(--accent)]">₹{Math.round(svc.fee_paise / 100)}</p>
-              </button>
-            ))}
-          </div>
+      {services.length === 0 ? (
+        <section className="trust-card p-6 text-center text-sm text-[var(--text-muted)]">
+          इस ज्योतिषी ने अभी कोई सेवा प्रकाशित नहीं की है। कृपया कुछ समय बाद पुनः देखें।
         </section>
-      )}
+      ) : (
+        <>
+      <section>
+        <h2 className="section-title">सेवा चुनें</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {services.map((svc) => (
+            <button
+              key={svc.id}
+              type="button"
+              onClick={() => {
+                setSelectedService(svc);
+                const allowed = Array.isArray(svc.supported_modes) && svc.supported_modes.length ? svc.supported_modes : ['call'];
+                if (!allowed.includes(mode)) setMode(allowed[0]);
+              }}
+              className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-accent-border' : ''}`}
+            >
+              <p className="text-sm font-bold">{svc.title}</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{svc.duration_minutes} मिनट</p>
+              <p className="mt-1 text-lg font-extrabold text-[var(--accent)]">₹{formatInr(svc.fee_paise)}</p>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* Date + slot */}
       <section>
@@ -203,7 +236,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
               type="date"
               aria-label="परामर्श तिथि"
               className="input-field mt-1"
-              min={new Date().toISOString().slice(0, 10)}
+              min={localTodayIso()}
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
@@ -248,7 +281,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                 { v: 'call', label: 'फ़ोन', icon: Phone },
                 { v: 'video', label: 'वीडियो', icon: Video },
                 { v: 'in_person', label: 'प्रत्यक्ष', icon: User },
-              ].map(({ v, label, icon: Icon }) => (
+              ].filter(({ v }) => supportedModes.includes(v)).map(({ v, label, icon: Icon }) => (
                 <button
                   key={v}
                   type="button"
@@ -280,10 +313,12 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             onClick={() => void submit()}
             className="btn-primary w-full"
           >
-            {booking ? 'बुक हो रहा है…' : `बुक करें (₹${fee.toLocaleString('en-IN')})`}
+            {booking ? 'बुक हो रहा है…' : `बुक करें (₹${formatInr(feePaise)})`}
           </button>
         </div>
       </section>
+        </>
+      )}
 
       {/* Reviews */}
       {reviews.length > 0 && (

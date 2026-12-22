@@ -41,6 +41,6 @@ export function handleConsultError(c: Context, err: unknown, fallbackCode: strin
     c,
     isRzpMissing ? 503 : 500,
     isRzpMissing ? 'RAZORPAY_NOT_CONFIGURED' : fallbackCode,
-    message
+    isRzpMissing ? 'Razorpay is not configured' : 'Consultation operation failed. Please try again.'
   );
 }

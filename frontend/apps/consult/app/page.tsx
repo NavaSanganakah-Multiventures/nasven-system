@@ -6,7 +6,15 @@ import { AstrologerCard } from '@/components/AstrologerCard';
 import { listAstrologers } from '@/lib/astrologers';
 import type { Astrologer } from '@/lib/types';
 
-const SPECIALTIES = ['विवाह एवं मिलान', 'करियर एवं व्यवसाय', 'संतान एवं शिक्षा', 'वास्तु व गृह', 'मुहूर्त', 'विदेश यात्रा'];
+const SPECIALTIES: Array<{ value: string; label: string }> = [
+  { value: 'Vivah', label: 'विवाह एवं मिलान' },
+  { value: 'Prem', label: 'प्रेम एवं संबंध' },
+  { value: 'Career', label: 'करियर' },
+  { value: 'Business', label: 'व्यवसाय' },
+  { value: 'Health', label: 'स्वास्थ्य' },
+  { value: 'Vastu', label: 'वास्तु व गृह' },
+  { value: 'Muhurat', label: 'मुहूर्त' },
+];
 const LANGUAGES = [
   { value: '', label: 'सभी भाषाएँ' },
   { value: 'hi', label: 'हिंदी' },
@@ -114,12 +122,12 @@ export default function DiscoveryPage() {
           </button>
           {SPECIALTIES.map((s) => (
             <button
-              key={s}
+              key={s.value}
               type="button"
-              onClick={() => setSpecialty(s)}
-              className={`chip ${specialty === s ? 'chip-active' : ''}`}
+              onClick={() => setSpecialty(s.value)}
+              className={`chip ${specialty === s.value ? 'chip-active' : ''}`}
             >
-              {s}
+              {s.label}
             </button>
           ))}
         </div>
