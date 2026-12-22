@@ -56,6 +56,11 @@ on:
         required: false
         default: false
         type: boolean
+      update_server_only:
+        description: 'सिर्फ़ server.py/service अपडेट करके restart करें (मौजूदा model zip बिना बदले)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -135,8 +140,13 @@ jobs:
           R2_PREFIX: ${{ inputs.r2_prefix }}
           MODEL_URL: ${{ inputs.model_url }}
           MODEL_FILE: ${{ inputs.model_file }}
+          UPDATE_SERVER_ONLY: ${{ inputs.update_server_only }}
         run: |
           set -euo pipefail
+          if [ "$UPDATE_SERVER_ONLY" = "true" ]; then
+            echo "update_server_only=true — skipping model zip download."
+            exit 0
+          fi
           if [ -n "$MODEL_URL" ]; then
             echo "Downloading $MODEL_FILE from R2 URL"
             curl -fSL --proto '=https' --tlsv1.2 --retry 3 --max-time 600 -o "./$MODEL_FILE" "$MODEL_URL"
@@ -161,6 +171,7 @@ jobs:
           FORCE: ${{ inputs.force_redeploy }}
           USE_TOKEN: ${{ inputs.use_token }}
           REMOVE_OLD: ${{ inputs.remove_old_models }}
+          UPDATE_SERVER_ONLY: ${{ inputs.update_server_only }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail
@@ -181,10 +192,12 @@ jobs:
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/server.py "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.server.py"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/requirements.txt "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.requirements.txt"
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa infrastructure/vishtuti/vishtuti.service "$ORACLE_USER@$ORACLE_HOST:/tmp/.$MODEL_FILE.vishtuti.service"
-          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
+          if [ "$UPDATE_SERVER_ONLY" != "true" ]; then
+            scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
+          fi
 
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
-            "AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' USE_TOKEN='$USE_TOKEN' REMOVE_OLD='$REMOVE_OLD' bash -s" << 'EOF'
+            "AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' USE_TOKEN='$USE_TOKEN' REMOVE_OLD='$REMOVE_OLD' UPDATE_SERVER_ONLY='$UPDATE_SERVER_ONLY' bash -s" << 'EOF'
             set -e
             MODEL_FILE="${MODEL_FILE:?model file name missing}"
             MODEL_ZIP="/tmp/$MODEL_FILE"
@@ -215,50 +228,59 @@ jobs:
             if [ -L "$CURRENT" ]; then PREV="$(basename "$(readlink "$CURRENT")")"; fi
             echo "== Previous version: ${PREV:-none}"
 
-            if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
-              echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING."
-              echo "   (Use force_redeploy=true only to replace an inactive version.)"
-              exit 0
-            fi
-            if [ "$PREV" = "$VERSION" ] || [ -L "$MODELS_DIR/$VERSION" ]; then
-              echo "::error::Refusing to replace the active model or a symlink. Use a new version."
-              exit 1
-            fi
-            if [ ! -f "$MODEL_ZIP" ]; then
-              echo "::error::uploaded zip not found on Oracle host: $MODEL_ZIP"
-              exit 1
-            fi
+            if [ "${UPDATE_SERVER_ONLY:-false}" = "true" ]; then
+              VERSION="$PREV"
+              if [ -z "$VERSION" ] || [ ! -d "$MODELS_DIR/$VERSION" ]; then
+                echo "::error::update_server_only requires an existing active model at $CURRENT"
+                exit 1
+              fi
+              echo "== update_server_only=true — keeping active model $VERSION and refreshing server.py"
+            else
+              if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
+                echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING."
+                echo "   (Use force_redeploy=true only to replace an inactive version.)"
+                exit 0
+              fi
+              if [ "$PREV" = "$VERSION" ] || [ -L "$MODELS_DIR/$VERSION" ]; then
+                echo "::error::Refusing to replace the active model or a symlink. Use a new version."
+                exit 1
+              fi
+              if [ ! -f "$MODEL_ZIP" ]; then
+                echo "::error::uploaded zip not found on Oracle host: $MODEL_ZIP"
+                exit 1
+              fi
 
-            # ---- unpack to staging, validate layout ----
-            STAGE="$MODELS_DIR/.stage-$VERSION-$$"
-            sudo rm -rf "$STAGE"; sudo mkdir -p "$STAGE"
-            echo "== Unpacking $MODEL_FILE"
-            (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d "$STAGE") || \
-              sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" "$STAGE"
-            MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
-            if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
-            MODEL_SRC="$(dirname "$MODEL_INNER")"
-            SAFETENSORS="$(find "$MODEL_SRC" -name '*.safetensors' | head -1)"
-            if [ -z "$SAFETENSORS" ] || head -c 128 "$SAFETENSORS" | grep -aqF "version https://git-lfs.github.com/spec/"; then
-              echo "::error::no valid *.safetensors found inside the zip"
-              sudo rm -rf "$STAGE"
-              exit 1
-            fi
-            echo "== Validated model layout (config.json + $(basename "$SAFETENSORS"))"
-
-            # ---- install immutable version dir ----
-            if [ -d "$MODELS_DIR/$VERSION" ]; then
-              if [ "${FORCE:-false}" = "true" ]; then
-                echo "== force_redeploy: replacing inactive $MODELS_DIR/$VERSION"
-                sudo rm -rf "$MODELS_DIR/$VERSION"
-              else
-                echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
+              # ---- unpack to staging, validate layout ----
+              STAGE="$MODELS_DIR/.stage-$VERSION-$$"
+              sudo rm -rf "$STAGE"; sudo mkdir -p "$STAGE"
+              echo "== Unpacking $MODEL_FILE"
+              (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d "$STAGE") || \
+                sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" "$STAGE"
+              MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
+              if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+              MODEL_SRC="$(dirname "$MODEL_INNER")"
+              SAFETENSORS="$(find "$MODEL_SRC" -name '*.safetensors' | head -1)"
+              if [ -z "$SAFETENSORS" ] || head -c 128 "$SAFETENSORS" | grep -aqF "version https://git-lfs.github.com/spec/"; then
+                echo "::error::no valid *.safetensors found inside the zip"
                 sudo rm -rf "$STAGE"
                 exit 1
               fi
+              echo "== Validated model layout (config.json + $(basename "$SAFETENSORS"))"
+
+              # ---- install immutable version dir ----
+              if [ -d "$MODELS_DIR/$VERSION" ]; then
+                if [ "${FORCE:-false}" = "true" ]; then
+                  echo "== force_redeploy: replacing inactive $MODELS_DIR/$VERSION"
+                  sudo rm -rf "$MODELS_DIR/$VERSION"
+                else
+                  echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
+                  sudo rm -rf "$STAGE"
+                  exit 1
+                fi
+              fi
+              sudo mv "$MODEL_SRC" "$MODELS_DIR/$VERSION"
+              sudo rm -rf "$STAGE"
             fi
-            sudo mv "$MODEL_SRC" "$MODELS_DIR/$VERSION"
-            sudo rm -rf "$STAGE"
 
             # ---- service files from this workflow checkout + deps ----
             sudo install -m 0644 "$SERVER_UPLOAD" /opt/vishtuti/server.py

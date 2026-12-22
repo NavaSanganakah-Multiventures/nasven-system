@@ -141,6 +141,7 @@ def _get_model(version):
         mdl = AutoModelForCausalLM.from_pretrained(
             path, low_cpu_mem_usage=True, **_dtype_kwarg(torch, getattr(_tf, "__version__", "4"))
         )
+        mdl.config.use_cache = True
         mdl.eval()
         while len(_loaded) >= MAX_LOADED:
             _loaded.popitem(last=False)
@@ -160,6 +161,7 @@ def _generate_stream(version, messages, max_tokens, temperature):
     kwargs = dict(
         **inputs,
         max_new_tokens=limit,
+        use_cache=True,
         do_sample=float(temperature or 0) > 0,
         temperature=max(float(temperature or 0), 0.01),
         pad_token_id=tok.pad_token_id or tok.eos_token_id,
@@ -195,6 +197,7 @@ def _generate(version, messages, max_tokens, temperature):
         out = mdl.generate(
             **inputs,
             max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
+            use_cache=True,
             do_sample=float(temperature or 0) > 0,
             temperature=max(float(temperature or 0), 0.01),
             pad_token_id=tok.pad_token_id or tok.eos_token_id,
@@ -255,10 +258,11 @@ class Handler(BaseHTTPRequestHandler):
                 "model": f"vishtuti-{version}",
             }
             if data.get("stream"):
+                self.close_connection = True
                 self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")
-                self.send_header("Connection", "keep-alive")
+                self.send_header("Connection", "close")
                 self.end_headers()
 
                 def chunk(delta, finish=None):
