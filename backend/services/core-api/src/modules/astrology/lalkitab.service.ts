@@ -43,7 +43,13 @@ export function calculateLalKitab(input: LalKitabInput): LalKitabResult {
     if (!time || !modifier || !d || !m || !y) {
       throw new Error('Invalid dateIST format. Expected "DD/MM/YYYY, HH:MM:SS AM/PM".');
     }
-    let [h, min, s] = time.split(':').map(Number);
+    const timeParts = time.split(':');
+    if (timeParts.length < 2 || timeParts.length > 3) {
+      throw new Error('Invalid dateIST time component.');
+    }
+    let h = Number(timeParts[0]);
+    const min = Number(timeParts[1]);
+    const s = timeParts[2] === undefined ? 0 : Number(timeParts[2]);
     if (![h, min, s].every(Number.isFinite)) {
       throw new Error('Invalid dateIST time component.');
     }

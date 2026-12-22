@@ -205,6 +205,8 @@ test('Varga boundaries use <, Kemdruma checks Moon kendras, and LalKitab guards 
   const kem = analyzeGeneralDoshas({ moon: { rashi: 1, nirayana: 5, name: 'चंद्र' }, mercury: { rashi: 4, nirayana: 95, name: 'बुध' } } as any, 3);
   assert.equal(kem.kemdruma.isCancelled, true);
   assert.throws(() => calculateLalKitab({ dateIST: 'bad-date' }), /Invalid dateIST/);
+  const noSeconds = calculateLalKitab({ dateIST: '15/08/1990, 10:30 AM' });
+  assert.ok(noSeconds.planets.sun && noSeconds.lagna.house === 1);
   const bPos = getPlanetaryPositions(localToUTC(2026, 1, 1, 12, 0, 5.5), 28.6139, 77.209);
   assert.ok(bPos.sun.nirayana >= 0 && bPos.sun.nirayana < 360);
 });
