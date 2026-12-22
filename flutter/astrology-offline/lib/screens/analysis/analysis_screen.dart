@@ -20,6 +20,7 @@ import 'ashtakavarga_screen.dart';
 import 'facts_screen.dart';
 import 'graha_reference_screen.dart';
 import 'varga_screen.dart';
+import '../dosha_info_screen.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key, required this.client, required this.d1});
@@ -57,6 +58,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           () => _push(_sudarshan())),
       _Tile(Icons.calendar_month_outlined, 'वर्षफल', 'सूर्य के वार्षिक प्रवेश की कुण्डली',
           () => _push(_varshaphal())),
+      _Tile(Icons.info_outline, 'दोष / मूल जानकारी',
+          'राशि, नक्षत्र, पद, पाया, गांडमूल, मंगल दोष, काल सर्प',
+          () => _push(DoshaInfoScreen(client: widget.client, d1: widget.d1))),
       _Tile(Icons.route_outlined, 'गोचर फल', 'साढ़े साती, ढैया और गोचर के भाव',
           () => _push(_gocharPhala())),
       _Tile(Icons.menu_book_outlined, 'ग्रह परिचय',

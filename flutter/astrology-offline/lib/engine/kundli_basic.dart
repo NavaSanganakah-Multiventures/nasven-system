@@ -1,0 +1,106 @@
+// Basic kundli attributes derived from rashi/nakshatra (offline).
+// NASVEN Jyotish Offline.
+
+import 'constants.dart';
+import 'ephemeris.dart';
+import 'gun_milan.dart';
+
+class NakshatraProfile {
+  const NakshatraProfile({
+    required this.nakshatra,
+    required this.nakshatraName,
+    required this.pada,
+    required this.lord,
+    required this.gana,
+    required this.yoni,
+    required this.nadi,
+    required this.varna,
+    required this.vashya,
+  });
+
+  final int nakshatra;
+  final String nakshatraName;
+  final int pada;
+  final String lord;
+  final String gana; // देव/मनुष्य/राक्षस
+  final String yoni;
+  final String nadi; // आदि/मध्य/अन्त्य
+  final String varna; // from moon rashi
+  final String vashya; // from moon rashi
+}
+
+class KundliBasicEngine {
+  const KundliBasicEngine._();
+
+  static const List<String> _nadi = <String>[
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+    'अन्त्य',
+    'मध्य',
+    'आदि',
+    'आदि',
+    'मध्य',
+    'अन्त्य',
+  ];
+
+  // Varna by rashi (1..12): Mesha-Leo-Sag=Kshatriya, Taurus-Virgo-Cap=Vaishya, Gemini-Libra-Aqu=Shudra, Cancer-Scorp-Pisces=Brahmin
+  static const List<String> _varnaByRashi = <String>[
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
+    'क्षत्रिय',
+    'वैश्य',
+    'शूद्र',
+    'ब्राह्मण',
+  ];
+
+  static NakshatraProfile fromMoon(PlanetPosition moon) {
+    final int idx = (moon.nakshatra - 1).clamp(0, 26);
+    final int rashiIdx = (moon.rashi - 1).clamp(0, 11);
+    return NakshatraProfile(
+      nakshatra: moon.nakshatra,
+      nakshatraName: moon.nakshatraName,
+      pada: moon.pada,
+      lord: moon.nakshatraLord,
+      gana: GunMilanEngine.ganaNameForNakshatra(moon.nakshatra),
+      yoni: GunMilanEngine.yoniNameForNakshatra(moon.nakshatra),
+      nadi: _nadi[idx],
+      varna: _varnaByRashi[rashiIdx],
+      vashya: GunMilanEngine.vashyaName(moon),
+    );
+  }
+
+  static String rashiName(int rashi) {
+    final int i = (rashi - 1).clamp(0, 11);
+    return rashiNamesHindi[i];
+  }
+
+  static String rashiLordName(int rashi) {
+    final int i = (rashi - 1).clamp(0, 11);
+    return rashiLordsHindi[i];
+  }
+}
