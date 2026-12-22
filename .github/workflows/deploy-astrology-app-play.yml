@@ -77,12 +77,19 @@ jobs:
           # Compare with the last tagged release
           LAST_TAG=$(git tag -l 'online-v*' --sort=-v:refname | head -1 || true)
           if [ -n "$LAST_TAG" ]; then
-            LAST_VERSION=$(echo "$LAST_TAG" | sed 's/online-v//;s/+.*//')
-            echo "Last released version: $LAST_VERSION (tag: $LAST_TAG)"
-            if [ "$VERSION" = "$LAST_VERSION" ]; then
-              echo "::error::Version '$VERSION' was already released (tag $LAST_TAG). Bump flutter/astrology-app/pubspec.yaml before pushing to Play (Rule 22)."
-              exit 1
-            fi
+            python3 - "$VERSION" "$LAST_TAG" <<'PYTHON'
+          import re
+          import sys
+          def parse(value):
+              match = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)\+(\d+)', value)
+              if not match:
+                  raise SystemExit('Invalid release version: ' + value)
+              return tuple(map(int, match.groups()))
+          current = parse(sys.argv[1])
+          previous = parse(sys.argv[2].removeprefix('online-v'))
+          if current[:3] <= previous[:3] or current[3] <= previous[3]:
+              raise SystemExit('Version name and build must both increase (Rule 22).')
+          PYTHON
           else
             echo "No previous online-v* tag found; first release proceeds."
           fi
