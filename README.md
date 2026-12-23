@@ -11,6 +11,12 @@
 
 ---
 
+## Research & Product Direction
+
+NASVEN's strategic direction is **AI and Deep Technology Research & Innovation**, combining research, engineering and product development with a continuing Vedic and Indian Knowledge Systems (IKS) research pillar. Human (natural) intelligence and artificial intelligence collaborate through human judgement, source-grounded knowledge, computation and accountable review.
+
+Research areas include AI systems and models, model evaluation, computational linguistics, knowledge intelligence, computational mathematics and Vedic/IKS digital research. These are approved directions, not claims that every associated product is shipped. Each capability must be documented with its implementation and test evidence, limitations and lifecycle status (IMPLEMENTED, PARTIAL, PLANNED or DEPRECATED). The existing Vedic products remain in scope; retired SaaS modules remain retired. See [Master Constitution](rules/00-SAMVIDHAN.md) and [Rule 20 §5](rules/20-corporate-compliance-and-vedic-iks.md#5-ai--deep-technology-research-and-product-development-director-direction-2026-12-23).
+
 ## 1. 3-Tier Sovereign Monorepo Architecture
 
 The entire digital ecosystem is consolidated within this single sovereign monorepo without third-party vendor lock-in:
@@ -30,7 +36,7 @@ nasven-system/
 │   ├── turbo.json                 (Monorepo build cache orchestration)
 │   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared Design System, Tailwind Primitives, SDK & Types)
-│   └── apps/                      (Sovereign Next.js Apps — Vedic Focus; deployed to Cloudflare Workers)
+│   └── apps/                      (Sovereign Next.js Apps — retained platform and Vedic products; deployed to Cloudflare Workers)
 │       ├── admin/                 (@nasven/admin - Superadmin Command Console → admin.nasven.com)
 │       ├── account/               (@nasven/account - Unified Auth & Profile App)
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris → astrology.nasven.com)
@@ -89,7 +95,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 ### E. Code Modularity & Documentation Duties (Rules 06, 08, 12, 15)
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Real-Time API Docs & README Sync:** Whenever an endpoint or architectural capability changes, `backend/docs/<module>.md` and the root `README.md` MUST be updated in the exact same turn (`rules/08-ai-governance.md` §2.3–2.4).
-* **Rule 20 (Corporate Compliance, Vedic Focus & Phased Non-Vedic Decommissioning):** All portals operate under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`CIN: U62011MP2026OPC087708`, `NIC 62011`) strictly for digital deliverables, educational/research IKS software, and non-deterministic framing — zero donation/80G collection portals, zero physical goods retail, and mandatory verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` notices. Legacy SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) are marked for controlled gradual removal across Phases **D1–D4** per `Rule 20 §4.2` and [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) (`D4` DB cleanup governed by `Rule 04 §7`).
+* **Rule 20 (Corporate Compliance, AI & Deep Technology Research, Vedic IKS and Legacy SaaS Decommissioning):** All portals operate under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`CIN: U62011MP2026OPC087708`, `NIC 62011`) strictly for approved digital deliverables, AI/deep-technology and educational/research IKS software, with non-deterministic framing for IKS outputs — zero donation/80G collection portals, zero physical goods retail, and mandatory verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` notices. Legacy SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) are marked for controlled gradual removal across Phases **D1–D4** per `Rule 20 §4.2` and [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) (`D4` DB cleanup governed by `Rule 04 §7`).
 * **AI providers (local-first roadmap):** `GET /api/v1/ai/capabilities` reports each provider as `AVAILABLE` / `NOT_CONFIGURED` / `COMING_SOON` / `UNAVAILABLE` with `installable: false` — the platform never installs or pulls a model. The rented GPU node (`LOCAL_AI_ENABLED` + `LOCAL_AI_BASE_URL`, WireGuard-only) sits before the deterministic fallback and is skipped while it is not provisioned. See `backend/docs/ai-providers.md`.
 * **Rule 15 (Observability) & Archived Rules:** `rules/15-observability.md` governs metrics, logs, correlation ids and `/metrics` lockdown. The legacy Marketplace, AI Staff and Client Portal rules were archived to `rules/archive/` in Phase D4; see `rules/00-SAMVIDHAN.md` §3.
 
