@@ -73,3 +73,14 @@ right in the count, so a total-only assertion would have passed a wrong table.
 That is why `backend/scripts/ci/verify-ashtakavarga-tables.ts` checks every row
 against the app's table as well as the totals, and runs in the code-quality job
 of `.github/workflows/ci.yml`.
+
+## Update (22-12-2026 — Director Recension Decision)
+
+Following explicit Director verification against *Brihat Parashara Hora Shastra*
+(Pt. Ganesh Datta Pathak edition, Ashtakavarga Adhyaya v.7:
+`कुजाद्धीभवापोक्लिमेषु`, धी=5, भव=11, आपोक्लिम=3,6,9,12; also R. Santhanam Ch. 66),
+`venus.mars` has been updated in lockstep in both
+`backend/services/core-api/src/modules/astrology/engine/bav-rules.ts` and
+`flutter/astrology-offline/lib/engine/ashtakavarga.dart` from
+`[3, 4, 6, 9, 11, 12]` to **`[3, 5, 6, 9, 11, 12]`**. Venus remains 52 bindus,
+grand total remains 337 bindus, and CI row-by-row parity passes.

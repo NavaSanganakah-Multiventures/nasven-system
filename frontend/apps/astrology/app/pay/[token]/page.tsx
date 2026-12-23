@@ -131,17 +131,21 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     }
   };
 
-  // Paise → rupees: truncate instead of round, so a ₹99.50 fee is never
-  // shown as ₹100 (the charged amount comes from the server anyway).
-  const fee = appointment ? Math.trunc(appointment.fee_paise / 100) : 0;
+  const feeLabel = appointment
+    ? (appointment.fee_paise / 100).toLocaleString('en-IN', {
+        minimumFractionDigits: appointment.fee_paise % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+      })
+    : '0';
+  const fee = appointment ? appointment.fee_paise : 0;
 
   return (
     <main className="mx-auto max-w-lg px-4 py-14">
-      <h1 className="sr-only">परामर्श भुगतान</h1>
       <div className="rounded-2xl border border-line bg-surface/40 p-7">
         <div className="flex items-center gap-2 text-xs text-emerald-300">
           <ShieldCheck className="h-4 w-4" /> सुरक्षित Razorpay भुगतान — astrology.nasven.com
         </div>
+        {!appointment && <h1 className="mt-4 text-xl font-bold text-foreground">परामर्श भुगतान</h1>}
 
         {loading && (
           <p className="mt-5 flex items-center gap-2 text-sm text-text-soft" role="status" aria-live="polite">
@@ -207,12 +211,29 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             </div>
 
             {paid ? (
-              <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+              <div
+                className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4"
+                role="status"
+                aria-live="polite"
+              >
                 <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4" /> भुगतान सफल — बुकिंग confirm हो गई
+                  <CheckCircle2 className="h-4 w-4" />{' '}
+                  {appointment.status === 'CONFIRMED'
+                    ? 'भुगतान सफल — बुकिंग confirm हो गई'
+                    : appointment.status === 'COMPLETED'
+                      ? 'भुगतान सफल — यह परामर्श पूर्ण हो चुका है'
+                      : appointment.status === 'CANCELLED'
+                        ? 'यह बुकिंग रद्द हो चुकी है (भुगतान प्राप्त)'
+                        : 'भुगतान प्राप्त — स्लॉट की पुष्टि लंबित है'}
                 </p>
                 <p className="mt-1 text-xs text-muted">
-                  ज्योतिषी को सूचना भेज दी गई है। समय पर कॉल में जुड़ें।
+                  {appointment.status === 'CONFIRMED'
+                    ? 'ज्योतिषी को सूचना भेज दी गई है। समय पर कॉल में जुड़ें।'
+                    : appointment.status === 'COMPLETED'
+                      ? 'आप अपने अपॉइंटमेंट पृष्ठ पर विवरण देख सकते हैं या समीक्षा दे सकते हैं।'
+                      : appointment.status === 'CANCELLED'
+                        ? 'रिफ़ंड या पुनः बुकिंग के लिए कृपया हमारे सहयोग से संपर्क करें।'
+                        : 'यह स्लॉट अभी भरा मिला; हमारी टीम शीघ्र वैकल्पिक समय की पुष्टि करेगी।'}
                 </p>
                 <Link href={`${CONSULT_URL}/appointments`} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-contrast">
                   अपने अपॉइंटमेंट देखें <ArrowRight className="h-3.5 w-3.5" />
@@ -224,14 +245,14 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               </p>
             ) : (
               <>
-                <p className="mt-6 text-3xl font-extrabold text-foreground">₹{fee.toLocaleString('en-IN')}</p>
+                <p className="mt-6 text-3xl font-extrabold text-foreground">₹{feeLabel}</p>
                 <button
                   type="button"
                   disabled={paying}
                   onClick={() => void pay()}
                   className="mt-4 w-full rounded-xl bg-accent px-5 py-3 text-sm font-bold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
                 >
-                  {paying ? 'भुगतान खुल रहा है…' : `Razorpay से ₹${fee.toLocaleString('en-IN')} भुगतान करें`}
+                  {paying ? 'भुगतान खुल रहा है…' : `Razorpay से ₹${feeLabel} भुगतान करें`}
                 </button>
                 {error && (
                   <p className="mt-3 text-xs text-red-400" role="alert" aria-live="assertive">

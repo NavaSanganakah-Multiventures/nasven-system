@@ -78,12 +78,6 @@ VALUES
     ('astro_consult_deep', 'गहन जीवन, करियर व वास्तु परामर्श (45 मिनट)', 'दीर्घकालिक करियर, व्यवसाय, शिक्षा एवं पारिवारिक विषयों का विस्तृत शास्त्रीय विचार।', 'astrology_consultation', 210000, 'INR', 'ACTIVE')
 ON CONFLICT (product_code) DO NOTHING;
 
--- Deep-report product for astrology_report gate (additive; keeps consultation services intact)
-INSERT INTO payment_products (product_code, name, description, product_kind, amount_paise, currency, status)
-VALUES
-    ('astro_deep_report', 'गहरा ज्योतिषीय विश्लेषण (Deep Report)', 'व्यक्तिगत जन्मपत्रिका विश्लेषण, दशा/अंतर्दशा रिपोर्ट, और उपाय सिफ़ारिशें।', 'astrology_report', 50000, 'INR', 'ACTIVE')
-ON CONFLICT (product_code) DO NOTHING;
-
 -- Seed default consultation services for the master organization
 INSERT INTO astrology_consultation_services (
     org_id, slug, title, subtitle, duration_minutes, fee_paise, currency, product_code, supported_modes, sort_order

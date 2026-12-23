@@ -38,7 +38,8 @@ const BODY_MAP: Record<string, Body> = {
 };
 
 function get28NakshatraIndex(longitude: number): number {
-  if (longitude >= 276.6667 && longitude < 280.8889) return 21; // Abhijit
+  // Exact Abhijit span: 276°40'00" to 280°53'20" (Uttara Ashadha pada 4 + 1/15 of Shravana)
+  if (longitude >= 276 + 2 / 3 && longitude < 280 + 8 / 9) return 21; // Abhijit
   let standardNakshatra = Math.floor(longitude / (360 / 27));
   if (standardNakshatra >= 21) standardNakshatra += 1;
   return standardNakshatra % 28;

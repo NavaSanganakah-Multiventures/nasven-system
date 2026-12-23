@@ -25,6 +25,13 @@ function safeMeetingLink(raw: string | null | undefined): string | null {
 
 const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
+const ALLOWED_NEXT: Record<AppointmentStatus, Array<'CONFIRMED' | 'COMPLETED' | 'CANCELLED'>> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
 const ACTIONS: Array<{ status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED'; label: string; icon: typeof CheckCircle2 }> = [
   { status: 'CONFIRMED', label: 'स्वीकार करें', icon: CheckCircle2 },
   { status: 'COMPLETED', label: 'पूर्ण करें', icon: Award },
@@ -138,7 +145,7 @@ export default function AppointmentInbox() {
                 <button
                   key={status}
                   type="button"
-                  disabled={savingId === appointment.id || appointment.status === status}
+                  disabled={savingId === appointment.id || !ALLOWED_NEXT[appointment.status]?.includes(status)}
                   onClick={() => void update(appointment.id, status)}
                   className="btn-outline text-[11px] disabled:cursor-not-allowed disabled:opacity-40"
                 >

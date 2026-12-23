@@ -11,51 +11,35 @@ import {
   getRelativeHouse,
   SynastryProfileInput,
 } from './engine/synastry-profile';
-import { RASHI_NAMES_EN, NAKSHATRA_NAMES_HINDI } from './engine/constants';
+import { RASHI_NAMES_EN, NAKSHATRA_NAMES_HINDI, DEG_PER_NAKSHATRA } from './engine/constants';
+import {
+  getVarna,
+  getVashya,
+  getTara,
+  getYoni,
+  getGrahaMaitri,
+  getGana,
+} from './engine/koota-scores';
+import { getBhakoot, getNadi, SiderealMoon } from './engine/koota-dosha-scores';
 
-function getVarnaScore(boyRashi: number, girlRashi: number): number {
-  const getVarna = (r: number) => {
-    if ([3, 7, 11].includes(r)) return 0;
-    if ([0, 4, 8].includes(r)) return 1;
-    if ([1, 5, 9].includes(r)) return 2;
-    return 3;
-  };
-  return getVarna(boyRashi) <= getVarna(girlRashi) ? 1 : 0;
-}
-
-function getTaraScore(boyNak: number, girlNak: number): number {
-  const d1 = ((girlNak - boyNak + 27) % 27) + 1;
-  const d2 = ((boyNak - girlNak + 27) % 27) + 1;
-  const bTara = d1 % 9 || 9;
-  const gTara = d2 % 9 || 9;
-  const isBad = (t: number) => [3, 5, 7].includes(t);
-
-  if (!isBad(bTara) && !isBad(gTara)) return 3;
-  if (isBad(bTara) && isBad(gTara)) return 0;
-  return 1.5;
-}
-
-function getNadiScore(boyNak: number, girlNak: number): number {
-  const nadi = [0, 1, 2, 2, 1, 0, 0, 1, 2, 0, 1, 2, 2, 1, 0, 0, 1, 2, 0, 1, 2, 2, 1, 0, 0, 1, 2];
-  return nadi[boyNak] === nadi[girlNak] ? 0 : 8;
+function toSiderealMoon(moon: { longitude: number; rashi: number; nakshatra: number }): SiderealMoon {
+  const degreesInNak = moon.longitude - moon.nakshatra * DEG_PER_NAKSHATRA;
+  const pada = Math.min(4, Math.max(1, Math.floor(degreesInNak / (360 / 108)) + 1));
+  return { longitude: moon.longitude, rashi: moon.rashi, nakshatra: moon.nakshatra, pada };
 }
 
 function calculateAshtakoot(
-  boyMoonRashi: number,
-  boyMoonNakshatra: number,
-  girlMoonRashi: number,
-  girlMoonNakshatra: number
+  boyMoon: { longitude: number; rashi: number; nakshatra: number },
+  girlMoon: { longitude: number; rashi: number; nakshatra: number }
 ): { varna: number; vashya: number; tara: number; yoni: number; maitri: number; gana: number; bhakoot: number; nadi: number; totalScore: number; maxScore: number } {
-  const varna = getVarnaScore(boyMoonRashi, girlMoonRashi);
-  const tara = getTaraScore(boyMoonNakshatra, girlMoonNakshatra);
-  const nadi = getNadiScore(boyMoonNakshatra, girlMoonNakshatra);
-
-  const vashya = boyMoonRashi === girlMoonRashi ? 2 : 1;
-  const yoni = 4;
-  const maitri = Math.abs(boyMoonRashi - girlMoonRashi) % 12 === 0 ? 5 : 3;
-  const gana = 6;
-  const girlFromBoy = (girlMoonRashi - boyMoonRashi + 12) % 12;
-  const bhakoot = girlFromBoy === 6 || girlFromBoy === 8 ? 0 : 7;
+  const varna = getVarna(boyMoon.rashi, girlMoon.rashi).score;
+  const vashya = getVashya(boyMoon.rashi, girlMoon.rashi).score;
+  const tara = getTara(boyMoon.nakshatra, girlMoon.nakshatra).score;
+  const yoni = getYoni(boyMoon.nakshatra, girlMoon.nakshatra).score;
+  const maitri = getGrahaMaitri(boyMoon.rashi, girlMoon.rashi).score;
+  const gana = getGana(boyMoon.nakshatra, girlMoon.nakshatra).score;
+  const bhakoot = getBhakoot(boyMoon.rashi, girlMoon.rashi).score;
+  const nadi = getNadi(toSiderealMoon(boyMoon), toSiderealMoon(girlMoon)).score;
 
   const totalScore = varna + vashya + tara + yoni + maitri + gana + bhakoot + nadi;
   return { varna, vashya, tara, yoni, maitri, gana, bhakoot, nadi, totalScore, maxScore: 36 };
@@ -77,12 +61,7 @@ export function calculateDeepSynastry(
   const boy = calculateProfile(boyProfileData);
   const girl = calculateProfile(girlProfileData);
 
-  const ashtakoot = calculateAshtakoot(
-    boy.moon.rashi,
-    boy.moon.nakshatra,
-    girl.moon.rashi,
-    girl.moon.nakshatra
-  );
+  const ashtakoot = calculateAshtakoot(boy.moon, girl.moon);
 
   const planetsInSameHouse: Array<{ planet: string; house: number; description: string }> = [];
   for (const p of SYN_PLANETS) {

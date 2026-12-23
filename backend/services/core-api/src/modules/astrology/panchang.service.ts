@@ -194,8 +194,11 @@ export function calculatePanchang(input: PanchangInput): PanchangResult {
     // leave null
   }
 
-  // 5. Vaar — उसी कैलेंडर दिन का वार जिसका पंचांग माँगा गया; स्पष्ट समय से स्वतंत्र।
-  const vaarIndex = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  // 5. Vaar — Vedic weekday changes at local sunrise (Udaya-Vaar)
+  let vaarIndex = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  if (hasExplicitTime && sunriseTime && time.date.getTime() < sunriseTime.date.getTime()) {
+    vaarIndex = (vaarIndex + 6) % 7;
+  }
 
   return {
     tithi: { index: tithiIndex, name: TITHI_NAMES[tithiIndex - 1], paksha, endTime: tithiEndTime },

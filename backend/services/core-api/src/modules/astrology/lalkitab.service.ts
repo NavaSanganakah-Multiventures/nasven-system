@@ -35,11 +35,27 @@ export function calculateLalKitab(input: LalKitabInput): LalKitabResult {
   let exactUTC: Date;
   if (input.dateIST) {
     const [datePart, timePart] = input.dateIST.split(', ');
+    if (!datePart || !timePart) {
+      throw new Error('Invalid dateIST format. Expected "DD/MM/YYYY, HH:MM:SS AM/PM".');
+    }
     const [d, m, y] = datePart.split('/').map(Number);
     const [time, modifier] = timePart.split(' ');
-    let [h, min, s] = time.split(':').map(Number);
-    if (modifier === 'PM' && h < 12) h += 12;
-    if (modifier === 'AM' && h === 12) h = 0;
+    if (!time || !modifier || !d || !m || !y) {
+      throw new Error('Invalid dateIST format. Expected "DD/MM/YYYY, HH:MM:SS AM/PM".');
+    }
+    const timeParts = time.split(':');
+    if (timeParts.length < 2 || timeParts.length > 3) {
+      throw new Error('Invalid dateIST time component.');
+    }
+    let h = Number(timeParts[0]);
+    const min = Number(timeParts[1]);
+    const s = timeParts[2] === undefined ? 0 : Number(timeParts[2]);
+    if (![h, min, s].every(Number.isFinite)) {
+      throw new Error('Invalid dateIST time component.');
+    }
+    const mod = modifier.toUpperCase();
+    if (mod === 'PM' && h < 12) h += 12;
+    if (mod === 'AM' && h === 12) h = 0;
     exactUTC = parseISTtoUTC(y, m, d, h, min, s);
   } else if (input.year && input.month && input.day) {
     // ?? not ||: midnight (hour 0 / minute 0) and a zero timezone offset are

@@ -766,14 +766,12 @@ export async function astroCall<T>(
     }
 
     return { success: true, data: data as T };
-  } catch (err: any) {
+  } catch {
     return {
       success: false,
       error: {
         code: 'NETWORK_ERROR',
-        message: err?.message
-          ? `नेटवर्क त्रुटि: ${err.message}`
-          : 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
+        message: 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
       },
     };
   }

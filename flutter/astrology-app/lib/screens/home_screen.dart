@@ -12,6 +12,7 @@ import 'my_appointments_screen.dart';
 import 'notifications_screen.dart';
 import 'numerology_screen.dart';
 import 'panchang_screen.dart';
+import 'paya_rashi_screen.dart';
 import 'plans_screen.dart';
 import 'report_screen.dart';
 
@@ -28,7 +29,7 @@ class HomeScreen extends ConsumerWidget {
     ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite, true),
     ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse, true),
     ('योग', 'राजयोग व महापुरुष योग', Icons.workspace_premium, true),
-    ('दोष', 'कालसर्प, मंगल, पितृ', Icons.warning_amber, true),
+    ('पाया / राशि', 'पाया, राशि-नक्षत्र व दोष', Icons.warning_amber, true),
     ('अष्टकवर्ग', '337 बिंदु व BAV', Icons.bar_chart, true),
     ('साढ़े साती', 'शनि दशा व ढैया', Icons.dark_mode, true),
     ('गोचर', 'वर्तमान ग्रह स्थिति', Icons.public, true),
@@ -88,8 +89,8 @@ class HomeScreen extends ConsumerWidget {
       case 'योग':
         screen = const CalcToolScreen(title: 'योग', path: Endpoints.yogas);
         break;
-      case 'दोष':
-        screen = const CalcToolScreen(title: 'दोष', path: Endpoints.doshas);
+      case 'पाया / राशि':
+        screen = const PayaRashiScreen();
         break;
       case 'साढ़े साती':
         screen = const CalcToolScreen(title: 'साढ़े साती', path: Endpoints.sadesati);

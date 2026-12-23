@@ -65,7 +65,8 @@ export function calculateChoghadiya(
   const nightSlotDuration = (nextSunriseMs - sunsetMs) / 8;
 
   const dayStartIdx = DAY_STARTS[weekday % 7] ?? 0;
-  const nightStartIdx = (dayStartIdx + 4) % 7; // Classical 5th choghadiya shift
+  // Night Choghadiya shifts by +5 in CHOGHADIYA_ORDER (Sun: Shubh, Mon: Char, Tue: Kaal, Wed: Udveg, Thu: Amrit, Fri: Rog, Sat: Labh)
+  const nightStartIdx = (dayStartIdx + 5) % 7;
 
   const dayChoghadiya: ChoghadiyaSlot[] = [];
   for (let i = 0; i < 8; i++) {

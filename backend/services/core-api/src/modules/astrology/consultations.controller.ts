@@ -27,6 +27,13 @@ import {
 import { resolveIpAddress } from './usage.service';
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export function isValidIsoDate(raw: string): boolean {
+  if (!DATE_RE.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, m - 1, d);
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLOT_RE = /^\d{2}:\d{2}$/;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
@@ -62,7 +69,7 @@ export class AstrologyConsultationsController {
 
   public static async availability(c: Context) {
     const date = (c.req.query('date') || '').trim();
-    if (!DATE_RE.test(date)) {
+    if (!isValidIsoDate(date)) {
       return failConsult(c, 400, 'INVALID_DATE', 'date query parameter must use YYYY-MM-DD format.');
     }
     try {
@@ -120,7 +127,7 @@ export class AstrologyConsultationsController {
     if (email && !EMAIL_RE.test(email)) {
       return failConsult(c, 400, 'INVALID_EMAIL', 'कृपया मान्य ईमेल पता दर्ज करें।');
     }
-    if (!DATE_RE.test(preferredDate)) {
+    if (!isValidIsoDate(preferredDate)) {
       return failConsult(c, 400, 'INVALID_DATE', 'कृपया मान्य तिथि चुनें (YYYY-MM-DD)।');
     }
     const slotIsValid = isMarketplace

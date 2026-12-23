@@ -74,7 +74,8 @@ export async function getSlotAvailability(
   const bookedRes = await db.query<{ preferred_slot: string }>(
     `SELECT preferred_slot
        FROM astrology_appointments
-      WHERE org_id = $1 AND preferred_date = $2 AND status IN ('PENDING', 'CONFIRMED')`,
+      WHERE org_id = $1 AND preferred_date = $2
+        AND astrologer_id IS NULL AND status IN ('PENDING', 'CONFIRMED')`,
     [orgId, date]
   );
   const taken = new Set(bookedRes.rows.map((r) => r.preferred_slot));

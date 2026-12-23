@@ -64,7 +64,7 @@ export async function upsertAstrologerReview(
   if (!appt.astrologer_id) {
     throw new AstrologerServiceError(
       'REVIEW_NOT_ALLOWED',
-      'इस परामर्श में किसी ज्योतिषी जुड़ा नहीं है।',
+      'इस परामर्श से कोई ज्योतिषी जुड़ा नहीं है।',
       400
     );
   }

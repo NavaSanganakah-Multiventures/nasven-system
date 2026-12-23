@@ -10,5 +10,7 @@
 services:
   langgraph-cowork:
     mem_limit: 4g
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports: !override
       - "2024:2024"

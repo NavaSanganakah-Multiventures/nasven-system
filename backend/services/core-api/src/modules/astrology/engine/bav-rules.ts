@@ -71,8 +71,8 @@ export const BAV_RULES: Record<BavPlanet, Record<BavReference, number[]>> = {
   venus: {
     sun: [8, 11, 12],
     moon: [1, 2, 3, 4, 5, 8, 9, 11, 12],
-    // BPHS: Venus's bindus from Mars are 3,4,6,9,11,12 — the 4th, not the 5th.
-    mars: [3, 4, 6, 9, 11, 12],
+    // BPHS (Pathak v.7 "कुजाद्धीभवापोक्लिमेषु" & Santhanam Ch. 66): Venus from Mars = 3,5,6,9,11,12.
+    mars: [3, 5, 6, 9, 11, 12],
     mercury: [3, 5, 6, 9, 11],
     jupiter: [5, 8, 9, 10, 11],
     venus: [1, 2, 3, 4, 5, 8, 9, 10, 11],

@@ -180,11 +180,14 @@ export function analyzeGeneralDoshas(
     const midPlanets = ['mars', 'mercury', 'jupiter', 'venus', 'saturn'];
     const pIn2or12 = midPlanets.filter((p) => planets[p] && [r2, r12].includes(planets[p].rashi));
     if (pIn2or12.length === 0) {
-      // Check cancellation: Benefics in Kendra from Lagna or Moon
-      const jupInKendra = [1, 4, 7, 10].includes(getH('jupiter'));
-      const venInKendra = [1, 4, 7, 10].includes(getH('venus'));
-      if (jupInKendra || venInKendra) {
-        kemdruma = { hasDosha: true, isCancelled: true, note: 'केमद्रुम योग बना परंतु केंद्र में शुभ ग्रह होने से इसका पूर्ण परिहार हो गया।' };
+      // Check cancellation: Benefics (Jupiter, Venus, Mercury) in Kendra from Lagna or Moon
+      const getFromMoon = (p: string) => (planets[p] ? ((planets[p].rashi - moonR + 12) % 12) + 1 : 0);
+      const isKendra = (h: number) => [1, 4, 7, 10].includes(h);
+      const beneficInKendra = ['jupiter', 'venus', 'mercury'].some(
+        (p) => planets[p] && (isKendra(getH(p)) || isKendra(getFromMoon(p)))
+      );
+      if (beneficInKendra) {
+        kemdruma = { hasDosha: true, isCancelled: true, note: 'केमद्रुम योग बना परंतु लग्न अथवा चंद्र केंद्र में शुभ ग्रह होने से इसका पूर्ण परिहार हो गया।' };
       } else {
         kemdruma = { hasDosha: true, isCancelled: false, note: 'चंद्रमा के आगे-पीछे कोई ग्रह न होने से केमद्रुम योग सक्रिय है। मानसिक शांति हेतु शिव आराधना करें।' };
       }

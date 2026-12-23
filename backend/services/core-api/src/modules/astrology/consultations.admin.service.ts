@@ -151,7 +151,9 @@ export async function verifyAppointmentPayment(
     throw slotErr();
   });
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
-  void notifyAppointmentConfirmed(row);
-  if (row.user_id) void notifyBookingConfirmed(row);
+  if (row.status === 'CONFIRMED') {
+    void notifyAppointmentConfirmed(row);
+    if (row.user_id) void notifyBookingConfirmed(row);
+  }
   return row;
 }

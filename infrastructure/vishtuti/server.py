@@ -10,10 +10,10 @@ Serves every installed Vishtuti checkpoint (self-trained LlamaForCausalLM,
   /opt/vishtuti/models/current            -> the newest deployed version
 
 The model id in a request (`model`) is matched against the directory name
-(e.g. "v1.2-master") or a prefix ("master", "vach"); the newest match wins.
-No match -> the current version. Requests load a model lazily and keep a
-bounded cache, so both speech-oriented and text-oriented checkpoints can
-run side by side.
+(e.g. "v6.0-pure") or a prefix ("vach"); the newest match wins. Cowork's
+default alias ("master"), empty id, and "current" always follow the `current`
+symlink so promotions and rollbacks apply immediately. Requests load a model
+lazily and keep a bounded LRU cache.
 
 Endpoints:
   GET  /health
@@ -27,6 +27,8 @@ Env:
   VISHTUTI_MAX_TOKENS  generation cap, default 256
 """
 
+from collections import OrderedDict
+import hmac
 import json
 import os
 import threading
@@ -51,12 +53,34 @@ MODELS_DIR = os.environ.get("VISHTUTI_MODELS_DIR") or os.environ.get(
 PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
 TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
 MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "128"))
+REPETITION_PENALTY = max(1.0, float(os.environ.get("VISHTUTI_REPETITION_PENALTY", "1.15")))
+NO_REPEAT_NGRAM = max(0, int(os.environ.get("VISHTUTI_NO_REPEAT_NGRAM", "3")))
 MAX_LOADED = 3
 
 # ---- model discovery -------------------------------------------------------
+_dir_cache = (None, None, [])  # (dir_mtime_ns, current_target, [(ver, path)])
+_dir_cache_lock = threading.Lock()
+
+
+def _current_target():
+    try:
+        return os.path.basename(os.path.realpath(os.path.join(MODELS_DIR, "current")))
+    except OSError:
+        return ""
+
+
 def _version_dirs():
-    """[(version, abs_path)] of real checkpoint dirs (the `current` link is
-    resolved into its target and skipped as a duplicate)."""
+    """[(version, abs_path)] of real checkpoint dirs, cached until MODELS_DIR
+    mtime or the `current` symlink target changes."""
+    global _dir_cache
+    try:
+        mtime = os.stat(MODELS_DIR).st_mtime_ns
+    except FileNotFoundError:
+        return []
+    target = _current_target()
+    with _dir_cache_lock:
+        if _dir_cache[0] == mtime and _dir_cache[1] == target:
+            return _dir_cache[2]
     out = {}
     try:
         for name in sorted(os.listdir(MODELS_DIR)):
@@ -67,56 +91,86 @@ def _version_dirs():
             if os.path.isfile(os.path.join(real, "config.json")):
                 out[os.path.basename(real)] = real
     except FileNotFoundError:
-        pass
-    return sorted(out.items(), key=lambda kv: os.path.getmtime(kv[1]))
+        return []
+    items = sorted(out.items(), key=lambda kv: os.path.getmtime(kv[1]))
+    with _dir_cache_lock:
+        _dir_cache = (mtime, target, items)
+    return items
 
 
 def resolve_model_id(requested):
-    """Pure: map a requested model id to an installed version name.
-
-    Exact dir name wins; otherwise the newest version whose name contains
-    the requested token (case-insensitive); otherwise the newest version."""
+    """Pin Cowork's master alias to the promoted checkpoint, including rollback."""
     versions = [v for v, _ in _version_dirs()]
     if not versions:
         return None
+    active = _current_target()
     want = (requested or "").strip().lower()
-    if not want:
-        return versions[-1]
-    for v in versions:
-        if v.lower() == want:
-            return v
-    for v in reversed(versions):
-        if want in v.lower():
-            return v
-    return versions[-1]
+    if active in versions and want in ("", "master", "current"):
+        return active
+    for version in versions:
+        if version.lower() == want:
+            return version
+    for version in reversed(versions):
+        if want and want in version.lower():
+            return version
+    return active if active in versions else versions[-1]
 
 
-_loaded = {}  # version -> (tokenizer, model, path)
+_loaded = OrderedDict()  # version -> (tokenizer, model, path)
 _load_lock = threading.Lock()
 _gen_lock = threading.Lock()
 
 
+def _dtype_kwarg(torch_mod, transformers_ver):
+    major = int(str(transformers_ver).split(".", 1)[0]) if str(transformers_ver)[:1].isdigit() else 4
+    return {"dtype": torch_mod.bfloat16} if major >= 5 else {"torch_dtype": torch_mod.bfloat16}
+
+
 def _get_model(version):
+    import transformers as _tf
     with _load_lock:
-        hit = _loaded.get(version)
-        if hit and hit[2] == dict(_version_dirs()).get(version, hit[2]):
-            return hit
-        path = dict(_version_dirs()).get(version)
+        versions = dict(_version_dirs())
+        path = versions.get(version)
         if not path:
             raise KeyError(version)
+        hit = _loaded.get(version)
+        if hit and hit[2] == path:
+            _loaded.move_to_end(version)
+            return hit
         print(f"[vishtuti] loading {version} from {path}…", flush=True)
         t0 = time.time()
         tok = AutoTokenizer.from_pretrained(path)
         mdl = AutoModelForCausalLM.from_pretrained(
-            path, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True
+            path, low_cpu_mem_usage=True, **_dtype_kwarg(torch, getattr(_tf, "__version__", "4"))
         )
+        mdl.config.use_cache = True
         mdl.eval()
-        if len(_loaded) >= MAX_LOADED:
-            oldest = next(iter(_loaded))
-            _loaded.pop(oldest, None)
+        while len(_loaded) >= MAX_LOADED:
+            _loaded.popitem(last=False)
         _loaded[version] = (tok, mdl, path)
         print(f"[vishtuti] {version} ready in {time.time() - t0:.1f}s", flush=True)
         return _loaded[version]
+
+
+def _gen_kwargs(tok, max_tokens, temperature, streamer=None):
+    """Build generation kwargs with repetition guards and valid sampling flags."""
+    temp = float(temperature or 0)
+    pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    kwargs = dict(
+        max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
+        use_cache=True,
+        repetition_penalty=REPETITION_PENALTY,
+        no_repeat_ngram_size=NO_REPEAT_NGRAM,
+        do_sample=temp > 0,
+        pad_token_id=pad_id,
+    )
+    if tok.eos_token_id is not None:
+        kwargs["eos_token_id"] = tok.eos_token_id
+    if temp > 0:
+        kwargs["temperature"] = temp
+    if streamer is not None:
+        kwargs["streamer"] = streamer
+    return kwargs
 
 
 def _generate_stream(version, messages, max_tokens, temperature):
@@ -125,16 +179,8 @@ def _generate_stream(version, messages, max_tokens, temperature):
     tok, mdl, _ = _get_model(version)
     prompt = _render_prompt(messages)
     inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
-    limit = max(1, min(int(max_tokens or MAX_NEW), 512))
     streamer = TextIteratorStreamer(tok, skip_prompt=True, skip_special_tokens=True)
-    kwargs = dict(
-        **inputs,
-        max_new_tokens=limit,
-        do_sample=float(temperature or 0) > 0,
-        temperature=max(float(temperature or 0), 0.01),
-        pad_token_id=tok.pad_token_id or tok.eos_token_id,
-        streamer=streamer,
-    )
+    kwargs = {**inputs, **_gen_kwargs(tok, max_tokens, temperature, streamer=streamer)}
     with _gen_lock:
         thread = threading.Thread(target=mdl.generate, kwargs=kwargs, daemon=True)
         thread.start()
@@ -161,14 +207,9 @@ def _generate(version, messages, max_tokens, temperature):
     tok, mdl, _ = _get_model(version)
     prompt = _render_prompt(messages)
     inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
+    kwargs = {**inputs, **_gen_kwargs(tok, max_tokens, temperature)}
     with _gen_lock, torch.no_grad():
-        out = mdl.generate(
-            **inputs,
-            max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
-            do_sample=float(temperature or 0) > 0,
-            temperature=max(float(temperature or 0), 0.01),
-            pad_token_id=tok.pad_token_id or tok.eos_token_id,
-        )
+        out = mdl.generate(**kwargs)
     gen = out[0][inputs["input_ids"].shape[1]:]
     return tok.decode(gen, skip_special_tokens=True).strip()
 
@@ -182,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
     def _auth_ok(self):
         if not TOKEN:
             return True
-        return self.headers.get("Authorization", "") == f"Bearer {TOKEN}"
+        return hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {TOKEN}")
 
     def _json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode()
@@ -225,10 +266,11 @@ class Handler(BaseHTTPRequestHandler):
                 "model": f"vishtuti-{version}",
             }
             if data.get("stream"):
+                self.close_connection = True
                 self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")
-                self.send_header("Connection", "keep-alive")
+                self.send_header("Connection", "close")
                 self.end_headers()
 
                 def chunk(delta, finish=None):

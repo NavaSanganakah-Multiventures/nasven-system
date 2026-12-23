@@ -81,7 +81,15 @@ export function calculateVarsheshwara(
   const varshLagnaLord = RASHI_LORDS[varshLagnaRashi - 1];
   const munthaLord = RASHI_LORDS[munthaRashi - 1];
   const dinaRatriLord = isDayBirth ? 'Sun' : 'Moon';
-  const trirashiLord = RASHI_LORDS[((varshLagnaRashi - 1 + 4) % 12)];
+  // Authentic Tajika Neelakanthi elemental Tri-Rashi Pati (0=Fire, 1=Earth, 2=Air, 3=Water)
+  const trirashiTable: Record<number, { day: string; night: string }> = {
+    0: { day: 'Sun', night: 'Jupiter' },
+    1: { day: 'Venus', night: 'Moon' },
+    2: { day: 'Saturn', night: 'Mercury' },
+    3: { day: 'Venus', night: 'Mars' },
+  };
+  const triEntry = trirashiTable[(varshLagnaRashi - 1) % 4];
+  const trirashiLord = isDayBirth ? triEntry.day : triEntry.night;
 
   const candidates: Record<string, string> = {
     janmaLagnaLord,
@@ -120,11 +128,16 @@ export function detectTajikaYogas(
 ): TajikaYoga[] {
   const yogas: TajikaYoga[] = [];
 
-  const fast = p1.speed > p2.speed ? p1 : p2;
-  const slow = p1.speed > p2.speed ? p2 : p1;
+  const fast = Math.abs(p1.speed) >= Math.abs(p2.speed) ? p1 : p2;
+  const slow = Math.abs(p1.speed) >= Math.abs(p2.speed) ? p2 : p1;
 
-  let angleDiff = Math.abs(fast.nirayana - slow.nirayana);
-  if (angleDiff > 180) angleDiff = 360 - angleDiff;
+  const norm = (d: number) => ((d % 360) + 360) % 360;
+  const signedWrap = (d: number) => {
+    const r = ((d + 180) % 360 + 360) % 360 - 180;
+    return r;
+  };
+  const rawDiff = norm(fast.nirayana - slow.nirayana);
+  const relSpeed = fast.speed - slow.speed;
 
   const orbs = 8.5; // Average Tajika orb (Deeptamsha)
 
@@ -138,8 +151,15 @@ export function detectTajikaYogas(
   ];
 
   for (const asp of aspects) {
-    if (Math.abs(angleDiff - asp.target) <= orbs) {
-      const isApplying = fast.nirayana < slow.nirayana;
+    const candidates = asp.target === 0 || asp.target === 180 ? [asp.target] : [asp.target, 360 - asp.target];
+    let bestErr = Infinity;
+    for (const cand of candidates) {
+      const err = signedWrap(rawDiff - cand);
+      if (Math.abs(err) < Math.abs(bestErr)) bestErr = err;
+    }
+    if (Math.abs(bestErr) <= orbs) {
+      // Applying (Ithasala) when relative motion closes the signed orb toward 0°
+      const isApplying = Math.abs(bestErr) < 0.01 || bestErr * relSpeed < 0;
       if (isApplying) {
         yogas.push({
           name: 'इत्थशाल योग (Ithasala / Muthashila)',

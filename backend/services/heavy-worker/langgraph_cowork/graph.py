@@ -281,6 +281,9 @@ def build_provider_model(cfg: dict[str, str]):
             base_url=base_url,
             api_key="local",
             default_headers=headers or None,
+            max_tokens=128,
+            timeout=80,
+            max_retries=0,
         )
     raise ValueError(f"Unknown AI provider: {provider}")
 

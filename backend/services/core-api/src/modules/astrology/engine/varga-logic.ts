@@ -41,7 +41,7 @@ export function calculateVarga(
     case 2:
       if (method === 'parashari') {
         const isOddSign = signIndex % 2 === 0;
-        vargaSignIndex = degreeInSign <= 15 ? (isOddSign ? 4 : 3) : isOddSign ? 3 : 4;
+        vargaSignIndex = degreeInSign < 15 ? (isOddSign ? 4 : 3) : isOddSign ? 3 : 4;
       }
       break;
     case 3:
@@ -109,16 +109,16 @@ export function calculateVarga(
       const trishamshaDeg = degreeInSign;
       const isOddD30 = signIndex % 2 === 0;
       if (isOddD30) {
-        if (trishamshaDeg <= 5) vargaSignIndex = 0;
-        else if (trishamshaDeg <= 10) vargaSignIndex = 10;
-        else if (trishamshaDeg <= 18) vargaSignIndex = 8;
-        else if (trishamshaDeg <= 25) vargaSignIndex = 2;
+        if (trishamshaDeg < 5) vargaSignIndex = 0;
+        else if (trishamshaDeg < 10) vargaSignIndex = 10;
+        else if (trishamshaDeg < 18) vargaSignIndex = 8;
+        else if (trishamshaDeg < 25) vargaSignIndex = 2;
         else vargaSignIndex = 6;
       } else {
-        if (trishamshaDeg <= 5) vargaSignIndex = 1;
-        else if (trishamshaDeg <= 12) vargaSignIndex = 5;
-        else if (trishamshaDeg <= 20) vargaSignIndex = 11;
-        else if (trishamshaDeg <= 25) vargaSignIndex = 9;
+        if (trishamshaDeg < 5) vargaSignIndex = 1;
+        else if (trishamshaDeg < 12) vargaSignIndex = 5;
+        else if (trishamshaDeg < 20) vargaSignIndex = 11;
+        else if (trishamshaDeg < 25) vargaSignIndex = 9;
         else vargaSignIndex = 7;
       }
       break;
