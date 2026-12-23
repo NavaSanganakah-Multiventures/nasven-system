@@ -1,11 +1,6 @@
 'use client';
 
 import { ArrowRight } from 'lucide-react';
-import { Button, buttonClassName } from '@nasven/ui';
-
-type HeroProps = {
-  onExploreEcosystem: () => void;
-};
 
 const work = [
   {
@@ -22,7 +17,7 @@ const work = [
   },
 ];
 
-export function Hero({ onExploreEcosystem }: HeroProps) {
+export function Hero() {
   return (
     <section
       id="hero-section"
@@ -46,25 +41,22 @@ export function Hero({ onExploreEcosystem }: HeroProps) {
             हम मानवीय विशेषज्ञता और सत्यापित गणना के साथ शोध को software और उत्पाद विकास से जोड़ते हैं।
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button
-              onClick={onExploreEcosystem}
-              className="w-full sm:w-auto"
-            >
+            <a href="#ecosystem" className="ns-btn ns-btn-accent w-full sm:w-auto">
               उत्पाद देखें <ArrowRight aria-hidden="true" className="h-4 w-4" />
-            </Button>
+            </a>
             <a
               id="hero-secondary-cta"
               href="#contact"
-              className={`${buttonClassName('ghost')} w-full sm:w-auto`}
+              className="ns-btn ns-btn-ghost w-full sm:w-auto"
             >
               शोध सहयोग पर बात करें
             </a>
           </div>
-          <p className="mt-10 max-w-[65ch] border-t border-line pt-5 text-sm leading-relaxed text-muted">
+          <p className="mt-10 max-w-[65ch] border-t border-line pt-5 text-sm leading-relaxed text-text-soft">
             Vedic और Indian Knowledge Systems हमारे शोध का केंद्रीय हिस्सा हैं — जिनमें
             Jyotish गणित, Sanskrit भाषा और संरचित ज्ञान शामिल हैं।
           </p>
-          <p className="mt-4 text-xs leading-relaxed text-muted">
+          <p className="mt-4 text-xs leading-relaxed text-text-soft">
             NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED का प्रौद्योगिकी ब्रांड
           </p>
         </div>
@@ -74,7 +66,7 @@ export function Hero({ onExploreEcosystem }: HeroProps) {
           className="border-t border-line-strong bg-surface px-6 py-7 sm:px-8 lg:col-span-5 lg:border-y"
         >
           <h2 className="text-xl font-semibold text-foreground">शोध से उत्पाद तक</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
+          <p className="mt-2 text-sm leading-relaxed text-text-soft">
             हर विचार को उसकी स्थिति और प्रमाण के साथ समझना हमारी कार्यपद्धति है।
           </p>
           <ol className="mt-6">
@@ -85,7 +77,7 @@ export function Hero({ onExploreEcosystem }: HeroProps) {
                 </span>
                 <div>
                   <h3 className="font-semibold text-foreground">{step.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted">{step.detail}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-text-soft">{step.detail}</p>
                 </div>
               </li>
             ))}
