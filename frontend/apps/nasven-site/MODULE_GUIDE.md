@@ -1,28 +1,20 @@
 # Module Guide: NASVEN Official Website (`nasven-site`)
 
-## 1. Domain Scope & Responsibility
-- **Port**: 3001 (`www.nasven.com`; `nasven.com` 301-redirects here via the hosting panel)
-- **PM2 Process**: `nasven-site` (see `infrastructure/pm2/ecosystem.config.js`)
-- **Role**: Public brand landing & corporate portal of NAVASANGANAKAH MULTIVENTURES (NASVEN).
-- **Build**: Next.js `output: "export"` (fully static) — zero server runtime needed.
-- **Serve**: `server.js` — a zero-dependency static file server over `./out`, bound to 127.0.0.1:3001. Caddy reverse-proxies `www.nasven.com` to it.
+## Scope and shell
 
-## 2. Build & Run
-```bash
-npm install --legacy-peer-deps
-npm run build      # -> ./out
-pm2 start server.js --name nasven-site
-```
+- Public brand and corporate portal for NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED.
+- **Sovereign Portal Shell** under Rule 25: clear grid and typography, accessible actions, and shared `@nasven/ui` tokens and components.
+- `www.nasven.com` is the canonical host. `next.config.ts` redirects requests received on `nasven.com` to the `www` host.
+- Contact inquiries go to the core API (`POST /api/v1/public/inquiry`); sign-in belongs to the account app.
 
-## 3. Deploy flow (production)
-1. `git pull` on the VPS repo (nasven-system)
-2. `npm --prefix frontend/apps/nasven-site install --legacy-peer-deps`
-3. `npm --prefix frontend/apps/nasven-site run build`
-4. `pm2 restart nasven-site` (or start via the PM2 ecosystem config)
+## Runtime and deployment
 
-## 4. Sovereign AI Guardrails
-- Strictly zero external managed cloud services (No Vercel, No Netlify, No Catalyst AppSail).
-- Production path is this monorepo on our own VPS only. The Cloudflare Workers
-  packaging path (`worker/`, `wrangler.jsonc`, `db_migrations/`, `schema.sql`) was
-  removed on 14-11-2026 — production never used it.
-- Follow Rule 12: No single file in this app may exceed 250 lines.
+- Next.js App Router is packaged as a Cloudflare Worker with OpenNext. The VPS serves the backend only; it does not build or serve this site (Rule 05 §2).
+- `.github/workflows/deploy-frontend.yml` builds and deploys affected apps from `main`. For a manual run, select `nasven-site`; `dry_run: true` builds without publishing.
+- The workflow copies the shared OpenNext and Wrangler templates from `frontend/cloudflare/`. `scripts/frontend/hostname-for.sh` supplies the custom domain.
+- `npm run build` builds the Next.js app locally. Production packaging uses `npx opennextjs-cloudflare build` in the deployment workflow.
+- Do not use the legacy `server.js`, PM2, or static `out/` instructions for production.
+
+## Verification
+
+Run `npx tsc --noEmit`, `npm run lint`, `npm run build`, the shared UI and frontend topology guards, and the required desktop/mobile visual checks in Rule 25 §4 before merging UI work. Follow Rule 20 for public claims, contact details and the footer disclaimer.
