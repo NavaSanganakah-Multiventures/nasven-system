@@ -16,6 +16,7 @@ on:
     paths:
       - 'frontend/apps/**'
       - 'frontend/packages/**'
+      - 'backend/docs/**'
       - 'frontend/cloudflare/**'
       - 'scripts/frontend/**'
       - '.github/workflows/deploy-frontend-preview.yml'

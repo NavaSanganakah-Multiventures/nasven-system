@@ -6,10 +6,11 @@ import { pathToFileURL } from 'node:url';
 export function selectApps(apps, paths, includeStatic = false) {
   const shared = paths.some(p => p.startsWith('frontend/packages/'));
   const config = paths.some(p => p.startsWith('frontend/cloudflare/') || p === 'scripts/frontend/hostname-for.sh');
+  const docsContent = paths.some(p => p.startsWith('backend/docs/') && p.endsWith('.md'));
   return apps.filter(app => {
     const vite = app === 'acharypdt-site';
     if (vite && !includeStatic) return false;
-    return shared || (!vite && config) || paths.some(p => p.startsWith('frontend/apps/' + app + '/'));
+    return shared || (!vite && config) || (app === 'docs' && docsContent) || paths.some(p => p.startsWith('frontend/apps/' + app + '/'));
   });
 }
 
@@ -20,7 +21,7 @@ export function changedPaths(base, head, isPR) {
   if (/^0+$/.test(base)) return ['frontend/packages/'];
   const range = base + (isPR ? '...' : '..') + head;
   return execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', range, '--',
-    'frontend/', 'scripts/frontend/hostname-for.sh'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }).split('\0');
+    'frontend/', 'backend/docs/', 'scripts/frontend/hostname-for.sh'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }).split('\0');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -14,6 +14,10 @@ test('multiple apps, duplicate paths, retired and unrelated folders', () => {
     'frontend/apps/b/a', 'frontend/apps/retired/z']), ['a', 'b']);
   assert.deepEqual(selectApps(apps, ['frontend/apps/abc/y', 'backend/a']), []);
 });
+test('published backend Markdown changes deploy only the docs Worker', () => {
+  assert.deepEqual(selectApps(['account', 'docs', 'nasven-site'], ['backend/docs/auth.md']), ['docs']);
+  assert.deepEqual(selectApps(['account', 'docs'], ['backend/docs/archive.json']), []);
+});
 test('reject malformed ranges and handle first push', () => {
   assert.throws(() => changedPaths('--help', 'b', true));
   assert.deepEqual(selectApps(apps, changedPaths('0'.repeat(40), 'a'.repeat(40), false)), ['a', 'b']);

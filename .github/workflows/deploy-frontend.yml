@@ -14,6 +14,7 @@ on:
     paths:
       - 'frontend/apps/**'
       - 'frontend/packages/**'
+      - 'backend/docs/**'
       - 'frontend/cloudflare/**'
       - 'scripts/frontend/hostname-for.sh'
   workflow_dispatch:
