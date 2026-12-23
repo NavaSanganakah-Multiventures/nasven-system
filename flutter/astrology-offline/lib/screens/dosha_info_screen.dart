@@ -26,7 +26,7 @@ class DoshaInfoScreen extends StatelessWidget {
 }
 
 /// Scrollable dosha-details body shared by [DoshaInfoScreen] and the
-/// 'दोष जानकारी' tab in ChartScreen (between Lagna and Chandra kundli).
+/// 'पाया / राशि' tab in ChartScreen (between Lagna and Chandra kundli).
 class DoshaInfoBody extends StatelessWidget {
   const DoshaInfoBody({super.key, required this.client, required this.d1});
 

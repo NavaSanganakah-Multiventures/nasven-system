@@ -229,7 +229,7 @@ class _ChartScreenState extends State<ChartScreen> {
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'लग्न (D1)'),
-              Tab(text: 'दोष जानकारी'),
+              Tab(text: 'पाया / राशि'),
               Tab(text: 'चन्द्र'),
               Tab(text: 'नवांश (D9)'),
               Tab(text: 'सप्तांश (D7)'),
