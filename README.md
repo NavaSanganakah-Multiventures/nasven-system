@@ -148,6 +148,8 @@ npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (P
 
 ## 4. Pre-Commit Verification Suite
 
+Merge readiness requires at least 15 minutes from PR opening or latest substantive commit, all required CI checks green for the current head, and review findings addressed under [Rule 01 §2.2](rules/01-branching-and-git.md#22-mandatory-review-window-director-direction-2026-12-23).
+
 Before pushing to any branch, developers and AI agents must run:
 ```bash
 npm run ci:check-limits    # Enforces Rule 12 (< 250 lines per backend file)
