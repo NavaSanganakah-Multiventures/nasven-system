@@ -17,6 +17,8 @@ on:
       - 'backend/docs/**'
       - 'frontend/cloudflare/**'
       - 'scripts/frontend/hostname-for.sh'
+      - 'scripts/frontend/affected-apps.mjs'
+      - '.github/workflows/deploy-frontend.yml'
   workflow_dispatch:
     inputs:
       app:
@@ -56,6 +58,10 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           REQUESTED: ${{ inputs.app }}
         run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            echo "::error::Production frontend workflow must run from main."
+            exit 1
+          fi
           if [ "$EVENT_NAME" = "push" ]; then
             list=$(node scripts/frontend/affected-apps.mjs)
             if [ "$list" = "[]" ]; then

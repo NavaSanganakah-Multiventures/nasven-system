@@ -35,6 +35,8 @@ jobs:
     if: needs.resolve.outputs.apps != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      NASVEN_API_ORIGIN: https://api.nasven.com
     strategy:
       fail-fast: false
       max-parallel: 3
