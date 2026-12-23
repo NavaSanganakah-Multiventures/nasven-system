@@ -73,7 +73,7 @@ names them. It does **not** extend to any other open PR, and no other row exists
 1. **No PR may merge within 15 minutes of opening.** A new substantive commit restarts the 15-minute minimum review window. The elapsed time alone never authorizes a merge.
 2. Every required CI gate must be observed passing for the exact current PR head. Pending, failed, skipped required checks or unreadable results are not green. For future PRs, §2.1 is retained as historical evidence only; no new deferred-gate merge under this direction.
 3. Check all configured AI and human review results. Trigger manual AI review where supported if automatic review does not run. Wait for in-progress reviews; resolve valid findings and document any justified dismissal for human review. Never treat silence as approval or blindly apply bot suggestions.
-4. The existing Director approval requirement (Rule 08 §2.3) and review-before-merge requirement (Rule 01 §2.3) remain binding. Do not self-merge, deploy, or bypass branch workflow.
+4. The existing Director approval requirement (Rule 08 §2, item 3) and review-before-merge requirement (Rule 01 §2, item 3) remain binding. Do not self-merge, deploy, or bypass branch workflow.
 
 ## 3. VPS & main
 
