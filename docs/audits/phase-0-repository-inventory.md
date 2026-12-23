@@ -13,7 +13,8 @@
 - Default branch: `main`
 - Recursive Git tree: **4,828 entries**, not truncated by GitHub.
 - Top-level directories: `.github`, `.husky`, `.opencode`, `app`, `backend`, `docs`, `flutter`, `frontend`, `infrastructure`, `lib`, `plan`, `public`, `rules`, `scripts`, `secrets`, `vishtuti-ai`.
-- File extension counts from the recursive tree: **1,360 Markdown files**, 619 TypeScript files, 367 TSX files, 242 Dart files, 240 Python files, 118 SQL files, 78 shell scripts, 39 workflow YAML files (including .yml and .yaml combined only if counted by extension separately; see raw tree for exact split).
+- File extension counts from the recursive tree: **1,360 Markdown files**, 619 TypeScript files, 367 TSX files, 242 Dart files, 240 Python files, 118 SQL files, 78 shell scripts.
+- The original inventory reported 39 YAML files. Scope and extension split remain unverified. To reproduce the workflow count, list tracked files directly under `.github/workflows/` at the audited commit and count `.yml` and `.yaml` separately before summing them.
 
 This is a large monorepo. File counts are inventory signals, not proof of active modules or shipped capabilities.
 
