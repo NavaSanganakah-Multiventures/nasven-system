@@ -1,6 +1,6 @@
 ---
 title: AI contributor guidance
-description: Current source of truth for coding agents in the NASVEN monorepo.
+description: Where coding agents find the current NASVEN repository rules and evidence.
 ---
 
 # AI contributor guidance
@@ -21,7 +21,7 @@ The authoritative instructions are in the repository, not in a copied chat promp
 
 - This is one monorepo with a core API, a Python heavy worker, Cloudflare Worker frontends, two Flutter astrology apps, and Vishtuti AI work. Consult each module's own guide and current code for its actual state.
 - The production API runs in Docker Compose on the Linux VPS with external Neon PostgreSQL; frontends deploy as Cloudflare Workers. Rule 05 and the deployment workflows own the exact process.
-- NASVEN's stated direction includes AI and deep technology research and product development alongside Vedic and Indian Knowledge Systems research. Rule 20 owns corporate claims and compliance; the research charter records the direction. Neither document proves that every proposed product is implemented.
+- NASVEN's stated direction includes AI and deep technology research and product development alongside Vedic and Indian Knowledge Systems research. Rule 20 owns corporate claims and compliance; its §5 records that research direction. The direction alone does not prove that every proposed product is implemented.
 - Coding agents must keep secrets out of code and chat, preserve module boundaries, and report test and deployment results accurately.
 
 For a new coding session, provide the repository path, task goal, affected module, and acceptance criteria, then point the agent to these files. Do not use a fixed prompt as a substitute for reading the current repository state.
