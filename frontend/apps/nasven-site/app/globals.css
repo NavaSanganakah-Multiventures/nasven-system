@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@nasven/ui/tokens.css";
+@import "@nasven/ui/ui.css";
 
 /*
  * NASVEN — Sovereign Technology Portal (Shell A — Sovereign Portal).

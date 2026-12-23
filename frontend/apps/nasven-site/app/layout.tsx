@@ -4,9 +4,9 @@ import { ENTITY } from '@/components/legalContent';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.nasven.com'),
-  title: 'Nasven — Sovereign Vedic & Computational Systems',
+  title: 'NASVEN — AI Research, Deep Technology & IKS',
   description:
-    'Official portal for Nasven: sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure.',
+    'NASVEN researches AI systems, computational science and Indian Knowledge Systems, and develops software and products from validated work.',
   icons: {
     icon: '/favicon.svg',
   },
@@ -14,17 +14,17 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'Nasven — Sovereign Vedic & Computational Systems',
+    title: 'NASVEN — AI Research, Deep Technology & IKS',
     description:
-      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+      'AI and deep-technology research and product development, with Vedic and Indian Knowledge Systems as a central pillar.',
     url: 'https://www.nasven.com',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nasven — Sovereign Vedic & Computational Systems',
+    title: 'NASVEN — AI Research, Deep Technology & IKS',
     description:
-      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+      'AI and deep-technology research and product development, with Vedic and Indian Knowledge Systems as a central pillar.',
   },
 };
 
