@@ -151,7 +151,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   HUB
                 </span>
               </div>
-              <span className="hidden text-[11px] text-muted tracking-tight sm:flex items-center gap-1 font-mono">
+              <span className="hidden text-[11px] text-muted tracking-tight 2xl:flex items-center gap-1 font-mono">
                 <span>Unit of:</span>
                 <span className="whitespace-nowrap font-medium text-text-soft">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
@@ -159,7 +159,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
           </a>
 
           {/* Middle: Desktop Navigation Links */}
-          <nav id="desktop-nav-menu" className="hidden md:flex items-center gap-1 lg:gap-2 bg-surface/60 p-1.5 rounded-full border border-line/80 backdrop-blur-md shadow-inner shadow-black/40">
+          <nav id="desktop-nav-menu" className="hidden xl:flex items-center gap-1 xl:gap-2 bg-surface/60 p-1.5 rounded-full border border-line/80 backdrop-blur-md shadow-inner shadow-black/40">
             {navLinks.map((link) => (
               <a
                 key={link.name}
@@ -222,7 +222,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
-              className="md:hidden p-2 rounded-xl bg-surface/80 border border-line text-text-soft hover:text-foreground focus:outline-none"
+              className="xl:hidden p-2 rounded-xl bg-surface/80 border border-line text-text-soft hover:text-foreground focus:outline-none"
               aria-label={mobileMenuOpen ? 'नेविगेशन मेनू बंद करें' : 'नेविगेशन मेनू खोलें'}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -245,7 +245,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="md:hidden border-b border-line bg-background/95 backdrop-blur-2xl px-4 pt-3 pb-6 mt-3 shadow-2xl"
+            className="xl:hidden border-b border-line bg-background/95 backdrop-blur-2xl px-4 pt-3 pb-6 mt-3 shadow-2xl"
           >
             <div className="flex flex-col gap-2">
               {navLinks.map((link) => (
