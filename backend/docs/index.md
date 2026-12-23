@@ -18,7 +18,7 @@ NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED की sovereign technology p
 - **Platform** — [Architecture Roadmap](/docs/architecture-roadmap),
   [Database Schema](/docs/database-schema), [Storage](/docs/storage),
   [Observability](/docs/observability), [Worker](/docs/worker)
-- **AI** — [AI Providers](/docs/ai-providers), [AI System Prompt](/docs/ai-system-prompt),
+- **AI** — [AI Providers](/docs/ai-providers), [AI contributor guidance](/docs/ai-system-prompt),
   [AI Staff (ऐतिहासिक)](/docs/ai-staff)
 - **संचालन** — [Disaster Recovery](/docs/disaster-recovery),
   [Integrations](/docs/integrations), [Public API](/docs/public)
