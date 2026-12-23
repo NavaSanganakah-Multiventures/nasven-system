@@ -122,6 +122,16 @@ void main() {
 
   testWidgets('PayaRashiScreen shows rashi, paya and dosha sections',
       (tester) async {
+    // Tall surface so the whole ListView builds without scrolling (the
+    // birth form hosts a dropdown with its own Scrollable, which makes
+    // scrollUntilVisible's default scrollable lookup ambiguous).
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     const birth = BirthDetails(
       name: 'परीक्षण जातक',
       date: '1995-06-15',
@@ -151,19 +161,17 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('पाया / राशि विवरण'), findsOneWidget);
+    await tester.pump();
 
-    await tester.scrollUntilVisible(find.text('राशि / नक्षत्र / पद'), 300);
+    expect(find.text('पाया / राशि विवरण'), findsOneWidget);
+    expect(find.text('राशि / नक्षत्र / पद'), findsOneWidget);
     expect(find.text('चित्रा (नं. 14)'), findsOneWidget);
     expect(find.text('कर्क'), findsWidgets);
 
-    await tester.scrollUntilVisible(find.text('पाया / मूल (गांडमूल)'), 300);
+    expect(find.text('पाया / मूल (गांडमूल)'), findsOneWidget);
     expect(find.text('लौह'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('मंगल दोष'), 300);
     expect(find.text('मंगल दोष'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('काल सर्प दोष'), 300);
     expect(find.text('काल सर्प दोष'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

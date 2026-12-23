@@ -32,9 +32,11 @@ class PayaRashiCalculator {
   /// Pada (charan) 1..4 of the nakshatra containing [nirayanaLon] degrees.
   static int padaFromLongitude(double nirayanaLon) {
     final double lon = nirayanaLon % 360;
-    final double within = lon % nakshatraSpan;
-    final int pada = (within / (nakshatraSpan / 4)).floor() + 1;
-    return pada.clamp(1, 4).toInt();
+    // 108 padas around the circle. The epsilon guards exact-boundary
+    // floats: 170 deg is mathematically pada index 51 (start of pada 4
+    // in Chitra) but divides to 50.999... in binary floating point.
+    final double total = lon / (360 / 108) + 1e-9;
+    return (total.floor() % 4) + 1;
   }
 
   /// Paya name for a nakshatra number (1..27); '—' outside that range.
