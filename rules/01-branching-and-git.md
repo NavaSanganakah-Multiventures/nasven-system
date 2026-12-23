@@ -29,9 +29,11 @@
    **never** `git push --force` to `main`.
 4. Delete the merged branch afterwards.
 5. An unread or red CI is not a green CI. If the gate result cannot be seen by
-   the person merging, the PR does not merge — unless §2.1 applies.
+   the person merging, the PR does not merge. Historical deferrals in §2.1 cannot authorize a new merge.
 
-### 2.1 Deferred-gate exception (एक PR, एक बार, लिखित)
+### 2.1 Historical deferred-gate exception (retired)
+
+The following criteria and register document past decisions only. Every new merge requires passing checks on the current head.
 
 Sometimes a gate cannot be run by the person who must merge: the sandbox is too
 small, the CI provider's permission is missing, the machine is not available.
