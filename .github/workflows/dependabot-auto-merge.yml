@@ -1,72 +1,36 @@
-name: Dependabot auto-merge
+name: Dependabot review summary
 
-# GitHub blocks `pull_request_target` by default in public repositories since
-# 2026-12-02, so this workflow runs after the quality gate finishes instead.
-# It never checks out or executes PR code — it only reads PR metadata and calls
-# the GitHub API. Auto-merge still waits for the required status checks.
+# Rule 01 requires review even when the quality gate succeeds. This job
+# never checks out PR code and has no permission to merge or approve a PR.
 on:
   workflow_run:
     workflows: ["Nasven Continuous Quality & Symmetry Gate"]
     types: [completed]
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: read
+  pull-requests: read
 
 jobs:
-  auto-merge:
-    name: Auto-merge patch/minor
+  review:
+    name: Identify dependency updates awaiting review
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     steps:
-      - name: Resolve the Dependabot PR
-        id: pr
+      - name: Summarize the result for the exact PR revision
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
         run: |
-          row=$(gh pr list --head "$HEAD_BRANCH" --state open \
-            --json number,author,title \
-            --jq '.[] | select(.author.login == "app/dependabot") | "\(.number)\t\(.title)"' \
-            | head -n1)
-          number=$(printf '%s' "$row" | cut -f1)
-          title=$(printf '%s' "$row" | cut -f2-)
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "title=$title" >> "$GITHUB_OUTPUT"
-
-      - name: Enable auto-merge for patch/minor updates
-        if: steps.pr.outputs.number != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
-          PR_TITLE: ${{ steps.pr.outputs.title }}
-        run: |
-          lower=$(printf '%s' "$PR_TITLE" | tr '[:upper:]' '[:lower:]')
-          safe=0
-
-          # Grouped patch/minor PRs are created by dependabot.yml itself.
-          if printf '%s' "$lower" | grep -q 'patch-and-minor group'; then
-            safe=1
-          else
-            range=$(printf '%s' "$lower" | sed -n 's/.* from \([^ ]*\) to \([^ ]*\).*/\1 \2/p')
-            from=${range%% *}
-            to=${range##* }
-            from_major=${from%%.*}
-            to_major=${to%%.*}
-            # Same major version => patch or minor bump, never a major upgrade.
-            if [ -n "$from" ] && [ -n "$to" ] && [ "$from_major" = "$to_major" ]; then
-              safe=1
+          set -euo pipefail
+          gh pr list --state open --head "$HEAD_BRANCH" --json author,headRefOid,number \
+            --jq '.[] | select(.author.login == "app/dependabot") | [.number, .headRefOid] | @tsv' |
+          while read -r number sha; do
+            if [ "$sha" = "$HEAD_SHA" ]; then
+              echo "PR #$number • quality gate $RESULT • check all required jobs and review before merging." >> "$GITHUB_STEP_SUMMARY"
             fi
-          fi
-
-          if [ "$safe" != "1" ]; then
-            echo "Skipping #$PR_NUMBER (not a patch/minor update): $PR_TITLE"
-            exit 0
-          fi
-
-          gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
+          done
