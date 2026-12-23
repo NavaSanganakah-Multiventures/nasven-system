@@ -112,6 +112,41 @@ jobs:
       - name: Build Production Bundle
         run: npm run build
 
+  frontend-docs:
+    name: Docs Portal Build, Typecheck & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend/apps/docs
+
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: frontend/apps/docs/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Strict TypeScript Compilation Check
+        run: npx tsc --noEmit
+
+      - name: Execute Linter
+        run: npm run lint
+
+      - name: Build Production Bundle
+        run: npm run build
+
   frontend-cowork:
     name: Cowork App Build, Typecheck & Lint
     runs-on: ubuntu-latest
