@@ -94,6 +94,7 @@ Plan: `PLAN.md` in this folder.
 | Engine data guards | `test/vimsopaka_test.dart`, `test/ashtakavarga_test.dart`, `test/gun_milan_test.dart` |
 | ग्रह परिचय — classical graha associations, each field with its text | `lib/engine/graha_reference.dart`, `test/graha_reference_test.dart` |
 | ग्रह परिचय screen (index of nine, or one graha) | `lib/screens/analysis/graha_reference_screen.dart` |
+| Dosha / मूल जानकारी — standalone page + kundli tab between Lagna (D1) and Chandra | `lib/screens/dosha_info_screen.dart` (`DoshaInfoScreen` + shared `DoshaInfoBody`), `lib/engine/dosha.dart`, `lib/engine/kundli_basic.dart` |
 | The two mandatory notices, word for word | `lib/content/notices.dart` |
 | CI | `.github/workflows/flutter.yml` |
 

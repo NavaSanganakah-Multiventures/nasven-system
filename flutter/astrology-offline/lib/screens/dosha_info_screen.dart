@@ -7,9 +7,28 @@ import '../engine/ephemeris.dart';
 import '../engine/kundli_basic.dart';
 import '../theme/design_tokens.dart';
 
-/// Page showing Rashi/Nakshatra/Pada/Paya/Mool and basic dosha info for a chart.
+/// Standalone page showing Rashi/Nakshatra/Pada/Paya/Mool and basic dosha
+/// info for a chart. Opened from the विश्लेषण hub tile and the kundli ⋮
+/// menu; the same content is also embedded as a tab in ChartScreen.
 class DoshaInfoScreen extends StatelessWidget {
   const DoshaInfoScreen({super.key, required this.client, required this.d1});
+
+  final Client client;
+  final ChartPayload d1;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('राशि / नक्षत्र / दोष जानकारी')),
+      body: DoshaInfoBody(client: client, d1: d1),
+    );
+  }
+}
+
+/// Scrollable dosha-details body shared by [DoshaInfoScreen] and the
+/// 'दोष जानकारी' tab in ChartScreen (between Lagna and Chandra kundli).
+class DoshaInfoBody extends StatelessWidget {
+  const DoshaInfoBody({super.key, required this.client, required this.d1});
 
   final Client client;
   final ChartPayload d1;
@@ -35,9 +54,7 @@ class DoshaInfoScreen extends StatelessWidget {
     final NakshatraProfile? profile =
         moon == null ? null : KundliBasicEngine.fromMoon(moon);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('राशि / नक्षत्र / दोष जानकारी')),
-      body: ListView(
+    return ListView(
         padding: const EdgeInsets.all(AppSpace.md),
         children: <Widget>[
           _sectionTitle(context, 'मूल जन्म विवरण'),
@@ -134,7 +151,6 @@ class DoshaInfoScreen extends StatelessWidget {
             muted: true,
           ),
         ],
-      ),
     );
   }
 
