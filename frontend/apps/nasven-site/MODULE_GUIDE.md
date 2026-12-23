@@ -17,4 +17,4 @@
 
 ## Verification
 
-Run the app's typecheck, lint and build, the shared UI and frontend topology guards, and the required desktop/mobile visual checks in Rule 25 §4 before merging UI work. Follow Rule 20 for public claims, contact details and the footer disclaimer.
+Run `npx tsc --noEmit`, `npm run lint`, `npm run build`, the shared UI and frontend topology guards, and the required desktop/mobile visual checks in Rule 25 §4 before merging UI work. Follow Rule 20 for public claims, contact details and the footer disclaimer.

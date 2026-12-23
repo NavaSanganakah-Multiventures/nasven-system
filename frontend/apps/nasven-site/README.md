@@ -21,7 +21,7 @@ npm run lint
 
 Production deploys from `main` through [Deploy Frontends to Cloudflare](../../../.github/workflows/deploy-frontend.yml). The workflow builds the Worker with OpenNext, uses [the hostname mapping](../../../scripts/frontend/hostname-for.sh), and publishes with Wrangler. A manual workflow run with `app: nasven-site` and `dry_run: true` verifies the build without publishing. Preview deployments use the separate preview workflow and an isolated `workers.dev` address.
 
-`server.js` and the `serve` script remain legacy local utilities. They are not the production serving path. The VPS Docker stack serves the backend, not this frontend.
+`server.js` and the `serve` script are obsolete static-export artifacts. A current `npm run build` does not create their required `out/` directory. Do not use them for development, verification or production. The VPS Docker stack serves the backend, not this frontend.
 
 ## Forms and sign-in
 
