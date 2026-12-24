@@ -10,42 +10,60 @@ interface VisionModalProps {
 }
 
 export function VisionModal({ isOpen, onClose }: VisionModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const topCloseRef = useRef<HTMLButtonElement>(null);
   const bottomCloseRef = useRef<HTMLButtonElement>(null);
+  const closeCallback = useRef(onClose);
 
   useEffect(() => {
-    if (!isOpen) return;
+    closeCallback.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const first = topCloseRef.current;
+    const last = bottomCloseRef.current;
+    if (!isOpen || !dialog || !first || !last) return;
+
     const opener = document.activeElement;
-    topCloseRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCallback.current();
+      } else if (event.key === 'Tab') {
+        // The document has two close controls. A click on static content can
+        // leave focus on body, so recover that case as well as wrapping.
+        const active = document.activeElement;
+        if (!dialog.contains(active) ||
+            (event.shiftKey && active === first) ||
+            (!event.shiftKey && active === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog.contains(event.target)) {
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    first.focus({ preventScroll: true });
     return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn);
       if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus({ preventScroll: true });
       }
     };
   }, [isOpen]);
 
-  function handleDialogKey(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-    } else if (event.key === 'Tab') {
-      // The document has exactly two controls, both close buttons.
-      const first = topCloseRef.current;
-      const last = bottomCloseRef.current;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    }
-  }
-
   if (!isOpen) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Vision Statement" onKeyDown={handleDialogKey} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label="Vision Statement" ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
