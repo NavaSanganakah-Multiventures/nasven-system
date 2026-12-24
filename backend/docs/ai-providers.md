@@ -21,13 +21,17 @@ The Core API adapter registry and default priority chain currently contain:
 | Cloudflare Workers AI | GPT-OSS and configured fallbacks | Cloud adapter; availability predicate is configuration-based |
 | Google Gemini | Gemini 2.5 Flash default | Cloud adapter; availability predicate is configuration-based |
 | Local | Configurable; Qwen 2.5 7B Instruct default | Adapter to an existing inference service, not proof of a deployed or NASVEN-owned model |
-| Zoho Catalyst AI | Catalyst Zia default/fallback | Cloud adapter; availability predicate is configuration-based |
+| Zoho Catalyst AI | Catalyst Zia model label (fallback) | Configured adapter returning local templates/heuristics; no live Zia inference in these methods |
 | Deterministic | In-process template responses | No model inference or network required for the fallback itself |
 
 The default chain in `ai.orchestrator.ts` is
 `cloudflare → gemini → local → catalyst → deterministic`. Configuration can change
 provider preference. The orchestrator skips unavailable adapters and handles provider
-failures; the default deterministic generation returns a canned response containing
+failures. Catalyst is considered configured by its configuration or runtime predicate,
+but its current generation and reply methods construct local text templates and its
+lead analysis uses keyword heuristics. A Catalyst provider/model label does not prove
+remote Zia inference, actual quota use or a model-generated answer. The default
+deterministic generation returns a canned response containing
 a truncated prompt, not a reasoned answer. It marks fallback occurrence. A returned
 string is not evidence that a research question was answered, that the model was
 correct or that every product workflow succeeded.
@@ -43,7 +47,7 @@ agent product.
 
 | State | Meaning in current Core API source |
 | :-- | :-- |
-| `AVAILABLE` (cloud) | Adapter configuration predicate passed; not a remote inference, entitlement, credit, latency or uptime test |
+| `AVAILABLE` (cloud or Catalyst) | Adapter configuration/runtime predicate passed; not a remote inference, entitlement, credit, latency or uptime test |
 | `AVAILABLE` (local) | Existing local adapter responded to its availability check; not an end-to-end model quality or workload test |
 | `AVAILABLE` (deterministic) | The in-process fallback is registered; it does not certify semantic usefulness |
 | `NOT_CONFIGURED` | Cloud adapter configuration predicate did not pass |
@@ -52,7 +56,7 @@ agent product.
 
 The capability response has provider, state, model, note and the fixed
 `installable: false` field. These are source-defined states, not a live fleet report.
-Cloud providers return a null model in the capability report; the table above describes
+Cloud/Catalyst entries return a null model in the capability report; the table above describes
 adapter model defaults or roles rather than currently selected models. Actual runtime
 configuration, credentials, billing eligibility and inference performance require
 separate authorized verification.
@@ -94,5 +98,5 @@ other data-processing components may be involved.
 
 **Evidence basis:** source at commit `746bd852e8d1bc87d0b830666e8e623ff53d067c`:
 `backend/services/core-api/src/modules/ai/ai.orchestrator.ts`,
-`ai.capabilities.ts`, and `adapters/deterministic.adapter.ts` in that same module;
+`ai.capabilities.ts`, `adapters/catalyst.adapter.ts`, and `adapters/deterministic.adapter.ts` in that same module;
 separate Cowork provider and usage modules and UI metadata.
