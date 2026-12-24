@@ -1,20 +1,18 @@
 # Module Guide: NAVASANGANAKAH Official Website (`navasanganakah-site`)
 
 ## 1. Domain Scope & Responsibility
-- **Port**: 3002 (`www.navasanganakah.com`; `navasanganakah.com` 301-redirects here via the hosting panel)
-- **PM2 Process**: `navasanganakah-site` (see `infrastructure/pm2/ecosystem.config.js`)
-- **Role**: Official corporate website of NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED.
-- **Runtime**: Next.js 16 `output: "standalone"` — real Node server (NOT static export).
-  `npm start` runs `scripts/start.mjs`, which loads `.env*` files and executes
-  `.next/standalone/server.js`. PM2 sets `PORT=3002` and `HOSTNAME=127.0.0.1`
-  (internal loopback only — Caddy is the public gate).
+- **Role:** Official corporate website of NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED; Sovereign Portal Shell (Rule 25).
+- **Domain mapping:** `www.navasanganakah.com` and `navasanganakah.com` are configured as custom domains for the same Worker in `scripts/frontend/hostname-for.sh`. `next.config.ts` redirects apex to www.
+- **Runtime:** Next.js 16, packaged by OpenNext as a Cloudflare Worker. `output: "standalone"` is an intermediate build format and local smoke-test entrypoint, not a production Node/PM2 frontend on the VPS. Core backend remains separate.
 
-## 2. API Routes (in-app)
-| Route | Purpose | Env required |
-| ----- | ------- | ------------ |
-| `/api/health` | health ping | none |
-| `/api/contact` | contact form via Gmail SMTP | `GMAIL_USERNAME`, `GMAIL_APP_PASSWORD`, `CONTACT_TO_EMAIL` |
-| `/api/ai/generate` | AI playground (Google Gemini) | `GEMINI_API_KEY` (fails gracefully without it) |
+## 2. Actual public interaction contracts
+| Entry point | Current code behavior |
+| --- | --- |
+| Contact form in `app/[lang]/page-client.tsx` | Sends JSON to the Core API `POST /api/v1/public/inquiry`. Consult `backend/docs/public.md` for the backend contract. |
+| Homepage AI interaction | Explains that live AI tools require a signed-in NASVEN product account; does not generate via an app-local public route. |
+| Local app API routes | No `app/api` routes present at the 24 Dec 2026 audited base; former `/api/health`, `/api/contact`, `/api/ai/generate` instructions are obsolete. |
+
+`APP_URL` is an optional canonical origin (see `lib/site.ts`). Do not introduce frontend secrets or a public AI endpoint to match obsolete documentation.
 
 ## 3. Legal pages (public)
 | Route | Document | Source |
@@ -30,28 +28,29 @@
   policy ships, otherwise the page will 404 and it will not appear in the sitemap.
 - `lib/legal/types.ts` holds `COMPANY` — the single place for CIN, NIC, DPIIT number and the
   CIN-registered address. Do not retype the address anywhere else.
-- Every legal page ends with the mandatory global footer disclaimer (Brand Compliance §5.1),
+- Every legal page ends with the mandatory global footer disclaimer (Rule 20 §3),
   kept verbatim in `page.tsx`.
 - Footer links live in `app/[lang]/page-client.tsx`; labels come from `dictionaries/*.json`
   under `footer.legal_*`.
 
-## 4. Build & Run
+## 4. Local Build & Run
+
 ```bash
-npm install --legacy-peer-deps
-npm run build      # -> .next/standalone
-PORT=3002 HOSTNAME=127.0.0.1 npm start
+npm ci --legacy-peer-deps
+npm run typecheck
+npm run lint
+npm run build
+npm start # local standalone smoke test only
 ```
 
-## 5. Deploy flow (production)
-1. `git pull` on the VPS repo (nasven-system)
-2. `npm --prefix frontend/apps/navasanganakah-site install --legacy-peer-deps`
-3. `npm --prefix frontend/apps/navasanganakah-site run build`
-4. `pm2 restart navasanganakah-site` (or start via the PM2 ecosystem config)
-5. Domains managed via the hosting panel (`www.navasanganakah.com` -> 3002).
+## 5. Production deployment
 
-## 6. Sovereign AI Guardrails
-- All traffic is served from our own VPS behind Caddy (zero managed cloud).
-- `@google/genai` is used ONLY in the optional `/api/ai/generate` demo route;
-  it fails gracefully (503) when `GEMINI_API_KEY` is absent. Core platform AI
-  lives in the sovereign backend (`backend/services/core-api/src/modules/ai`).
-- Follow Rule 12: No single file in this app may exceed 250 lines.
+- Policy: Rules 00, 05 and 25, `docs/frontend-deploy.md`.
+- `.github/workflows/deploy-frontend.yml` selects affected Next apps, applies shared OpenNext and Wrangler configuration, and uses the hostname mapping. Actual release requires reviewed PR, green CI and authorized merge. The dedicated frontend-site CI job and affected frontend checks run typecheck/lint/build.
+- Do not build, serve or process-manage the frontend on the VPS. Historic PM2, nginx/systemd and local port instructions are not production procedures.
+
+## 6. AI and research presentation
+
+- Rule 00 §0 and Rule 20 §5 make original AI/deep technology research, engineering and product development primary; Vedic Science/IKS remains a continuing research pillar. Distinguish research hypotheses, prototypes, tested results and shipped features.
+- The core AI service lives in the backend; the current corporate homepage does not present its public demo as a working model call.
+- Preserve Rule 20 legal notices verbatim, follow the existing UI system and module isolation. No unsupported scientific, predictive, performance or production capability claims.
