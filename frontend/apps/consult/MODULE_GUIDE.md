@@ -22,6 +22,8 @@ npm run dev
 
 [package.json](package.json) defines Next development and start on local port 3106; the build uses webpack. Use isolated synthetic records and mocked dependencies to verify UI flows. Never submit live appointments or start real calls just to validate documentation.
 
+**Known verification blocker:** Current affected frontend CI (51642377240) passes TypeScript but fails lint (11 errors / 3 warnings); its build step is skipped. These declared commands remain required verification, not a passing baseline. Correct the existing app lint findings and rerun CI rather than bypassing them.
+
 ## Runtime and release
 
 [Hostname mapping](../../../scripts/frontend/hostname-for.sh) configures `consult.astro.nasven.com`. [Next config](next.config.ts) and [shared Worker deployment workflow](../../../.github/workflows/deploy-frontend.yml) provide OpenNext packaging; frontend is not a Vercel or VPS deployment. [Affected frontend checks](../../../.github/workflows/frontend-checks.yml) provide selected type/lint/build evidence. Required green CI, reviewed PR and Director-authorized merge are release policy; verify actual evidence and service readiness separately.

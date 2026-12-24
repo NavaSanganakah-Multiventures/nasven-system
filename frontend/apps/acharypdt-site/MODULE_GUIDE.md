@@ -21,6 +21,8 @@ npm run preview
 
 [package.json](package.json) defines lint as `tsc --noEmit`; `npm run dev` uses [Vite config](vite.config.ts) local port 3000; build emits `dist/`. Establish a separate isolated API/test fixture as needed, not live consultations or credentials.
 
+**Known verification blocker:** Current affected frontend CI on the audited documentation baseline (51642377240) fails TypeScript before the lint/build steps due to an existing component typing issue; separate PR #780 addresses that issue. Do not claim this local verification passes until the actual combined code has been checked.
+
 ## Runtime and release
 
 [wrangler.jsonc](wrangler.jsonc) and [Acharypdt Worker workflow](../../../.github/workflows/deploy-acharypdt-worker.yml) identify a static-assets Worker with SPA fallback and configured host `www.acharypdt.com`. This Vite app has a separate production packaging workflow from the shared Next/OpenNext apps. [Affected frontend checks](../../../.github/workflows/frontend-checks.yml) include the static app when selected. Required green CI and reviewed, Director-authorized PR are release policy; verify actual evidence separately. No production operation is certified here.
