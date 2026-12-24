@@ -11,6 +11,9 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { assertAstrologerSlotAvailable } from './astrologer-availability.service';
 import { AstrologerServiceError } from './astrologers.errors';
+import { notifyAppointmentConfirmed } from './consultations.notify';
+import { notifyBookingConfirmed } from './notifications.service';
+import type { AppointmentRow } from './consultations.types';
 import type { AstrologerRow, AstrologerServiceRow, ConsultationMode } from './astrologers.types';
 
 export interface ResolvedAstrologerBooking {
@@ -98,14 +101,21 @@ export async function listAstrologerAppointments(
   return res.rows.map((row) => ({ ...row, fee_paise: Number((row as { fee_paise: unknown }).fee_paise) }));
 }
 
+const ALLOWED_TRANSITIONS: Record<string, Set<string>> = {
+  PENDING: new Set(['CONFIRMED', 'CANCELLED']),
+  CONFIRMED: new Set(['COMPLETED', 'CANCELLED']),
+  COMPLETED: new Set(),
+  CANCELLED: new Set(),
+};
+
 export async function updateAstrologerAppointment(
   orgId: string,
   astrologerId: string,
   appointmentId: string,
   status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED'
 ) {
-  const existing = await db.query<{ id: string; token: string }>(
-    `SELECT id, token FROM astrology_appointments
+  const existing = await db.query<{ id: string; token: string; status: string }>(
+    `SELECT id, token, status FROM astrology_appointments
       WHERE org_id = $1 AND astrologer_id = $2 AND id = $3
       LIMIT 1`,
     [orgId, astrologerId, appointmentId]
@@ -113,7 +123,15 @@ export async function updateAstrologerAppointment(
   if (!existing.rows[0]) {
     throw new AstrologerServiceError('APPOINTMENT_NOT_FOUND', 'Appointment not found.', 404);
   }
-  const res = await db.query(
+  const currentStatus = existing.rows[0].status;
+  if (!ALLOWED_TRANSITIONS[currentStatus]?.has(status)) {
+    throw new AstrologerServiceError(
+      'INVALID_STATUS_TRANSITION',
+      `यह अपॉइंटमेंट ${currentStatus} से ${status} में नहीं बदला जा सकता।`,
+      409
+    );
+  }
+  const res = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
         SET status = $4,
             meeting_link = CASE
@@ -125,9 +143,21 @@ export async function updateAstrologerAppointment(
               ELSE confirmed_at
             END,
             updated_at = CURRENT_TIMESTAMP
-      WHERE org_id = $1 AND astrologer_id = $2 AND id = $3
+      WHERE org_id = $1 AND astrologer_id = $2 AND id = $3 AND status = $6
       RETURNING *`,
-    [orgId, astrologerId, appointmentId, status, generateMeetingLink(existing.rows[0].token)]
+    [orgId, astrologerId, appointmentId, status, generateMeetingLink(existing.rows[0].token), currentStatus]
   );
-  return { ...res.rows[0], fee_paise: Number((res.rows[0] as { fee_paise: unknown }).fee_paise) };
+  if (!res.rows[0]) {
+    throw new AstrologerServiceError(
+      'INVALID_STATUS_TRANSITION',
+      'यह अपॉइंटमेंट स्थिति अभी बदल चुकी है। कृपया रीफ्रेश करके पुनः प्रयास करें।',
+      409
+    );
+  }
+  const row = { ...res.rows[0], fee_paise: Number(res.rows[0].fee_paise) };
+  if (status === 'CONFIRMED') {
+    void notifyAppointmentConfirmed(row);
+    if (row.user_id) void notifyBookingConfirmed(row);
+  }
+  return row;
 }

@@ -135,7 +135,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/gochar` | POST | Transit analysis against natal chart |
 | `/transit/rashi` | POST | Rashi entry/exit search |
 | `/transit/nakshatra` | POST | Nakshatra entry/exit search |
-| `/varga` | POST | Divisional charts (D2, D3, D7, D9, D10, D12, D16, D20, D24, D27, D30, D60) |
+| `/varga` | POST | Divisional charts (D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D27, D30, D40, D45, D60) |
 | `/panchang` | POST | Tithi, Vaar, Nakshatra, Yoga, Karana |
 | `/ephemeris` | POST | Daily planetary positions |
 | `/ashtakvarga` | POST | Sarvashtakavarga & Bhinnashtakavarga tables |
@@ -165,6 +165,9 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | **`/prashna`** | POST | **Instant Horary (Prashna Kundli) query outcome analysis** |
 | **`/muhurat/choghadiya`** | POST | **Real-time Day & Night Choghadiya (Amrit, Shubh, Labh, Char, Kaal)** |
 | **`/muhurat/advanced`** | POST | **Planetary Horas, Rahu Kaal, Yamaghanta, Abhijit & Brahma Muhurta** |
+| **`/muhurat/timings`** | POST | **Daily Shubh/Ashubh timings (Rahu Kaal, Yamaghanta, Gulika, Abhijit, Brahma)** |
+| **`/reports/deep`** | POST | **Generate comprehensive deep report (JSON or async PDF job)** |
+| **`/reports/:job_id`** | GET | **Poll deep report PDF generation job status** |
 
 ---
 
@@ -215,27 +218,29 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
   {
     "success": true,
     "data": {
+      "julianDay": 2448027.875,
       "ayanamsa": {
         "name": "Lahiri (Chitra Paksha)",
-        "key": "LAHIRI",
-        "value": 23.7314,
-        "formatted": "23Â° 43' 53\""
+        "system": "LAHIRI",
+        "value": 23.7314
       },
       "calculationMode": "geocentric",
-      "lagna": {
-        "degree": 162.45,
-        "sign": "Virgo",
-        "signIndex": 6,
-        "nakshatra": "Hasta",
-        "pada": 1
-      },
       "planets": {
-        "Sun": { "rashi": 2, "degree": 30.55, "isRetrograde": false, "nakshatra": "Krittika" },
-        "Moon": { "rashi": 10, "degree": 284.12, "isRetrograde": false, "nakshatra": "Shravana" }
+        "lagna": { "name": "लग्न", "sayana": 186.18, "nirayana": 162.45, "rashi": 6, "rashiName": "कन्या", "nakshatra": 13, "nakshatraName": "हस्त", "nakshatra_swami": "चंद्र", "bhav": 1 },
+        "sun": { "name": "सूर्य", "sayana": 54.28, "nirayana": 30.55, "latitude": 0.0, "dailySpeed": 0.96, "isRetrograde": false, "rashi": 2, "rashiName": "वृषभ", "nakshatra": 3, "nakshatraName": "कृत्तिका", "nakshatra_swami": "सूर्य", "bhav": 9 },
+        "moon": { "name": "चंद्र", "sayana": 307.85, "nirayana": 284.12, "latitude": 1.2, "dailySpeed": 13.1, "isRetrograde": false, "rashi": 10, "rashiName": "मकर", "nakshatra": 22, "nakshatraName": "श्रवण", "nakshatra_swami": "चंद्र", "bhav": 5 }
       }
     }
   }
   ```
+
+### 2.3 BPHS Verification & Calculation Integrity Notes
+- **Shadbala (`POST /shadbala`):** Navamsha follows elemental starts (`Aries=0, Capricorn=9, Libra=6, Cancer=3`); Saturn gains Ojha-Yugma Bala in odd signs/navamshas (only Moon & Venus gain in even); Moon Paksha Bala runs `0 -> 60` from Amavasya to Purnima continuously in both pakshas; weekday uses local sunrise-to-sunrise Vaar; longitudes use geocentric frame.
+- **Muhurat & Panchang (`/muhurat/*`, `/panchang`, `/kp`):** Night Choghadiya uses the classical `+5` shift from Day Choghadiya start; `/muhurat/advanced` uses the requested local calendar weekday and searches actual next-day sunrise; `/panchang` and `/kp` use local sunrise-anchored weekday for pre-sunrise queries; `/muhurat/vivah` `resolveRashi` honours optional `timezoneOffset` via `localToUTC`.
+- **Matchmaking (`/matchmaking/ashtakoot`, `/matchmaking/synastry`):** Revati Yoni is Elephant (`1`, paired with Bharani; enemy Lion); Jupiter–Mercury Graha Maitri score is `0.5` (Enemy + Neutral); `/matchmaking/synastry` delegates all 8 kootas to the shared `koota-scores` / `koota-dosha-scores` engine (preserving response keys `varna, vashya, tara, yoni, maitri, gana, bhakoot, nadi, totalScore, maxScore`).
+- **Varshphal & Prashna (`/varshphal`, `/prashna`):** `/varshphal` searches the exact geocentric sidereal Solar Return (Varshpravesh), uses local sunrise/sunset for `isDay`, applies the Tajika elemental Day/Night Tri-Rashi Lord table, evaluates all 7 classical planets with actual daily speeds, and wraps `isApplying` properly across `0°/360°` and retrograde motion. `/prashna` shifts `now` by `timezoneOffset` when time fields are omitted so the default chart represents the current instant.
+- **Ashtakavarga (`POST /ashtakvarga`):** `bav-rules.ts` and the offline Flutter mirror (`flutter/astrology-offline` `0.29.1+53`) both use BPHS Venus-from-Mars `[3, 5, 6, 9, 11, 12]` (Pt. Ganesh Datta Pathak v.7 `कुजाद्धीभवापोक्लिमेषु` & R. Santhanam Ch. 66), keeping Venus = `52` and Sarvashtakavarga = `337` (CI-enforced by `verify-ashtakavarga-tables.ts`).
+- **Consultancy, Plans & Billing (`/consultations/*`, `/astrologers/*`, `/plans`, `/billing/*`):** `GET /plans` derives `price_inr` from `COALESCE(r.amount_paise, a.price_inr * 100) / 100.0` (so yearly plans report `9990` / `19990` instead of monthly base price). ISO date inputs validate real calendar dates (`isValidIsoDate`); legacy slot availability and creation both filter `astrologer_id IS NULL`; astrologer status updates enforce atomic `ALLOWED_TRANSITIONS` (`409 INVALID_STATUS_TRANSITION`) and send confirmation notifications only when `status = 'CONFIRMED'`; specialty filtering matches English DB tags and Hindi aliases case-insensitively; HTTP `500` responses sanitize internal error strings; migration `0107_repair_astrology_utf8_copy.sql` repairs legacy mojibake rows in `astrology_consultation_services` and `razorpay_plans`.
 
 ---
 

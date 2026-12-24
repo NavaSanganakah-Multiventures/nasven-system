@@ -108,6 +108,7 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
   cusps[11] = (mcNirayana + (2 * quad4) / 3) % 360;
 
   const boundaries: BhavaBoundary[] = [];
+  const rawRanges: Array<{ start: number; end: number }> = [];
   for (let i = 0; i < 12; i++) {
     const currentCusp = cusps[i];
     const prevCusp = cusps[(i + 11) % 12];
@@ -115,6 +116,7 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
 
     const start = (prevCusp + angularDist(prevCusp, currentCusp) / 2) % 360;
     const end = (currentCusp + angularDist(currentCusp, nextCusp) / 2) % 360;
+    rawRanges.push({ start, end });
 
     boundaries.push({
       house: i + 1,
@@ -142,7 +144,7 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
 
   const getHouseForPlanet = (lon: number): number => {
     for (let i = 0; i < 12; i++) {
-      const h = boundaries[i];
+      const h = rawRanges[i];
       if (h.start < h.end) {
         if (lon >= h.start && lon < h.end) return i;
       } else if (lon >= h.start || lon < h.end) {

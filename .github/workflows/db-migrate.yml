@@ -53,43 +53,52 @@ jobs:
           fi
 
       # env.ts reads PGHOST/PGUSER/PGPASSWORD/PGDATABASE, not DATABASE_URL.
-      # One secret is easier to rotate than four, so we split it here.
-      - name: Export the connection as PG* variables
+      # Parse NEON_DATABASE_URL inside this step instead of writing PGPASSWORD
+      # to GITHUB_ENV — GitHub only masks the raw secret string, not a decoded
+      # URL component, so exporting PGPASSWORD to GITHUB_ENV printed it in
+      # subsequent step env: logs. Also register ::add-mask:: as defense in depth.
+      - name: Apply migrations and verify schema
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          NODE_ENV: development
+          USE_REAL_DB: 'true'
+          ALLOW_MOCK_FALLBACK: 'false'
         run: |
           node -e '
+            const { spawnSync } = require("node:child_process");
             const u = new URL(process.env.NEON_DATABASE_URL);
-            const host = u.hostname.replace(/-pooler/gi, "");
-            const sslmode = u.searchParams.get("sslmode") || "require";
-            const vars = {
-              PGHOST: host,
+            const pgPassword = decodeURIComponent(u.password);
+            if (pgPassword) {
+              const escapedMask = pgPassword
+                .replace(/%/g, "%25")
+                .replace(/\r/g, "%0D")
+                .replace(/\n/g, "%0A");
+              console.log(`::add-mask::${escapedMask}`);
+            }
+            const childEnv = {
+              ...process.env,
+              PGHOST: u.hostname.replace(/-pooler/gi, ""),
               PGPORT: u.port || "5432",
               PGUSER: decodeURIComponent(u.username),
-              PGPASSWORD: decodeURIComponent(u.password),
+              PGPASSWORD: pgPassword,
               PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, "")),
-              PGSSLMODE: sslmode,
+              PGSSLMODE: u.searchParams.get("sslmode") || "require",
             };
-            for (const [k, v] of Object.entries(vars)) console.log(`${k}=${v}`);
-          ' >> "$GITHUB_ENV"
-
-      # NODE_ENV is deliberately development: production mode demands the full
-      # secret set (JWT, storage, SMTP) which a migration job does not need.
-      # ALLOW_MOCK_FALLBACK=false is what matters — a connection failure must
-      # throw, never quietly migrate an in-memory mock and report success.
-      - name: Apply migrations
-        env:
-          NODE_ENV: development
-          USE_REAL_DB: 'true'
-          ALLOW_MOCK_FALLBACK: 'false'
-        run: npx tsx backend/scripts/ci/run-migrations.ts
-
-      - name: Verify the resulting schema
-        env:
-          NODE_ENV: development
-          USE_REAL_DB: 'true'
-          ALLOW_MOCK_FALLBACK: 'false'
-        run: npx tsx backend/scripts/ci/verify-database-schema.ts
+            delete childEnv.NEON_DATABASE_URL;
+            const steps = [
+              ["Apply migrations", "backend/scripts/ci/run-migrations.ts"],
+              ["Verify the resulting schema", "backend/scripts/ci/verify-database-schema.ts"],
+            ];
+            for (const [label, script] of steps) {
+              console.log(`=== ${label} ===`);
+              const res = spawnSync("npx", ["tsx", script], { stdio: "inherit", env: childEnv, shell: false });
+              if (res.error) {
+                console.error(res.error.message);
+                process.exit(1);
+              }
+              if (res.status !== 0) process.exit(res.status ?? 1);
+            }
+          '
 
       - name: Summary
         if: always()

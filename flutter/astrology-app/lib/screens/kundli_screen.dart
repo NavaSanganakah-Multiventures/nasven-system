@@ -5,6 +5,7 @@ import '../api/astrology_api.dart';
 import '../models/birth_details.dart';
 import '../theme/app_theme.dart';
 import '../widgets/birth_details_form.dart';
+import 'paya_rashi_screen.dart';
 
 /// Kundli: birth details -> North/South SVG chart + ग्रह स्पष्ट table.
 /// Both tabs are the same data the website shows (same backend calls).
@@ -93,6 +94,22 @@ class _KundliScreenState extends State<KundliScreen> {
               ),
               const SizedBox(height: 12),
               _PlanetsTable(astro: _astro!),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.fact_check_outlined, size: 18),
+                  label: const Text('पाया / राशि विवरण देखें'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PayaRashiScreen(
+                        initialBirth: _birth,
+                        initialAstro: _astro,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ],
         ),
@@ -106,9 +123,11 @@ class _PlanetsTable extends StatelessWidget {
 
   final Map<String, dynamic> astro;
 
+  // Backend keys are lowercase ('lagna', 'sun', 'moon', ...); the previous
+  // capitalized keys never matched, so this table always rendered empty.
   static const _order = [
-    'Lagna', 'Sun', 'Moon', 'Mars', 'Mercury',
-    'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu',
+    'lagna', 'sun', 'moon', 'mars', 'mercury',
+    'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
   ];
 
   @override

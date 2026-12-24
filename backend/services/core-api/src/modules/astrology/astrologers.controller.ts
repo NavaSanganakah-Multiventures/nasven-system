@@ -10,8 +10,8 @@ import { getPublicAstrologer, listPublicAstrologers } from './astrologers.servic
 import { getAstrologerAvailability } from './astrologer-availability.service';
 import { parseReviewInput, upsertAstrologerReview } from './astrologer-reviews.service';
 import { resolveConsultOrgId } from './consultations.service';
+import { isValidIsoDate } from './consultations.controller';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -85,7 +85,7 @@ export class AstrologersController {
     if (!UUID_RE.test(id)) {
       return failAstrologer(c, 400, 'INVALID_ID', 'Invalid astrologer id.');
     }
-    if (!DATE_RE.test(date)) {
+    if (!isValidIsoDate(date)) {
       return failAstrologer(c, 400, 'INVALID_DATE', 'date query parameter must use YYYY-MM-DD format.');
     }
     try {

@@ -5,6 +5,7 @@
  */
 
 import type { Context } from 'hono';
+import { logger } from '../../core/observability/logger';
 import {
   createZohoPlanSession,
   createZohoReportSession,
@@ -17,6 +18,9 @@ interface AstrologyAuthContextLike {
 }
 
 function fail(c: Context, code: string, message: string, status: 400 | 401 | 503) {
+  if (status === 503 || code.endsWith('_FAILED')) {
+    logger.error('astrology.zoho_billing_failed', { path: c.req.path, code, status, message: message.slice(0, 300) });
+  }
   return c.json({ success: false, error: { code, message } }, status);
 }
 

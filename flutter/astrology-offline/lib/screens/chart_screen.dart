@@ -15,6 +15,7 @@ import '../theme/design_tokens.dart';
 import 'client_form_screen.dart';
 import 'report_preview_screen.dart';
 import 'research/research_screen.dart';
+import 'dosha_info_screen.dart';
 import 'tabs/chart_view_tab.dart';
 import 'tabs/chara_dasha_tab.dart';
 import 'tabs/dasha_tab.dart';
@@ -144,7 +145,7 @@ class _ChartScreenState extends State<ChartScreen> {
     }
 
     return DefaultTabController(
-      length: 11,
+      length: 12,
       child: Scaffold(
         appBar: AppBar(
           leadingWidth: 104,
@@ -157,7 +158,8 @@ class _ChartScreenState extends State<ChartScreen> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Hero(
-                tag: widget.heroTag ?? 'jatak-avatar-list-${widget.client.id ?? widget.client.name}',
+                tag: widget.heroTag ??
+                    'jatak-avatar-list-${widget.client.id ?? widget.client.name}',
                 child: CircleAvatar(
                   radius: 17,
                   backgroundColor: Theme.of(context)
@@ -196,44 +198,30 @@ class _ChartScreenState extends State<ChartScreen> {
                 );
               },
             ),
-            IconButton(
-              tooltip: 'रिपोर्ट (प्रिंट / PDF)',
-              icon: const Icon(Icons.print_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ReportPreviewScreen(client: widget.client),
-                ),
+            PopupMenuButton<WidgetBuilder>(
+              tooltip: 'कुण्डली के विकल्प',
+              onSelected: (builder) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: builder),
               ),
-            ),
-            IconButton(
-              tooltip: 'गोचर (जन्म-चन्द्र से)',
-              icon: const Icon(Icons.route_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => NatalGocharScreen(client: widget.client),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Research / आकाश मानचित्र',
-              icon: const Icon(Icons.science_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ResearchScreen(client: widget.client),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'विश्लेषण',
-              icon: const Icon(Icons.insights),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
+              itemBuilder: (context) => <PopupMenuEntry<WidgetBuilder>>[
+                PopupMenuItem(
+                    value: (_) => ReportPreviewScreen(client: widget.client),
+                    child: const Text('रिपोर्ट (प्रिंट / PDF)')),
+                PopupMenuItem(
+                    value: (_) => NatalGocharScreen(client: widget.client),
+                    child: const Text('गोचर (जन्म-चन्द्र से)')),
+                PopupMenuItem(
+                    value: (_) => ResearchScreen(client: widget.client),
+                    child: const Text('Research / आकाश मानचित्र')),
+                PopupMenuItem(
+                    value: (_) =>
                         AnalysisScreen(client: widget.client, d1: _d1Chart),
-                  ),
-                );
-              },
+                    child: const Text('विश्लेषण')),
+                PopupMenuItem(
+                    value: (_) =>
+                        DoshaInfoScreen(client: widget.client, d1: _d1Chart),
+                    child: const Text('दोष / मूल जानकारी')),
+              ],
             ),
           ],
           bottom: const TabBar(
@@ -241,6 +229,7 @@ class _ChartScreenState extends State<ChartScreen> {
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'लग्न (D1)'),
+              Tab(text: 'पाया / राशि'),
               Tab(text: 'चन्द्र'),
               Tab(text: 'नवांश (D9)'),
               Tab(text: 'सप्तांश (D7)'),
@@ -261,6 +250,12 @@ class _ChartScreenState extends State<ChartScreen> {
               title: 'लग्न कुण्डली (D1)',
               subtitle: 'तनु भाव, मूल व्यक्तित्व व समग्र जीवन रेखा',
             ),
+            // Dosha/mool details as its own tab, right after the Janma
+            // (Lagna) kundli and before the Chandra kundli, so the page is
+            // visible in the tab menu itself instead of hiding in the
+            // ⋮ overflow menu. The standalone DoshaInfoScreen (⋮ menu and
+            // the विश्लेषण tile) reuses the same body widget.
+            DoshaInfoBody(client: widget.client, d1: _d1Chart),
             ChartViewTab(
               chart: _moonChart,
               title: 'चन्द्र कुण्डली',
