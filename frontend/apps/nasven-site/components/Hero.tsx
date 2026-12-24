@@ -31,14 +31,14 @@ export function Hero() {
             id="hero-headline"
             className="max-w-[14ch] text-[clamp(2.5rem,5vw,4.75rem)] font-bold leading-[1.12] tracking-[-0.03em] text-foreground"
           >
-            AI और गहन तकनीक में <span className="text-accent">शोध</span>, फिर उपयोगी उत्पाद।
+            AI और गहन तकनीक में <span className="text-accent">शोध व नवाचार</span>।
           </h1>
           <p
             id="hero-subheadline"
             className="mt-7 max-w-[64ch] text-base leading-relaxed text-text-soft sm:text-lg"
           >
-            NASVEN का कार्यक्षेत्र AI systems, computational science और भारतीय ज्ञान प्रणालियाँ हैं।
-            हम मानवीय विशेषज्ञता और सत्यापित गणना के साथ शोध को software और उत्पाद विकास से जोड़ते हैं।
+            NASVEN का प्राथमिक कार्य AI systems और गहन प्रौद्योगिकी में मूल शोध, इंजीनियरिंग और उत्पाद विकास है।
+            मानव विशेषज्ञता, स्रोत-आधारित ज्ञान और परीक्षण के माध्यम से हम उपयोगी software और उत्पाद विकसित करने की दिशा में काम करते हैं।
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <a href="#ecosystem" className="ns-btn ns-btn-accent w-full sm:w-auto">
@@ -53,8 +53,9 @@ export function Hero() {
             </a>
           </div>
           <p className="mt-10 max-w-[65ch] border-t border-line pt-5 text-sm leading-relaxed text-text-soft">
-            Vedic और Indian Knowledge Systems हमारे शोध का केंद्रीय हिस्सा हैं — जिनमें
-            Jyotish गणित, Sanskrit भाषा और संरचित ज्ञान शामिल हैं।
+            वैदिक विज्ञान (Vedic Science) और भारतीय ज्ञान प्रणालियाँ (IKS) हमारे मूल और सतत् शोध-क्षेत्र हैं —
+            जिनमें ज्योतिष गणित, संस्कृत भाषा और संरचित ज्ञान शामिल हैं। परंपरागत स्रोत और शोध-परिकल्पना को
+            स्वतंत्र वैज्ञानिक प्रमाण से अलग रखते हैं।
           </p>
           <p className="mt-4 text-xs leading-relaxed text-text-soft">
             NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED का प्रौद्योगिकी ब्रांड

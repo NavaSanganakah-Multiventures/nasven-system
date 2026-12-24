@@ -1,12 +1,12 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { ENTITY } from '@/components/legalContent';
+import { SITE_TITLE, SITE_DESCRIPTION } from '@/lib/site-positioning';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.nasven.com'),
-  title: 'Nasven — Sovereign Vedic & Computational Systems',
-  description:
-    'Official portal for Nasven: sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure.',
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   icons: {
     icon: '/favicon.svg',
   },
@@ -14,17 +14,15 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'Nasven — Sovereign Vedic & Computational Systems',
-    description:
-      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     url: 'https://www.nasven.com',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nasven — Sovereign Vedic & Computational Systems',
-    description:
-      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
