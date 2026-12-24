@@ -26,6 +26,12 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
     if (!isOpen || !dialog || !first || !last) return;
 
     const opener = document.activeElement;
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -54,6 +60,8 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('focusin', onFocusIn);
+      root.style.overflow = previousRootOverflow;
+      body.style.overflow = previousBodyOverflow;
       if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus({ preventScroll: true });
       }
@@ -68,7 +76,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-surface to-background border border-line-strong p-6 sm:p-8 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-surface to-background border border-line-strong p-6 sm:p-8 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto overscroll-contain"
       >
         <div className="flex items-center justify-between pb-4 border-b border-line">
           <div className="flex items-center gap-2.5">
