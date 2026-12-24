@@ -15,12 +15,13 @@ From the app directory, using Node 22 for CI parity:
 ```bash
 npm ci --legacy-peer-deps
 npx tsc --noEmit
-npm run lint
 npm run build
 npm run dev
 ```
 
 [package.json](package.json) defines development on local port 3108; `npm start` is a local build smoke test. Use disposable synthetic users in an isolated test environment for identity flow verification. Do not test against live user records or collect credentials in source/documentation.
+
+**Known verification blocker (audited main):** the manifest declares `npm run lint`, but the app-local ESLint dependencies/configuration are absent. Affected frontend CI run 51642152107 reproduced “eslint: not found”; typecheck succeeded and the subsequent build step was skipped. Lint remains a required check, not an optional or passing result. Resolve the separate toolchain/lint work and rerun affected CI before release; do not bypass the failed check.
 
 ## Runtime and release
 

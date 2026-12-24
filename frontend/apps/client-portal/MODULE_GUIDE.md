@@ -16,12 +16,13 @@ From this app directory:
 ```bash
 npm ci --legacy-peer-deps
 npx tsc --noEmit
-npm run lint
 npm run build
 npm run dev
 ```
 
 [package.json](package.json) uses local development port 3116. `npm start` is a local smoke test. Functional project checks must use isolated synthetic records, not client projects, connected services or production credentials.
+
+**Known verification blocker (audited main):** the manifest declares `npm run lint`, but the app-local ESLint dependencies/configuration are absent. Affected frontend CI run 51642152107 reproduced “eslint: not found”; typecheck succeeded and the subsequent build step was skipped. Lint remains a required check, not an optional or passing result. Resolve the separate toolchain/lint work and rerun affected CI before release; do not bypass the failed check.
 
 ## Runtime and release
 
