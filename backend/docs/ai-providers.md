@@ -1,146 +1,98 @@
-# AI Providers — Cloud Today, Rented GPU Node Next
-
-**Module:** `modules/ai` · **Endpoints:** `GET /api/v1/ai/config`, `GET /api/v1/ai/capabilities`
-**Brand:** NASVEN · **Rules:** 08 §9/§10 (adapters, no auto-provisioning), 15 §1 (one stack)
-
+---
+title: AI Providers — Core API adapter capabilities
+description: Core API provider selection, configuration-based capability reporting, fallback limitations and human-reviewed research boundaries.
 ---
 
-## 1. What runs today
+# AI Providers — Core API adapter capabilities
 
-| Provider | Model | Where | Needs |
-| :-- | :-- | :-- | :-- |
-| Zoho Catalyst AI | `catalyst-zia-v2` | Zoho cloud | `CATALYST_PROJECT_ID`, `CATALYST_AI_TOKEN` |
-| Google Gemini | `gemini-2.5-flash` | Google cloud | `GEMINI_API_KEY` |
-| Cloudflare Workers AI | `@cf/openai/gpt-oss-120b` via Responses API (low reasoning; fallbacks: `llama-3.3-70b-instruct-fp8-fast`, `llama-3.1-8b-instruct-fast`); override via `CLOUDFLARE_AI_MODEL` | Cloudflare edge | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
-| **Local (ours)** | `qwen2.5:7b-instruct` (configurable) | **Rented GPU node** | `LOCAL_AI_ENABLED`, `LOCAL_AI_BASE_URL` |
-| Deterministic | — | In-process | nothing — always answers |
+**Module:** `modules/ai` · **Brand:** NASVEN · **Rules:** 08 §9–11, 20 §5
 
-Chain: `cloudflare → gemini → local → catalyst → deterministic` (direct-first since
-2026-12-13: Workers AI and Gemini are called over their plain REST APIs —
-`api.cloudflare.com/.../ai/run/...` and `generativelanguage.googleapis.com/...` —
-with no AI-gateway intermediary; Zoho Catalyst is a late fallback only). A provider
-that is not configured (or not reachable) is **skipped**, so the chain degrades
-instead of failing.
+NASVEN's AI and deep-technology research includes provider portability, evaluation and
+human–AI collaboration. Indian Knowledge Systems (IKS), including Vedic computational
+research, remain a research pillar. Connecting a third-party model does not establish
+ownership, domain accuracy, independent validation or production readiness.
 
-The AI Staff policy compiler is cheaper than this table suggests: it tries its own
-deterministic parser first and only calls the orchestrator for sentences it cannot parse.
+## 1. Implemented adapter scope
 
----
+The Core API adapter registry and default priority chain currently contain:
 
-## 2. Why a second (rented) VPS
-
-The main VPS is sized for the API, PostgreSQL, Caddy and the Python worker. Running an
-LLM there would compete for the same RAM/CPU and put production at risk. So inference
-lives on its own box:
-
-```
-   Main VPS (api.nasven.com)                 Rented GPU node (e.g. 10.100.0.5)
-   ┌──────────────────────────┐   WireGuard  ┌──────────────────────────────┐
-   │ core-api :3000           │◄───tunnel───►│ Ollama / vLLM :11434 / :8000 │
-   │ heavy-worker :8000       │  (private)   │ 8B chat + embeddings + STT   │
-   │ PostgreSQL :5432         │              │ no public ports, no SSH keys │
-   └──────────────────────────┘              └──────────────────────────────┘
-```
-
-* **Private only.** The node binds to `127.0.0.1` + its WireGuard IP. No public port,
-  no Caddy route, no internet-exposed model endpoint.
-* **One-way dependency.** If the node dies, `local` becomes `UNAVAILABLE`, the chain
-  falls back to cloud, and the product keeps working. It is never a hard dependency.
-* **Data stays in India** if the node is rented in an Indian region — that is the whole
-  sovereignty argument for paying for it.
-
-### Sizing (small models, real numbers)
-
-| Node | Runs comfortably | Rough rent |
+| Adapter | Model or role in source | Implementation boundary |
 | :-- | :-- | :-- |
-| 1× 24 GB GPU (L4 / A5000 / 4090 class), 32 GB RAM, 4 vCPU | 7B–8B chat at Q4 (~5–6 GB), embeddings (~2 GB), Whisper small (~1 GB) | ₹18k–35k / month |
-| 2× 24 GB (or 1× 48 GB) | 14B chat, bigger batches, voice pipeline in parallel | ₹40k–70k / month |
-| 1× 16 GB | 3B–7B chat only, no voice | ₹12k–20k / month |
+| Cloudflare Workers AI | GPT-OSS and configured fallbacks | Cloud adapter; availability predicate is configuration-based |
+| Google Gemini | Gemini 2.5 Flash default | Cloud adapter; availability predicate is configuration-based |
+| Local | Configurable; Qwen 2.5 7B Instruct default | Adapter to an existing inference service, not proof of a deployed or NASVEN-owned model |
+| Zoho Catalyst AI | Catalyst Zia default/fallback | Cloud adapter; availability predicate is configuration-based |
+| Deterministic | In-process template responses | No model inference or network required for the fallback itself |
 
-Start with the smallest node that can hold 8B + embeddings. Move up only when the
-`nasven_llm_tokens_total` numbers say cloud spend has crossed the rent.
+The default chain in `ai.orchestrator.ts` is
+`cloudflare → gemini → local → catalyst → deterministic`. Configuration can change
+provider preference. The orchestrator skips unavailable adapters and handles provider
+failures; the default deterministic generation returns a canned response containing
+a truncated prompt, not a reasoned answer. It marks fallback occurrence. A returned
+string is not evidence that a research question was answered, that the model was
+correct or that every product workflow succeeded.
 
----
+The five-adapter Core API registry is **not** the entire Cowork provider catalogue.
+Cowork has separate provider configuration and UI metadata, with its own tests and
+usage event tracking. Do not infer that every Cowork provider participates in this
+registry, or that all models presented in the UI have been verified in production.
+Retired AI Staff documentation is historical, not evidence of a currently running
+agent product.
 
-## 3. Provisioning is a human step (Rule 08 §10)
+## 2. Interpreting the capability report
 
-**The platform never installs anything.** No `apt`, no `ollama pull`, no container start,
-no port opening from application code, CI/CD, or a cron. There is no such code path, and
-`GET /api/v1/ai/capabilities` always reports `installable: false`.
+| State | Meaning in current Core API source |
+| :-- | :-- |
+| `AVAILABLE` (cloud) | Adapter configuration predicate passed; not a remote inference, entitlement, credit, latency or uptime test |
+| `AVAILABLE` (local) | Existing local adapter responded to its availability check; not an end-to-end model quality or workload test |
+| `AVAILABLE` (deterministic) | The in-process fallback is registered; it does not certify semantic usefulness |
+| `NOT_CONFIGURED` | Cloud adapter configuration predicate did not pass |
+| `COMING_SOON` | Local adapter is not provisioned/configured sufficiently for its availability check |
+| `UNAVAILABLE` | Enabled/configured local service did not answer its availability check |
 
-A human prepares the node once:
+The capability response has provider, state, model, note and the fixed
+`installable: false` field. These are source-defined states, not a live fleet report.
+Cloud providers return a null model in the capability report; the table above describes
+adapter model defaults or roles rather than currently selected models. Actual runtime
+configuration, credentials, billing eligibility and inference performance require
+separate authorized verification.
 
-```bash
-# On the RENTED node (never on the main VPS)
-curl -fsSL https://ollama.com/install.sh | sh          # or vLLM in a container
-ollama pull qwen2.5:7b-instruct                        # chat
-ollama pull bge-m3                                     # embeddings (later)
-# bind to the private interface only
-sudo systemctl edit ollama      # Environment="OLLAMA_HOST=10.100.0.5:11434"
-sudo ufw allow from 10.100.0.1 to any port 11434 proto tcp
-```
+## 3. Human-operated provisioning and portability
 
-Then, on the main VPS `.env` (and only then):
+Rule 08 prohibits automatic runtime installation, provisioning or changing infrastructure.
+Any inference host must be prepared and approved by the responsible human operator,
+outside application execution and CI. The local adapter reads an existing endpoint.
+An operator should first assess workload and costs, choose approved hosting, prepare
+the inference service using the approved deployment procedure, then validate the
+capability status and an authorized isolated model request before any production use.
+Do not treat a local adapter as evidence of a rented GPU, a private network, regional
+data residency or a functioning production inference service.
 
-```bash
-LOCAL_AI_ENABLED=true
-LOCAL_AI_BASE_URL=http://10.100.0.5:11434
-LOCAL_AI_MODEL=qwen2.5:7b-instruct
-LOCAL_AI_TIMEOUT_MS=20000
-# optional, for vLLM: LOCAL_AI_TOKEN=<token>
-```
+Current deployment policy is described in [Architecture Roadmap](/docs/architecture-roadmap)
+and [Worker](/docs/worker). The earlier proposed rented-GPU topology, estimated
+capacity/rent and operator command examples are preserved in the
+[historical AI provider document at the audited commit](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/746bd852e8d1bc87d0b830666e8e623ff53d067c/backend/docs/ai-providers.md).
+They are historical planning material, not verified current production instructions or prices.
+Region choice alone cannot warrant a data-residency claim when cloud fallback and
+other data-processing components may be involved.
 
-Nothing else changes: `pm2 restart nasven-core-api` and `GET /api/v1/ai/capabilities`
-flips `local` from `COMING_SOON` to `AVAILABLE`.
+## 4. Research and verification boundary
 
----
+- Record provider/model and version, research question, source and data provenance, evaluation
+  method, measured outcomes, limitations and human reviewer. Model outputs are not
+  automatically established facts.
+- Compare locally measured cost and workload against actual approved provider charges;
+  Cowork usage-event/token tracking is implemented separately and is not proof of a full
+  cross-provider cost ledger or complete billing reconciliation.
+- `backend/tests/test-ai-providers.ts` contains capability and fallback assertions.
+  `frontend/apps/cowork/lib/ai-providers.test.ts` covers separate Cowork UI provider metadata.
+  Their existence does not certify live provider availability; this documentation review
+  does not exercise a customer account, live inference host or provider credentials.
+- Embedding, voice, workload sizing and future inference-host plans require their own
+  scoped implementation, test and deployment evidence. Neither the adapter registry
+  nor the theoretical GPU sizing from the earlier document establishes those results.
 
-## 4. Capability states (what the dashboard shows)
-
-| State | Meaning | What the UI should say |
-| :-- | :-- | :-- |
-| `AVAILABLE` | Configured and answering | Ready |
-| `NOT_CONFIGURED` | Cloud key missing in `.env` | Add API key |
-| `COMING_SOON` | Not provisioned yet (today's `local`) | **Coming soon** |
-| `UNAVAILABLE` | Enabled but the node did not answer | Node offline — check the mesh |
-
-`GET /api/v1/ai/capabilities` returns `{ provider, state, model, installable: false, note }`
-per provider. The dashboard renders this verbatim — no fake "installing…" spinners.
-
----
-
-## 5. Rolling it out
-
-1. **Phase A (done):** adapter + capability report + `COMING_SOON`. Cloud chain unchanged,
-   zero behaviour change on the VPS.
-2. **Phase B:** rent the node, provision it by hand (Section 3), flip the env, verify with
-   `/capabilities` and one `POST /api/v1/ai/generate` call.
-3. **Phase C:** move `local` to the front of the chain for cheap task classes (planning,
-   summaries, Hindi answers) via `PUT /api/v1/ai/config`
-   (`{"priorityChain": ["local","gemini","cloudflare","catalyst","deterministic"]}`).
-   Keep a cloud model for code generation and hard reasoning.
-4. **Phase D:** add embeddings + Whisper on the same node, then the voice pipeline.
-
----
-
-## 6. Verification
-
-```bash
-# Today (no node): local must be COMING_SOON, nothing installed
-curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/api/v1/ai/capabilities | jq
-
-# After provisioning: local must be AVAILABLE and answer
-curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"prompt":"Do line me batao ki aaj ki attendance kitni hai","provider":"local"}' \
-  http://127.0.0.1:3000/api/v1/ai/generate | jq '.data.provider'
-
-npx tsx backend/tests/test-ai-providers.ts
-```
-
-## 7. Known gaps
-
-* No token/cost meter yet (`ai_usage_meter` is planned) — until then, compare cloud spend
-  with the rent manually before moving the chain.
-* `local` is not yet used for embeddings (knowledge base, Phase 3 of AI Staff).
-* No GPU fallback node: if the rented box is down, cloud takes over silently — acceptable,
-  but the dashboard must show `UNAVAILABLE`, which it does.
+**Evidence basis:** source at commit `746bd852e8d1bc87d0b830666e8e623ff53d067c`:
+`backend/services/core-api/src/modules/ai/ai.orchestrator.ts`,
+`ai.capabilities.ts`, and `adapters/deterministic.adapter.ts` in that same module;
+separate Cowork provider and usage modules and UI metadata.
