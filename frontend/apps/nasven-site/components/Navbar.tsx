@@ -67,6 +67,18 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // The mobile dialog is hidden at xl and above. If the viewport grows while
+  // it is open, close it so the hidden dialog unmounts, its focus trap is
+  // released and it does not reappear stale when the viewport shrinks again.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1280px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+  }, []);
+
   // Mobile menu keyboard contract: Escape closes it, focus is trapped inside
   // while it is open, and closing returns focus to the toggle button.
   useEffect(() => {
@@ -151,9 +163,9 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   HUB
                 </span>
               </div>
-              <span className="hidden text-[11px] text-muted tracking-tight 2xl:flex items-center gap-1 font-mono">
+              <span className="hidden max-w-full text-[11px] text-muted tracking-tight 2xl:flex items-center gap-1 font-mono">
                 <span>Unit of:</span>
-                <span className="whitespace-nowrap font-medium text-text-soft">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                <span className="min-w-0 truncate font-medium text-text-soft">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
             </div>
           </a>
@@ -222,7 +234,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
-              className="xl:hidden p-2 rounded-xl bg-surface/80 border border-line text-text-soft hover:text-foreground focus:outline-none"
+              className="xl:hidden p-2 rounded-xl bg-surface/80 border border-line text-text-soft hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               aria-label={mobileMenuOpen ? 'नेविगेशन मेनू बंद करें' : 'नेविगेशन मेनू खोलें'}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
