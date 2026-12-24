@@ -72,9 +72,9 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
           </div>
 
           <div>
-            <h4 className="text-base font-bold text-foreground mb-2">Our Grand Computing Objective</h4>
+            <h4 className="text-base font-bold text-foreground mb-2">Our Research & Product Objective</h4>
             <p>
-              Under the philosophy of <em>&ldquo;Building Digital Futures through Innovation, Intellect, and Timeless Insight,&rdquo;</em> Nasven synthesizes ancient Bharatiya computational knowledge—such as Paninian formal linguistics and Surya Siddhantic astronomical mathematics—with resilient, distributed serverless execution fabrics. We build self-reliant digital platforms independent of restrictive third-party monopolies.
+              Under the philosophy of <em>&ldquo;Building Digital Futures through Innovation, Intellect, and Timeless Insight,&rdquo;</em> NASVEN pursues original AI and deep technology research, engineering and product development. Vedic Science and Indian Knowledge Systems, including Paninian linguistics and classical astronomical mathematics, remain a continuing original research pillar. We aim to build portable, self-reliant platforms while evaluating research hypotheses and technological results on their own evidence.
             </p>
           </div>
 
@@ -85,18 +85,17 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
               <span className="sm:whitespace-nowrap font-bold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>.&quot;
             </p>
             <p className="text-xs text-text-soft mt-1.5">
-              Operating under sovereign technological standards and the ethical integrity framework of the Dushṭ Sanhār initiative, delivering trusted, anti-fraud digital solutions across education, communications, and cloud.
+              Our governance emphasises human oversight, responsible engineering, portable infrastructure, transparent evidence, and respect for the cultural and educational work of our initiatives.
             </p>
           </div>
 
           <div>
-            <h4 className="text-base font-bold text-foreground mb-2">Strategic Roadmap 2026-2030</h4>
+            <h4 className="text-base font-bold text-foreground mb-2">Research and Product Direction</h4>
             <ul className="space-y-2 text-xs sm:text-sm list-disc pl-5 text-text-soft">
-              <li>Expansion of Paninian AST computational engines and educational frameworks following the &ldquo;45 Days Sanskrit Grammar&rdquo; pedagogy.</li>
-              <li>Scaling the Nava-Astro mathematical AI SDK for high-precision astronomical coordinate calculations.</li>
-              <li>Unified communications: WebRTC calling, automated IVR, and WhatsApp Business integration.</li>
-              <li>Edge-delivered frontends with a sovereign backend on our own VPS, and privacy by design (least-data processing).</li>
-              <li>Universal Nasven SSO token federation across educational institutions and enterprise partners.</li>
+              <li>Research and evaluate AI methods, human-AI collaboration, and original software engineering.</li>
+              <li>Continue source-grounded research in Vedic Science, including classical astronomical computation and Paninian language systems.</li>
+              <li>Develop prototypes into practical products with reproducible tests, documented limits and responsible release gates.</li>
+              <li>Improve portability and privacy-aware infrastructure without claiming all future capabilities are shipped.</li>
             </ul>
           </div>
         </div>

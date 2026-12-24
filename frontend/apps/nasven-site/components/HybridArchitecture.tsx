@@ -1,27 +1,26 @@
 import { Calculator, Braces, Languages } from 'lucide-react';
-import { ClaimLabel } from './ClaimLabel';
 import { RESEARCH_OUTPUT_NOTICE } from '@/lib/disclaimers';
 
 /**
  * Developer & architecture transparency section (redesign blueprint):
- * how deterministic computation + LLM synthesis divide the work, so no
- * number in a generated reading is ever invented by a model.
+ * design principle: separate deterministic computation, structured context
+ * and language generation. This is not a guarantee against model errors.
  */
 const STEPS = [
   {
     icon: Calculator,
     title: 'Step 1 — Deterministic Math Layer',
-    body: 'TypeScript ephemeris and Paninian parser engines, plus the Python FastAPI worker for PDF rendering, compute exact planetary longitudes and grammatical parse trees. The same engines are verified against BPHS invariants in CI — this layer, not a model, does the mathematics.',
+    body: 'Where a source-based calculation or formal parser is available, compute its result separately from the language model. Record inputs, source rules, test coverage and known limitations; do not treat a classical calculation as verified modern observation.',
   },
   {
     icon: Braces,
     title: 'Step 2 — Structured Context Injection',
-    body: 'Verified JSON payloads — chart positions, parse trees, muhurta windows — are passed to model providers through the gated AI gateway (/api/v1/ai/capabilities). The model receives checked facts as context, not raw data to improvise from.',
+    body: 'Pass structured results and relevant source context to the AI layer where supported. Preserve provenance and uncertainty, and distinguish computed values from interpretation.',
   },
   {
     icon: Languages,
     title: 'Step 3 — Natural-Language Synthesis',
-    body: 'The LLM then renders those verified structures into Hindi, English or Sanskrit explanations. It translates computed results into language; it never fabricates a calculation.',
+    body: 'Use language models to explain results, with human review and evaluation where appropriate. Models can still make mistakes; separately computed values and source evidence remain the reference.',
   },
 ];
 
@@ -36,12 +35,11 @@ export function HybridArchitecture() {
           <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
             How our AI works:{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
-              zero-hallucination hybrid architecture
+              computation and language as separate layers
             </span>
           </h2>
           <p className="mt-4 text-text-soft text-sm sm:text-base leading-relaxed">
-            Deterministic computation first, language second. This is the pipeline behind every
-            generated reading on Nasven products.
+            Deterministic computation first, language second. These are design principles for research workflows that combine mathematical methods and AI; they do not certify every product or generated output.
           </p>
         </div>
 
@@ -52,7 +50,7 @@ export function HybridArchitecture() {
                 <div className="p-3 rounded-xl bg-background/80 border border-line">
                   <step.icon className="w-5 h-5 text-cyan-400" />
                 </div>
-                <ClaimLabel status="LIVE" />
+                <span className="text-[10px] font-mono uppercase text-muted">Design principle</span>
               </div>
               <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
               <p className="mt-3 text-sm text-text-soft leading-relaxed">{step.body}</p>
