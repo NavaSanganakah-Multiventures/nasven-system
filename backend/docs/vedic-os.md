@@ -10,26 +10,29 @@
 
 ## 1. Architectural & Vedic Foundations (Rule 12)
 
-Navasanganakah V-OS is the world's first enterprise operating system powered by deep Vedic sciences and hyper-scale database engineering:
+V-OS is a continuing Vedic and Indian Knowledge Systems research and product pillar within NASVEN's AI and Deep Technology Research & Innovation mission (Rules 12 and 20). The following are current source-level implementations inspired by traditional concepts, not scientific validation of their effects or a production performance certification.
 
 1. **Kaal-Jnana & Muhurta Engine (Vedanga Jyotish):**
-   - Real-time in-memory calculation of Choghadiya (Amrit, Shubh, Labh, Char, Rog, Kaal, Udveg) and Planetary Horas (Surya, Chandra, Mangal, Budha, Guru, Shukra, Shani) with 0ms database latency.
-   - Synchronizes invoice settlements, contract signing, and batch onboarding with auspicious planetary moments.
-2. **Samkhya Tri-Guna Psychometrics:**
-   - Evaluates workforce behavioral parameters across Sattva (सत्त्व - Clarity/Wisdom), Rajas (रजस् - Execution/Drive), and Tamas (तमस् - Stability/Endurance).
-   - Ingests operational telemetry (response velocity, accuracy, completion) to dynamically calculate Triguna Profile Scores and recommend right-fit personnel for strategic audits, urgent sales, or routine operations.
-3. **Vastu Shastra Spatial Intelligence:**
-   - Maps workplace layouts into 16 cardinal/inter-cardinal quadrants (Ishanya, Purva, Agneya, Dakshin, Nairritya, Pashchim, Vayavya, Uttar, Brahmasthan).
-   - Cross-analyzes Books receivables and Desk ticket stress clusters against workplace zones to produce automated environmental remediation insights.
+   - `kal-muhurta.service.ts` evaluates Choghadiya and Hora from the supplied clock date and a fixed 06:00 sunrise approximation, without a database query in the instant calculation. It does not compute location-specific sunrise or a validated day/night Panchanga.
+   - The returned tithi and nakshatra fields are fixed illustrative strings in the current implementation, not computed astronomical results. The auspiciousness and action labels are traditional heuristics. Enterprise action logging records these labels; it does not establish beneficial timing outcomes.
+2. **Samkhya Tri-Guna Research (Sankhya philosophy):**
+   - `triguna.service.ts` updates rule-derived Sattva (सत्त्व), Rajas (रजस्) and Tamas (तमस्) scores from operational telemetry and returns task-allocation suggestions.
+   - The scores are not validated psychometric measurements or evidence of a person's ability or character. Treat them as exploratory, optional research signals; they must not replace human judgement or be the sole basis of employment or personnel decisions.
+3. **Vastu Shastra Spatial Research:**
+   - `vastu.service.ts` stores workspace zone records and derives traditional recommendations from recorded consultation metrics. Phase D1 removed Books/Desk reads; the current implementation uses Astrology appointment aggregates, retaining response names for compatibility.
+   - Spatial recommendations are traditional interpretations, not measured environmental effects or evidence that a recommended change improves revenue, stress or health.
 4. **Paninian Deterministic Parsing (Computational Sanskrit):**
-   - Context-free state-machine parsers inspired by Maharishi Panini's *Ashtadhyayi* Sutras.
-   - Replaces backtracking regex with linear $O(n)$ state transitions, validating PAN, GSTIN, and CIN in sub-100 microseconds.
+   - `paninian-parser.ts` implements character-based structural parsing for corporate identifier formats, inspired by Pāṇini's Aṣṭādhyāyī.
+   - A successful parse reports structural acceptance by the current rules, not legal registration, ownership, or registry verification. Per-call timing is a reported measurement, not a guaranteed latency or independently benchmarked performance result.
 
+Source evidence at audited main `746bd852e8d1bc87d0b830666e8e623ff53d067c`: the four implementation files above are under `backend/services/core-api/src/modules/vedic-os/`. The existing functional test script `backend/tests/test-vedic-enterprise-operating-system.ts` covers example calculations, logging, scores, zones/analytics, and parser responses. It was inspected, not executed against production; its presence does not establish research validity or benchmark claims. A dedicated invocation of this script was not found in the inspected `.github/workflows/ci.yml` baseline.
 ---
 
 ## 2. API Endpoints
 
-### 2.1 Instant Real-Time Muhurta
+The payloads below illustrate the existing API contract. The tithi/nakshatra example strings are current placeholders, and the displayed timings and scores are not independently validated measurements.
+
+### 2.1 Instant Muhurta (clock-based approximation)
 `GET https://api.nasven.com/api/v1/vedic-os/muhurta/current`
 
 **Headers:**
@@ -159,11 +162,11 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
 * `GET https://api.nasven.com/api/v1/vedic-os/vastu/zones`
 * `POST https://api.nasven.com/api/v1/vedic-os/vastu/zones`
 * `GET https://api.nasven.com/api/v1/vedic-os/vastu/cross-analytics`:
-  Returns financial aura (Books integration), workplace stress (Desk integration), and energy remediation insights.
+  Returns consultation payment and appointment aggregates under the legacy financial-aura/stress-index response names, plus traditional Vastu suggestions. These are not Books/Desk metrics or measured financial or psychological effects.
 
 ---
 
-### 2.6 Paninian Deterministic CFG Validation
+### 2.6 Paninian-inspired structural identifier parsing
 `POST https://api.nasven.com/api/v1/vedic-os/parser/validate`
 
 **Request Body:**
