@@ -9,17 +9,17 @@ import { RESEARCH_OUTPUT_NOTICE } from '@/lib/disclaimers';
 const STEPS = [
   {
     icon: Calculator,
-    title: 'Step 1 — Deterministic Math Layer',
+    title: 'Principle 1 — Deterministic Math Layer',
     body: 'Where a source-based calculation or formal parser is available, compute its result separately from the language model. Record inputs, source rules, test coverage and known limitations; do not treat a classical calculation as verified modern observation.',
   },
   {
     icon: Braces,
-    title: 'Step 2 — Structured Context Injection',
+    title: 'Principle 2 — Structured Context',
     body: 'Pass structured results and relevant source context to the AI layer where supported. Preserve provenance and uncertainty, and distinguish computed values from interpretation.',
   },
   {
     icon: Languages,
-    title: 'Step 3 — Natural-Language Synthesis',
+    title: 'Principle 3 — Natural-Language Synthesis',
     body: 'Use language models to explain results, with human review and evaluation where appropriate. Models can still make mistakes; separately computed values and source evidence remain the reference.',
   },
 ];
@@ -33,7 +33,7 @@ export function HybridArchitecture() {
             <span>Developer &amp; Architecture Transparency</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-            How our AI works:{' '}
+            How we design AI research workflows:{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
               computation and language as separate layers
             </span>
@@ -50,7 +50,7 @@ export function HybridArchitecture() {
                 <div className="p-3 rounded-xl bg-background/80 border border-line">
                   <step.icon className="w-5 h-5 text-cyan-400" />
                 </div>
-                <span className="text-[10px] font-mono uppercase text-text-soft">Design principle</span>
+                <span role="note" aria-label="Research design principle, not a production status claim" title="Research methodology, not a product release status" className="text-[10px] font-mono uppercase text-text-soft">Design principle</span>
               </div>
               <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
               <p className="mt-3 text-sm text-text-soft leading-relaxed">{step.body}</p>
