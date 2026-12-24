@@ -50,7 +50,7 @@ export function HybridArchitecture() {
                 <div className="p-3 rounded-xl bg-background/80 border border-line">
                   <step.icon className="w-5 h-5 text-cyan-400" />
                 </div>
-                <span className="text-[10px] font-mono uppercase text-muted">Design principle</span>
+                <span className="text-[10px] font-mono uppercase text-text-soft">Design principle</span>
               </div>
               <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
               <p className="mt-3 text-sm text-text-soft leading-relaxed">{step.body}</p>
