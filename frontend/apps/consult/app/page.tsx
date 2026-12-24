@@ -73,6 +73,8 @@ export default function DiscoveryPage() {
           setResult({ request, items: [], error: res.error?.message || fallbackError });
         }
       } catch {
+        // Intentionally keep unexpected transport failures generic in the UI;
+        // do not expose or log raw rejection details from a directory request.
         if (active) setResult({ request, items: [], error: fallbackError });
       }
     })();
@@ -154,8 +156,8 @@ export default function DiscoveryPage() {
 
       {/* Count + refresh */}
       <div className="mt-6 flex items-center justify-between">
-        <p className="text-sm text-[var(--text-muted)]">
-          {loading ? 'ज्योतिषी खोजे जा रहे हैं…' : `${items.length} ज्योतिषी उपलब्ध`}
+        <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-[var(--text-muted)]">
+          {loading ? 'ज्योतिषी खोजे जा रहे हैं…' : error ? '' : `${items.length} ज्योतिषी उपलब्ध`}
         </p>
         <button
           type="button"
@@ -168,7 +170,7 @@ export default function DiscoveryPage() {
 
       {/* Error */}
       {error && (
-        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}
 
       {/* Empty */}
