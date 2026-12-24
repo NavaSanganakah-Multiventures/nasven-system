@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, RefreshCw, Sparkles } from 'lucide-react';
 import { AstrologerCard } from '@/components/AstrologerCard';
 import { listAstrologers } from '@/lib/astrologers';
@@ -29,9 +29,7 @@ const FEES = [
 ];
 
 export default function DiscoveryPage() {
-  const [items, setItems] = useState<Astrologer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [refreshRevision, setRefreshRevision] = useState(0);
   const [specialty, setSpecialty] = useState('');
   const [language, setLanguage] = useState('');
   const [maxFeePaise, setMaxFeePaise] = useState(0);
@@ -40,27 +38,46 @@ export default function DiscoveryPage() {
 
   const hasActiveFilters = Boolean(specialty || language || maxFeePaise > 0 || appliedQuery);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const res = await listAstrologers({
-      specialty: specialty || '' ,
-      language: language || '',
-      maxFeePaise: maxFeePaise || 0,
-      q: appliedQuery || '',
+  // A response belongs to the exact filter/refresh request that started it.
+  // Derive loading from that identity rather than synchronously setting state in an effect.
+  const request = useMemo(() => ({
+    params: {
+      specialty,
+      language,
+      maxFeePaise,
+      q: appliedQuery,
       limit: 24,
-    });
-    setLoading(false);
-    if (res.success && res.data?.astrologers) {
-      setItems(res.data.astrologers);
-    } else {
-      setError(res.error?.message || 'ज्योतिषियों की सूची लोड नहीं हो सकी।');
-    }
-  }, [specialty, language, maxFeePaise, appliedQuery]);
+    },
+    refreshRevision,
+  }), [specialty, language, maxFeePaise, appliedQuery, refreshRevision]);
+  const [result, setResult] = useState<{
+    request: typeof request;
+    items: Astrologer[];
+    error: string;
+  } | null>(null);
+  const current = result?.request === request ? result : null;
+  const loading = current === null;
+  const items = current?.items ?? [];
+  const error = current?.error ?? '';
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const fallbackError = 'ज्योतिषियों की सूची लोड नहीं हो सकी।';
+    void (async () => {
+      try {
+        const res = await listAstrologers(request.params);
+        if (!active) return;
+        if (res.success && res.data?.astrologers) {
+          setResult({ request, items: res.data.astrologers, error: '' });
+        } else {
+          setResult({ request, items: [], error: res.error?.message || fallbackError });
+        }
+      } catch {
+        if (active) setResult({ request, items: [], error: fallbackError });
+      }
+    })();
+    return () => { active = false; };
+  }, [request]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
@@ -142,7 +159,7 @@ export default function DiscoveryPage() {
         </p>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => setRefreshRevision((revision) => revision + 1)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent)]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
