@@ -1,4 +1,4 @@
-# Rule 20 — Corporate Registration Compliance, Legal Disclaimers & Phase-1 Vedic IKS Focus
+# Rule 20 — Corporate Compliance, AI & Deep Technology Research, Vedic IKS and Legacy SaaS Decommissioning
 
 **Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED`  
 **Brand:** `NASVEN` | **CIN:** `U62011MP2026OPC087708` | **NIC:** `62011` | **DPIIT:** `DIPP291795`  
@@ -81,14 +81,14 @@ consent updating the legal registry first.)*
 
 ---
 
-## 4. Vedic Core Focus & Phased Non-Vedic Decommissioning Law
+## 4. Retained Vedic & Platform Core and Legacy SaaS Decommissioning Law
 
 1. **Primary Retained Stack (`Vedic + Essential Platform Core`):**
    - **Vedic / IKS Products (`KEEP`):** `frontend/apps/astrology`, `frontend/apps/yagya-ashram`, `nasven-astrology-offline` (separate repo), and `backend/services/core-api/src/modules/{astrology,vedic-os,yagya,mobile}`.
    - **Corporate & Platform Core (`KEEP`):** `frontend/apps/{navasanganakah-site,nasven-site,admin,account}`, and `backend/services/core-api/src/modules/{auth,storage,payments,subscriptions,hosting,public,settings,system,jobs,integrations,ai}`.
 2. **Mandated Gradual Removal of Non-Vedic Modules (`COMPLETE IN CODE`: Phases D1–D4; live D4 apply gated on pre-drop backup):**
    - **Naming note (`2026-12-01`):** `D1–D4` are NASVEN decommissioning-phase labels only. They are **not** Cloudflare D1. The database is Neon PostgreSQL exclusively (`DATABASE_URL` from the VPS Docker API); the Workers/Hyperdrive path is retired and local VPS PostgreSQL is not used. Cloudflare D1 is forbidden under `Rule 18`.
-   - Per Director mandate (`2026-12-01`), legacy non-Vedic enterprise SaaS apps and modules MUST be retired cleanly in controlled PR phases so the codebase and PostgreSQL schema remain focused on Vedic Astrology, Vedas, Upanishads, Shad-Darshana, Vastu, and Samskara software:
+   - Per Director mandate (`2026-12-01`), legacy non-Vedic enterprise SaaS apps and modules MUST be retired cleanly in controlled PR phases to protect the retained Vedic/IKS and essential platform core. This historic retirement mandate remains binding; it does not prohibit newly approved general AI or deep-technology R&D under §5:
      - **Retire Frontend Apps:** `crm`, `books`, `lms`, `desk`, `marketplace`, `portal` (plus legacy `portal` and `ai-staff` views inside `admin`).
      - **Retire Backend Modules:** `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`.
      - **Retire Non-Vedic Rules & Tables:** Rules `13`, `14`, `16` were archived to `rules/archive/` in Phase D4; `rules/17-sovereign-offline-mobile-sync.md` (`§1, §5`) now records the legacy `crm_*` / `books_*` sync targets in past tense; non-Vedic tables are dropped only via `Rule 04 §7` (migration `0060`).
@@ -98,3 +98,17 @@ consent updating the legal registry first.)*
      - **D3 (`Backend & Tests`):** Unmount and delete retired backend modules and their isolated legacy tests.
      - **D4 (`Database Cleanup`):** Artifacts landed as `0060_retire_non_vedic_tables.sql` with synchronized `schema.sql`, `indexes.sql`, `verify-database-schema.ts` and archived rules; taking the pre-drop backup snapshot and applying the migration to a live database remain gated operational steps (`Rule 04 §7`).
    - Do **NOT** delete code blindly or execute raw `DROP TABLE` manually before D1 decoupling completes.
+
+---
+
+## 5. AI & Deep Technology Research and Product Development (Director direction: 2026-12-23)
+
+1. **Primary identity:** NASVEN is to be developed and positioned as an AI and Deep Technology Research & Innovation Company, within the Company's registered activities and applicable policies. Research and product engineering are the substance of the identity, not merely branding.
+2. **Research pillars (authorised scope, not a shipped-product claim):**
+   - General AI, intelligent systems, model development and evaluation, knowledge representation, computational science and human-AI collaboration.
+   - Vedic and Indian Knowledge Systems (IKS) remain a central research and product pillar: Vedas, Upanishads, Shad-Darshana, Niti Shastra, Sanskrit computational linguistics, Jyotish mathematics/astronomy and related structured knowledge research. Preserve source provenance and cultural integrity under Rule 12.
+   - Product development converts validated research into useful software, APIs, tools, models or platforms. Any new module must follow module isolation, lifecycle, test, documentation and architecture governance.
+3. **Natural Intelligence + Artificial Intelligence:** Human expertise, judgement, verified knowledge and ethical reasoning collaborate with computational methods and AI; design for human review and accountable decisions. Distinguish traditional text, interpretation, research hypothesis and empirically validated result. Never claim scientific or medical validation solely because a source is traditional, or guarantee outcomes.
+4. **Legacy boundary:** Section 4 remains in force; general AI/deep-tech scope does not reactivate retired CRM, Books, LMS, Desk, Marketplace, Portal or AI Staff products. Existing legal notices, payment limits, portability, security and human approval requirements remain unchanged. New activities or products requiring changes to the MoA, registrations or applicable terms must obtain the necessary approvals before launch.
+5. **Evidence-based startup presentation:** Corporate site, brand site, README, research pages, API docs, pitch materials and credit/grant applications must use a consistent factual identity. Maintain an evidence register for each claim: problem, technical contribution, product/research status, implementation references, evaluation evidence, limitations, roadmap and dated owner review. Mark hypotheses and unverified capabilities as research/PLANNED/PARTIAL; IMPLEMENTED claims require code and tests (Rule 06). Do not invent proprietary models, patents, customers, benchmarks, funding, partnerships or eligibility. Treat AWS Activate, government seed grants and other incentives as independent eligibility checks; never guarantee acceptance, conceal material facts or represent grants as automatically available.
+6. **Documentation alignment:** Audit existing active docs against the constitution and code before rewriting. Keep historical records labelled; use deterministic checks for broken references, lifecycle/manifest drift and documented evidence links, with human review for semantic claims. Report gaps and proposed fixes through small, reviewable PRs; never auto-approve or rewrite source evidence merely to make a checker pass.

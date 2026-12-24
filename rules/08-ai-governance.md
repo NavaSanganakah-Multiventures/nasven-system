@@ -106,3 +106,11 @@
    fails a request and never triggers an install attempt.
 4. `installable` is permanently `false` in the capability report: there is no code
    path that can provision anything.
+
+## 11. Research Integrity & Human-AI Collaboration
+
+1. Research and product development under Rule 20 §5 may cover general AI and deep technology as well as Vedic/IKS applications. It does not revive the retired runtime agent architecture or grant new autonomous authority.
+2. Natural Intelligence means human expertise, judgement, ethical reasoning and source-grounded knowledge; AI assists computation, analysis and research, with accountable human review. Source texts, model outputs and interpretations are not automatically verified facts.
+3. Record research questions, method, source/data provenance and usage permissions, model/version, evaluation method, results, limitations and responsible reviewer. Separate third-party provider integration from in-house model development; do not imply ownership or production readiness without evidence.
+4. Keep model evaluation, product readiness and public claims tied to reproducible evidence. Label experimental work PLANNED or PARTIAL until implementation and tests support IMPLEMENTED. No unsupported benchmark, efficacy, safety, customer, or grant eligibility claim.
+5. Existing least privilege, tenant boundaries, human approval, model portability and no automatic provisioning remain binding across all research and product workflows.

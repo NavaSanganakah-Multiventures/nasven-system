@@ -9,6 +9,13 @@
 
 ---
 
+## 0. Research & Product Mission (अनुसंधान एवं उत्पाद निर्माण)
+
+1. NASVEN's approved strategic direction (2026-12-23) is an AI and Deep Technology Research & Innovation Company: original research, engineering and product development are primary; Indian Knowledge Systems (IKS), including Vedic studies and computational sciences, remain a core, continuing research pillar.
+2. Natural Intelligence + Artificial Intelligence means human expertise, judgement, ethical reasoning and source-grounded knowledge working with AI for analysis, research and practical products. Human oversight remains mandatory; cultural or philosophical sources are not automatic scientific proof.
+3. General AI and deep-technology research beyond IKS is permitted within Rule 20, without reinstating retired legacy SaaS modules or relaxing existing legal, security, portability or deployment requirements.
+4. Public and funding claims must reflect the verified state of each capability, with research hypotheses, prototypes, tested implementations and production results distinguished (Rules 06, 08, 12 and 20).
+
 ## 1. Sovereignty (स्वामित्व) — Non-Negotiable
 
 1. **Zero lock-in, not zero vendor.** The rule was never "run on iron"; it is
@@ -69,7 +76,7 @@
 | `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (`astrology_offline`, 100% offline-first, AES-256-GCM, delta sync) |
 | `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`, Python/PDF & Next.js portability) |
 | `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
-| `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Disclaimers, Vedic Focus & Phased Non-Vedic Decommissioning Law |
+| `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Disclaimers, AI & Deep Technology Research, Vedic IKS and Legacy SaaS Decommissioning |
 | `21-release-notes-and-changelogs.md` | User-facing release notes (Hindi + English, emoji bullets, ≤500 chars) on every Play upload — closed testing and production alike |
 | `22-website-security-performance-checklist.md` | Website Security & Performance 100-point checklist (Top 50 must-have security checks + Top 50 performance anti-patterns) — pre-ship audit for every web change |
 | `24-github-actions-secrets-mandatory.md` | All secrets live ONLY in GitHub repository secrets (single source of truth); registered Required/Optional inventory, `VPS_*`/`GCP_*`/`ORACLE_*` module naming, audit workflow enforcement |

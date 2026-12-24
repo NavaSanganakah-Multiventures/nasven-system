@@ -120,16 +120,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('kundli tab order places dosha info between Lagna and Chandra', () {
+  test('kundli tab order places paya/rashi info between Lagna and Chandra',
+      () {
     final String src =
         File('lib/screens/chart_screen.dart').readAsStringSync();
     final int lagna = src.indexOf("Tab(text: 'लग्न (D1)')");
-    final int dosha = src.indexOf("Tab(text: 'दोष जानकारी')");
+    final int dosha = src.indexOf("Tab(text: 'पाया / राशि')");
     final int chandra = src.indexOf("Tab(text: 'चन्द्र')");
 
     expect(lagna, greaterThanOrEqualTo(0), reason: 'लग्न tab missing');
-    expect(dosha, greaterThan(lagna), reason: 'दोष tab must follow लग्न');
-    expect(chandra, greaterThan(dosha), reason: 'चन्द्र must follow दोष tab');
+    expect(dosha, greaterThan(lagna),
+        reason: 'पाया / राशि tab must follow लग्न');
+    expect(chandra, greaterThan(dosha),
+        reason: 'चन्द्र must follow पाया / राशि tab');
     expect(src, contains('length: 12'));
     expect(
       src,
