@@ -46,7 +46,7 @@ npm start # local standalone smoke test only
 ## 5. Production deployment
 
 - Policy: Rules 00, 05 and 25, `docs/frontend-deploy.md`.
-- `.github/workflows/deploy-frontend.yml` selects affected Next apps, applies shared OpenNext and Wrangler configuration, and uses the hostname mapping. Actual release requires reviewed PR, green CI and authorized merge. The dedicated frontend-site CI job and affected frontend checks run typecheck/lint/build.
+- `.github/workflows/deploy-frontend.yml` selects affected Next apps, applies shared OpenNext and Wrangler configuration, and uses the hostname mapping. Repository policy requires reviewed PR, green required CI and Director-authorized merge. Dedicated frontend-site CI and affected frontend checks independently run typecheck/lint/build; the deployment workflow does not itself verify their results or PR approval. Confirm policy compliance and required CI separately; branch-protection settings are not verified by this guide.
 - Do not build, serve or process-manage the frontend on the VPS. Historic PM2, nginx/systemd and local port instructions are not production procedures.
 
 ## 6. AI and research presentation

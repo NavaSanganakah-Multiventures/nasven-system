@@ -21,7 +21,7 @@ The standalone Next build can be smoke-tested locally with `npm start`. This is 
 
 The corporate site is a Cloudflare Worker packaged with OpenNext, not a frontend PM2, systemd, nginx or Caddy service on the VPS. The standalone output is an intermediate build format. Both apex and www are configured as Worker custom domains; [Next redirects](next.config.ts) send the apex to www.
 
-The canonical workflow is [Deploy Frontends to Cloudflare](../../../.github/workflows/deploy-frontend.yml); [hostname mapping](../../../scripts/frontend/hostname-for.sh) supplies both domains. [Affected frontend checks](../../../.github/workflows/frontend-checks.yml) and the dedicated frontend-site CI job validate code before release. [Deployment guide](../../../docs/frontend-deploy.md) describes the repo-wide frontend policy. Do not bypass the PR/release gates or use the historic VPS frontend runbook.
+The canonical workflow is [Deploy Frontends to Cloudflare](../../../.github/workflows/deploy-frontend.yml); [hostname mapping](../../../scripts/frontend/hostname-for.sh) supplies both domains. [Affected frontend checks](../../../.github/workflows/frontend-checks.yml) and the dedicated frontend-site CI job provide independent validation evidence. Repository policy requires reviewed PRs, green required CI and Director-authorized merge; the deployment workflow is not itself a separate enforcement gate for those CI jobs. Its success alone is not evidence that review and all CI passed. Branch-protection settings require independent operator verification. [Deployment guide](../../../docs/frontend-deploy.md) describes the repo-wide frontend policy. Do not use the historic VPS frontend runbook.
 
 ## Implemented web wiring (code evidence, not a live uptime claim)
 
