@@ -87,8 +87,8 @@ export function IdentitySection() {
             {/* Enterprise Principles Grid */}
             <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6">
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-cyan-400 mb-2">
-                  <Cpu className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-cyan-400 mb-2 lg:min-h-8">
+                  <Cpu className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Technological Sovereignty</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
@@ -97,8 +97,8 @@ export function IdentitySection() {
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-indigo-400 mb-2">
-                  <BookOpen className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-indigo-400 mb-2 lg:min-h-8">
+                  <BookOpen className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Computational Sanskrit</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
@@ -107,9 +107,9 @@ export function IdentitySection() {
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-purple-400 mb-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span className="text-xs font-mono uppercase">Classical Astronomical Mathematics</span>
+                <div className="flex items-center gap-2 text-purple-400 mb-2 lg:min-h-8">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span className="text-xs font-mono uppercase">Astronomical Math</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
                   Studying classical Jyotish and astronomical texts through source-traceable computational methods, separating historical models and interpretations from independently validated observations.
@@ -117,8 +117,8 @@ export function IdentitySection() {
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-emerald-400 mb-2">
-                  <ShieldCheck className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-emerald-400 mb-2 lg:min-h-8">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Digital Integrity</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
