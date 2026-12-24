@@ -1,7 +1,8 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { Star, BadgeCheck, Clock, Languages, Calendar, Phone, Video, User } from 'lucide-react';
+import Link from 'next/link';
+import { Star, BadgeCheck, Clock, Languages, Phone, Video, User } from 'lucide-react';
 import { fetchAstrologer, fetchAvailability, createBooking } from '@/lib/astrologers';
 import type { AstrologerService, AstrologerReview, Astrologer, SlotAvailability } from '@/lib/types';
 
@@ -114,7 +115,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
     return (
       <main className="mx-auto max-w-4xl px-4 py-14 text-center">
         <h1 className="text-xl font-bold">{error || 'ज्योतिषी नहीं मिला।'}</h1>
-        <a href="/" className="btn-outline mt-4 inline-block">← सभी ज्योतिषी</a>
+        <Link href="/" className="btn-outline mt-4 inline-block">← सभी ज्योतिषी</Link>
       </main>
     );
   }
@@ -163,7 +164,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 space-y-6">
-      <a href="/" className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]">← सभी ज्योतिषी</a>
+      <Link href="/" className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]">← सभी ज्योतिषी</Link>
 
       {/* Profile header */}
       <section className="trust-card p-6">
