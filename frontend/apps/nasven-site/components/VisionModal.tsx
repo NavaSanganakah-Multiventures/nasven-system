@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { X, Sparkles, BookOpen, Compass, ShieldCheck, ArrowRight, Heart } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 
 interface VisionModalProps {
   isOpen: boolean;
@@ -10,17 +10,42 @@ interface VisionModalProps {
 }
 
 export function VisionModal({ isOpen, onClose }: VisionModalProps) {
+  const topCloseRef = useRef<HTMLButtonElement>(null);
+  const bottomCloseRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+    const opener = document.activeElement;
+    topCloseRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen]);
+
+  function handleDialogKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+    } else if (event.key === 'Tab') {
+      // The document has exactly two controls, both close buttons.
+      const first = topCloseRef.current;
+      const last = bottomCloseRef.current;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+  }
 
   if (!isOpen) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Vision Statement" className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label="Vision Statement" onKeyDown={handleDialogKey} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -35,12 +60,14 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <div>
               <h3 className="text-xl font-bold text-foreground">Nasven Vision &amp; Founding Ethos</h3>
               <p className="text-xs text-muted">
-                A registered unit of <span className="sm:sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                A registered unit of <span className="sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </p>
             </div>
           </div>
           <button
             type="button"
+            ref={topCloseRef}
+            aria-label="Close vision statement"
             onClick={onClose}
             className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-line transition-colors"
           >
@@ -103,6 +130,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
         <div className="pt-4 border-t border-line flex justify-end">
           <button
             type="button"
+            ref={bottomCloseRef}
             onClick={onClose}
             className="px-5 py-2.5 rounded-xl bg-line hover:bg-line-strong text-foreground text-xs font-semibold transition-colors"
           >
