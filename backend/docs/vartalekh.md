@@ -42,11 +42,15 @@
   comments rules below), `POST /posts/:id/preview-token` (owner/superadmin; raw token
   returned once, hash stored), `DELETE /posts/:id/preview-tokens/:tokenId` (revoke).
 - **AI:** `POST /ai/generate`, `POST /ai/optimize` (`seo`|`faqs`), `POST /ai/image-generate`
-  — honest `501 AI_NOT_AVAILABLE` unless a real provider is AVAILABLE; deterministic
-  placeholder text is never returned as an article. Providers: `modules/ai` orchestrator
-  (`cloudflare → gemini → local → catalyst → deterministic`, direct-first — no AI-gateway
-  intermediary); Cloudflare model chain in `adapters/cloudflare.adapter.ts`
-  (see `ai-providers.md`).
+  — article generation/optimization require an AVAILABLE inference-capable adapter
+  (Cloudflare, Gemini or local) and an eligible returned provider. The current Catalyst
+  and deterministic adapters return local templates, not article inference, so neither
+  may supply a generation or repair result. An unavailable inference result returns
+  `501 AI_NOT_AVAILABLE`; malformed eligible output retains the existing one repair
+  attempt. Capability metadata is not a live quality/uptime guarantee. The shared
+  `modules/ai` default chain remains `cloudflare → gemini → local → catalyst → deterministic`;
+  see `ai-providers.md`. Image generation and editorial moderation/publication are
+  separate contracts; this text-generation guard changes neither.
 - **Integration:** `POST /integrations/publish` — `x-integration-key` gated, publishes as the
   named central `author_id`. Explicit invalid `status` → 400; absent status → `Published`
   (documented contract). Success is audit-logged and broadcast like dashboard creates.
