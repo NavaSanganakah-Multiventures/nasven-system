@@ -36,7 +36,9 @@ export function createComposerImeGuard() {
     reset,
     blocks(event: ComposerKeyEvent, now: number): boolean {
       if (active || isImeKey(event)) {
-        if (!active && (event.key === 'Enter' || event.key === 'Process')) endedAt = null;
+        // An intervening Process/229 key can precede the actual confirming Enter.
+        // Only a confirmed Enter consumes the one-shot post-composition guard.
+        if (!active && event.key === 'Enter') endedAt = null;
         return true;
       }
       const justEnded = endedAt !== null && now >= endedAt && now - endedAt <= 50;
