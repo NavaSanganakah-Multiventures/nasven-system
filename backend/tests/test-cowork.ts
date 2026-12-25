@@ -94,6 +94,12 @@ import {
   probeProvider,
 } from '../services/core-api/src/modules/cowork/cowork-ai-probe';
 import {
+  assertProviderDefaultEnabled,
+  resolveProviderDefault,
+  resolveSavedProviderField,
+  resolveTestProviderConfig,
+} from '../services/core-api/src/modules/cowork/cowork-ai-provider-config';
+import {
   assertPublicHttpsUrl,
   documentsFromJson,
   resolvePath,
@@ -145,6 +151,36 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+// M8: wait path uses the same assistant recognition as the stream path,
+// and the latest assistant message is authoritative — an empty latest
+// reply must not resurrect the previous turn's answer.
+assert(
+  extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
+  'wait path: empty latest AI reply returns empty, not previous turn (M8)'
+);
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
+assert(
+  extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
+  'wait path: {type:ai, role:user} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: 'सही उत्तर' }, { type: 'human', role: 'assistant', content: 'गलत पहचान' }]) === 'सही उत्तर',
+  'wait path: {type:human, role:assistant} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: [{ type: 'image', text: 'IGNORE' }, { type: 'text', text: 'दिखने वाला' }] }]) === 'दिखने वाला',
+  'wait path: non-text blocks never join the reply (M8)'
+);
+assert(
+  extractReplyText([{ role: 'assistant', content: 'role रूप' }]) === 'role रूप',
+  'wait path: role-only assistant form still recognized (M8)'
+);
 assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
   'stream recognizes LangGraph AI text');
 assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
@@ -725,6 +761,60 @@ assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVID
     globalThis.fetch = originalFetch;
   }
 }
+
+// H1(a): row से test करने पर saved project/location/region/model/key fallback होते हैं
+const savedVertex: AiProviderRow = {
+  ...provRow('vertex', true),
+  model: 'saved-model',
+  project: 'saved-project',
+  location: 'europe-west1',
+  region: null,
+  api_key_encrypted: 'synthetic-encrypted',
+};
+{
+  const rowTest = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: '', model: '' },
+    savedVertex,
+    () => 'synthetic-saved-key'
+  );
+  assert(rowTest.apiKey === 'synthetic-saved-key', 'row test: saved key decrypt fallback (H1a)');
+  assert(rowTest.model === 'saved-model', 'row test: saved model fallback (H1a)');
+  assert(rowTest.project === 'saved-project', 'row test: saved project fallback (H1a)');
+  assert(rowTest.location === 'europe-west1', 'row test: saved location fallback (H1a)');
+  const explicitClear = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: 'typed-key', model: 'typed-model', project: '', location: 'us-central1' },
+    savedVertex,
+    () => { throw new Error('must not decrypt when key typed'); }
+  );
+  assert(explicitClear.project === undefined, 'explicit empty project clears instead of saved fallback (H14)');
+  assert(explicitClear.location === 'us-central1' && explicitClear.apiKey === 'typed-key', 'typed values win over saved row');
+  assert(
+    providerErrorCode(() => resolveTestProviderConfig({ provider: 'vertex', apiKey: '', model: '' }, savedVertex, () => { throw new Error('synthetic decrypt fail'); })) === 'INVALID_INPUT',
+    'unreadable saved key on test gets a clear error, not a silent different config'
+  );
+}
+
+// H14: save पर absent field पुरानी value रखता है, explicit empty clear करता है
+assert(resolveSavedProviderField(undefined, 'europe-west1') === 'europe-west1', 'absent field keeps saved value (H14)');
+assert(resolveSavedProviderField('', 'europe-west1') === null, 'explicit empty field clears saved value (H14)');
+assert(resolveSavedProviderField('us-central1', 'europe-west1') === 'us-central1', 'new field value replaces saved (H14)');
+assert(resolveSavedProviderField(undefined, null) === null, 'absent field + no saved value stays null');
+
+// L24: disabled provider default नहीं बन सकता
+assert(
+  providerErrorCode(() => assertProviderDefaultEnabled(false, true)) === 'INVALID_INPUT',
+  'disabled + default rejected at save (L24)'
+);
+assertProviderDefaultEnabled(true, true);
+assertProviderDefaultEnabled(false, false);
+assert(true, 'enabled/default combinations accepted (L24)');
+assert(!resolveProviderDefault(false, undefined, undefined, 0), 'first disabled provider with no default request saves as nondefault');
+assert(resolveProviderDefault(true, undefined, undefined, 0), 'first enabled provider still defaults when not specified');
+assert(!resolveProviderDefault(true, false, undefined, 0), 'explicit false wins over auto-default');
+assert(!resolveProviderDefault(false, undefined, true, 1), 'disabling existing default without explicit default flag clears it');
+assert(!resolveProviderDefault(true, undefined, false, 1), 'existing nondefault remains nondefault');
+assert(providerErrorCode(() => resolveProviderDefault(false, true, undefined, 0)) === 'INVALID_INPUT', 'explicit disabled default still rejected');
+
 const originalQuery = db.query;
 try {
   db.query = async () => { throw new Error('synthetic DB unavailable'); };
