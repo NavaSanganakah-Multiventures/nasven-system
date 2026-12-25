@@ -26,11 +26,7 @@ export const integrations = {
   localAiBaseUrl(): string { return String(process.env.LOCAL_AI_BASE_URL || process.env.VISHTUTI_BASE_URL || '').trim(); },
   localAiModel(): string { return String(process.env.LOCAL_AI_MODEL || '').trim(); },
   localAiTimeoutMs(): string { return String(process.env.LOCAL_AI_TIMEOUT_MS || '').trim(); },
-  // Deploy sets VISHTUTI_TOKEN (deploy-vps.yml); local dev may use the
-  // LOCAL_AI_* name. Base URL already falls back — the token must too,
-  // otherwise the local_ai probe goes out unauthenticated while chat
-  // (Python side, VISHTUTI_TOKEN) works (H15).
-  localAiToken(): string { return String(process.env.LOCAL_AI_TOKEN || process.env.VISHTUTI_TOKEN || '').trim(); },
+  localAiToken(): string { return String(process.env.LOCAL_AI_TOKEN || ''); },
 
   /** Cowork workspace (modules/cowork + langgraph_cowork service). */
   coworkLanggraphUrl(): string { return (process.env.COWORK_LANGGRAPH_URL || '').trim().replace(/\/+$/, ''); },
