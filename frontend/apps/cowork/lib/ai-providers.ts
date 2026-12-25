@@ -120,3 +120,17 @@ export function activeAiProvider(rows: AiProviderView[]): AiProviderView | null 
     null
   );
 }
+
+/** केवल सक्षम प्रदाता — chat model dropdown में यही दिखने चाहिए (M10d):
+ *  disabled/deleted row चुना दिखाना backend के explicit reject से
+ *  टकराता है और UI में ग़लत प्रदाता का भ्रम देता है। */
+export function selectableAiProviders(rows: AiProviderView[]): AiProviderView[] {
+  return rows.filter((p) => p.enabled);
+}
+
+/** Selection prune: चुना प्रदाता अब सक्षम सूची में न हो (बंद/हटाया गया)
+ *  तो खाली (default) पर लौटें, stale value कभी send न हो। */
+export function pruneSelectedAiProvider(selected: string, rows: AiProviderView[]): string {
+  if (!selected) return selected;
+  return selectableAiProviders(rows).some((p) => p.provider === selected) ? selected : '';
+}
