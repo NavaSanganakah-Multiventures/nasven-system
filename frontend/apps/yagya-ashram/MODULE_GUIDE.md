@@ -44,7 +44,7 @@ npm run lint
 - `AshramDarshan.tsx`: Digital presentation of Yagyashala, Goshala, Gurukul and related study spaces; physical facilities, counts and current operation are not verified by the component.
 - `AshramSchedule.tsx`: Displayed Vedic daily routine; schedule provenance and actual operation require separate verification.
 - `AshramProjects.tsx`: Digital presentation of social-spiritual projects; the UI alone does not establish their operational status.
-- `YajmanTestimonials.tsx`: Displays returned testimonials with a static fallback and WhatsApp sharing; authorship, consent and quoted experiences need independent provenance review. Not evidence of outcomes.
+- `YajmanTestimonials.tsx`: Displays published testimonials and valid returned ratings without fabricated fallback; empty and unavailable results are distinct, with retry for unavailable data and user-initiated WhatsApp sharing. Authorship, consent and quoted experiences require independent provenance review; testimonials are not evidence of outcomes.
 - `YagyaFaq.tsx`: Shastriya FAQ addressing scriptural authentications, proxy sankalp (प्रतिनिधि विधान), and Agni-Vaas rules.
 - `lib/disclaimers.ts` & `ResearchOutputNotice.tsx`: Verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` compliance registry (`Handbook §5.1–§5.2`, `Rule 20`).
 - `VedicShikshaSection.tsx`: Digital Vedic Samskara, Vastu geometry, Panchang mathematics, and Shad-Darshana IKS study showcase (`OPC NIC 62011` compliant — zero donations or UPI collection).
