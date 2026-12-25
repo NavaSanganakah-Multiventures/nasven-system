@@ -87,6 +87,11 @@ import type { AiProviderRow } from '../services/core-api/src/modules/cowork/cowo
 import { db } from '../services/core-api/src/core/db/pool';
 import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
 import {
+  probeFailureForNetwork,
+  probeFailureForStatus,
+  probeProvider,
+} from '../services/core-api/src/modules/cowork/cowork-ai-probe';
+import {
   assertProviderDefaultEnabled,
   resolveSavedProviderField,
   resolveTestProviderConfig,
@@ -143,6 +148,36 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+// M8: wait path uses the same assistant recognition as the stream path,
+// and the latest assistant message is authoritative — an empty latest
+// reply must not resurrect the previous turn's answer.
+assert(
+  extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
+  'wait path: empty latest AI reply returns empty, not previous turn (M8)'
+);
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
+assert(
+  extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
+  'wait path: {type:ai, role:user} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: 'सही उत्तर' }, { type: 'human', role: 'assistant', content: 'गलत पहचान' }]) === 'सही उत्तर',
+  'wait path: {type:human, role:assistant} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: [{ type: 'image', text: 'IGNORE' }, { type: 'text', text: 'दिखने वाला' }] }]) === 'दिखने वाला',
+  'wait path: non-text blocks never join the reply (M8)'
+);
+assert(
+  extractReplyText([{ role: 'assistant', content: 'role रूप' }]) === 'role रूप',
+  'wait path: role-only assistant form still recognized (M8)'
+);
 assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
   'stream recognizes LangGraph AI text');
 assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
@@ -622,6 +657,56 @@ assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () =>
 assert(resolveProviderChoice([{ ...provRows[1], model: '' }], 'gemini', '', mockRead).model === AI_PROVIDER_DEFAULTS.gemini, 'blank saved Gemini model resolves canonical default');
 assert(providerErrorCode(() => resolveProviderChoice([{ ...provRow('oracle', true), model: '' }], 'oracle', '', mockRead)) === 'AI_PROVIDER_MODEL_REQUIRED', 'Oracle missing model is rejected');
 assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => { throw new Error('synthetic unreadable key'); })) === 'AI_PROVIDER_KEY_UNREADABLE', 'unreadable key gets a distinct code, never a different provider');
+
+// H2: probe failures carry real categories, not one generic message
+assert(probeFailureForStatus(401).code === 'AI_PROVIDER_KEY_INVALID' && probeFailureForStatus(401).status === 400, 'probe 401 -> key-invalid category (H2)');
+assert(probeFailureForStatus(403).code === 'AI_PROVIDER_ACCESS_DENIED', 'probe 403 -> access denied, not necessarily invalid key (H2)');
+assert(probeFailureForStatus(404).code === 'AI_PROVIDER_MODEL_NOT_FOUND', 'probe 404 -> model-not-found category (H2)');
+assert(probeFailureForStatus(429).code === 'AI_PROVIDER_QUOTA_OR_RATE_LIMIT' && probeFailureForStatus(429).status === 429, 'probe 429 -> quota/rate-limit category with 429 (H2)');
+assert(probeFailureForStatus(503).code === 'AI_PROVIDER_UPSTREAM_DOWN' && probeFailureForStatus(503).status === 502, 'probe 5xx -> provider-down category (H2)');
+assert(probeFailureForStatus(400).code === 'AI_PROVIDER_TEST_FAILED' && probeFailureForStatus(400).status === 400, 'probe other 4xx keeps generic test-failed (H2)');
+assert(probeFailureForNetwork({ name: 'TimeoutError' }).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout (DOMException name) -> timeout category (H2)');
+assert(probeFailureForNetwork(Object.assign(new Error('x'), { cause: { name: 'TimeoutError' } })).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout via cause -> timeout category (H2)');
+assert(probeFailureForNetwork({ cause: { name: 'AbortError' } }).code === 'AI_PROVIDER_TIMEOUT', 'probe abort via cause -> timeout category (H2)');
+assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVIDER_UNREACHABLE', 'probe network failure -> unreachable category (H2)');
+{
+  const code = await probeProvider({ provider: 'bogus' as never, apiKey: 'synthetic', model: 'm' })
+    .then(() => undefined, (e: unknown) => (e as { code?: string }).code);
+  assert(code === 'INVALID_INPUT', 'unknown provider rejected before any fetch (L19)');
+}
+{
+  const originalFetch = globalThis.fetch;
+  let cancelled = false;
+  globalThis.fetch = (async () => ({
+    ok: true,
+    status: 200,
+    body: { cancel: async () => { cancelled = true; } },
+  })) as unknown as typeof fetch;
+  try {
+    const res = await probeProvider({ provider: 'groq', apiKey: 'synthetic', model: 'synthetic-model' });
+    assert(res.provider === 'groq' && res.model === 'synthetic-model', 'probe success returns provider/model');
+    assert(cancelled, 'probe drains response body on success (H2)');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+{
+  const originalFetch = globalThis.fetch;
+  let cancelled = false;
+  globalThis.fetch = (async () => ({
+    ok: false,
+    status: 429,
+    body: { cancel: async () => { cancelled = true; } },
+  })) as unknown as typeof fetch;
+  try {
+    const failure = await probeProvider({ provider: 'groq', apiKey: 'synthetic', model: 'synthetic-model' })
+      .then(() => null, (e: unknown) => e as { code?: string; status?: number });
+    assert(failure?.code === 'AI_PROVIDER_QUOTA_OR_RATE_LIMIT' && failure?.status === 429, 'probe surfaces quota category end-to-end (H2)');
+    assert(cancelled, 'probe drains response body on HTTP failure (H2)');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
 
 // H1(a): row से test करने पर saved project/location/region/model/key fallback होते हैं
 const savedVertex: AiProviderRow = {
