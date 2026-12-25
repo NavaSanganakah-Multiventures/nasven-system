@@ -785,7 +785,7 @@ export default function CoworkPage() {
     }
   }
 
-  async function openConversation(id: string) {
+  async function openConversation(id: string, retryControl?: HTMLButtonElement) {
     const blocked = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
     if (blocked) {
       showNotice(blocked);
@@ -814,6 +814,12 @@ export default function CoworkPage() {
         setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
       }
       if (shouldRestore) restoreChatComposer(id);
+      // If the retry control is about to disappear, preserve keyboard focus.
+      // Do not steal focus if the user moved elsewhere while waiting.
+      if (retryControl && document.activeElement === retryControl &&
+          (!detail.messagesStale || detail.messagesStaleReason === 'gone')) {
+        document.getElementById('cw-chat-input')?.focus();
+      }
       setHistoryStaleReason(detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null);
       setView('chat');
     } catch (e) {
@@ -826,10 +832,10 @@ export default function CoworkPage() {
     }
   }
 
-  async function retryHistory() {
+  async function retryHistory(control: HTMLButtonElement) {
     const id = currentConvIdRef.current;
     if (!id || historyPendingRef.current !== null || sendingLockRef.current || creatingLockRef.current) return;
-    await openConversation(id);
+    await openConversation(id, control);
   }
 
   function mentionPayload(source: 'home' | 'chat'): Array<Record<string, unknown>> | undefined {
@@ -1104,6 +1110,12 @@ export default function CoworkPage() {
           throw streamErr;
         }
         setAssistantText(reply);
+        // A completed new run supersedes the missing-thread warning, but
+        // does not prove that the former checkpoint/history was recovered.
+        if (targetsCurrentConv() && historyStaleReason === 'gone') {
+          setHistoryStaleReason(null);
+          showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
+        }
       } catch (e) {
         if (!streamedText.trim() && targetsCurrentConv()) {
           const friendly = friendlySendError(e);
@@ -2213,9 +2225,9 @@ export default function CoworkPage() {
                     <button
                       type="button"
                       className="cw-retrybtn"
-                      disabled={!currentConvId || sending || historyLoading}
+                      aria-disabled={!currentConvId || sending || historyLoading}
                       aria-busy={historyLoading}
-                      onClick={() => void retryHistory()}
+                      onClick={(event) => void retryHistory(event.currentTarget)}
                     >
                       {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
                     </button>
