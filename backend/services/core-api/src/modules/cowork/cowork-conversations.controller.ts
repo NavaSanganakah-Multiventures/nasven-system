@@ -153,7 +153,8 @@ export class CoworkConversationsController {
         } catch (e) {
           const message =
             e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
-          enqueue(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+          const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
+          enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
         } finally {
           try {
             await iterator.return?.(undefined as never);
