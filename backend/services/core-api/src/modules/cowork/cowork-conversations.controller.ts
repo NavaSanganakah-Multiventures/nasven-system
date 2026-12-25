@@ -11,7 +11,7 @@ import { sendConversationMessage } from './cowork-langgraph';
 import {
   streamConversationMessage,
 } from './cowork-stream';
-import { deleteLangGraphThread, fetchThreadMessages, threadMessagesForClient } from './cowork-thread';
+import { deleteLangGraphThread, fetchThreadMessagesDetailed, threadMessagesForClient } from './cowork-thread';
 import { CoworkError, type ChatMention } from './cowork.types';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
@@ -51,11 +51,13 @@ export class CoworkConversationsController {
     try {
       const uid = userId(c);
       const conversation = await svc.getConversation(uid, param(c, 'id'));
-      const rawMessages = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
+      // History-load failure must be flagged (messagesStale), never silently
+      // rendered as an empty chat — that looks like lost history (H3).
+      const detailed = await fetchThreadMessagesDetailed(conversation);
       // System context snapshots and tool messages are internal prompt
       // plumbing — never surface them as chat bubbles (see service helper).
-      const messages = threadMessagesForClient(rawMessages);
-      return ok(c, { conversation, messages });
+      const messages = threadMessagesForClient(detailed.messages);
+      return ok(c, { conversation, messages, messagesStale: detailed.stale });
     } catch (e) {
       return fail(c, e);
     }

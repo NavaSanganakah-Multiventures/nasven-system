@@ -6,21 +6,52 @@
 
 import { CoworkConversationRow } from './cowork.types';
 import { lgFetch } from './cowork-langgraph';
+import { logger } from '../../core/observability/logger';
+
+export interface ThreadMessagesResult {
+  messages: unknown[];
+  /** True when history could not be loaded (upstream error/unconfigured).
+   *  Distinct from a genuinely empty thread so the UI can say "could not
+   *  load" instead of showing an empty chat that looks like data loss. */
+  stale: boolean;
+}
+
+export async function fetchThreadMessagesDetailed(
+  conversation: CoworkConversationRow
+): Promise<ThreadMessagesResult> {
+  if (!conversation.langgraph_thread_id) return { messages: [], stale: false };
+  let res: Response;
+  try {
+    res = await lgFetch(
+      `/threads/${conversation.langgraph_thread_id}/state`,
+      {},
+      15000
+    );
+  } catch (err) {
+    logger.warn('cowork_thread_history_unavailable', {
+      reason: 'fetch_failed',
+      errorName: err instanceof Error ? err.name : 'unknown',
+    });
+    return { messages: [], stale: true };
+  }
+  if (!res.ok) {
+    logger.warn('cowork_thread_history_unavailable', { reason: 'http_error', status: res.status });
+    return { messages: [], stale: true };
+  }
+  const data = (await res.json().catch(() => null)) as
+    | { values?: { messages?: unknown[] }; messages?: unknown[] }
+    | null;
+  if (!data) {
+    logger.warn('cowork_thread_history_unavailable', { reason: 'malformed_body' });
+    return { messages: [], stale: true };
+  }
+  return { messages: data.values?.messages ?? data.messages ?? [], stale: false };
+}
 
 export async function fetchThreadMessages(
   conversation: CoworkConversationRow
 ): Promise<unknown[]> {
-  if (!conversation.langgraph_thread_id) return [];
-  const res = await lgFetch(
-    `/threads/${conversation.langgraph_thread_id}/state`,
-    {},
-    15000
-  );
-  if (!res.ok) return [];
-  const data = (await res.json().catch(() => null)) as
-    | { values?: { messages?: unknown[] }; messages?: unknown[] }
-    | null;
-  return data?.values?.messages ?? data?.messages ?? [];
+  return (await fetchThreadMessagesDetailed(conversation)).messages;
 }
 
 /** Best-effort upstream thread deletion (privacy on conversation delete). */

@@ -13,10 +13,12 @@ import {
   graphForSkills,
 } from '../services/core-api/src/modules/cowork/cowork.service';
 import {
+  fetchThreadMessagesDetailed,
   lastConversationalIsHumanText,
   messageContentText,
   threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork-thread';
+import type { CoworkConversationRow } from '../services/core-api/src/modules/cowork/cowork.types';
 import {
   approvalDecideOutcome,
   validateApprovalPayload,
@@ -159,6 +161,43 @@ assert(readAssistantStreamText({ type: 'ai', content: [] }) === '',
   'stream never invents an empty reply');
 assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}').event === 'error',
   'stream distinguishes a terminal error frame from empty text');
+
+// H3: history-load failure is flagged stale, never presented as empty chat
+{
+  const noThread = { langgraph_thread_id: null } as CoworkConversationRow;
+  const fresh = await fetchThreadMessagesDetailed(noThread);
+  assert(fresh.stale === false && fresh.messages.length === 0, 'no upstream thread yet -> empty is truthful, not stale (H3)');
+
+  const withThread = { langgraph_thread_id: 'synthetic-thread' } as CoworkConversationRow;
+  const prevBase = process.env.COWORK_LANGGRAPH_URL;
+  const originalFetch = globalThis.fetch;
+  try {
+    delete process.env.COWORK_LANGGRAPH_URL;
+    const unconfigured = await fetchThreadMessagesDetailed(withThread);
+    assert(unconfigured.stale === true && unconfigured.messages.length === 0, 'LangGraph unconfigured -> stale, not empty (H3)');
+
+    process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+    globalThis.fetch = (async () => ({ ok: false, status: 500, json: async () => ({}) })) as unknown as typeof fetch;
+    const upstreamError = await fetchThreadMessagesDetailed(withThread);
+    assert(upstreamError.stale === true, 'upstream HTTP 500 -> stale (H3)');
+
+    globalThis.fetch = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    const networkError = await fetchThreadMessagesDetailed(withThread);
+    assert(networkError.stale === true, 'network failure -> stale (H3)');
+
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ values: { messages: [{ type: 'human', content: 'hi' }] } }),
+    })) as unknown as typeof fetch;
+    const loaded = await fetchThreadMessagesDetailed(withThread);
+    assert(loaded.stale === false && loaded.messages.length === 1, 'successful load -> not stale, messages present (H3)');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (prevBase === undefined) delete process.env.COWORK_LANGGRAPH_URL;
+    else process.env.COWORK_LANGGRAPH_URL = prevBase;
+  }
+}
 assert(readLanggraphSseFrame('event: error\r\ndata: {}').event === 'error',
   'stream recognizes error frames with CRLF');
 const normalFrame = readLanggraphSseFrame('event: messages\ndata: [\ndata: {"type":"ai","content":"ok"}\ndata: ]');

@@ -406,6 +406,9 @@ export default function CoworkPage() {
   const [currentConvId, setCurrentConvId] = useState<string | null>(null);
   const [currentConv, setCurrentConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  // True when the opened conversation's history could not be loaded from
+  // the agent service — rendered as a retry banner, never as empty chat (H3).
+  const [historyStale, setHistoryStale] = useState(false);
   const [homeText, setHomeText] = useState('');
   const [chatText, setChatText] = useState('');
   const [homeAgentId, setHomeAgentId] = useState('');
@@ -683,17 +686,19 @@ export default function CoworkPage() {
     setCurrentConvId(row.id);
     setCurrentConv(row);
     setMessages([]);
+    setHistoryStale(false);
     return row;
   }
 
   async function openConversation(id: string) {
     try {
-      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[] }>(
+      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean }>(
         `/conversations/${id}`
       );
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
       setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      setHistoryStale(Boolean(detail.messagesStale));
       setView('chat');
     } catch (e) {
       showError(e);
@@ -2026,9 +2031,25 @@ export default function CoworkPage() {
                 {connOk ? 'AI सेवा चालू है' : 'सेवा स्थिति देख रहे हैं…'}
               </span>
             </div>
+            {historyStale ? (
+              <div className="cw-note" role="status">
+                <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला — आपकी
+                बातचीत खोई नहीं है, केवल अभी दिखाई नहीं दे रही।{' '}
+                <button
+                  type="button"
+                  className="cw-retrybtn"
+                  disabled={!currentConvId}
+                  onClick={() => {
+                    if (currentConvId) void openConversation(currentConvId);
+                  }}
+                >
+                  फिर देखें
+                </button>
+              </div>
+            ) : null}
 
             <div className="cw-messages" ref={messagesRef} aria-live="polite">
-              {messages.length === 0 ? (
+              {messages.length === 0 && !historyStale ? (
                 <div className="cw-empty">
                   इस सहायक को अपना पहला कार्य लिखिए — जैसे &ldquo;इस दस्तावेज़ का सारांश बनाइए।&rdquo;
                 </div>
