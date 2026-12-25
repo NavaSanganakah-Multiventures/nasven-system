@@ -34,7 +34,8 @@ export function extractReplyText(messages: unknown[]): string {
   if (!Array.isArray(messages)) return '';
   for (let i = messages.length - 1; i >= 0; i--) {
     if (!isAssistantMessage(messages[i])) continue;
-    return readAssistantStreamText(messages[i]);
+    const text = readAssistantStreamText(messages[i]);
+    return text.trim() ? text : '';
   }
   return '';
 }

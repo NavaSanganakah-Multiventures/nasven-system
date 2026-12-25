@@ -45,8 +45,8 @@ const sampleRows: AiProviderView[] = [
   },
 ];
 
-// 1. सभी छह प्रदाता रिपोर्ट होते हैं
-assert(AI_PROVIDERS_UI.length === 6, 'छह प्रदाता रिपोर्ट होते हैं');
+// 1. सभी सात प्रदाता रिपोर्ट होते हैं (local_ai सहित)
+assert(AI_PROVIDERS_UI.length === 7, 'सात प्रदाता रिपोर्ट होते हैं');
 const ids = AI_PROVIDERS_UI.map((p) => p.id);
 assert(ids.includes('sarvam'), 'Sarvam मौजूद है');
 assert(ids.includes('vertex'), 'Vertex मौजूद है');
@@ -54,6 +54,7 @@ assert(ids.includes('oracle'), 'Oracle मौजूद है');
 assert(ids.includes('groq'), 'Groq मौजूद है');
 assert(ids.includes('opencode'), 'OpenCode मौजूद है');
 assert(ids.includes('gemini'), 'Gemini मौजूद है');
+assert(ids.includes('local_ai'), 'local_ai (Vishtuti) मौजूद है');
 
 // 2. providerMeta सही मेटाडेटा लौटाता है
 const geminiMeta = providerMeta('gemini');

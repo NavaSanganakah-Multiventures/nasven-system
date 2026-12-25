@@ -57,6 +57,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
+import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -144,6 +145,13 @@ assert(
   extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
   'wait path: empty latest AI reply returns empty, not previous turn (M8)'
 );
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
 assert(
   extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
   'wait path: {type:ai, role:user} is not an assistant reply (M8)'
@@ -194,6 +202,54 @@ assert(hasLanggraphWaitError({ __error__: { error: 'provider failure' }, message
 assert(!hasLanggraphWaitError({ messages: [{ content: '__error__' }] }) &&
   !hasLanggraphWaitError({ __error__: null }) && !hasLanggraphWaitError(null),
   'wait does not mistake ordinary messages or absent errors for a failed run');
+const stalled = createCoworkRunDeadline(10);
+try {
+  assert(await stalled.wait(Promise.resolve('headers')) === 'headers', 'deadline remains active after headers');
+  const reader = new ReadableStream<Uint8Array>({ start() { /* upstream never emits */ } }).getReader();
+  const timedOut = await stalled.wait(reader.read()).then(() => '', e => (e as { code: string }).code);
+  assert(timedOut === 'AGENT_TIMEOUT' && stalled.signal.aborted, 'stalled body rejects at original deadline');
+  await reader.cancel();
+  reader.releaseLock();
+} finally { stalled.dispose(); }
+const cancelledParent = new AbortController();
+cancelledParent.abort();
+const cancelled = createCoworkRunDeadline(1000, cancelledParent.signal);
+try {
+  const code = await cancelled.wait(new Promise<never>(() => undefined)).then(() => '', e => (e as { code: string }).code);
+  assert(code === 'AGENT_CANCELLED', 'already-aborted request cannot wait indefinitely');
+} finally { cancelled.dispose(); }
+const parent = new AbortController();
+const activeDeadline = createCoworkRunDeadline(1000, parent.signal);
+try {
+  const read = activeDeadline.wait(new Promise<never>(() => undefined));
+  parent.abort();
+  assert(await read.then(() => '', e => (e as { code: string }).code) === 'AGENT_CANCELLED', 'client cancellation releases stalled read');
+} finally { activeDeadline.dispose(); }
+const completed = createCoworkRunDeadline(10);
+completed.dispose();
+await new Promise(resolve => setTimeout(resolve, 20));
+assert(!completed.signal.aborted, 'completed deadline clears timer');
+for (const invalid of [0, -1, NaN, Infinity, 1.5, 2_147_483_648]) {
+  let rejected = false;
+  try { createCoworkRunDeadline(invalid); } catch (e) { rejected = e instanceof RangeError; }
+  assert(rejected, `invalid deadline ${invalid} is rejected`);
+}
+const network = createCoworkRunDeadline(1000);
+try {
+  const dns = await network.wait(Promise.reject(new Error('synthetic private detail', { cause: { code: 'ENOTFOUND' } }))).then(() => null, e => e as { code: string; message: string });
+  assert(dns?.code === 'AGENT_DNS_ERROR' && !dns.message.includes('synthetic private detail'), 'DNS failure keeps a safe category without raw details');
+  assert(network.failure(new Error('synthetic', { cause: { code: 'ECONNREFUSED' } })).code === 'AGENT_CONNECTION_ERROR', 'connection refusal has a distinct safe code');
+  assert(network.failure(new Error('synthetic', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } })).code === 'AGENT_CONNECTION_TIMEOUT', 'connection timeout differs from run deadline');
+  assert(network.failure(new Error('synthetic private detail')).code === 'AGENT_UNAVAILABLE', 'unknown network failure remains sanitized');
+  const direct = await network.wait(Promise.reject(Object.assign(new Error('synthetic body read'), { code: 'ECONNRESET' }))).then(() => '', e => (e as { code: string }).code);
+  assert(direct === 'AGENT_CONNECTION_ERROR', 'direct body-read code retains connection category');
+  assert(network.failure(new Error('synthetic outer', { cause: { cause: { code: 'ETIMEDOUT' } } })).code === 'AGENT_CONNECTION_TIMEOUT', 'nested cause code retains timeout category');
+  const cycle: { cause?: unknown } = {};
+  cycle.cause = cycle;
+  assert(network.failure(cycle).code === 'AGENT_UNAVAILABLE', 'cyclic unknown causes are bounded and sanitized');
+} finally { network.dispose(); }
+
+
 
 
 // 3b. Thread messages for client: system/tool plumbing never renders as chat.
