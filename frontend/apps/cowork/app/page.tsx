@@ -28,6 +28,12 @@ import {
   docSourceTone,
   IntegrationsData,
 } from '@/lib/integrations';
+import {
+  createOpenSequencer,
+  isCurrentConversation,
+  switchBlockedNotice,
+  type OpenSequencer,
+} from '@/lib/conversation-open';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -416,6 +422,11 @@ export default function CoworkPage() {
   // fast Enter presses could otherwise both pass the `sending` check and
   // create two conversations/messages.
   const sendingLockRef = useRef(false);
+  // Synchronous mirror of currentConvId for async send/open completions —
+  // state values in closures can be stale by the time a stream finishes.
+  const currentConvIdRef = useRef<string | null>(null);
+  const openSequencerRef = useRef<OpenSequencer | null>(null);
+  if (!openSequencerRef.current) openSequencerRef.current = createOpenSequencer();
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const mentionPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -680,6 +691,7 @@ export default function CoworkPage() {
       body: JSON.stringify({ agentId: agentId ?? null }),
     });
     setConversations((prev) => [row, ...prev]);
+    currentConvIdRef.current = row.id;
     setCurrentConvId(row.id);
     setCurrentConv(row);
     setMessages([]);
@@ -687,16 +699,36 @@ export default function CoworkPage() {
   }
 
   async function openConversation(id: string) {
+    // H4: never switch mid-send — the in-flight stream's final update would
+    // otherwise overwrite the newly opened conversation's last message.
+    const blocked = switchBlockedNotice(sendingLockRef.current);
+    if (blocked) {
+      showError(new Error(blocked));
+      return;
+    }
+    // M10(b): only the latest open request may apply its result.
+    const sequence = openSequencerRef.current?.next() ?? 0;
+    const isCurrent = () => openSequencerRef.current?.isCurrent(sequence) ?? false;
     try {
       const detail = await coworkCall<{ conversation: Conversation; messages: Msg[] }>(
         `/conversations/${id}`
       );
+      if (!isCurrent()) return;
+      currentConvIdRef.current = id;
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
       setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      // M10(c): per-conversation composer state must not leak across a switch
+      // (a mention/image/draft from conversation A must never ride along
+      // into conversation B's next send).
+      setChatText('');
+      setChatImg(null);
+      setChatMentions([]);
+      setMentionOpenFor(null);
+      setMcpPick(null);
       setView('chat');
     } catch (e) {
-      showError(e);
+      if (isCurrent()) showError(e);
     }
   }
 
@@ -875,12 +907,16 @@ export default function CoworkPage() {
     const img = source === 'home' ? homeImg : chatImg;
     if ((!text && !img) || sending || sendingLockRef.current) return;
     sendingLockRef.current = true;
+    // Target conversation for this send, hoisted so the outer catch can
+    // bind its error bubble to it as well (H4).
+    let sendConvId: string | null = null;
     try {
       setErrorText('');
       let conv: Conversation | null = convOverride ?? currentConv;
       if (source === 'home' || !conv) {
         conv = await createConversation(source === 'home' ? homeAgentId || null : null);
       }
+      sendConvId = conv.id;
       const userMsg: Msg = {
         role: 'user',
         text: text || 'इस छवि में क्या है, बताओ।',
@@ -907,16 +943,23 @@ export default function CoworkPage() {
       setMentionOpenFor(null);
       setMcpPick(null);
       setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
-      const setAssistantText = (text: string) =>
+      // H4: stream updates are bound to the conversation the send started
+      // in. If the user somehow ends up elsewhere, live messages/header are
+      // left untouched (the reply is still in server history on reopen).
+      const targetsCurrentConv = () => isCurrentConversation(conv.id, currentConvIdRef.current);
+      const setAssistantText = (text: string) => {
+        if (!targetsCurrentConv()) return;
         setMessages((prev) => {
           if (!prev.length) return prev;
           const copy = [...prev];
           copy[copy.length - 1] = { role: 'assistant', text };
           return copy;
         });
+      };
       let streamedText = '';
       const appendDelta = (delta: string) => {
         streamedText += delta;
+        if (!targetsCurrentConv()) return;
         setMessages((prev) => {
           if (!prev.length) return prev;
           const copy = [...prev];
@@ -952,7 +995,7 @@ export default function CoworkPage() {
         }
         setAssistantText(reply);
       } catch (e) {
-        if (!streamedText.trim()) {
+        if (!streamedText.trim() && targetsCurrentConv()) {
           const friendly = friendlySendError(e);
           setMessages((prev) => {
             if (!prev.length) return prev;
@@ -969,18 +1012,25 @@ export default function CoworkPage() {
         setConversations(refreshed);
         // The server derives the title from the first message; mirror it in
         // the header instead of leaving the fresh "नवीन वार्तालाप" title.
+        // Header (like messages) only updates when this conversation is
+        // still the one on screen (H4).
         const fresh = conv ? refreshed.find((cv) => cv.id === conv.id) : undefined;
-        if (fresh) setCurrentConv(fresh);
+        if (fresh && isCurrentConversation(conv.id, currentConvIdRef.current)) setCurrentConv(fresh);
       }
     } catch (e) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: friendlySendError(e),
-          failedText: text || undefined,
-        },
-      ]);
+      // Outer failures (e.g. conversation creation): append the error bubble
+      // only into the conversation this send targeted — never into one the
+      // user has since opened (H4).
+      if (!sendConvId || isCurrentConversation(sendConvId, currentConvIdRef.current)) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            text: friendlySendError(e),
+            failedText: text || undefined,
+          },
+        ]);
+      }
     } finally {
       setSending(false);
       sendingLockRef.current = false;
@@ -1675,9 +1725,20 @@ export default function CoworkPage() {
 
   async function handleNewChat() {
     if (mutating) return;
+    const blocked = switchBlockedNotice(sendingLockRef.current);
+    if (blocked) {
+      showError(new Error(blocked));
+      return;
+    }
     setMutating(true);
     try {
       await createConversation(null);
+      // Fresh conversation: no draft/mention/image may leak into it (M10c).
+      setChatText('');
+      setChatImg(null);
+      setChatMentions([]);
+      setMentionOpenFor(null);
+      setMcpPick(null);
       setView('chat');
     } catch (e) {
       showError(e);
