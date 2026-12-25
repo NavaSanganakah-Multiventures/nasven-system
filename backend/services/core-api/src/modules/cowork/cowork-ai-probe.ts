@@ -26,12 +26,16 @@ export interface ProbeFailure {
 /** Status-wise probe diagnosis (H2): invalid key, wrong model, quota and
  *  provider outage must not all collapse into "कुंजी और मॉडल जाँचें". */
 export function probeFailureForStatus(httpStatus: number): ProbeFailure {
-  if (httpStatus === 401 || httpStatus === 403) {
+  if (httpStatus === 401) {
     return {
       status: 400,
       code: 'AI_PROVIDER_KEY_INVALID',
       message: `AI सेवा ने कुंजी स्वीकार नहीं की (HTTP ${httpStatus}) — API कुंजी जाँचकर फिर सहेजिए`,
     };
+  }
+  if (httpStatus === 403) {
+    return { status: 400, code: 'AI_PROVIDER_ACCESS_DENIED',
+      message: 'AI सेवा ने मॉडल का access अस्वीकार किया (HTTP 403) — प्रदाता की अनुमति या योजना जाँचिए' };
   }
   if (httpStatus === 404) {
     return {
@@ -68,7 +72,7 @@ export function probeFailureForNetwork(err: unknown): ProbeFailure {
   const isTimeout =
     named?.name === 'TimeoutError' ||
     named?.name === 'AbortError' ||
-    named?.cause?.name === 'TimeoutError';
+    named?.cause?.name === 'TimeoutError' || named?.cause?.name === 'AbortError';
   if (isTimeout) {
     return {
       status: 504,

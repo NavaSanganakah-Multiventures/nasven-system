@@ -576,13 +576,14 @@ assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () =>
 
 // H2: probe failures carry real categories, not one generic message
 assert(probeFailureForStatus(401).code === 'AI_PROVIDER_KEY_INVALID' && probeFailureForStatus(401).status === 400, 'probe 401 -> key-invalid category (H2)');
-assert(probeFailureForStatus(403).code === 'AI_PROVIDER_KEY_INVALID', 'probe 403 -> key-invalid category (H2)');
+assert(probeFailureForStatus(403).code === 'AI_PROVIDER_ACCESS_DENIED', 'probe 403 -> access denied, not necessarily invalid key (H2)');
 assert(probeFailureForStatus(404).code === 'AI_PROVIDER_MODEL_NOT_FOUND', 'probe 404 -> model-not-found category (H2)');
 assert(probeFailureForStatus(429).code === 'AI_PROVIDER_QUOTA_OR_RATE_LIMIT' && probeFailureForStatus(429).status === 429, 'probe 429 -> quota/rate-limit category with 429 (H2)');
 assert(probeFailureForStatus(503).code === 'AI_PROVIDER_UPSTREAM_DOWN' && probeFailureForStatus(503).status === 502, 'probe 5xx -> provider-down category (H2)');
 assert(probeFailureForStatus(400).code === 'AI_PROVIDER_TEST_FAILED' && probeFailureForStatus(400).status === 400, 'probe other 4xx keeps generic test-failed (H2)');
 assert(probeFailureForNetwork({ name: 'TimeoutError' }).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout (DOMException name) -> timeout category (H2)');
 assert(probeFailureForNetwork(Object.assign(new Error('x'), { cause: { name: 'TimeoutError' } })).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout via cause -> timeout category (H2)');
+assert(probeFailureForNetwork({ cause: { name: 'AbortError' } }).code === 'AI_PROVIDER_TIMEOUT', 'probe abort via cause -> timeout category (H2)');
 assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVIDER_UNREACHABLE', 'probe network failure -> unreachable category (H2)');
 {
   const code = await probeProvider({ provider: 'bogus' as never, apiKey: 'synthetic', model: 'm' })
