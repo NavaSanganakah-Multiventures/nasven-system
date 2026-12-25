@@ -42,6 +42,19 @@ export function assertProviderDefaultEnabled(enabled: boolean, isDefault: boolea
   }
 }
 
+/** Implicit default selection never makes a disabled provider the default.
+ * An explicitly requested disabled default remains a validation error. */
+export function resolveProviderDefault(
+  enabled: boolean,
+  requestedDefault: boolean | undefined,
+  existingDefault: boolean | undefined,
+  providerCount: number
+): boolean {
+  const isDefault = requestedDefault ?? (enabled && (existingDefault ?? providerCount === 0));
+  assertProviderDefaultEnabled(enabled, isDefault);
+  return isDefault;
+}
+
 export interface ResolvedTestProviderConfig {
   provider: AiProvider;
   apiKey: string;

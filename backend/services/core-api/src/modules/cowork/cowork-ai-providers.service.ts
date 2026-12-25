@@ -18,7 +18,7 @@ import {
 } from './cowork-ai';
 import { probeProvider } from './cowork-ai-probe';
 import {
-  assertProviderDefaultEnabled,
+  resolveProviderDefault,
   resolveSavedProviderField,
   resolveTestProviderConfig,
 } from './cowork-ai-provider-config';
@@ -112,8 +112,7 @@ export async function upsertProvider(
         ? CryptoEngine.encryptAiKey(effectiveKey)
         : existing!.api_key_encrypted;
       const enabled = input.enabled ?? existing?.enabled ?? true;
-      const isDefault = input.isDefault ?? existing?.is_default ?? (count?.c ?? 0) === 0;
-      assertProviderDefaultEnabled(enabled, isDefault);
+      const isDefault = resolveProviderDefault(enabled, input.isDefault, existing?.is_default, count?.c ?? 0);
       if (isDefault) {
         await tx(
           `UPDATE cowork_ai_providers SET is_default = FALSE

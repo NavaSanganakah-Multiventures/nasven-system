@@ -93,6 +93,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-ai-probe';
 import {
   assertProviderDefaultEnabled,
+  resolveProviderDefault,
   resolveSavedProviderField,
   resolveTestProviderConfig,
 } from '../services/core-api/src/modules/cowork/cowork-ai-provider-config';
@@ -754,6 +755,13 @@ assert(
 assertProviderDefaultEnabled(true, true);
 assertProviderDefaultEnabled(false, false);
 assert(true, 'enabled/default combinations accepted (L24)');
+assert(!resolveProviderDefault(false, undefined, undefined, 0), 'first disabled provider with no default request saves as nondefault');
+assert(resolveProviderDefault(true, undefined, undefined, 0), 'first enabled provider still defaults when not specified');
+assert(!resolveProviderDefault(true, false, undefined, 0), 'explicit false wins over auto-default');
+assert(!resolveProviderDefault(false, undefined, true, 1), 'disabling existing default without explicit default flag clears it');
+assert(!resolveProviderDefault(true, undefined, false, 1), 'existing nondefault remains nondefault');
+assert(providerErrorCode(() => resolveProviderDefault(false, true, undefined, 0)) === 'INVALID_INPUT', 'explicit disabled default still rejected');
+
 const originalQuery = db.query;
 try {
   db.query = async () => { throw new Error('synthetic DB unavailable'); };
