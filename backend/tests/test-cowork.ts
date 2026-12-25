@@ -37,7 +37,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
-import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
 import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
@@ -526,6 +526,21 @@ for (const [label, path, method] of [
 
 // 7b. OAuth state cookie: start may come via cowork host (proxy) while callback lands on api host
 const fakeCtx = (url: string) => ({ req: { url } }) as never;
+// L12: explicit null is treated as absent, not as an invalid field —
+// API clients legitimately send {aiProvider: null} for "no override";
+// previously that 400'd the whole send.
+assert(optionalString({}, 'aiProvider', 40) === undefined, 'absent optional field stays undefined (L12)');
+assert(optionalString({ aiProvider: null }, 'aiProvider', 40) === undefined, 'explicit null optional field is absent, not invalid (L12)');
+assert(optionalString({ aiProvider: ' groq ' }, 'aiProvider', 40) === 'groq', 'present optional field is trimmed (L12)');
+assert(
+  (() => { try { optionalString({ aiProvider: 42 }, 'aiProvider', 40); return false; } catch { return true; } })(),
+  'wrong-typed optional field still rejected (L12)'
+);
+assert(
+  optionalString({ aiProvider: '' }, 'aiProvider', 40) === '',
+  'explicit empty optional field stays empty-string (clear semantics preserved)'
+);
+
 assert(oauthStateCookie(fakeCtx('https://api.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on api host');
 assert(oauthStateCookie(fakeCtx('https://cowork.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on cowork host');
 assert(!oauthStateCookie(fakeCtx('http://localhost:3000/api/v1/cowork/connectors/github/start'), 'st', 'hash', false).includes('Domain='), 'state cookie host-only on localhost');

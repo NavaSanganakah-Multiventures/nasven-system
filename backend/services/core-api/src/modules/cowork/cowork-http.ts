@@ -67,7 +67,9 @@ export function requiredString(body: Body, key: string, max: number): string {
 
 export function optionalString(body: Body, key: string, max: number): string | undefined {
   const value = body[key];
-  if (value === undefined) return undefined;
+  // Absent and explicit null both mean "not provided" — clients send
+  // {aiProvider: null} for no-override, which must not 400 the request (L12).
+  if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string' || value.trim().length > max) {
     throw new CoworkError(400, 'INVALID_INPUT', `${key} अमान्य है`);
   }
