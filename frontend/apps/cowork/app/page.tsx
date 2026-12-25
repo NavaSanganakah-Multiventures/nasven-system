@@ -37,6 +37,8 @@ import {
 } from '@/lib/chat-stream';
 import {
   canApplyConversationOpen,
+  canApplyPickedImage,
+  shouldRestoreChatComposer,
   createOpenSequencer,
   isCurrentConversation,
   switchBlockedNotice,
@@ -435,6 +437,7 @@ export default function CoworkPage() {
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
   const [selectedAiProvider, setSelectedAiProvider] = useState('');
   const [chatMentions, setChatMentions] = useState<ChatMentionUi[]>([]);
+  const [homeMentions, setHomeMentions] = useState<ChatMentionUi[]>([]);
   const [mentionOpenFor, setMentionOpenFor] = useState<'home' | 'chat' | null>(null);
   const [mcpPick, setMcpPick] = useState<{ id: string; label: string } | null>(null);
   const [mcpToolName, setMcpToolName] = useState('');
@@ -456,6 +459,7 @@ export default function CoworkPage() {
   const [homeAgentId, setHomeAgentId] = useState('');
   const [homeImg, setHomeImg] = useState<PendingImg | null>(null);
   const [chatImg, setChatImg] = useState<PendingImg | null>(null);
+  const chatDraftsRef = useRef(new Map<string, { text: string; img: PendingImg | null; mentions: ChatMentionUi[] }>());
   const [sending, setSending] = useState(false);
   // Synchronous in-flight guard: state updates land after the awaits, so two
   // fast Enter presses could otherwise both pass the `sending` check and
@@ -714,6 +718,16 @@ export default function CoworkPage() {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
   }, [messages]);
 
+  // Keep unsent chat input in memory by conversation; never reuse it for a different chat.
+  useEffect(() => {
+    if (!currentConvId) return;
+    if (chatText || chatImg || chatMentions.length) {
+      chatDraftsRef.current.set(currentConvId, { text: chatText, img: chatImg, mentions: chatMentions });
+    } else {
+      chatDraftsRef.current.delete(currentConvId);
+    }
+  }, [currentConvId, chatText, chatImg, chatMentions]);
+
   // Keep composer heights in sync when text is cleared/restored programmatically.
   useEffect(() => {
     autoGrowTextarea(document.getElementById('cw-home-input') as HTMLTextAreaElement | null);
@@ -725,12 +739,11 @@ export default function CoworkPage() {
     [skills]
   );
 
-  function clearComposer() {
-    setHomeText('');
-    setHomeImg(null);
-    setChatText('');
-    setChatImg(null);
-    setChatMentions([]);
+  function restoreChatComposer(id: string) {
+    const draft = chatDraftsRef.current.get(id);
+    setChatText(draft?.text ?? '');
+    setChatImg(draft?.img ?? null);
+    setChatMentions(draft?.mentions ?? []);
     setMentionOpenFor(null);
     setMcpPick(null);
   }
@@ -754,7 +767,7 @@ export default function CoworkPage() {
       setCurrentConvId(row.id);
       setCurrentConv(row);
       setMessages([]);
-      clearComposer();
+      restoreChatComposer(row.id);
       return row;
     } finally {
       creatingLockRef.current = false;
@@ -779,20 +792,22 @@ export default function CoworkPage() {
         if (waitNotice) showNotice(waitNotice);
         return;
       }
+      const shouldRestore = shouldRestoreChatComposer(currentConvIdRef.current, id);
       currentConvIdRef.current = id;
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
       setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
-      clearComposer();
+      if (shouldRestore) restoreChatComposer(id);
       setView('chat');
     } catch (e) {
       if (isCurrent()) showError(e);
     }
   }
 
-  function mentionPayload(): Array<Record<string, unknown>> | undefined {
-    if (!chatMentions.length) return undefined;
-    return chatMentions.map((m) =>
+  function mentionPayload(source: 'home' | 'chat'): Array<Record<string, unknown>> | undefined {
+    const mentions = source === 'home' ? homeMentions : chatMentions;
+    if (!mentions.length) return undefined;
+    return mentions.map((m) =>
       m.type === 'connector' && m.provider === 'zoho_books'
         ? {
             type: m.type,
@@ -805,15 +820,16 @@ export default function CoworkPage() {
     );
   }
 
-  function addMention(m: ChatMentionUi) {
-    setChatMentions((prev) => {
+  function addMention(source: 'home' | 'chat', m: ChatMentionUi) {
+    const setMentions = source === 'home' ? setHomeMentions : setChatMentions;
+    setMentions((prev) => {
       const exists = prev.some((x) => x.type === m.type && x.id === m.id && x.provider === m.provider && x.toolName === m.toolName);
       return exists ? prev : [...prev, m].slice(0, 5);
     });
   }
 
   function pickMention(source: 'home' | 'chat', m: ChatMentionUi) {
-    addMention(m);
+    addMention(source, m);
     const strip = (t: string) => t.replace(/(^|\s)@[\w-]*$/, '$1');
     if (source === 'home') setHomeText((t) => strip(t));
     else setChatText((t) => strip(t));
@@ -825,8 +841,9 @@ export default function CoworkPage() {
     back?.focus();
   }
 
-  function removeMention(index: number) {
-    setChatMentions((prev) => prev.filter((_, i) => i !== index));
+  function removeMention(source: 'home' | 'chat', index: number) {
+    const setMentions = source === 'home' ? setHomeMentions : setChatMentions;
+    setMentions((prev) => prev.filter((_, i) => i !== index));
   }
 
   function confirmMcpMention(source: 'home' | 'chat') {
@@ -855,14 +872,15 @@ export default function CoworkPage() {
     setMcpArgsText('');
   }
 
-  function mentionChips() {
-    if (!chatMentions.length) return null;
+  function mentionChips(source: 'home' | 'chat') {
+    const mentions = source === 'home' ? homeMentions : chatMentions;
+    if (!mentions.length) return null;
     return (
       <div className="cw-chips cw-mentionchips" aria-label="जुड़े संदर्भ">
-        {chatMentions.map((m, i) => (
+        {mentions.map((m, i) => (
           <span key={i} className="cw-chip">
             {m.label}
-            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(i)}>
+            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(source, i)}>
               ×
             </button>
           </span>
@@ -970,8 +988,9 @@ export default function CoworkPage() {
       return;
     }
     // Capture explicit composer input before creating/resetting a conversation.
-    const mentionsPayload = presetText !== undefined ? undefined : mentionPayload();
+    const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
     sendingLockRef.current = true;
+    openSequencerRef.current?.next();
     // Target conversation for this send, hoisted so the outer catch can
     // bind its error bubble to it as well (H4).
     let sendConvId: string | null = null;
@@ -997,9 +1016,11 @@ export default function CoworkPage() {
       if (source === 'home') {
         setHomeText('');
         setHomeImg(null);
+        setHomeMentions([]);
       } else {
         setChatText('');
         setChatImg(null);
+        setChatMentions([]);
       }
       setSending(true);
       const content = img
@@ -1008,7 +1029,6 @@ export default function CoworkPage() {
             { type: 'image', mimeType: img.mime, data: img.data },
           ]
         : userMsg.text;
-      setChatMentions([]);
       setMentionOpenFor(null);
       setMcpPick(null);
       setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
@@ -1127,7 +1147,10 @@ export default function CoworkPage() {
     const imageConvId = currentConvIdRef.current;
     const reader = new FileReader();
     reader.onload = () => {
-      if (imageConvId !== currentConvIdRef.current) return;
+      if (!canApplyPickedImage(source, imageConvId, currentConvIdRef.current)) {
+        showNotice('वार्तालाप बदल गया — छवि जोड़ने के लिए उसे फिर चुनिए।');
+        return;
+      }
       const dataUrl = String(reader.result ?? '');
       const pending: PendingImg = {
         data: dataUrl.split(',')[1] ?? '',
@@ -2080,7 +2103,7 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
-              {mentionChips()}
+              {mentionChips('home')}
               {mentionPanel('home')}
             </div>
 
@@ -2303,7 +2326,7 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
-              {mentionChips()}
+              {mentionChips('chat')}
               {mentionPanel('chat')}
             </div>
           </div>

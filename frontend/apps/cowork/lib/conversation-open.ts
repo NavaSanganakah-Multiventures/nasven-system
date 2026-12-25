@@ -49,3 +49,13 @@ export function isCurrentConversation(
 ): boolean {
   return Boolean(targetId) && targetId === currentId;
 }
+
+/** Reopening the same chat must preserve its in-progress composer. */
+export function shouldRestoreChatComposer(currentId: string | null, nextId: string): boolean {
+  return currentId !== nextId;
+}
+
+/** Home drafts belong to a new send, not the currently displayed chat. */
+export function canApplyPickedImage(source: 'home' | 'chat', selectedId: string | null, currentId: string | null): boolean {
+  return source === 'home' || selectedId === currentId;
+}

@@ -2,6 +2,8 @@
 // Run: npx tsx lib/conversation-open.test.ts  (frontend/apps/cowork से)
 import {
   canApplyConversationOpen,
+  canApplyPickedImage,
+  shouldRestoreChatComposer,
   createOpenSequencer,
   isCurrentConversation,
   switchBlockedNotice,
@@ -38,5 +40,14 @@ assert(isCurrentConversation('conv-1', 'conv-1'), 'same conversation पर appl
 assert(!isCurrentConversation('conv-1', 'conv-2'), 'दूसरी conversation खुली हो तो apply नहीं');
 assert(!isCurrentConversation('conv-1', null), 'कोई conversation खुली न हो तो apply नहीं');
 assert(!isCurrentConversation(null, 'conv-1'), 'target ही न हो तो apply नहीं');
+
+assert(!shouldRestoreChatComposer('A', 'A'), 'reopening same conversation preserves current draft');
+assert(shouldRestoreChatComposer('A', 'B'), 'switch restores only target conversation draft');
+assert(canApplyPickedImage('home', 'A', 'B'), 'home image independent of open chat');
+assert(!canApplyPickedImage('chat', 'A', 'B'), 'late chat image cannot enter new conversation');
+assert(canApplyPickedImage('chat', 'A', 'A'), 'image read in same conversation may apply');
+const beforeSend = sequencer.next();
+sequencer.next(); // send invalidates the pending open even if the send later ends
+assert(!sequencer.isCurrent(beforeSend), 'send invalidates pending open before locks release');
 
 console.log('\nसभी conversation-open टेस्ट पास हुए।');
