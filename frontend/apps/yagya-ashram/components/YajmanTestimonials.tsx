@@ -14,7 +14,9 @@ const LEGACY_TESTIMONIAL_REGEX =
   /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|चमत्कार|डॉक्टरों के आश्चर्य|गंभीर स्वास्थ्य|ऋण[- ]?मुक्ति|अप्रत्याशित लाभ|मुकदमे|दारिद्रय|तत्काल मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु|बंद पड़े मार्ग)/;
 
 export function YajmanTestimonials() {
-  const [testimonials, setTestimonials] = useState<ApiTestimonial[] | null>(null);
+  const [result, setResult] = useState<ApiTestimonial[] | null | 'error'>(null);
+  const [attempt, setAttempt] = useState(0);
+  const testimonials = Array.isArray(result) ? result : [];
 
   useEffect(() => {
     let active = true;
@@ -23,14 +25,14 @@ export function YajmanTestimonials() {
         if (active) {
           // Preserve original published attribution; omit legacy claims rather than
           // replacing the author's words with a static quotation.
-          setTestimonials(data.filter((t) => !LEGACY_TESTIMONIAL_REGEX.test(
+          setResult(data.filter((t) => !LEGACY_TESTIMONIAL_REGEX.test(
             [t.yagya_name, t.quote, t.impact].join(' ')
           )));
         }
       })
-      .catch(() => { if (active) setTestimonials([]); });
+      .catch(() => { if (active) setResult('error'); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const handleShareExperience = () => {
     const text = encodeURIComponent('नमस्ते आचार्य जी, मैं यज्ञ आश्रम डिजिटल पोर्टल से जुड़े अपने स्वाध्याय व अनुभव साझा करना चाहता हूँ...');
@@ -54,13 +56,22 @@ export function YajmanTestimonials() {
           </p>
         </div>
 
-        <div role="status" aria-live="polite" aria-atomic="true" className="text-center text-sm text-soft">
-          {testimonials === null ? 'प्रकाशित अनुभव प्राप्त किए जा रहे हैं…' :
+        <div role="status" aria-live="polite" aria-atomic="true" className="mb-6 text-center text-sm text-soft">
+          {result === null ? 'प्रकाशित अनुभव प्राप्त किए जा रहे हैं…' :
+            result === 'error' ? 'प्रकाशित अनुभव प्राप्त नहीं हो सके। कृपया पुनः प्रयास करें।' :
             testimonials.length === 0 ? 'इस समय प्रदर्शित करने के लिए अनुभव उपलब्ध नहीं हैं।' : `${testimonials.length} प्रकाशित अनुभव`}
         </div>
+        {result === 'error' && (
+          <div className="mb-6 text-center">
+            <button type="button" className="px-4 py-2 rounded-xl border border-line-strong text-sm text-soft hover:text-foreground"
+              onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>
+              पुनः प्रयास करें
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-          {testimonials?.map((t) => (
+          {testimonials.map((t) => (
             <div
               key={t.id}
               className="rounded-2xl bg-surface border border-line hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
