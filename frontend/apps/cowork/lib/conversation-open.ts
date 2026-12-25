@@ -30,10 +30,16 @@ export function createOpenSequencer(): OpenSequencer {
 
 /** While a send is in flight, switching conversations is blocked with a
  *  visible notice instead of silently corrupting the live view. */
-export function switchBlockedNotice(sending: boolean): string | null {
+export function switchBlockedNotice(sending: boolean, creating = false): string | null {
+  if (creating) return 'वार्तालाप बन रहा है — कृपया प्रतीक्षा करें।';
   return sending
     ? 'उत्तर आ रहा है — कृपया पूरा होने तक इसी वार्तालाप में रहिए।'
     : null;
+}
+
+/** Recheck the live locks after the conversation detail request resolves. */
+export function canApplyConversationOpen(latest: boolean, sending: boolean, creating: boolean): boolean {
+  return latest && !sending && !creating;
 }
 
 /** True when async UI updates belong to the conversation currently shown. */

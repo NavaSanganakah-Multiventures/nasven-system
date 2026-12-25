@@ -1,6 +1,7 @@
 // NASVEN Cowork — conversation-switch (H4/M10b) regression tests: शुद्ध TS, कोई DOM नहीं।
 // Run: npx tsx lib/conversation-open.test.ts  (frontend/apps/cowork से)
 import {
+  canApplyConversationOpen,
   createOpenSequencer,
   isCurrentConversation,
   switchBlockedNotice,
@@ -23,6 +24,14 @@ assert(sequencer.isCurrent(seqB), 'नवीनतम (B) open sequence ही c
 // 2. H4: sending के दौरान switch blocked; अन्यथा अनुमति
 assert(switchBlockedNotice(true) !== null, 'sending=true पर switch notice मिलता है');
 assert(switchBlockedNotice(false) === null, 'sending=false पर switch अनुमति है');
+assert(switchBlockedNotice(false, true) !== null, 'pending creation blocks external switch');
+assert(!canApplyConversationOpen(true, true, false), 'send started during open blocks stale result');
+assert(!canApplyConversationOpen(true, false, true), 'creation started during open blocks stale result');
+assert(!canApplyConversationOpen(false, false, false), 'outdated open cannot apply');
+assert(canApplyConversationOpen(true, false, false), 'latest unlocked open applies');
+const pendingOpen = sequencer.next();
+sequencer.next(); // creation invalidates the open request
+assert(!sequencer.isCurrent(pendingOpen), 'creation invalidates pending open sequence');
 
 // 3. conv-binding: reply केवल उसी conversation में apply होता है जिसमें send हुआ
 assert(isCurrentConversation('conv-1', 'conv-1'), 'same conversation पर apply अनुमति है');
