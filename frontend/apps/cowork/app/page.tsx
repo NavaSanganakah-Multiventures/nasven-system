@@ -28,6 +28,12 @@ import {
   docSourceTone,
   IntegrationsData,
 } from '@/lib/integrations';
+import {
+  CoworkStreamError,
+  drainSseFrames,
+  shouldAutoFallback,
+  sseFramePayload,
+} from '@/lib/chat-stream';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -228,7 +234,11 @@ async function coworkBlob(path: string, timeoutMs = 60000): Promise<Blob> {
 }
 
 
-/** SSE client for the cowork stream endpoint; onDelta per text chunk. */
+/** SSE client for the cowork stream endpoint; onDelta per text chunk.
+ *  Resolves only on a `done` event. Any other end throws CoworkStreamError
+ *  whose `accepted` flag tells the caller whether an auto re-run is safe:
+ *  only a failure before any byte/event may fall back (C3 — a silent-end
+ *  re-run duplicates the turn and double-bills). */
 async function streamSend(
   convId: string,
   content: unknown,
@@ -238,32 +248,54 @@ async function streamSend(
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
-  let timer = setTimeout(() => controller.abort(), 240000);
-  const resetTimer = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => controller.abort(), 240000);
+  // Idle deadline resets only on real data events — `: ping` keep-alive
+  // frames must not keep a hung run alive forever. An overall cap bounds
+  // even a continuously-pinging stream.
+  let idleTimer = setTimeout(() => controller.abort(), 240000);
+  const overallTimer = setTimeout(() => controller.abort(), 900000);
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), 240000);
   };
   try {
-    const res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ content, ...(aiProvider ? { aiProvider } : {}), ...(mentionList?.length ? { mentions: mentionList } : {}) }),
-      signal: controller.signal,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ content, ...(aiProvider ? { aiProvider } : {}), ...(mentionList?.length ? { mentions: mentionList } : {}) }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      // Network-level failure before any response: upstream never accepted.
+      throw new CoworkStreamError('स्ट्रीम से संपर्क नहीं हो पाया', { accepted: false });
+    }
     if (res.status === 401) {
       notifySessionExpired();
       throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
     }
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok || !res.body) {
+      const detail = (await res.json().catch(() => null)) as {
+        error?: { message?: string; code?: string };
+      } | null;
+      // The server answered (and rejected before any run): never auto re-run.
+      throw new CoworkStreamError(
+        detail?.error?.message || `HTTP ${res.status}`,
+        { accepted: true, code: detail?.error?.code }
+      );
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
     let reply = '';
+    let sawBytes = false;
+    let doneReceived = false;
     const handle = (payload: string) => {
-      let ev: { type?: string; text?: string; reply?: string; message?: string };
+      let ev: { type?: string; text?: string; reply?: string; message?: string; code?: string };
       try {
         ev = JSON.parse(payload) as typeof ev;
       } catch {
@@ -274,37 +306,51 @@ async function streamSend(
         onDelta(ev.text);
       } else if (ev.type === 'done' && typeof ev.reply === 'string') {
         reply = ev.reply;
+        doneReceived = true;
       } else if (ev.type === 'error') {
         if ((ev.message || '').includes('Authorization')) {
           notifySessionExpired();
           throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
         }
-        throw new Error(ev.message || 'स्ट्रीम त्रुटि');
+        throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { accepted: true, code: ev.code });
       }
+    };
+    const drainFrames = (flushTail: boolean) => {
+      const { frames, rest } = drainSseFrames(buffer);
+      buffer = rest;
+      const all = flushTail && buffer.trim() ? [...frames, buffer] : frames;
+      if (flushTail) buffer = '';
+      let sawData = false;
+      for (const frame of all) {
+        const payload = sseFramePayload(frame);
+        if (payload === null) continue;
+        sawData = true;
+        handle(payload);
+      }
+      return sawData;
     };
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      resetTimer();
+      sawBytes = true;
       buffer += decoder.decode(value, { stream: true });
-      let idx = buffer.indexOf('\n\n');
-      while (idx >= 0) {
-        const block = buffer.slice(0, idx);
-        buffer = buffer.slice(idx + 2);
-        for (const line of block.split('\n')) {
-          if (line.startsWith('data:')) handle(line.slice(5).trim());
-        }
-        idx = buffer.indexOf('\n\n');
-      }
+      if (drainFrames(false)) resetIdleTimer();
     }
-    if (buffer.trim()) {
-      for (const line of buffer.split('\n')) {
-        if (line.startsWith('data:')) handle(line.slice(5).trim());
-      }
+    buffer += decoder.decode();
+    drainFrames(true);
+    if (!doneReceived) {
+      // Silent end (proxy cut / crash / empty reply): partial text must
+      // never be presented as a complete answer, and — once any byte was
+      // seen — never silently re-run either.
+      throw new CoworkStreamError('स्ट्रीम बीच में टूट गई — उत्तर पूरा नहीं आया', { accepted: sawBytes });
     }
     return reply;
+  } catch (err) {
+    controller.abort();
+    throw err;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(idleTimer);
+    clearTimeout(overallTimer);
   }
 }
 
@@ -930,7 +976,8 @@ export default function CoworkPage() {
         let reply = '';
         try {
           reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
-          if (!reply.trim()) throw new Error('खाली उत्तर');
+          // done arrived but empty: the run completed upstream — never re-run.
+          if (!reply.trim()) throw new CoworkStreamError('खाली उत्तर', { accepted: true });
         } catch (streamErr) {
           // Never auto-retry a run that already streamed a partial reply:
           // the upstream run may have completed and billed already.
@@ -940,9 +987,14 @@ export default function CoworkPage() {
             );
             throw streamErr;
           }
-          // Aborted (timeout): the upstream run may still complete and bill —
-          // do not silently re-run the same request as a fallback.
-          if (streamErr instanceof DOMException && streamErr.name === 'AbortError') throw streamErr;
+          // Fallback only when the stream was never accepted (no byte/event
+          // reached us and the request never started upstream). Aborts and
+          // post-accept failures (silent end, provider error event, 401)
+          // surface as errors for an explicit manual retry instead — a
+          // silent re-run would duplicate the turn and double-bill (C3).
+          const aborted = streamErr instanceof DOMException && streamErr.name === 'AbortError';
+          const accepted = streamErr instanceof CoworkStreamError ? streamErr.accepted : true;
+          if (!shouldAutoFallback({ accepted, streamedText, aborted })) throw streamErr;
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
             { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
