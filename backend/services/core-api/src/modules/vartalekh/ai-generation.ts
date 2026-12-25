@@ -33,7 +33,7 @@ export async function generateEditorialJson(
       return { ok: false, reason: 'unavailable' };
     }
     const result = await source.generateText({ prompt, systemInstruction, maxTokens: 2048 });
-    if (!isEditorialInferenceProvider(result.provider) || !result.text) {
+    if (!isEditorialInferenceProvider(result.provider) || !result.text.trim()) {
       return { ok: false, reason: 'unavailable' };
     }
     text = result.text;
@@ -51,7 +51,7 @@ export async function generateEditorialJson(
       systemInstruction,
       maxTokens: 4096,
     });
-    if (isEditorialInferenceProvider(repair.provider) && repair.text) {
+    if (isEditorialInferenceProvider(repair.provider) && repair.text.trim()) {
       const reparsed = parse(repair.text);
       if (reparsed) return { ok: true, data: reparsed };
     }

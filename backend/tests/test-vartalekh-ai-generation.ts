@@ -41,6 +41,13 @@ async function run() {
     assert.equal(returnedTemplate.parses(), 0);
   }
 
+  for (const text of ['', '  \n\t  ']) {
+    const empty = fixture([available('gemini')], [{ provider: 'gemini', text }]);
+    assert.deepEqual(await empty.run(), { ok: false, reason: 'unavailable' });
+    assert.equal(empty.calls(), 1);
+    assert.equal(empty.parses(), 0);
+  }
+
   const success = fixture([available('local')], [{ provider: 'local', text: '{"title":"A sample article"}' }]);
   assert.deepEqual(await success.run(), { ok: true, data: { title: 'A sample article' } });
   assert.equal(success.calls(), 1);
@@ -60,6 +67,14 @@ async function run() {
   assert.deepEqual(await templateRepair.run(), { ok: false, reason: 'invalid' });
   assert.equal(templateRepair.calls(), 2);
   assert.equal(templateRepair.parses(), 1);
+
+  const emptyRepair = fixture([available('cloudflare')], [
+    { provider: 'cloudflare', text: 'Unformatted text' },
+    { provider: 'cloudflare', text: ' \t\n ' },
+  ]);
+  assert.deepEqual(await emptyRepair.run(), { ok: false, reason: 'invalid' });
+  assert.equal(emptyRepair.calls(), 2);
+  assert.equal(emptyRepair.parses(), 1);
 
   const notConfigured = fixture([{ provider: 'local', state: 'COMING_SOON' }, available('catalyst')], []);
   assert.deepEqual(await notConfigured.run(), { ok: false, reason: 'unavailable' });
