@@ -9,4 +9,4 @@ for (let day = 0; day < 366; day += 1) {
   assert.equal(result.samvat, 'विक्रम संवत् की सत्यापित गणना उपलब्ध नहीं');
   assert.ok(result.dateStr.length > 0);
 }
-console.log('366 dates: verified civil date and explicit unavailable Samvat label.');
+console.log('366 dates: nonempty date and explicit unavailable Samvat label.');
