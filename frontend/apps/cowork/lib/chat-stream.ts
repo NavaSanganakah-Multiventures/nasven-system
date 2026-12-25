@@ -2,10 +2,9 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Cowork chat stream (SSE) parsing + no-duplicate-rerun guards.
  *
- * A streamed chat send may already have started (and billed) an upstream
- * run. The non-stream fallback must therefore only fire when the stream
- * was never accepted: no bytes, no events. Anything else is surfaced to
- * the user as an error and left to an explicit manual retry.
+ * A dispatched stream request may already have started or billed a run,
+ * even if fetch rejects or the response ends with zero bytes. Do not infer
+ * non-acceptance from the absence of a reply.
  */
 
 export interface CoworkStreamEventPayload {
@@ -16,34 +15,24 @@ export interface CoworkStreamEventPayload {
   code?: string;
 }
 
-/**
- * Stream failure with acceptance state. `accepted` means the upstream run
- * may have started (response/bytes/events seen) — re-running the same
- * message automatically could duplicate the turn and double-bill.
- */
+/** A stable, client-visible stream failure. Never automatically resend it. */
 export class CoworkStreamError extends Error {
-  readonly accepted: boolean;
   readonly code?: string;
 
-  constructor(message: string, opts: { accepted: boolean; code?: string }) {
+  constructor(message: string, opts: { code?: string } = {}) {
     super(message);
     this.name = 'CoworkStreamError';
-    this.accepted = opts.accepted;
     this.code = opts.code;
   }
 }
 
-/**
- * Auto-fallback (non-stream re-send) is allowed ONLY before acceptance:
- * nothing streamed, nothing accepted upstream, and not an abort/timeout
- * (the upstream run may still complete in the abort case).
- */
-export function shouldAutoFallback(args: {
-  accepted: boolean;
-  streamedText: string;
-  aborted: boolean;
-}): boolean {
-  return !args.accepted && !args.streamedText.trim() && !args.aborted;
+/** A response is complete only after a nonempty done frame. */
+export function requireCompletedReply(doneReceived: boolean, reply: string): string {
+  if (!doneReceived) {
+    throw new CoworkStreamError('स्ट्रीम बीच में टूट गई — उत्तर पूरा नहीं आया', { code: 'AGENT_STREAM_INTERRUPTED' });
+  }
+  if (!reply.trim()) throw new CoworkStreamError('खाली उत्तर', { code: 'AGENT_EMPTY_REPLY' });
+  return reply;
 }
 
 /** Split complete SSE frames out of a buffer; handles LF and CRLF framing. */
@@ -62,7 +51,7 @@ export function drainSseFrames(buffer: string): { frames: string[]; rest: string
 /**
  * Joined `data:` payload of one SSE frame (multi-line data joined per SSE
  * spec). Returns null for comment-only frames such as `: ping` keep-alives,
- * which must not reset the idle timer nor mark a run accepted by themselves.
+ * which must not reset the idle timer.
  */
 export function sseFramePayload(frame: string): string | null {
   const lines: string[] = [];

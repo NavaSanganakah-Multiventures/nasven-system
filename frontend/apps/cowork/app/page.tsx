@@ -31,7 +31,8 @@ import {
 import {
   CoworkStreamError,
   drainSseFrames,
-  shouldAutoFallback,
+  requireCompletedReply,
+  type CoworkStreamEventPayload,
   sseFramePayload,
 } from '@/lib/chat-stream';
 
@@ -235,10 +236,9 @@ async function coworkBlob(path: string, timeoutMs = 60000): Promise<Blob> {
 
 
 /** SSE client for the cowork stream endpoint; onDelta per text chunk.
- *  Resolves only on a `done` event. Any other end throws CoworkStreamError
- *  whose `accepted` flag tells the caller whether an auto re-run is safe:
- *  only a failure before any byte/event may fall back (C3 — a silent-end
- *  re-run duplicates the turn and double-bills). */
+ *  Resolves only on a nonempty `done` event. A dispatched POST can already
+ *  have started a run even when fetch rejects or receives zero bytes. Never
+ *  automatically resend it (C3 — possible duplicate turn and billing). */
 async function streamSend(
   convId: string,
   content: unknown,
@@ -271,8 +271,8 @@ async function streamSend(
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err;
-      // Network-level failure before any response: upstream never accepted.
-      throw new CoworkStreamError('स्ट्रीम से संपर्क नहीं हो पाया', { accepted: false });
+      // Missing headers does not prove the server never accepted the POST.
+      throw new CoworkStreamError('स्ट्रीम से संपर्क नहीं हो पाया', { code: 'AGENT_NETWORK_ERROR' });
     }
     if (res.status === 401) {
       notifySessionExpired();
@@ -285,17 +285,16 @@ async function streamSend(
       // The server answered (and rejected before any run): never auto re-run.
       throw new CoworkStreamError(
         detail?.error?.message || `HTTP ${res.status}`,
-        { accepted: true, code: detail?.error?.code }
+        { code: detail?.error?.code }
       );
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
     let reply = '';
-    let sawBytes = false;
     let doneReceived = false;
     const handle = (payload: string) => {
-      let ev: { type?: string; text?: string; reply?: string; message?: string; code?: string };
+      let ev: CoworkStreamEventPayload;
       try {
         ev = JSON.parse(payload) as typeof ev;
       } catch {
@@ -312,7 +311,7 @@ async function streamSend(
           notifySessionExpired();
           throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
         }
-        throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { accepted: true, code: ev.code });
+        throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { code: ev.code });
       }
     };
     const drainFrames = (flushTail: boolean) => {
@@ -332,19 +331,12 @@ async function streamSend(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      sawBytes = true;
       buffer += decoder.decode(value, { stream: true });
       if (drainFrames(false)) resetIdleTimer();
     }
     buffer += decoder.decode();
     drainFrames(true);
-    if (!doneReceived) {
-      // Silent end (proxy cut / crash / empty reply): partial text must
-      // never be presented as a complete answer, and — once any byte was
-      // seen — never silently re-run either.
-      throw new CoworkStreamError('स्ट्रीम बीच में टूट गई — उत्तर पूरा नहीं आया', { accepted: sawBytes });
-    }
-    return reply;
+    return requireCompletedReply(doneReceived, reply);
   } catch (err) {
     controller.abort();
     throw err;
@@ -973,34 +965,19 @@ export default function CoworkPage() {
         });
       };
       try {
-        let reply = '';
+        // One user action dispatches one stream request. No automatic POST
+        // retry on network failure, silent EOF or partial output, because
+        // absence of a response cannot prove the upstream run never started.
+        let reply: string;
         try {
           reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
-          // done arrived but empty: the run completed upstream — never re-run.
-          if (!reply.trim()) throw new CoworkStreamError('खाली उत्तर', { accepted: true });
         } catch (streamErr) {
-          // Never auto-retry a run that already streamed a partial reply:
-          // the upstream run may have completed and billed already.
           if (streamedText.trim()) {
             setAssistantText(
               `${streamedText}\n\n(स्ट्रीम टूटी — ऊपर आंशिक उत्तर दिख रहा है; फिर से भेजने के लिए स्वयं भेजिए।)`
             );
-            throw streamErr;
           }
-          // Fallback only when the stream was never accepted (no byte/event
-          // reached us and the request never started upstream). Aborts and
-          // post-accept failures (silent end, provider error event, 401)
-          // surface as errors for an explicit manual retry instead — a
-          // silent re-run would duplicate the turn and double-bill (C3).
-          const aborted = streamErr instanceof DOMException && streamErr.name === 'AbortError';
-          const accepted = streamErr instanceof CoworkStreamError ? streamErr.accepted : true;
-          if (!shouldAutoFallback({ accepted, streamedText, aborted })) throw streamErr;
-          const res = await coworkCall<{ reply: string }>(
-            `/conversations/${conv.id}/messages`,
-            { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
-            300000
-          );
-          reply = res.reply;
+          throw streamErr;
         }
         setAssistantText(reply);
       } catch (e) {
