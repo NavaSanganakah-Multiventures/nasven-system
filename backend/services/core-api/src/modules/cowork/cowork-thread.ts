@@ -14,12 +14,16 @@ export interface ThreadMessagesResult {
    *  Distinct from a genuinely empty thread so the UI can say "could not
    *  load" instead of showing an empty chat that looks like data loss. */
   stale: boolean;
+  /** Why it is stale: 'gone' = upstream thread no longer exists (HTTP 404;
+   *  a retry cannot restore it — the send path recreates the thread),
+   *  'unavailable' = transient/config failure worth retrying. */
+  staleReason: 'gone' | 'unavailable' | null;
 }
 
 export async function fetchThreadMessagesDetailed(
   conversation: CoworkConversationRow
 ): Promise<ThreadMessagesResult> {
-  if (!conversation.langgraph_thread_id) return { messages: [], stale: false };
+  if (!conversation.langgraph_thread_id) return { messages: [], stale: false, staleReason: null };
   let res: Response;
   try {
     res = await lgFetch(
@@ -32,20 +36,20 @@ export async function fetchThreadMessagesDetailed(
       reason: 'fetch_failed',
       errorName: err instanceof Error ? err.name : 'unknown',
     });
-    return { messages: [], stale: true };
+    return { messages: [], stale: true, staleReason: 'unavailable' };
   }
   if (!res.ok) {
     logger.warn('cowork_thread_history_unavailable', { reason: 'http_error', status: res.status });
-    return { messages: [], stale: true };
+    return { messages: [], stale: true, staleReason: res.status === 404 ? 'gone' : 'unavailable' };
   }
   const data = (await res.json().catch(() => null)) as
     | { values?: { messages?: unknown[] }; messages?: unknown[] }
     | null;
   if (!data) {
     logger.warn('cowork_thread_history_unavailable', { reason: 'malformed_body' });
-    return { messages: [], stale: true };
+    return { messages: [], stale: true, staleReason: 'unavailable' };
   }
-  return { messages: data.values?.messages ?? data.messages ?? [], stale: false };
+  return { messages: data.values?.messages ?? data.messages ?? [], stale: false, staleReason: null };
 }
 
 export async function fetchThreadMessages(

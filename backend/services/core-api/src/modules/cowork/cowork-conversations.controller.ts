@@ -57,7 +57,7 @@ export class CoworkConversationsController {
       // System context snapshots and tool messages are internal prompt
       // plumbing — never surface them as chat bubbles (see service helper).
       const messages = threadMessagesForClient(detailed.messages);
-      return ok(c, { conversation, messages, messagesStale: detailed.stale });
+      return ok(c, { conversation, messages, messagesStale: detailed.stale, messagesStaleReason: detailed.staleReason });
     } catch (e) {
       return fail(c, e);
     }

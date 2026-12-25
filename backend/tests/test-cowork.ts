@@ -179,7 +179,11 @@ assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}')
     process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
     globalThis.fetch = (async () => ({ ok: false, status: 500, json: async () => ({}) })) as unknown as typeof fetch;
     const upstreamError = await fetchThreadMessagesDetailed(withThread);
-    assert(upstreamError.stale === true, 'upstream HTTP 500 -> stale (H3)');
+    assert(upstreamError.stale === true && upstreamError.staleReason === 'unavailable', 'upstream HTTP 500 -> stale/unavailable (H3)');
+
+    globalThis.fetch = (async () => ({ ok: false, status: 404, json: async () => ({}) })) as unknown as typeof fetch;
+    const goneThread = await fetchThreadMessagesDetailed(withThread);
+    assert(goneThread.stale === true && goneThread.staleReason === 'gone', 'upstream HTTP 404 -> stale/gone, retry cannot restore (H3 review)');
 
     globalThis.fetch = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
     const networkError = await fetchThreadMessagesDetailed(withThread);
@@ -191,7 +195,7 @@ assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}')
       json: async () => ({ values: { messages: [{ type: 'human', content: 'hi' }] } }),
     })) as unknown as typeof fetch;
     const loaded = await fetchThreadMessagesDetailed(withThread);
-    assert(loaded.stale === false && loaded.messages.length === 1, 'successful load -> not stale, messages present (H3)');
+    assert(loaded.stale === false && loaded.staleReason === null && loaded.messages.length === 1, 'successful load -> not stale, messages present (H3)');
   } finally {
     globalThis.fetch = originalFetch;
     if (prevBase === undefined) delete process.env.COWORK_LANGGRAPH_URL;

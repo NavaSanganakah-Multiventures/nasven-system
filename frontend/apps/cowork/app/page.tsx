@@ -406,9 +406,12 @@ export default function CoworkPage() {
   const [currentConvId, setCurrentConvId] = useState<string | null>(null);
   const [currentConv, setCurrentConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
-  // True when the opened conversation's history could not be loaded from
-  // the agent service — rendered as a retry banner, never as empty chat (H3).
-  const [historyStale, setHistoryStale] = useState(false);
+  // Non-null when the opened conversation's history could not be loaded
+  // from the agent service — rendered as a banner, never as empty chat
+  // (H3). 'gone' (upstream thread vanished, HTTP 404) cannot be retried
+  // into existence; 'unavailable' is transient and offers reload.
+  const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
+  const historyStale = historyStaleReason !== null;
   const [homeText, setHomeText] = useState('');
   const [chatText, setChatText] = useState('');
   const [homeAgentId, setHomeAgentId] = useState('');
@@ -686,19 +689,21 @@ export default function CoworkPage() {
     setCurrentConvId(row.id);
     setCurrentConv(row);
     setMessages([]);
-    setHistoryStale(false);
+    setHistoryStaleReason(null);
     return row;
   }
 
   async function openConversation(id: string) {
     try {
-      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean }>(
+      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean; messagesStaleReason?: 'gone' | 'unavailable' | null }>(
         `/conversations/${id}`
       );
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
       setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
-      setHistoryStale(Boolean(detail.messagesStale));
+      setHistoryStaleReason(
+        detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null
+      );
       setView('chat');
     } catch (e) {
       showError(e);
@@ -2033,18 +2038,27 @@ export default function CoworkPage() {
             </div>
             {historyStale ? (
               <div className="cw-note" role="status">
-                <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला — आपकी
-                बातचीत खोई नहीं है, केवल अभी दिखाई नहीं दे रही।{' '}
-                <button
-                  type="button"
-                  className="cw-retrybtn"
-                  disabled={!currentConvId}
-                  onClick={() => {
-                    if (currentConvId) void openConversation(currentConvId);
-                  }}
-                >
-                  फिर देखें
-                </button>
+                {historyStaleReason === 'gone' ? (
+                  <>
+                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर अब नहीं मिला। यदि
+                    आप नया संदेश भेजेंगे तो बातचीत नई शुरुआत के साथ जारी रहेगी।
+                  </>
+                ) : (
+                  <>
+                    <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला —
+                    आपकी बातचीत खोई नहीं है, केवल अभी दिखाई नहीं दे रही।{' '}
+                    <button
+                      type="button"
+                      className="cw-retrybtn"
+                      disabled={!currentConvId}
+                      onClick={() => {
+                        if (currentConvId) void openConversation(currentConvId);
+                      }}
+                    >
+                      फिर देखें
+                    </button>
+                  </>
+                )}
               </div>
             ) : null}
 
