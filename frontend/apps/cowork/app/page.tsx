@@ -461,7 +461,7 @@ export default function CoworkPage() {
   const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
   const historyStale = historyStaleReason !== null;
   const [historyLoading, setHistoryLoading] = useState(false);
-  const historyOpenCount = useRef(0);
+  const historyPendingRef = useRef<number | null>(null);
   const [homeText, setHomeText] = useState('');
   const [chatText, setChatText] = useState('');
   const [homeAgentId, setHomeAgentId] = useState('');
@@ -765,6 +765,8 @@ export default function CoworkPage() {
     creatingLockRef.current = true;
     // Invalidate an earlier pending open before the creation request starts.
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     try {
       const row = await coworkCall<Conversation>('/conversations', {
         method: 'POST',
@@ -791,7 +793,7 @@ export default function CoworkPage() {
     }
     const sequence = openSequencerRef.current?.next() ?? 0;
     const isCurrent = () => openSequencerRef.current?.isCurrent(sequence) ?? false;
-    historyOpenCount.current += 1;
+    historyPendingRef.current = sequence;
     setHistoryLoading(true);
     try {
       const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean; messagesStaleReason?: 'gone' | 'unavailable' | null }>(
@@ -817,14 +819,16 @@ export default function CoworkPage() {
     } catch (e) {
       if (isCurrent()) showError(e);
     } finally {
-      historyOpenCount.current -= 1;
-      setHistoryLoading(historyOpenCount.current > 0);
+      if (historyPendingRef.current === sequence) {
+        historyPendingRef.current = null;
+        setHistoryLoading(false);
+      }
     }
   }
 
   async function retryHistory() {
     const id = currentConvIdRef.current;
-    if (!id || historyOpenCount.current > 0 || sendingLockRef.current || creatingLockRef.current) return;
+    if (!id || historyPendingRef.current !== null || sendingLockRef.current || creatingLockRef.current) return;
     await openConversation(id);
   }
 
@@ -1015,6 +1019,8 @@ export default function CoworkPage() {
     const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
     sendingLockRef.current = true;
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     // Target conversation for this send, hoisted so the outer catch can
     // bind its error bubble to it as well (H4).
     let sendConvId: string | null = null;
@@ -2203,7 +2209,7 @@ export default function CoworkPage() {
                 ) : (
                   <>
                     <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला।
-                    उपलब्ध संदेश दिख रहे हैं; बाकी इतिहास की पुष्टि नहीं हो सकी।{' '}
+                    इतिहास की पुष्टि नहीं हो सकी। कृपया फिर से लोड करके देखिए।{' '}
                     <button
                       type="button"
                       className="cw-retrybtn"
