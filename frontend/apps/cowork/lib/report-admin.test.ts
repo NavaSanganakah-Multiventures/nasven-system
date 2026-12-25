@@ -1,6 +1,6 @@
 // NASVEN Cowork — Report to Admin (सुरक्षित mailto) regression tests: शुद्ध TS, कोई DOM/network नहीं।
 // Run: npx tsx lib/report-admin.test.ts  (frontend/apps/cowork से)
-import { ADMIN_REPORT_TO, buildAdminReportMailto } from './report-admin';
+import { ADMIN_REPORT_TO, buildAdminReportMailto, newCorrelationId } from './report-admin';
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -52,5 +52,28 @@ const minimal = buildAdminReportMailto({
   correlationId: 'corr-min',
 });
 assert(decodeURIComponent(minimal).includes('त्रुटि कोड: UNKNOWN'), 'code न हो तो UNKNOWN लिखा जाता है, अनुमान नहीं');
+
+// UUID उपलब्ध न हो तो भी correlation id बनता है (guarded fallback)
+{
+  const original = globalThis.crypto.randomUUID;
+  let stubbed = false;
+  try {
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true });
+    stubbed = globalThis.crypto.randomUUID === undefined;
+  } catch {
+    stubbed = false;
+  }
+  try {
+    const id = newCorrelationId();
+    assert(typeof id === 'string' && id.length > 0, 'correlation id हमेशा बनता है');
+    if (stubbed) assert(id.startsWith('report-'), 'randomUUID अनुपलब्ध होने पर guarded fallback चलता है');
+  } finally {
+    try {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', { value: original, configurable: true });
+    } catch {
+      /* test environment may lock the property; process-local anyway */
+    }
+  }
+}
 
 console.log('\nसभी report-admin टेस्ट पास हुए।');

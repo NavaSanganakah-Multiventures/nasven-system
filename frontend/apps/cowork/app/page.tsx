@@ -84,8 +84,13 @@ interface Msg {
   failedText?: string;
   /** Safe server error code for failed bubbles (Report to Admin). */
   errorCode?: string;
-  /** Provider selected at send time for failed bubbles. */
+  /** Provider/model selected at send time for failed bubbles. */
   errorProvider?: string;
+  errorModel?: string;
+  /** Failure occurrence time + correlation reference, captured when the
+   *  failure was recorded — never regenerated at render time. */
+  errorOccurredAt?: string;
+  errorCorrelationId?: string;
 }
 interface PendingImg {
   data: string;
@@ -982,6 +987,10 @@ export default function CoworkPage() {
               failedText: userMsg.text,
               errorCode: errorCodeOf(e),
               errorProvider: selectedAiProvider || undefined,
+              errorModel:
+                aiProviders.find((p) => p.provider === selectedAiProvider)?.model || undefined,
+              errorOccurredAt: new Date().toISOString(),
+              errorCorrelationId: newCorrelationId(),
             };
             return copy;
           });
@@ -1004,6 +1013,10 @@ export default function CoworkPage() {
           failedText: text || undefined,
           errorCode: errorCodeOf(e),
           errorProvider: selectedAiProvider || undefined,
+          errorModel:
+            aiProviders.find((p) => p.provider === selectedAiProvider)?.model || undefined,
+          errorOccurredAt: new Date().toISOString(),
+          errorCorrelationId: newCorrelationId(),
         },
       ]);
     } finally {
@@ -2117,12 +2130,14 @@ export default function CoworkPage() {
                                   errorCode: m.errorCode,
                                   provider: m.errorProvider || selectedAiProvider || null,
                                   model:
+                                    m.errorModel ??
                                     aiProviders.find(
                                       (p) => p.provider === (m.errorProvider || selectedAiProvider)
-                                    )?.model ?? null,
+                                    )?.model ??
+                                    null,
                                   conversationId: currentConvId,
-                                  occurredAt: new Date(),
-                                  correlationId: newCorrelationId(),
+                                  occurredAt: m.errorOccurredAt ? new Date(m.errorOccurredAt) : new Date(),
+                                  correlationId: m.errorCorrelationId ?? newCorrelationId(),
                                 })}
                               >
                                 Admin को रिपोर्ट करें

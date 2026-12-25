@@ -48,5 +48,12 @@ export function buildAdminReportMailto(input: AdminReportInput): string {
 }
 
 export function newCorrelationId(): string {
-  return crypto.randomUUID();
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    /* fall through to the guarded fallback below */
+  }
+  return `report-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
