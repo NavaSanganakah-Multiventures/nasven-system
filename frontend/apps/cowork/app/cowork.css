@@ -1057,11 +1057,16 @@
   }
 }
 .cw-bubbleactions {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 8px;
 }
 .cw-retrybtn {
-  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   border: 1px solid var(--accent-border);
@@ -1071,9 +1076,14 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
 .cw-retrybtn:hover {
   background: var(--hover);
+}
+.cw-errcode {
+  font-size: 12px;
+  color: var(--muted);
 }
 .cw-invoicerow {
   display: flex;

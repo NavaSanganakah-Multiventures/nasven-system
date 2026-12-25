@@ -1,69 +1,27 @@
-# Frontends on Cloudflare
+# Frontends on Cloudflare Workers
 
-Date: 22-11-2026 · Status: **PLANNED** (workflow committed, never run)
+**Status:** **IMPLEMENTED** in the repository (deployment workflows and topology guard). Runtime availability for an individual deployment still requires its own build, review and release evidence.
 
-## What the eleven apps actually are
+The approved topology is [Rule 05 §4](../rules/05-deployment.md#4-frontend-deploys) and the [Master Constitution](../rules/00-SAMVIDHAN.md). Every frontend is built and served as a Cloudflare Worker, never Cloudflare Pages or a VPS process. The VPS is reserved for the Docker Compose backend.
 
-| App | Build output | Can it be a static export? |
-|---|---|---|
-| `nasven-site` | `output: "export"` | ✅ already static |
-| the other ten | `output: 'standalone'` | ❌ no — see below |
+## What deploys
 
-Static export was the first thing worth checking, because it is far cheaper: no
-Node runtime, no adapter, free on Workers. It does not fit:
+- Next.js apps under `frontend/apps/` use OpenNext (`@opennextjs/cloudflare`) on Workers, including `nasven-site`. Static-export output is not supported by the automatic Next.js deploy matrix.
+- The Vite/static `acharypdt-site` has a dedicated [static-assets Worker workflow](../.github/workflows/deploy-acharypdt-worker.yml).
+- The [topology guard](../backend/scripts/ci/check-frontend-topology.ts) checks app configurations and automatic deploy paths, and disallows Cloudflare Pages and backend Cloudflare Worker/Cloud Run deploy workflows.
 
-- **3 API route handlers** live inside frontend apps. `output: 'export'` cannot
-  ship them.
-- **`navasanganakah-site` uses `headers()`** in `next.config` and has a `[lang]`
-  dynamic segment. Export ignores `headers()` and needs `generateStaticParams`.
-- **2 dynamic segments** would each need a static-parameter list.
+Do not infer that a historical list of apps is current. The production matrix derives its app list from the repository; retired modules are not reinstated.
 
-Converting ten apps to static export is not a build flag, it is a rewrite of
-those three things per app, with a working site as the hostage. So the pipeline
-uses **OpenNext** (`@opennextjs/cloudflare`), which packages the existing
-standalone build as a Worker without touching app code.
+## Build and review workflow
 
-## What the workflow does
+[Frontend deployment](../.github/workflows/deploy-frontend.yml) is configured for relevant pushes to `main` and manual dispatch. It builds the affected Next.js apps; manual dispatch supports a named app or all, and a dry-run flag. App source remains standard Next.js.
 
-`.github/workflows/deploy-frontend.yml`, manual dispatch:
+The workflow installs OpenNext and Wrangler without adding them to the app manifest, copies the shared configuration, builds the Worker and deploys only through the approved production release route.
 
-```
-app = navasanganakah-site | crm | … | all
-dry_run = true (default)  →  build only, deploy nothing
-```
+[Frontend preview](../.github/workflows/deploy-frontend-preview.yml) runs on PRs as defined in the workflow. The preview is isolated from custom production domains, and website reviews take place there before merge. A preview or successful build alone does not establish production deployment.
 
-For each app: install deps → install OpenNext + wrangler **with `--no-save`** →
-copy the shared config in → `opennextjs-cloudflare build` → `wrangler deploy`.
+## Shared configuration
 
-`--no-save` is deliberate: the app's `package.json` and lockfile stay exactly as
-they are, so a failed pilot leaves the repo unchanged.
+The [Worker template](../frontend/cloudflare/wrangler.template.jsonc) is expanded at build time into a per-app Wrangler configuration. Each Worker is named `nasven-web-<app>`. The app-specific API origin and custom-domain configuration come from the approved workflow and template, not a VPS frontend fallback.
 
-## Why the config is a template
-
-`frontend/cloudflare/wrangler.template.jsonc` is one file; the workflow replaces
-`__APP__` and writes a per-app `wrangler.jsonc` at build time. Eleven
-near-identical configs committed to the repo would drift apart within a month.
-
-Each app becomes its own Worker, named `nasven-web-<app>`. Separate Workers mean
-separate deploys, separate caches, and one broken app cannot take the others
-down.
-
-## What this does NOT change
-
-- **No app code is touched.** Same `next.config`, same pages, same API calls.
-- **No DNS is changed.** The sites keep serving from the VPS until a route is
-  added on purpose.
-- **The frontend is already behind Cloudflare.** `*.nasven.com` is proxied
-  (`3.6.15.179`, proxied=true), so WAF, DDoS protection and TLS are already in
-  front of every site today. Moving to Workers buys **speed and cost**, not
-  security that is currently missing. Worth saying plainly.
-
-## Order of work
-
-1. `nasvanganakah-site` — the corporate site, most visible, fewest pages.
-2. `nasven-site` — already static; it could skip OpenNext entirely and deploy as
-   plain static assets.
-3. The nine panel apps, one run each, watching for anything that needs a Node
-   API the Worker does not have.
-
-Do not sweep `all` until at least two apps have deployed cleanly one at a time.
+See [deployment portability](../infrastructure/DEPLOYMENT-PORTABILITY.md) for the backend and storage contract. This supersedes the historical November 2026 manual pilot description; no DNS or deployment changes are performed by this documentation.

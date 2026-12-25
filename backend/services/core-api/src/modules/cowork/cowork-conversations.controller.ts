@@ -11,16 +11,19 @@ import { sendConversationMessage } from './cowork-langgraph';
 import {
   streamConversationMessage,
 } from './cowork-stream';
-import { deleteLangGraphThread, fetchThreadMessages, threadMessagesForClient } from './cowork-thread';
+import { deleteLangGraphThread, fetchThreadMessagesDetailed, threadMessagesForClient } from './cowork-thread';
 import { CoworkError, type ChatMention } from './cowork.types';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
 import { isAiProvider } from './cowork-ai';
 import { parseChatMentions } from './cowork-chat-context';
 
-function aiProviderOverride(b: Record<string, unknown>): string | undefined {
+export function aiProviderOverride(b: Record<string, unknown>): string | undefined {
   const value = optionalString(b, 'aiProvider', 40);
-  return value && isAiProvider(value) ? value : undefined;
+  if (value && !isAiProvider(value)) {
+    throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता समर्थित नहीं है');
+  }
+  return value || undefined;
 }
 
 export class CoworkConversationsController {
@@ -48,11 +51,13 @@ export class CoworkConversationsController {
     try {
       const uid = userId(c);
       const conversation = await svc.getConversation(uid, param(c, 'id'));
-      const rawMessages = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
+      // History-load failure must be flagged (messagesStale), never silently
+      // rendered as an empty chat — that looks like lost history (H3).
+      const detailed = await fetchThreadMessagesDetailed(conversation);
       // System context snapshots and tool messages are internal prompt
       // plumbing — never surface them as chat bubbles (see service helper).
-      const messages = threadMessagesForClient(rawMessages);
-      return ok(c, { conversation, messages });
+      const messages = threadMessagesForClient(detailed.messages);
+      return ok(c, { conversation, messages, messagesStale: detailed.stale, messagesStaleReason: detailed.staleReason });
     } catch (e) {
       return fail(c, e);
     }
@@ -153,7 +158,8 @@ export class CoworkConversationsController {
         } catch (e) {
           const message =
             e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
-          enqueue(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+          const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
+          enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
         } finally {
           try {
             await iterator.return?.(undefined as never);
