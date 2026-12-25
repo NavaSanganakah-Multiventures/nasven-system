@@ -6,7 +6,7 @@
  * Displays published testimonial records returned by the API, without unverified static fallback or assumed five-star ratings.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquareQuote, Star, MessageCircle } from 'lucide-react';
 import { fetchYagyaTestimonials, type ApiTestimonial } from '../lib/api';
 
@@ -16,6 +16,7 @@ const LEGACY_TESTIMONIAL_REGEX =
 export function YajmanTestimonials() {
   const [result, setResult] = useState<ApiTestimonial[] | null | 'error'>(null);
   const [attempt, setAttempt] = useState(0);
+  const statusRef = useRef<HTMLDivElement>(null);
   const testimonials = Array.isArray(result) ? result : [];
 
   useEffect(() => {
@@ -33,6 +34,14 @@ export function YajmanTestimonials() {
       .catch(() => { if (active) setResult('error'); });
     return () => { active = false; };
   }, [attempt]);
+
+  const handleRetry = () => {
+    // Move focus before the retry button is removed; the status remains mounted
+    // through loading and the next success/error response.
+    statusRef.current?.focus({ preventScroll: true });
+    setResult(null);
+    setAttempt((n) => n + 1);
+  };
 
   const handleShareExperience = () => {
     const text = encodeURIComponent('नमस्ते आचार्य जी, मैं यज्ञ आश्रम डिजिटल पोर्टल से जुड़े अपने स्वाध्याय व अनुभव साझा करना चाहता हूँ...');
@@ -56,7 +65,8 @@ export function YajmanTestimonials() {
           </p>
         </div>
 
-        <div role="status" aria-live="polite" aria-atomic="true" className="mb-6 text-center text-sm text-soft">
+        <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" aria-atomic="true"
+          className="mb-6 rounded text-center text-sm text-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400">
           {result === null ? 'प्रकाशित अनुभव प्राप्त किए जा रहे हैं…' :
             result === 'error' ? 'प्रकाशित अनुभव प्राप्त नहीं हो सके। कृपया पुनः प्रयास करें।' :
             testimonials.length === 0 ? 'इस समय प्रदर्शित करने के लिए अनुभव उपलब्ध नहीं हैं।' : `${testimonials.length} प्रकाशित अनुभव`}
@@ -64,7 +74,7 @@ export function YajmanTestimonials() {
         {result === 'error' && (
           <div className="mb-6 text-center">
             <button type="button" className="px-4 py-2 rounded-xl border border-line-strong text-sm text-soft hover:text-foreground"
-              onClick={() => { setResult(null); setAttempt((n) => n + 1); }}>
+              onClick={handleRetry}>
               पुनः प्रयास करें
             </button>
           </div>
