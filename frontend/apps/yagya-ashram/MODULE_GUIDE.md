@@ -3,10 +3,8 @@
 ## 1. Module Identity
 - **Name:** `yagya-ashram` (`@nasven/yagya-ashram`)
 - **Type:** Next.js 15 Frontend Application (App Router)
-- **Port:** 3105 (internal loopback only — see `rules/03-infrastructure-vps.md`)
-- **PM2 Process:** `nasven-app-yagya-ashram` (see `infrastructure/pm2/ecosystem.config.js`)
-- **Public Domain:** `www.yagyaashram.com` (`yagyaashram.com` redirects to www —
-  both managed via the hosting panel)
+- **Deployment target:** Cloudflare Worker via shared OpenNext configuration (Rule 18).
+- **Public Domain:** `www.yagyaashram.com` (configured domain mapping; live routing not verified here)
 - **Language:** Hindi (User Interface), English (Code/Commits)
 - **Brand:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED / NASVEN
 
@@ -33,24 +31,20 @@ npm run build   # production build
 npm run lint
 ```
 
-## 5. Deploy Flow (production)
-1. `git pull --ff-only origin main` on the VPS (repo: nasven-system)
-2. `npm --prefix frontend/apps/yagya-ashram install --legacy-peer-deps`
-3. `npm --prefix frontend/apps/yagya-ashram run build`
-4. `pm2 restart nasven-app-yagya-ashram` (or start via ecosystem config)
-5. Domains managed via the hosting panel (`www.yagyaashram.com` -> 3105,
-   `yagyaashram.com` -> redirect to www, with the domain's Origin CA
-   certificate — same flow as nasven.com/navasanganakah.com).
+## 5. Deployment evidence
+- **IMPLEMENTED:** shared frontend workflow `.github/workflows/deploy-frontend.yml` builds Next standalone output with shared OpenNext/Worker configuration from `frontend/cloudflare/`.
+- The older PM2/VPS frontend steps are historical, not the current deployment guide. Actual live routing and deployment health require separate evidence.
+- Build, review and preview through a PR; production changes remain subject to Director approval.
 
 ## 6. Component Architecture
-- `lib/panchang-calc.ts`: Sovereign zero-dependency astronomical Panchang & Agni-Vaas engine. Computes Tithi, Paksha, Nakshatra, Yoga, Karana, and auspicious Agni-Vaas determination.
-- `DailyPanchangWidget.tsx`: Interactive Panchang viewer with date-shifting and Agni-Vaas status indicators.
+- `lib/panchang-calc.ts`: **PARTIAL** local educational model: approximate solar/lunar longitudes, fixed 24.16° sidereal adjustment, approximate sunrise/sunset for fixed Suthaliya coordinates (23.83° N, 77.5° E), and traditional Agni-Vaas classification. Vikram year is a simple Gregorian-year offset; this is not a verified local ephemeris, regional calendar or Grah Laghav engine.
+- `DailyPanchangWidget.tsx`: **IMPLEMENTED** date-shifting and display with approximation and fixed-location labels; preserves the research output notice. Numerical accuracy against original texts, location/time-zone generalization and boundary validation are **PLANNED**, not established by build success.
 - `AgnihotraVidhi.tsx`: Step-by-step Agnihotra manual, 4 sacred ingredients, and Pratah/Sayam Vedic mantras.
 - `YagyaServices.tsx`: 8 flagship Vedic Mahayagyas categorized into daily, health, graha-shanti, and wealth-prosperity tabs.
-- `AshramDarshan.tsx`: Pilgrimage grounds darshan showcasing Yagyashala, Goshala, Gurukul, Annakshetra, and herbal garden.
-- `AshramSchedule.tsx`: Authentic Vedic daily routine (Brahmamuhurta 04:30 AM to Shayan 09:30 PM).
-- `AshramProjects.tsx`: Flagship social-spiritual projects (Veda Gurukul, Surabhi Goshala, Akhand Bhandara).
-- `YajmanTestimonials.tsx`: Real devotee experiences and faith stories with WhatsApp submission.
+- `AshramDarshan.tsx`: Digital presentation of Yagyashala, Goshala, Gurukul and related study spaces; physical facilities, counts and current operation are not verified by the component.
+- `AshramSchedule.tsx`: Displayed Vedic daily routine; schedule provenance and actual operation require separate verification.
+- `AshramProjects.tsx`: Digital presentation of social-spiritual projects; the UI alone does not establish their operational status.
+- `YajmanTestimonials.tsx`: Displays returned testimonials with a static fallback and WhatsApp sharing; authorship, consent and quoted experiences need independent provenance review. Not evidence of outcomes.
 - `YagyaFaq.tsx`: Shastriya FAQ addressing scriptural authentications, proxy sankalp (प्रतिनिधि विधान), and Agni-Vaas rules.
 - `lib/disclaimers.ts` & `ResearchOutputNotice.tsx`: Verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` compliance registry (`Handbook §5.1–§5.2`, `Rule 20`).
 - `VedicShikshaSection.tsx`: Digital Vedic Samskara, Vastu geometry, Panchang mathematics, and Shad-Darshana IKS study showcase (`OPC NIC 62011` compliant — zero donations or UPI collection).
