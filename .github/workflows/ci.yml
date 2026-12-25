@@ -625,6 +625,11 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-vartalekh-utils.ts
 
+      - name: Execute Vartalekh Editorial Generation Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-ai-generation.ts
+
       # Engagement/editorial batch: views, likes, bookmarks, follows,
       # moderated comments, newsletter, tags, scheduled, preview tokens,
       # pending-review capture, RSS (mock DB, same harness as api suite).

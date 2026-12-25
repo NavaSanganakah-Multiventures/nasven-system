@@ -65,6 +65,7 @@ export function requiredString(body: Body, key: string, max: number): string {
   return value.trim();
 }
 
+/** Optional string fields only: null and undefined mean absent; explicit empty strings retain field-specific clear semantics. Boolean and array helpers remain strict. */
 export function optionalString(body: Body, key: string, max: number): string | undefined {
   const value = body[key];
   // Absent and explicit null both mean "not provided" — clients send
