@@ -40,7 +40,10 @@ The payloads below illustrate the existing API contract. The tithi/nakshatra exa
 Authorization: Bearer <JWT_ACCESS_TOKEN>
 ```
 
-**Success Response (HTTP 200 OK):**
+**Illustrative success response (HTTP 200 OK; the two placeholder values are annotated below, not literal wire values):**
+
+The current service emits the fixed strings `Shukla Paksha Dashami (Calculated)` and `Pushya / Rohini Resonance`. Despite the word “Calculated” in that legacy string, neither value reflects an astronomical calculation. The example marks both as illustrative placeholders to avoid presenting them as computed results.
+
 ```json
 {
   "success": true,
@@ -50,8 +53,8 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
       "choghadiya": "CHAR",
       "isAuspicious": false,
       "horaLord": "CHANDRA",
-      "tithi": "Shukla Paksha Dashami (Calculated)",
-      "nakshatra": "Pushya / Rohini Resonance",
+      "tithi": "Shukla Paksha Dashami (illustrative placeholder)",
+      "nakshatra": "Pushya / Rohini Resonance (illustrative placeholder)",
       "recommendedActions": [
         "Field Logistics & Dispatch",
         "Fast Communication & Email Outreach"
