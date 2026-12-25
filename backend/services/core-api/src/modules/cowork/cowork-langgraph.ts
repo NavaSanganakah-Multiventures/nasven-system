@@ -19,6 +19,7 @@ import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
+import { LANGGRAPH_RUN_FAILED, hasLanggraphWaitError } from './cowork-reply-text';
 
 function langgraphUrl(): string {
   return integrations.coworkLanggraphUrl();
@@ -203,9 +204,12 @@ export async function sendConversationMessage(
       );
     }
     const result = (await res.json().catch(() => null)) as { messages?: unknown[] } | null;
+    if (hasLanggraphWaitError(result)) {
+      throw new CoworkError(502, 'AGENT_RUN_FAILED', LANGGRAPH_RUN_FAILED);
+    }
     const text = extractReplyText(result?.messages ?? []);
     if (!text) {
-      throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
+      throw new CoworkError(502, 'AGENT_EMPTY_REPLY', 'एजेंट का उत्तर खाली आया');
     }
     const usage = extractUsageFromMessages(result?.messages ?? []);
     await recordUsage({

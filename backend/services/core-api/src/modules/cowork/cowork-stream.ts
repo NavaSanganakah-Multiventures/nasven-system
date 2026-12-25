@@ -19,7 +19,7 @@ import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
-import { readAssistantStreamText } from './cowork-reply-text';
+import { LANGGRAPH_RUN_FAILED, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
@@ -139,11 +139,11 @@ export async function* streamConversationMessage(
     };
 
     const drainLines = function* (block: string): Generator<CoworkStreamEvent> {
-      for (const line of block.split('\n')) {
-        if (line.startsWith('data:')) {
-          yield* handlePayload(line.slice(5).trim());
-        }
+      const frame = readLanggraphSseFrame(block);
+      if (frame.event === 'error') {
+        throw new CoworkError(502, 'AGENT_RUN_FAILED', LANGGRAPH_RUN_FAILED);
       }
+      if (frame.data) yield* handlePayload(frame.data);
     };
 
     try {
@@ -154,12 +154,12 @@ export async function* streamConversationMessage(
         if (buffer.length > 1_000_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
         }
-        let idx = buffer.indexOf('\n\n');
-        while (idx >= 0) {
-          const block = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
+        let delimiter = /\r?\n\r?\n/.exec(buffer);
+        while (delimiter) {
+          const block = buffer.slice(0, delimiter.index);
+          buffer = buffer.slice(delimiter.index + delimiter[0].length);
           yield* drainLines(block);
-          idx = buffer.indexOf('\n\n');
+          delimiter = /\r?\n\r?\n/.exec(buffer);
         }
       }
       if (buffer.trim()) yield* drainLines(buffer);
@@ -176,7 +176,7 @@ export async function* streamConversationMessage(
       }
     }
     if (!finalReply.trim()) {
-      throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
+      throw new CoworkError(502, 'AGENT_EMPTY_REPLY', 'एजेंट का उत्तर खाली आया');
     }
     await recordUsage({
       userId: conversation.user_id,

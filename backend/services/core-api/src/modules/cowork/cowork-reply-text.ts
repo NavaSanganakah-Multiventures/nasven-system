@@ -17,3 +17,24 @@ export function readAssistantStreamText(message: unknown): string {
     return typeof b.text === 'string' ? b.text : '';
   }).join('');
 }
+
+// Upstream error text can include provider details; expose only a fixed message.
+export const LANGGRAPH_RUN_FAILED = 'एजेंट का अनुरोध असफल रहा। मॉडल, प्रदाता और उसकी उपलब्ध सीमा जाँचें।';
+
+/** Decode one complete SSE frame, including CRLF and multi-line data. */
+export function readLanggraphSseFrame(block: string): { event: string; data: string } {
+  let event = '';
+  const data: string[] = [];
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith('event:')) event = line.slice(6).trim();
+    if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+  }
+  return { event, data: data.join('\n') };
+}
+
+/** Agent Server may return a run failure as a top-level __error__ on /wait. */
+export function hasLanggraphWaitError(result: unknown): boolean {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
+  return Object.prototype.hasOwnProperty.call(result, '__error__') &&
+    (result as { __error__?: unknown }).__error__ != null;
+}

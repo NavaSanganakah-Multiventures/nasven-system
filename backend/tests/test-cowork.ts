@@ -56,7 +56,7 @@ import {
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
-import { readAssistantStreamText } from '../services/core-api/src/modules/cowork/cowork-reply-text';
+import { hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -157,6 +157,20 @@ assert(readAssistantStreamText({ role: 'user', content: 'input' }) === '',
   'stream ignores user messages');
 assert(readAssistantStreamText({ type: 'ai', content: [] }) === '',
   'stream never invents an empty reply');
+assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}').event === 'error',
+  'stream distinguishes a terminal error frame from empty text');
+assert(readLanggraphSseFrame('event: error\r\ndata: {}').event === 'error',
+  'stream recognizes error frames with CRLF');
+const normalFrame = readLanggraphSseFrame('event: messages\ndata: [\ndata: {"type":"ai","content":"ok"}\ndata: ]');
+assert(normalFrame.event === 'messages' && readAssistantStreamText(JSON.parse(normalFrame.data)[0]) === 'ok',
+  'stream joins multiline message data');
+assert(readLanggraphSseFrame(': ping\ndata: {"event":"error"}').event === '',
+  'stream ignores error words inside data or comments');
+assert(hasLanggraphWaitError({ __error__: { error: 'provider failure' }, messages: [] }),
+  'wait recognizes a reported run failure before reply extraction');
+assert(!hasLanggraphWaitError({ messages: [{ content: '__error__' }] }) &&
+  !hasLanggraphWaitError({ __error__: null }) && !hasLanggraphWaitError(null),
+  'wait does not mistake ordinary messages or absent errors for a failed run');
 
 
 // 3b. Thread messages for client: system/tool plumbing never renders as chat.
