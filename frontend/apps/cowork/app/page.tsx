@@ -20,6 +20,8 @@ import {
   providerChipLabel,
   providerMeta,
   providerModelLabel,
+  pruneSelectedAiProvider,
+  selectableAiProviders,
 } from '@/lib/ai-providers';
 import {
   DOC_SOURCE_OPTIONS,
@@ -596,7 +598,12 @@ export default function CoworkPage() {
     setAiProvidersLoading(true);
     setAiProvidersError('');
     try {
-      setAiProviders(await coworkCall<AiProviderView[]>('/ai-providers'));
+      const rows = await coworkCall<AiProviderView[]>('/ai-providers');
+      setAiProviders(rows);
+      // M10(d): a provider disabled/deleted since it was selected must not
+      // stay selected — reset to the default choice instead of sending a
+      // stale override the server now explicitly rejects.
+      setSelectedAiProvider((cur) => pruneSelectedAiProvider(cur, rows));
     } catch (e) {
       setAiProvidersError(e instanceof Error ? e.message : 'AI प्रदाता सूची लोड नहीं हुई');
     } finally {
@@ -2115,7 +2122,7 @@ export default function CoworkPage() {
                     </option>
                   ))}
                 </select>
-                {aiProviders.length ? (
+                {selectableAiProviders(aiProviders).length ? (
                   <select
                     className="cw-select cw-modelselect"
                     aria-label="AI मॉडल चुनें"
@@ -2124,7 +2131,7 @@ export default function CoworkPage() {
                     disabled={sending}
                   >
                     <option value="">{aiChipLabel}</option>
-                    {aiProviders.map((p) => (
+                    {selectableAiProviders(aiProviders).map((p) => (
                       <option key={p.id} value={p.provider}>
                         {providerMeta(p.provider).label} — {providerModelLabel(p)}
                       </option>
@@ -2362,7 +2369,7 @@ export default function CoworkPage() {
                 >
                   @
                 </button>
-                {aiProviders.length ? (
+                {selectableAiProviders(aiProviders).length ? (
                   <select
                     className="cw-select cw-modelselect"
                     aria-label="AI मॉडल चुनें"
@@ -2371,7 +2378,7 @@ export default function CoworkPage() {
                     disabled={sending}
                   >
                     <option value="">{aiChipLabel}</option>
-                    {aiProviders.map((p) => (
+                    {selectableAiProviders(aiProviders).map((p) => (
                       <option key={p.id} value={p.provider}>
                         {providerMeta(p.provider).label} — {providerModelLabel(p)}
                       </option>
