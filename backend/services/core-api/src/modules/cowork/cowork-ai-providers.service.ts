@@ -17,6 +17,11 @@ import {
   maskApiKey,
 } from './cowork-ai';
 import { probeProvider } from './cowork-ai-probe';
+import {
+  assertProviderDefaultEnabled,
+  resolveSavedProviderField,
+  resolveTestProviderConfig,
+} from './cowork-ai-provider-config';
 
 export interface UpsertAiProviderInput {
   provider: AiProvider;
@@ -108,6 +113,7 @@ export async function upsertProvider(
         : existing!.api_key_encrypted;
       const enabled = input.enabled ?? existing?.enabled ?? true;
       const isDefault = input.isDefault ?? existing?.is_default ?? (count?.c ?? 0) === 0;
+      assertProviderDefaultEnabled(enabled, isDefault);
       if (isDefault) {
         await tx(
           `UPDATE cowork_ai_providers SET is_default = FALSE
@@ -135,9 +141,9 @@ export async function upsertProvider(
             provider,
             encrypted,
             model,
-            input.project ?? existing?.project ?? null,
-            input.location ?? existing?.location ?? null,
-            input.region ?? existing?.region ?? null,
+            resolveSavedProviderField(input.project, existing?.project),
+            resolveSavedProviderField(input.location, existing?.location),
+            resolveSavedProviderField(input.region, existing?.region),
             enabled,
             isDefault,
           ]
@@ -185,44 +191,34 @@ export async function testProvider(
   userId: string,
   input: TestAiProviderInput
 ): Promise<{ provider: string; model: string }> {
-  let apiKey = (input.apiKey ?? '').trim();
-  let savedModel = '';
-  if (!apiKey || !input.model.trim()) {
-    const existing = (
-      await q<AiProviderRow>(
-        'SELECT * FROM cowork_ai_providers WHERE user_id = $1 AND provider = $2',
-        [userId, input.provider]
-      )
-    )[0];
-    if (!existing && !apiKey && input.provider !== 'local_ai') {
-      throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
-    }
-    if (existing) {
-      savedModel = existing.model;
-      if (!apiKey) {
-        try {
-          apiKey = CryptoEngine.decryptAiKey(existing.api_key_encrypted);
-        } catch {
-          if (input.provider !== 'local_ai') throw new CoworkError(
-            400,
-            'INVALID_INPUT',
-            'सहेजी गई कुंजी पढ़ी नहीं जा सकी — कुंजी फिर से सहेजें'
-          );
-        }
-      }
-    }
+  const apiKey = (input.apiKey ?? '').trim();
+  // Load the saved row whenever anything is missing — including
+  // project/location/region, which the row-list "जाँचें" button never sends
+  // (it sends only {provider}). Previously those fell to probe defaults,
+  // so a saved Vertex/Oracle row could test against the wrong endpoint
+  // while chat used the saved values (H1a).
+  const needsSaved =
+    !apiKey ||
+    !input.model.trim() ||
+    input.project === undefined ||
+    input.location === undefined ||
+    input.region === undefined;
+  const saved = needsSaved
+    ? (
+        await q<AiProviderRow>(
+          'SELECT * FROM cowork_ai_providers WHERE user_id = $1 AND provider = $2',
+          [userId, input.provider]
+        )
+      )[0] ?? null
+    : null;
+  if (!saved && !apiKey && input.provider !== 'local_ai') {
+    throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
   }
-  const model =
-    input.model.trim() || savedModel || AI_PROVIDER_DEFAULTS[input.provider];
-  if (input.provider === 'oracle' && !model) {
+  const cfg = resolveTestProviderConfig(input, saved, (encrypted) =>
+    CryptoEngine.decryptAiKey(encrypted)
+  );
+  if (input.provider === 'oracle' && !cfg.model) {
     throw new CoworkError(400, 'INVALID_INPUT', 'Oracle Cloud AI के लिए मॉडल आवश्यक है');
   }
-  return probeProvider({
-    provider: input.provider,
-    apiKey,
-    model,
-    project: input.project,
-    location: input.location,
-    region: input.region,
-  });
+  return probeProvider(cfg);
 }

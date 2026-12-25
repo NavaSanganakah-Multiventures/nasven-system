@@ -86,6 +86,11 @@ import type { AiProviderRow } from '../services/core-api/src/modules/cowork/cowo
 import { db } from '../services/core-api/src/core/db/pool';
 import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
 import {
+  assertProviderDefaultEnabled,
+  resolveSavedProviderField,
+  resolveTestProviderConfig,
+} from '../services/core-api/src/modules/cowork/cowork-ai-provider-config';
+import {
   assertPublicHttpsUrl,
   documentsFromJson,
   resolvePath,
@@ -568,6 +573,69 @@ assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () =>
 assert(resolveProviderChoice([{ ...provRows[1], model: '' }], 'gemini', '', mockRead).model === AI_PROVIDER_DEFAULTS.gemini, 'blank saved Gemini model resolves canonical default');
 assert(providerErrorCode(() => resolveProviderChoice([{ ...provRow('oracle', true), model: '' }], 'oracle', '', mockRead)) === 'AI_PROVIDER_MODEL_REQUIRED', 'Oracle missing model is rejected');
 assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => { throw new Error('synthetic unreadable key'); })) === 'AI_PROVIDER_KEY_UNREADABLE', 'unreadable key gets a distinct code, never a different provider');
+
+// H15: Vishtuti token env-name — deploy VISHTUTI_TOKEN set करता है, getter fallback करेगा
+{
+  const prevLocal = process.env.LOCAL_AI_TOKEN;
+  const prevVishtuti = process.env.VISHTUTI_TOKEN;
+  try {
+    delete process.env.LOCAL_AI_TOKEN;
+    process.env.VISHTUTI_TOKEN = 'synthetic-vishtuti-token';
+    assert(integrations.localAiToken() === 'synthetic-vishtuti-token', 'localAiToken falls back to VISHTUTI_TOKEN (H15)');
+    process.env.LOCAL_AI_TOKEN = 'synthetic-local-token';
+    assert(integrations.localAiToken() === 'synthetic-local-token', 'LOCAL_AI_TOKEN keeps precedence over VISHTUTI_TOKEN');
+  } finally {
+    if (prevLocal === undefined) delete process.env.LOCAL_AI_TOKEN; else process.env.LOCAL_AI_TOKEN = prevLocal;
+    if (prevVishtuti === undefined) delete process.env.VISHTUTI_TOKEN; else process.env.VISHTUTI_TOKEN = prevVishtuti;
+  }
+}
+
+// H1(a): row से test करने पर saved project/location/region/model/key fallback होते हैं
+const savedVertex: AiProviderRow = {
+  ...provRow('vertex', true),
+  model: 'saved-model',
+  project: 'saved-project',
+  location: 'europe-west1',
+  region: null,
+  api_key_encrypted: 'synthetic-encrypted',
+};
+{
+  const rowTest = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: '', model: '' },
+    savedVertex,
+    () => 'synthetic-saved-key'
+  );
+  assert(rowTest.apiKey === 'synthetic-saved-key', 'row test: saved key decrypt fallback (H1a)');
+  assert(rowTest.model === 'saved-model', 'row test: saved model fallback (H1a)');
+  assert(rowTest.project === 'saved-project', 'row test: saved project fallback (H1a)');
+  assert(rowTest.location === 'europe-west1', 'row test: saved location fallback (H1a)');
+  const explicitClear = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: 'typed-key', model: 'typed-model', project: '', location: 'us-central1' },
+    savedVertex,
+    () => { throw new Error('must not decrypt when key typed'); }
+  );
+  assert(explicitClear.project === undefined, 'explicit empty project clears instead of saved fallback (H14)');
+  assert(explicitClear.location === 'us-central1' && explicitClear.apiKey === 'typed-key', 'typed values win over saved row');
+  assert(
+    providerErrorCode(() => resolveTestProviderConfig({ provider: 'vertex', apiKey: '', model: '' }, savedVertex, () => { throw new Error('synthetic decrypt fail'); })) === 'INVALID_INPUT',
+    'unreadable saved key on test gets a clear error, not a silent different config'
+  );
+}
+
+// H14: save पर absent field पुरानी value रखता है, explicit empty clear करता है
+assert(resolveSavedProviderField(undefined, 'europe-west1') === 'europe-west1', 'absent field keeps saved value (H14)');
+assert(resolveSavedProviderField('', 'europe-west1') === null, 'explicit empty field clears saved value (H14)');
+assert(resolveSavedProviderField('us-central1', 'europe-west1') === 'us-central1', 'new field value replaces saved (H14)');
+assert(resolveSavedProviderField(undefined, null) === null, 'absent field + no saved value stays null');
+
+// L24: disabled provider default नहीं बन सकता
+assert(
+  providerErrorCode(() => assertProviderDefaultEnabled(false, true)) === 'INVALID_INPUT',
+  'disabled + default rejected at save (L24)'
+);
+assertProviderDefaultEnabled(true, true);
+assertProviderDefaultEnabled(false, false);
+assert(true, 'enabled/default combinations accepted (L24)');
 const originalQuery = db.query;
 try {
   db.query = async () => { throw new Error('synthetic DB unavailable'); };
