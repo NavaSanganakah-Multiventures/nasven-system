@@ -35,6 +35,15 @@ import {
   type CoworkStreamEventPayload,
   sseFramePayload,
 } from '@/lib/chat-stream';
+import {
+  canApplyConversationOpen,
+  canApplyPickedImage,
+  shouldRestoreChatComposer,
+  createOpenSequencer,
+  isCurrentConversation,
+  switchBlockedNotice,
+  type OpenSequencer,
+} from '@/lib/conversation-open';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -428,6 +437,7 @@ export default function CoworkPage() {
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
   const [selectedAiProvider, setSelectedAiProvider] = useState('');
   const [chatMentions, setChatMentions] = useState<ChatMentionUi[]>([]);
+  const [homeMentions, setHomeMentions] = useState<ChatMentionUi[]>([]);
   const [mentionOpenFor, setMentionOpenFor] = useState<'home' | 'chat' | null>(null);
   const [mcpPick, setMcpPick] = useState<{ id: string; label: string } | null>(null);
   const [mcpToolName, setMcpToolName] = useState('');
@@ -449,11 +459,18 @@ export default function CoworkPage() {
   const [homeAgentId, setHomeAgentId] = useState('');
   const [homeImg, setHomeImg] = useState<PendingImg | null>(null);
   const [chatImg, setChatImg] = useState<PendingImg | null>(null);
+  const chatDraftsRef = useRef(new Map<string, { text: string; img: PendingImg | null; mentions: ChatMentionUi[] }>());
   const [sending, setSending] = useState(false);
   // Synchronous in-flight guard: state updates land after the awaits, so two
   // fast Enter presses could otherwise both pass the `sending` check and
   // create two conversations/messages.
   const sendingLockRef = useRef(false);
+  const creatingLockRef = useRef(false);
+  // Synchronous mirror of currentConvId for async send/open completions —
+  // state values in closures can be stale by the time a stream finishes.
+  const currentConvIdRef = useRef<string | null>(null);
+  const openSequencerRef = useRef<OpenSequencer | null>(null);
+  if (!openSequencerRef.current) openSequencerRef.current = createOpenSequencer();
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const mentionPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -701,6 +718,16 @@ export default function CoworkPage() {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
   }, [messages]);
 
+  // Keep unsent chat input in memory by conversation; never reuse it for a different chat.
+  useEffect(() => {
+    if (!currentConvId) return;
+    if (chatText || chatImg || chatMentions.length) {
+      chatDraftsRef.current.set(currentConvId, { text: chatText, img: chatImg, mentions: chatMentions });
+    } else {
+      chatDraftsRef.current.delete(currentConvId);
+    }
+  }, [currentConvId, chatText, chatImg, chatMentions]);
+
   // Keep composer heights in sync when text is cleared/restored programmatically.
   useEffect(() => {
     autoGrowTextarea(document.getElementById('cw-home-input') as HTMLTextAreaElement | null);
@@ -712,35 +739,75 @@ export default function CoworkPage() {
     [skills]
   );
 
-  async function createConversation(agentId?: string | null): Promise<Conversation> {
-    const row = await coworkCall<Conversation>('/conversations', {
-      method: 'POST',
-      body: JSON.stringify({ agentId: agentId ?? null }),
-    });
-    setConversations((prev) => [row, ...prev]);
-    setCurrentConvId(row.id);
-    setCurrentConv(row);
-    setMessages([]);
-    return row;
+  function restoreChatComposer(id: string) {
+    const draft = chatDraftsRef.current.get(id);
+    setChatText(draft?.text ?? '');
+    setChatImg(draft?.img ?? null);
+    setChatMentions(draft?.mentions ?? []);
+    setMentionOpenFor(null);
+    setMcpPick(null);
+  }
+
+  async function createConversation(agentId?: string | null, fromSend = false): Promise<Conversation | null> {
+    const blocked = switchBlockedNotice(!fromSend && sendingLockRef.current, creatingLockRef.current);
+    if (blocked) {
+      showNotice(blocked);
+      return null;
+    }
+    creatingLockRef.current = true;
+    // Invalidate an earlier pending open before the creation request starts.
+    openSequencerRef.current?.next();
+    try {
+      const row = await coworkCall<Conversation>('/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ agentId: agentId ?? null }),
+      });
+      setConversations((prev) => [row, ...prev]);
+      currentConvIdRef.current = row.id;
+      setCurrentConvId(row.id);
+      setCurrentConv(row);
+      setMessages([]);
+      restoreChatComposer(row.id);
+      return row;
+    } finally {
+      creatingLockRef.current = false;
+    }
   }
 
   async function openConversation(id: string) {
+    const blocked = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
+    if (blocked) {
+      showNotice(blocked);
+      return;
+    }
+    const sequence = openSequencerRef.current?.next() ?? 0;
+    const isCurrent = () => openSequencerRef.current?.isCurrent(sequence) ?? false;
     try {
       const detail = await coworkCall<{ conversation: Conversation; messages: Msg[] }>(
         `/conversations/${id}`
       );
+      if (!isCurrent()) return;
+      if (!canApplyConversationOpen(isCurrent(), sendingLockRef.current, creatingLockRef.current)) {
+        const waitNotice = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
+        if (waitNotice) showNotice(waitNotice);
+        return;
+      }
+      const shouldRestore = shouldRestoreChatComposer(currentConvIdRef.current, id);
+      currentConvIdRef.current = id;
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
       setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      if (shouldRestore) restoreChatComposer(id);
       setView('chat');
     } catch (e) {
-      showError(e);
+      if (isCurrent()) showError(e);
     }
   }
 
-  function mentionPayload(): Array<Record<string, unknown>> | undefined {
-    if (!chatMentions.length) return undefined;
-    return chatMentions.map((m) =>
+  function mentionPayload(source: 'home' | 'chat'): Array<Record<string, unknown>> | undefined {
+    const mentions = source === 'home' ? homeMentions : chatMentions;
+    if (!mentions.length) return undefined;
+    return mentions.map((m) =>
       m.type === 'connector' && m.provider === 'zoho_books'
         ? {
             type: m.type,
@@ -753,15 +820,16 @@ export default function CoworkPage() {
     );
   }
 
-  function addMention(m: ChatMentionUi) {
-    setChatMentions((prev) => {
+  function addMention(source: 'home' | 'chat', m: ChatMentionUi) {
+    const setMentions = source === 'home' ? setHomeMentions : setChatMentions;
+    setMentions((prev) => {
       const exists = prev.some((x) => x.type === m.type && x.id === m.id && x.provider === m.provider && x.toolName === m.toolName);
       return exists ? prev : [...prev, m].slice(0, 5);
     });
   }
 
   function pickMention(source: 'home' | 'chat', m: ChatMentionUi) {
-    addMention(m);
+    addMention(source, m);
     const strip = (t: string) => t.replace(/(^|\s)@[\w-]*$/, '$1');
     if (source === 'home') setHomeText((t) => strip(t));
     else setChatText((t) => strip(t));
@@ -773,8 +841,9 @@ export default function CoworkPage() {
     back?.focus();
   }
 
-  function removeMention(index: number) {
-    setChatMentions((prev) => prev.filter((_, i) => i !== index));
+  function removeMention(source: 'home' | 'chat', index: number) {
+    const setMentions = source === 'home' ? setHomeMentions : setChatMentions;
+    setMentions((prev) => prev.filter((_, i) => i !== index));
   }
 
   function confirmMcpMention(source: 'home' | 'chat') {
@@ -803,14 +872,15 @@ export default function CoworkPage() {
     setMcpArgsText('');
   }
 
-  function mentionChips() {
-    if (!chatMentions.length) return null;
+  function mentionChips(source: 'home' | 'chat') {
+    const mentions = source === 'home' ? homeMentions : chatMentions;
+    if (!mentions.length) return null;
     return (
       <div className="cw-chips cw-mentionchips" aria-label="जुड़े संदर्भ">
-        {chatMentions.map((m, i) => (
+        {mentions.map((m, i) => (
           <span key={i} className="cw-chip">
             {m.label}
-            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(i)}>
+            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(source, i)}>
               ×
             </button>
           </span>
@@ -910,14 +980,31 @@ export default function CoworkPage() {
 
   async function sendFrom(source: 'home' | 'chat', presetText?: string, convOverride?: Conversation | null) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
-    const img = source === 'home' ? homeImg : chatImg;
+    const img = presetText !== undefined ? null : source === 'home' ? homeImg : chatImg;
     if ((!text && !img) || sending || sendingLockRef.current) return;
+    if (creatingLockRef.current) {
+      const blocked = switchBlockedNotice(false, true);
+      if (blocked) showNotice(blocked);
+      return;
+    }
+    // Capture explicit composer input before creating/resetting a conversation.
+    const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
     sendingLockRef.current = true;
+    openSequencerRef.current?.next();
+    // Target conversation for this send, hoisted so the outer catch can
+    // bind its error bubble to it as well (H4).
+    let sendConvId: string | null = null;
     try {
       setErrorText('');
       let conv: Conversation | null = convOverride ?? currentConv;
       if (source === 'home' || !conv) {
-        conv = await createConversation(source === 'home' ? homeAgentId || null : null);
+        conv = await createConversation(source === 'home' ? homeAgentId || null : null, true);
+      }
+      if (!conv) return;
+      sendConvId = conv.id;
+      if (!isCurrentConversation(sendConvId, currentConvIdRef.current)) {
+        showNotice('वार्तालाप बदल गया है — संदेश नहीं भेजा गया।');
+        return;
       }
       const userMsg: Msg = {
         role: 'user',
@@ -929,9 +1016,11 @@ export default function CoworkPage() {
       if (source === 'home') {
         setHomeText('');
         setHomeImg(null);
+        setHomeMentions([]);
       } else {
         setChatText('');
         setChatImg(null);
+        setChatMentions([]);
       }
       setSending(true);
       const content = img
@@ -940,23 +1029,28 @@ export default function CoworkPage() {
             { type: 'image', mimeType: img.mime, data: img.data },
           ]
         : userMsg.text;
-      const mentionsPayload = mentionPayload();
-      setChatMentions([]);
       setMentionOpenFor(null);
       setMcpPick(null);
       setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
-      const setAssistantText = (text: string) =>
+      // H4: stream updates are bound to the conversation the send started
+      // in. If the user somehow ends up elsewhere, live messages/header are
+      // left untouched (the reply is still in server history on reopen).
+      const targetsCurrentConv = () => isCurrentConversation(conv.id, currentConvIdRef.current);
+      const setAssistantText = (text: string) => {
+        if (!targetsCurrentConv()) return;
         setMessages((prev) => {
-          if (!prev.length) return prev;
+          if (!targetsCurrentConv() || !prev.length || prev[prev.length - 1].role !== 'assistant') return prev;
           const copy = [...prev];
           copy[copy.length - 1] = { role: 'assistant', text };
           return copy;
         });
+      };
       let streamedText = '';
       const appendDelta = (delta: string) => {
         streamedText += delta;
+        if (!targetsCurrentConv()) return;
         setMessages((prev) => {
-          if (!prev.length) return prev;
+          if (!targetsCurrentConv() || !prev.length) return prev;
           const copy = [...prev];
           const last = copy[copy.length - 1];
           if (last.role !== 'assistant') return prev;
@@ -981,10 +1075,10 @@ export default function CoworkPage() {
         }
         setAssistantText(reply);
       } catch (e) {
-        if (!streamedText.trim()) {
+        if (!streamedText.trim() && targetsCurrentConv()) {
           const friendly = friendlySendError(e);
           setMessages((prev) => {
-            if (!prev.length) return prev;
+            if (!targetsCurrentConv() || !prev.length) return prev;
             const copy = [...prev];
             const last = copy[copy.length - 1];
             if (last.role !== 'assistant') return prev;
@@ -993,23 +1087,33 @@ export default function CoworkPage() {
           });
         }
       }
+      if (!targetsCurrentConv()) showNotice('मूल वार्तालाप खोलकर अनुरोध की स्थिति देखिए।');
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
       if (refreshed) {
         setConversations(refreshed);
         // The server derives the title from the first message; mirror it in
         // the header instead of leaving the fresh "नवीन वार्तालाप" title.
+        // Header (like messages) only updates when this conversation is
+        // still the one on screen (H4).
         const fresh = conv ? refreshed.find((cv) => cv.id === conv.id) : undefined;
-        if (fresh) setCurrentConv(fresh);
+        if (fresh && isCurrentConversation(conv.id, currentConvIdRef.current)) setCurrentConv(fresh);
       }
     } catch (e) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: friendlySendError(e),
-          failedText: text || undefined,
-        },
-      ]);
+      // Outer failures (e.g. conversation creation): append the error bubble
+      // only into the conversation this send targeted — never into one the
+      // user has since opened (H4).
+      if (sendConvId && isCurrentConversation(sendConvId, currentConvIdRef.current)) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            text: friendlySendError(e),
+            failedText: text || undefined,
+          },
+        ]);
+      } else {
+        showError(e);
+      }
     } finally {
       setSending(false);
       sendingLockRef.current = false;
@@ -1027,7 +1131,7 @@ export default function CoworkPage() {
         // state here would be the stale pre-create value and sendFrom would
         // create a second (empty) conversation alongside this one.
         const conv = await createConversation(agent?.id ?? null);
-        await sendFrom('chat', prompt, conv);
+        if (conv) await sendFrom('chat', prompt, conv);
       } catch (e) {
         showError(e);
       }
@@ -1040,8 +1144,13 @@ export default function CoworkPage() {
       showError(new Error('छवि बहुत बड़ी है (अधिकतम 8 MB)'));
       return;
     }
+    const imageConvId = currentConvIdRef.current;
     const reader = new FileReader();
     reader.onload = () => {
+      if (!canApplyPickedImage(source, imageConvId, currentConvIdRef.current)) {
+        showNotice('वार्तालाप बदल गया — छवि जोड़ने के लिए उसे फिर चुनिए।');
+        return;
+      }
       const dataUrl = String(reader.result ?? '');
       const pending: PendingImg = {
         data: dataUrl.split(',')[1] ?? '',
@@ -1704,10 +1813,15 @@ export default function CoworkPage() {
 
   async function handleNewChat() {
     if (mutating) return;
+    const blocked = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
+    if (blocked) {
+      showNotice(blocked);
+      return;
+    }
     setMutating(true);
     try {
-      await createConversation(null);
-      setView('chat');
+      const conv = await createConversation(null);
+      if (conv) setView('chat');
     } catch (e) {
       showError(e);
     } finally {
@@ -1989,7 +2103,7 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
-              {mentionChips()}
+              {mentionChips('home')}
               {mentionPanel('home')}
             </div>
 
@@ -2212,7 +2326,7 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
-              {mentionChips()}
+              {mentionChips('chat')}
               {mentionPanel('chat')}
             </div>
           </div>
@@ -2311,7 +2425,7 @@ export default function CoworkPage() {
                     <button type="button"
                       className="cw-accent"
                       style={{ marginRight: 'auto' }}
-                      onClick={() => void createConversation(a.id).then(() => setView('chat')).catch(showError)}
+                      onClick={() => void createConversation(a.id).then((conv) => { if (conv) setView('chat'); }).catch(showError)}
                     >
                       चलाइए
                     </button>
