@@ -1,3 +1,10 @@
+---
+title: "Archived: Phase 1 PostgreSQL / Supabase Architecture"
+description: "Historical Phase 1 architecture record; superseded by the current NASVEN runtime and database policy."
+---
+
+> **Historical record only:** The architecture assertions and configuration examples below describe an earlier phase, not current deployment instructions. Rules 00 and 18 now specify external Neon PostgreSQL for the approved VPS backend; see the current [database documentation](/docs/database-schema), [migration documentation](/docs/enterprise-migrations), and [architecture roadmap](/docs/architecture-roadmap).
+
 # Pure PostgreSQL Database Architecture (Supabase Now -> Linux VPS Later)
 
 > [!CAUTION]
