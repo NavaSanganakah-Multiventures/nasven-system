@@ -19,24 +19,11 @@ import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
+import { readAssistantStreamText } from './cowork-reply-text';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; reply: string };
-
-function chunkText(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
-      .map((b) =>
-        b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
-          ? String((b as Record<string, unknown>).text ?? '')
-          : ''
-      )
-      .join('');
-  }
-  return '';
-}
 
 async function lgStreamFetch(
   path: string,
@@ -128,10 +115,9 @@ export async function* streamConversationMessage(
       if (!Array.isArray(parsed)) return [];
       const events: CoworkStreamEvent[] = [];
       for (const item of parsed) {
-        const msg = item as { type?: string; id?: string; content?: unknown };
-        if (!msg || msg.type !== 'ai') continue;
-        const text = chunkText(msg.content);
+        const text = readAssistantStreamText(item);
         if (!text) continue;
+        const msg = item as { id?: string };
         const id = typeof msg.id === 'string' && msg.id ? msg.id : 'last';
         const prev = lastById.get(id) ?? '';
         const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
@@ -189,7 +175,7 @@ export async function* streamConversationMessage(
         /* already released */
       }
     }
-    if (!finalReply) {
+    if (!finalReply.trim()) {
       throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
     }
     await recordUsage({
