@@ -1,16 +1,12 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * "Report to Admin" for Cowork failures — user-initiated mailto only.
- *
- * The report carries ONLY safe operational fields: the server error code,
- * time, provider/model identity when known, the conversation id, and a
- * fresh correlation reference. It never includes chat text, documents,
- * API keys, tokens, or stack traces, and nothing is sent automatically —
- * the user's mail client opens only when they click the report action.
+ * Cowork failed-send report: user-initiated mail draft, no automatic delivery.
+ * Only bounded operational identifiers are included; no raw error, chat,
+ * documents, keys, tokens, stack or user identity. A locally generated
+ * reference is explicitly not a server-trace identifier.
  */
-
-/** Repo-published contact (frontend/apps/cowork/public/.well-known/security.txt). */
 export const ADMIN_REPORT_TO = 'info@navasanganakah.com';
+export type ReportReferenceKind = 'server' | 'local';
 
 export interface AdminReportInput {
   errorCode?: string | null;
@@ -19,41 +15,72 @@ export interface AdminReportInput {
   conversationId?: string | null;
   occurredAt: Date;
   correlationId: string;
+  referenceKind: ReportReferenceKind;
 }
 
-/** Single-line, length-capped field values (no header/body injection). */
-function safeField(value: string | null | undefined, maxLength: number): string | null {
-  if (!value) return null;
-  const cleaned = value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength);
-  return cleaned || null;
+function identifier(value: string | null | undefined, limit: number, pattern: RegExp): string | null {
+  return value && value.length <= limit && pattern.test(value) ? value : null;
+}
+
+export function safeReportCode(value: unknown): string {
+  return typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(value) ? value : 'UNKNOWN';
+}
+
+export function safeReportReference(value: string | null | undefined): string | null {
+  return identifier(value, 64, /^[A-Za-z0-9_.-]+$/);
 }
 
 export function buildAdminReportMailto(input: AdminReportInput): string {
-  const code = safeField(input.errorCode, 64) ?? 'UNKNOWN';
-  const provider = safeField(input.provider, 40);
-  const model = safeField(input.model, 80);
-  const conversationId = safeField(input.conversationId, 64);
-  const correlationId = safeField(input.correlationId, 64) ?? 'unavailable';
+  const code = safeReportCode(input.errorCode);
+  const provider = identifier(input.provider, 40, /^[a-z][a-z0-9_-]*$/);
+  const model = identifier(input.model, 80, /^[A-Za-z0-9][A-Za-z0-9_./:@-]*$/);
+  const conversationId = safeReportReference(input.conversationId);
+  const correlationId = safeReportReference(input.correlationId) ?? 'unavailable';
   const lines = [
     `त्रुटि कोड: ${code}`,
-    `समय: ${input.occurredAt.toISOString()}`,
-    ...(provider ? [`AI प्रदाता: ${provider}`] : []),
-    ...(model ? [`मॉडल: ${model}`] : []),
+    `समय: ${Number.isFinite(input.occurredAt.getTime()) ? input.occurredAt.toISOString() : 'unavailable'}`,
+    ...(provider ? [`चुना AI प्रदाता: ${provider}`] : []),
+    ...(model ? [`चुना मॉडल: ${model}`] : []),
     ...(conversationId ? [`वार्तालाप आईडी: ${conversationId}`] : []),
-    `correlation: ${correlationId}`,
+    `${input.referenceKind === 'server' ? 'server request ID' : 'local reference (केवल इस सत्र में)'}: ${correlationId}`,
   ];
-  const subject = encodeURIComponent(`NASVEN Cowork त्रुटि रिपोर्ट — ${code}`);
-  const body = encodeURIComponent(lines.join('\n'));
-  return `mailto:${ADMIN_REPORT_TO}?subject=${subject}&body=${body}`;
+  return `mailto:${ADMIN_REPORT_TO}?subject=${encodeURIComponent(`NASVEN Cowork त्रुटि रिपोर्ट — ${code}`)}&body=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function newCorrelationId(): string {
   try {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID();
+    if (typeof crypto !== 'undefined') {
+      if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      if (typeof crypto.getRandomValues === 'function') {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        return `report-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+      }
     }
   } catch {
-    /* fall through to the guarded fallback below */
+    // Do not substitute a guessable pseudorandom identifier.
   }
-  return `report-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return 'unavailable';
+}
+
+/** Snapshot the safe metadata once, before committing a failed bubble.
+ * An absent request header is not evidence of a traceable server request. */
+export function captureAdminReport(
+  error: unknown,
+  provider: string | null | undefined,
+  model: string | null | undefined,
+  conversationId: string | null,
+  responseRequestId: string | null = null,
+  now = new Date(),
+): AdminReportInput {
+  const value = error as { code?: unknown; requestId?: unknown; name?: unknown } | null;
+  const requestId = safeReportReference(responseRequestId) ??
+    (typeof value?.requestId === 'string' ? safeReportReference(value.requestId) : null);
+  const code = safeReportCode(value?.code);
+  return {
+    errorCode: code === 'UNKNOWN' && value?.name === 'AbortError' ? 'AGENT_REQUEST_ABORTED' : code,
+    provider, model, conversationId,
+    occurredAt: now,
+    correlationId: requestId ?? newCorrelationId(),
+    referenceKind: requestId ? 'server' : 'local',
+  };
 }
