@@ -34,7 +34,10 @@ export default function VarshphalToolPage() {
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetYear.valid) return;
+    if (!targetYear.valid) {
+      setError('फलादेश वर्ष के लिए 1 या उससे अधिक की पूर्ण संख्या भरें।');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -106,14 +109,16 @@ export default function VarshphalToolPage() {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-amber-400 font-semibold">फलादेश वर्ष (Target Year)</span>
-            <input aria-label="फलादेश वर्ष (Target Year)" type="number" className={inputCls} value={targetYear.value} onChange={(e) => targetYear.setValue(e.target.value)} required />
+            <input aria-label="फलादेश वर्ष (Target Year)" type="number" min={1} step={1} aria-invalid={!targetYear.valid} aria-describedby="varshphal-year-hint" className={inputCls} value={targetYear.value} onChange={(e) => targetYear.setValue(e.target.value)} required />
           </label>
         </div>
+
+        <p id="varshphal-year-hint" className="text-xs text-text-soft">फलादेश वर्ष के लिए 1 या उससे अधिक की पूर्ण संख्या भरें।</p>
 
         <button
           type="submit"
           disabled={loading || !targetYear.valid}
-          className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:opacity-50"
+          className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? 'वर्षफल निकाला जा रहा है…' : 'वर्षफल देखें'}
         </button>

@@ -125,11 +125,12 @@ export default function TransitToolPage() {
               <option key={i} value={i}>{r} ({i + 1})</option>
             ))}
           </select>
-          <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear.value} onChange={(e) => transitYear.setValue(e.target.value)} />
-          <button type="button" onClick={runTransit} disabled={loading || !transitYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
+          <input type="number" aria-label="ग्रह प्रवेश वर्ष" min={1} step={1} required aria-invalid={!transitYear.valid} aria-describedby="transit-year-hint" className={inputCls} value={transitYear.value} onChange={(e) => transitYear.setValue(e.target.value)} />
+          <button type="button" onClick={runTransit} disabled={loading || !transitYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">
             प्रवेश काल खोजें
           </button>
         </div>
+        <p id="transit-year-hint" className="mt-2 text-xs text-text-soft">वर्ष के लिए 1 या उससे अधिक की पूर्ण संख्या भरें।</p>
         {transit && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-text-soft">
@@ -146,16 +147,17 @@ export default function TransitToolPage() {
       <div className="rounded-xl border border-line bg-surface/40 p-5">
         <h2 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h2>
         <div className="flex flex-wrap gap-3">
-          <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear.value} onChange={(e) => sankYear.setValue(e.target.value)} />
+          <input type="number" aria-label="संक्रांति वर्ष" min={1} step={1} required aria-invalid={!sankYear.valid} aria-describedby="sankranti-year-hint" className={inputCls} value={sankYear.value} onChange={(e) => sankYear.setValue(e.target.value)} />
           <select aria-label="संक्रांति राशि" className={inputCls} value={sankRashi} onChange={(e) => setSankRashi(Number(e.target.value))}>
             {RASHI_NAMES.map((r, i) => (
               <option key={i} value={i}>{r} संक्रांति</option>
             ))}
           </select>
-          <button type="button" onClick={runSankranti} disabled={loading || !sankYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
+          <button type="button" onClick={runSankranti} disabled={loading || !sankYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">
             संक्रांति काल खोजें
           </button>
         </div>
+        <p id="sankranti-year-hint" className="mt-2 text-xs text-text-soft">वर्ष के लिए 1 या उससे अधिक की पूर्ण संख्या भरें।</p>
         {sankranti && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-text-soft">
