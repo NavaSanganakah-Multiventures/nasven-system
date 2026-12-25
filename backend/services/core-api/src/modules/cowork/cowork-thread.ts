@@ -43,13 +43,14 @@ export async function fetchThreadMessagesDetailed(
     return { messages: [], stale: true, staleReason: res.status === 404 ? 'gone' : 'unavailable' };
   }
   const data = (await res.json().catch(() => null)) as
-    | { values?: { messages?: unknown[] }; messages?: unknown[] }
+    | { values?: { messages?: unknown }; messages?: unknown }
     | null;
-  if (!data) {
+  const messages = data?.values?.messages ?? data?.messages;
+  if (!Array.isArray(messages)) {
     logger.warn('cowork_thread_history_unavailable', { reason: 'malformed_body' });
     return { messages: [], stale: true, staleReason: 'unavailable' };
   }
-  return { messages: data.values?.messages ?? data.messages ?? [], stale: false, staleReason: null };
+  return { messages, stale: false, staleReason: null };
 }
 
 export async function fetchThreadMessages(
