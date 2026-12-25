@@ -7,6 +7,8 @@ import {
   providerChipLabel,
   providerMeta,
   providerModelLabel,
+  pruneSelectedAiProvider,
+  selectableAiProviders,
 } from './ai-providers';
 
 function assert(condition: boolean, message: string): void {
@@ -106,5 +108,14 @@ assert(activeNoDefault?.provider === 'groq', 'कोई डिफ़ॉल्ट
 // 8. सभी बंद — नल
 const allDisabled = sampleRows.map((r) => ({ ...r, enabled: false }));
 assert(activeAiProvider(allDisabled) === null, 'सभी बंद होने पर नल लौटता है');
+
+// 9. M10d: dropdown केवल सक्षम प्रदाता दिखाता है; stale selection prune होता है
+const selectable = selectableAiProviders(sampleRows);
+assert(selectable.length === 2 && selectable.every((p) => p.enabled), 'selectableAiProviders केवल सक्षम rows देता है');
+assert(pruneSelectedAiProvider('groq', sampleRows) === 'groq', 'सक्षम चुना प्रदाता बना रहता है');
+assert(pruneSelectedAiProvider('vertex', sampleRows) === '', 'list में न मौजूद प्रदाता prune होकर default बनता है');
+const withDisabled = sampleRows.map((p) => (p.provider === 'groq' ? { ...p, enabled: false } : p));
+assert(pruneSelectedAiProvider('groq', withDisabled) === '', 'अभी-अभी बंद किया प्रदाता prune होता है');
+assert(pruneSelectedAiProvider('', sampleRows) === '', 'खाली selection अपरिवर्तित रहता है');
 
 console.log('\nसभी ai-providers टेस्ट पास हुए।');

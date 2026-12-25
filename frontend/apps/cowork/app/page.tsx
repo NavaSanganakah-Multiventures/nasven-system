@@ -20,6 +20,8 @@ import {
   providerChipLabel,
   providerMeta,
   providerModelLabel,
+  pruneSelectedAiProvider,
+  selectableAiProviders,
 } from '@/lib/ai-providers';
 import {
   DOC_SOURCE_OPTIONS,
@@ -44,6 +46,7 @@ import {
   switchBlockedNotice,
   type OpenSequencer,
 } from '@/lib/conversation-open';
+import { buildAdminReportMailto, captureAdminReport, safeReportReference, type AdminReportInput } from '@/lib/report-admin';
 import { createComposerImeGuard, shouldSendOnEnter } from '@/lib/composer-keys';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
@@ -98,6 +101,8 @@ interface Msg {
   imgPreview?: string;
   /** Original user text when this assistant bubble is a send failure. */
   failedText?: string;
+  /** Session-only safe report captured at the failed send, never at render time. */
+  errorReport?: AdminReportInput;
 }
 interface PendingImg {
   data: string;
@@ -210,14 +215,16 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   const data = (await res.json().catch(() => null)) as {
     success?: boolean;
     data?: T;
-    error?: { message?: string };
+    error?: { message?: string; code?: string };
   } | null;
   if (res.status === 401) {
     notifySessionExpired();
-    throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+    const error = new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: data?.error?.code || 'SESSION_EXPIRED' });
+    throw Object.assign(error, { requestId: safeReportReference(res.headers.get('x-request-id')) });
   }
   if (!res.ok || !data?.success) {
-    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+    const error = new CoworkStreamError(data?.error?.message || `HTTP ${res.status}`, { code: data?.error?.code });
+    throw Object.assign(error, { requestId: safeReportReference(res.headers.get('x-request-id')) });
   }
   return data.data as T;
 }
@@ -254,7 +261,8 @@ async function streamSend(
   content: unknown,
   onDelta: (delta: string) => void,
   aiProvider?: string,
-  mentionList?: Array<Record<string, unknown>>
+  mentionList?: Array<Record<string, unknown>>,
+  onRequestId?: (id: string | null) => void
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
@@ -284,9 +292,10 @@ async function streamSend(
       // Missing headers does not prove the server never accepted the POST.
       throw new CoworkStreamError('स्ट्रीम से संपर्क नहीं हो पाया', { code: 'AGENT_NETWORK_ERROR' });
     }
+    onRequestId?.(safeReportReference(res.headers.get('x-request-id')));
     if (res.status === 401) {
       notifySessionExpired();
-      throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+      throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: 'SESSION_EXPIRED' });
     }
     if (!res.ok || !res.body) {
       const detail = (await res.json().catch(() => null)) as {
@@ -319,7 +328,7 @@ async function streamSend(
       } else if (ev.type === 'error') {
         if ((ev.message || '').includes('Authorization')) {
           notifySessionExpired();
-          throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: ev.code || 'SESSION_EXPIRED' });
         }
         throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { code: ev.code });
       }
@@ -455,6 +464,14 @@ export default function CoworkPage() {
   const [currentConvId, setCurrentConvId] = useState<string | null>(null);
   const [currentConv, setCurrentConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  // Non-null when the opened conversation's history could not be loaded
+  // from the agent service — rendered as a banner, never as empty chat
+  // (H3). 'gone' (upstream thread vanished, HTTP 404) cannot be retried
+  // into existence; 'unavailable' is transient and offers reload.
+  const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
+  const historyStale = historyStaleReason !== null;
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyPendingRef = useRef<number | null>(null);
   const [homeText, setHomeText] = useState('');
   const [chatText, setChatText] = useState('');
   const [homeAgentId, setHomeAgentId] = useState('');
@@ -590,7 +607,12 @@ export default function CoworkPage() {
     setAiProvidersLoading(true);
     setAiProvidersError('');
     try {
-      setAiProviders(await coworkCall<AiProviderView[]>('/ai-providers'));
+      const rows = await coworkCall<AiProviderView[]>('/ai-providers');
+      setAiProviders(rows);
+      // M10(d): a provider disabled/deleted since it was selected must not
+      // stay selected — reset to the default choice instead of sending a
+      // stale override the server now explicitly rejects.
+      setSelectedAiProvider((cur) => pruneSelectedAiProvider(cur, rows));
     } catch (e) {
       setAiProvidersError(e instanceof Error ? e.message : 'AI प्रदाता सूची लोड नहीं हुई');
     } finally {
@@ -759,6 +781,8 @@ export default function CoworkPage() {
     creatingLockRef.current = true;
     // Invalidate an earlier pending open before the creation request starts.
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     try {
       const row = await coworkCall<Conversation>('/conversations', {
         method: 'POST',
@@ -769,6 +793,7 @@ export default function CoworkPage() {
       setCurrentConvId(row.id);
       setCurrentConv(row);
       setMessages([]);
+      setHistoryStaleReason(null);
       restoreChatComposer(row.id);
       return row;
     } finally {
@@ -776,7 +801,7 @@ export default function CoworkPage() {
     }
   }
 
-  async function openConversation(id: string) {
+  async function openConversation(id: string, retryControl?: HTMLButtonElement) {
     const blocked = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
     if (blocked) {
       showNotice(blocked);
@@ -784,8 +809,10 @@ export default function CoworkPage() {
     }
     const sequence = openSequencerRef.current?.next() ?? 0;
     const isCurrent = () => openSequencerRef.current?.isCurrent(sequence) ?? false;
+    historyPendingRef.current = sequence;
+    setHistoryLoading(true);
     try {
-      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[] }>(
+      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean; messagesStaleReason?: 'gone' | 'unavailable' | null }>(
         `/conversations/${id}`
       );
       if (!isCurrent()) return;
@@ -798,12 +825,33 @@ export default function CoworkPage() {
       currentConvIdRef.current = id;
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
-      setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      // When refreshing the same chat fails, keep any already displayed history.
+      if (!detail.messagesStale || shouldRestore) {
+        setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      }
       if (shouldRestore) restoreChatComposer(id);
+      // If the retry control is about to disappear, preserve keyboard focus.
+      // Do not steal focus if the user moved elsewhere while waiting.
+      if (retryControl && document.activeElement === retryControl &&
+          (!detail.messagesStale || detail.messagesStaleReason === 'gone')) {
+        document.getElementById('cw-chat-input')?.focus();
+      }
+      setHistoryStaleReason(detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null);
       setView('chat');
     } catch (e) {
       if (isCurrent()) showError(e);
+    } finally {
+      if (historyPendingRef.current === sequence) {
+        historyPendingRef.current = null;
+        setHistoryLoading(false);
+      }
     }
+  }
+
+  async function retryHistory(control: HTMLButtonElement) {
+    const id = currentConvIdRef.current;
+    if (!id || historyPendingRef.current !== null || sendingLockRef.current || creatingLockRef.current) return;
+    await openConversation(id, control);
   }
 
   function mentionPayload(source: 'home' | 'chat'): Array<Record<string, unknown>> | undefined {
@@ -991,8 +1039,14 @@ export default function CoworkPage() {
     }
     // Capture explicit composer input before creating/resetting a conversation.
     const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
+    // Explicit selection is a request, not proof of what actually ran.
+    const requestedProvider = selectedAiProvider || undefined;
+    const requestedModel = aiProviders.find((p) => p.provider === requestedProvider)?.model;
+    let responseRequestId: string | null = null;
     sendingLockRef.current = true;
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     // Target conversation for this send, hoisted so the outer catch can
     // bind its error bubble to it as well (H4).
     let sendConvId: string | null = null;
@@ -1066,7 +1120,7 @@ export default function CoworkPage() {
         // absence of a response cannot prove the upstream run never started.
         let reply: string;
         try {
-          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
+          reply = await streamSend(conv.id, content, appendDelta, requestedProvider, mentionsPayload, (id) => { responseRequestId = id; });
         } catch (streamErr) {
           if (streamedText.trim()) {
             setAssistantText(
@@ -1076,15 +1130,25 @@ export default function CoworkPage() {
           throw streamErr;
         }
         setAssistantText(reply);
+        // A completed new run supersedes the missing-thread warning, but
+        // does not prove that the former checkpoint/history was recovered.
+        if (targetsCurrentConv() && historyStaleReason === 'gone') {
+          setHistoryStaleReason(null);
+          showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
+        }
       } catch (e) {
-        if (!streamedText.trim() && targetsCurrentConv()) {
+        if (targetsCurrentConv()) {
+          const errorReport = captureAdminReport(e, requestedProvider, requestedModel, conv.id, responseRequestId);
           const friendly = friendlySendError(e);
           setMessages((prev) => {
             if (!targetsCurrentConv() || !prev.length) return prev;
             const copy = [...prev];
             const last = copy[copy.length - 1];
             if (last.role !== 'assistant') return prev;
-            copy[copy.length - 1] = { ...last, text: friendly, failedText: userMsg.text };
+            copy[copy.length - 1] = {
+              ...last, errorReport,
+              ...(streamedText.trim() ? {} : { text: friendly, failedText: userMsg.text }),
+            };
             return copy;
           });
         }
@@ -1105,12 +1169,14 @@ export default function CoworkPage() {
       // only into the conversation this send targeted — never into one the
       // user has since opened (H4).
       if (sendConvId && isCurrentConversation(sendConvId, currentConvIdRef.current)) {
+        const errorReport = captureAdminReport(e, requestedProvider, requestedModel, sendConvId, responseRequestId);
         setMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
             text: friendlySendError(e),
             failedText: text || undefined,
+            errorReport,
           },
         ]);
       } else {
@@ -2080,7 +2146,7 @@ export default function CoworkPage() {
                     </option>
                   ))}
                 </select>
-                {aiProviders.length ? (
+                {selectableAiProviders(aiProviders).length ? (
                   <select
                     className="cw-select cw-modelselect"
                     aria-label="AI मॉडल चुनें"
@@ -2089,7 +2155,7 @@ export default function CoworkPage() {
                     disabled={sending}
                   >
                     <option value="">{aiChipLabel}</option>
-                    {aiProviders.map((p) => (
+                    {selectableAiProviders(aiProviders).map((p) => (
                       <option key={p.id} value={p.provider}>
                         {providerMeta(p.provider).label} — {providerModelLabel(p)}
                       </option>
@@ -2176,9 +2242,33 @@ export default function CoworkPage() {
                 {connOk ? 'AI सेवा चालू है' : 'सेवा स्थिति देख रहे हैं…'}
               </span>
             </div>
+            {historyStale ? (
+              <div className="cw-note" role="status">
+                {historyStaleReason === 'gone' ? (
+                  <>
+                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर नहीं मिला। नया संदेश
+                    पुराने संदर्भ के बिना शुरू हो सकता है।
+                  </>
+                ) : (
+                  <>
+                    <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला।
+                    इतिहास की पुष्टि नहीं हो सकी। कृपया फिर से लोड करके देखिए।{' '}
+                    <button
+                      type="button"
+                      className="cw-retrybtn"
+                      aria-disabled={!currentConvId || sending || historyLoading}
+                      aria-busy={historyLoading}
+                      onClick={(event) => void retryHistory(event.currentTarget)}
+                    >
+                      {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : null}
 
             <div className="cw-messages" ref={messagesRef} aria-live="polite">
-              {messages.length === 0 ? (
+              {messages.length === 0 && !historyStale ? (
                 <div className="cw-empty">
                   इस सहायक को अपना पहला कार्य लिखिए — जैसे &ldquo;इस दस्तावेज़ का सारांश बनाइए।&rdquo;
                 </div>
@@ -2224,15 +2314,15 @@ export default function CoworkPage() {
                           {isStreamingTail && m.text ? (
                             <span className="cw-streamcaret" aria-hidden="true" />
                           ) : null}
-                          {m.failedText ? (
+                          {m.failedText || m.errorReport ? (
                             <span className="cw-bubbleactions">
-                              <button
-                                type="button"
-                                className="cw-retrybtn"
-                                onClick={() => restoreFailedText(m.failedText as string)}
-                              >
-                                फिर से भेजिए
-                              </button>
+                              {m.failedText ? (<button type="button" className="cw-retrybtn"
+                                onClick={() => restoreFailedText(m.failedText as string)}>फिर से भेजिए</button>) : null}
+                              {m.errorReport ? (<>
+                                <span className="cw-errcode">त्रुटि कोड: {m.errorReport.errorCode}</span>
+                                <a className="cw-retrybtn" href={buildAdminReportMailto(m.errorReport)}>Admin को रिपोर्ट करें</a>
+                                <span className="cw-errcode">ईमेल मसौदा खुलेगा; स्वयं भेजें। विवरण केवल इस सत्र में रहता है।</span>
+                              </>) : null}
                             </span>
                           ) : null}
                         </div>
@@ -2308,7 +2398,7 @@ export default function CoworkPage() {
                 >
                   @
                 </button>
-                {aiProviders.length ? (
+                {selectableAiProviders(aiProviders).length ? (
                   <select
                     className="cw-select cw-modelselect"
                     aria-label="AI मॉडल चुनें"
@@ -2317,7 +2407,7 @@ export default function CoworkPage() {
                     disabled={sending}
                   >
                     <option value="">{aiChipLabel}</option>
-                    {aiProviders.map((p) => (
+                    {selectableAiProviders(aiProviders).map((p) => (
                       <option key={p.id} value={p.provider}>
                         {providerMeta(p.provider).label} — {providerModelLabel(p)}
                       </option>

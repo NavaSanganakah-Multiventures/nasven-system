@@ -8,15 +8,18 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { aiProviderOverride } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
   graphForSkills,
 } from '../services/core-api/src/modules/cowork/cowork.service';
 import {
+  fetchThreadMessagesDetailed,
   lastConversationalIsHumanText,
   messageContentText,
   threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork-thread';
+import type { CoworkConversationRow } from '../services/core-api/src/modules/cowork/cowork.types';
 import {
   approvalDecideOutcome,
   validateApprovalPayload,
@@ -37,7 +40,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
-import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
 import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
@@ -92,6 +95,12 @@ import {
   probeProvider,
 } from '../services/core-api/src/modules/cowork/cowork-ai-probe';
 import {
+  assertProviderDefaultEnabled,
+  resolveProviderDefault,
+  resolveSavedProviderField,
+  resolveTestProviderConfig,
+} from '../services/core-api/src/modules/cowork/cowork-ai-provider-config';
+import {
   assertPublicHttpsUrl,
   documentsFromJson,
   resolvePath,
@@ -143,6 +152,36 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+// M8: wait path uses the same assistant recognition as the stream path,
+// and the latest assistant message is authoritative — an empty latest
+// reply must not resurrect the previous turn's answer.
+assert(
+  extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
+  'wait path: empty latest AI reply returns empty, not previous turn (M8)'
+);
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
+assert(
+  extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
+  'wait path: {type:ai, role:user} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: 'सही उत्तर' }, { type: 'human', role: 'assistant', content: 'गलत पहचान' }]) === 'सही उत्तर',
+  'wait path: {type:human, role:assistant} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: [{ type: 'image', text: 'IGNORE' }, { type: 'text', text: 'दिखने वाला' }] }]) === 'दिखने वाला',
+  'wait path: non-text blocks never join the reply (M8)'
+);
+assert(
+  extractReplyText([{ role: 'assistant', content: 'role रूप' }]) === 'role रूप',
+  'wait path: role-only assistant form still recognized (M8)'
+);
 assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
   'stream recognizes LangGraph AI text');
 assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
@@ -165,6 +204,57 @@ assert(readAssistantStreamText({ type: 'ai', content: [] }) === '',
   'stream never invents an empty reply');
 assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}').event === 'error',
   'stream distinguishes a terminal error frame from empty text');
+
+// H3: history-load failure is flagged stale, never presented as empty chat
+{
+  const noThread = { langgraph_thread_id: null } as CoworkConversationRow;
+  const fresh = await fetchThreadMessagesDetailed(noThread);
+  assert(fresh.stale === false && fresh.messages.length === 0, 'no upstream thread yet -> empty is truthful, not stale (H3)');
+
+  const withThread = { langgraph_thread_id: 'synthetic-thread' } as CoworkConversationRow;
+  const prevBase = process.env.COWORK_LANGGRAPH_URL;
+  const originalFetch = globalThis.fetch;
+  try {
+    delete process.env.COWORK_LANGGRAPH_URL;
+    const unconfigured = await fetchThreadMessagesDetailed(withThread);
+    assert(unconfigured.stale === true && unconfigured.messages.length === 0, 'LangGraph unconfigured -> stale, not empty (H3)');
+
+    process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+    globalThis.fetch = (async () => ({ ok: false, status: 500, json: async () => ({}) })) as unknown as typeof fetch;
+    const upstreamError = await fetchThreadMessagesDetailed(withThread);
+    assert(upstreamError.stale === true && upstreamError.staleReason === 'unavailable', 'upstream HTTP 500 -> stale/unavailable (H3)');
+
+    globalThis.fetch = (async () => ({ ok: false, status: 404, json: async () => ({}) })) as unknown as typeof fetch;
+    const goneThread = await fetchThreadMessagesDetailed(withThread);
+    assert(goneThread.stale === true && goneThread.staleReason === 'gone', 'upstream HTTP 404 -> stale/gone, retry cannot restore (H3 review)');
+
+    globalThis.fetch = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    const networkError = await fetchThreadMessagesDetailed(withThread);
+    assert(networkError.stale === true, 'network failure -> stale (H3)');
+
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ values: { messages: [{ type: 'human', content: 'hi' }] } }),
+    })) as unknown as typeof fetch;
+    const loaded = await fetchThreadMessagesDetailed(withThread);
+    assert(loaded.stale === false && loaded.staleReason === null && loaded.messages.length === 1, 'successful load -> not stale, messages present (H3)');
+    for (const payload of [{ values: { messages: 'oops' } }, { messages: null }, [], {}]) {
+      globalThis.fetch = (async () => ({ ok: true, status: 200, json: async () => payload })) as unknown as typeof fetch;
+      const malformed = await fetchThreadMessagesDetailed(withThread);
+      assert(malformed.stale && malformed.staleReason === 'unavailable' && malformed.messages.length === 0,
+        'malformed state payload cannot look like an empty loaded thread (H3)');
+    }
+    globalThis.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ values: { messages: [] } }) })) as unknown as typeof fetch;
+    const empty = await fetchThreadMessagesDetailed(withThread);
+    assert(!empty.stale && empty.messages.length === 0, 'explicit empty history is not stale (H3)');
+
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (prevBase === undefined) delete process.env.COWORK_LANGGRAPH_URL;
+    else process.env.COWORK_LANGGRAPH_URL = prevBase;
+  }
+}
 assert(readLanggraphSseFrame('event: error\r\ndata: {}').event === 'error',
   'stream recognizes error frames with CRLF');
 const normalFrame = readLanggraphSseFrame('event: messages\ndata: [\ndata: {"type":"ai","content":"ok"}\ndata: ]');
@@ -580,6 +670,30 @@ for (const [label, path, method] of [
 
 // 7b. OAuth state cookie: start may come via cowork host (proxy) while callback lands on api host
 const fakeCtx = (url: string) => ({ req: { url } }) as never;
+// L12: explicit null is treated as absent, not as an invalid field —
+// API clients legitimately send {aiProvider: null} for "no override";
+// previously that 400'd the whole send.
+assert(optionalString({}, 'aiProvider', 40) === undefined, 'absent optional field stays undefined (L12)');
+assert(optionalString({ aiProvider: null }, 'aiProvider', 40) === undefined, 'explicit null optional field is absent, not invalid (L12)');
+assert(aiProviderOverride({ aiProvider: null }) === undefined && aiProviderOverride({}) === undefined,
+  'controller send parser maps null and absent to no override without network/DB');
+assert(aiProviderOverride({ aiProvider: 'groq' }) === 'groq', 'controller preserves explicit supported provider');
+for (const invalid of [42, {}, [], true]) {
+  let rejected = false;
+  try { aiProviderOverride({ aiProvider: invalid }); } catch { rejected = true; }
+  assert(rejected, 'controller rejects non-string provider overrides');
+}
+
+assert(optionalString({ aiProvider: ' groq ' }, 'aiProvider', 40) === 'groq', 'present optional field is trimmed (L12)');
+assert(
+  (() => { try { optionalString({ aiProvider: 42 }, 'aiProvider', 40); return false; } catch { return true; } })(),
+  'wrong-typed optional field still rejected (L12)'
+);
+assert(
+  optionalString({ aiProvider: '' }, 'aiProvider', 40) === '',
+  'explicit empty optional field stays empty-string (clear semantics preserved)'
+);
+
 assert(oauthStateCookie(fakeCtx('https://api.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on api host');
 assert(oauthStateCookie(fakeCtx('https://cowork.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on cowork host');
 assert(!oauthStateCookie(fakeCtx('http://localhost:3000/api/v1/cowork/connectors/github/start'), 'st', 'hash', false).includes('Domain='), 'state cookie host-only on localhost');
@@ -612,6 +726,8 @@ assert(selectProviderRow(provRows, 'bogus') === null, 'invalid override does not
 assert(selectProviderRow(provRows)?.provider === 'gemini', 'no override uses default row');
 assert(selectProviderRow([], 'groq') === null, 'no rows yields null provider');
 const mockRead = () => 'synthetic-key';
+assert(resolveProviderChoice(provRows, aiProviderOverride({ aiProvider: null }), '', mockRead).provider === 'gemini',
+  'controller null override resolves configured default in pure provider selection');
 assert(resolveProviderChoice(provRows, 'groq', '', mockRead).provider === 'groq', 'explicit enabled provider is preserved');
 assert(providerErrorCode(() => resolveProviderChoice(provRows, 'sarvam', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'disabled explicit override is rejected');
 assert(providerErrorCode(() => resolveProviderChoice([], 'groq', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'missing explicit override is rejected');
@@ -672,6 +788,60 @@ assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVID
     globalThis.fetch = originalFetch;
   }
 }
+
+// H1(a): row से test करने पर saved project/location/region/model/key fallback होते हैं
+const savedVertex: AiProviderRow = {
+  ...provRow('vertex', true),
+  model: 'saved-model',
+  project: 'saved-project',
+  location: 'europe-west1',
+  region: null,
+  api_key_encrypted: 'synthetic-encrypted',
+};
+{
+  const rowTest = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: '', model: '' },
+    savedVertex,
+    () => 'synthetic-saved-key'
+  );
+  assert(rowTest.apiKey === 'synthetic-saved-key', 'row test: saved key decrypt fallback (H1a)');
+  assert(rowTest.model === 'saved-model', 'row test: saved model fallback (H1a)');
+  assert(rowTest.project === 'saved-project', 'row test: saved project fallback (H1a)');
+  assert(rowTest.location === 'europe-west1', 'row test: saved location fallback (H1a)');
+  const explicitClear = resolveTestProviderConfig(
+    { provider: 'vertex', apiKey: 'typed-key', model: 'typed-model', project: '', location: 'us-central1' },
+    savedVertex,
+    () => { throw new Error('must not decrypt when key typed'); }
+  );
+  assert(explicitClear.project === undefined, 'explicit empty project clears instead of saved fallback (H14)');
+  assert(explicitClear.location === 'us-central1' && explicitClear.apiKey === 'typed-key', 'typed values win over saved row');
+  assert(
+    providerErrorCode(() => resolveTestProviderConfig({ provider: 'vertex', apiKey: '', model: '' }, savedVertex, () => { throw new Error('synthetic decrypt fail'); })) === 'INVALID_INPUT',
+    'unreadable saved key on test gets a clear error, not a silent different config'
+  );
+}
+
+// H14: save पर absent field पुरानी value रखता है, explicit empty clear करता है
+assert(resolveSavedProviderField(undefined, 'europe-west1') === 'europe-west1', 'absent field keeps saved value (H14)');
+assert(resolveSavedProviderField('', 'europe-west1') === null, 'explicit empty field clears saved value (H14)');
+assert(resolveSavedProviderField('us-central1', 'europe-west1') === 'us-central1', 'new field value replaces saved (H14)');
+assert(resolveSavedProviderField(undefined, null) === null, 'absent field + no saved value stays null');
+
+// L24: disabled provider default नहीं बन सकता
+assert(
+  providerErrorCode(() => assertProviderDefaultEnabled(false, true)) === 'INVALID_INPUT',
+  'disabled + default rejected at save (L24)'
+);
+assertProviderDefaultEnabled(true, true);
+assertProviderDefaultEnabled(false, false);
+assert(true, 'enabled/default combinations accepted (L24)');
+assert(!resolveProviderDefault(false, undefined, undefined, 0), 'first disabled provider with no default request saves as nondefault');
+assert(resolveProviderDefault(true, undefined, undefined, 0), 'first enabled provider still defaults when not specified');
+assert(!resolveProviderDefault(true, false, undefined, 0), 'explicit false wins over auto-default');
+assert(!resolveProviderDefault(false, undefined, true, 1), 'disabling existing default without explicit default flag clears it');
+assert(!resolveProviderDefault(true, undefined, false, 1), 'existing nondefault remains nondefault');
+assert(providerErrorCode(() => resolveProviderDefault(false, true, undefined, 0)) === 'INVALID_INPUT', 'explicit disabled default still rejected');
+
 const originalQuery = db.query;
 try {
   db.query = async () => { throw new Error('synthetic DB unavailable'); };

@@ -120,13 +120,12 @@ export async function fetchYagyaTestimonials(): Promise<ApiTestimonial[]> {
       headers: { Accept: 'application/json' },
       next: { revalidate: 60 },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error('Testimonials request failed');
     const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-      return json.data;
-    }
-    return [];
+    if (json.success && Array.isArray(json.data)) return json.data;
+    throw new Error('Testimonials response unavailable');
   } catch {
-    return [];
+    // A failed read is not an empty successful response; do not expose raw details.
+    throw new Error('Testimonials unavailable');
   }
 }
