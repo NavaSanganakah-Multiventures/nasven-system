@@ -1,3 +1,8 @@
+---
+title: "Archived: Desk / Helpdesk"
+description: "Historical Phase D3/D4 record. The legacy module was retired; this is not a current product or API contract."
+---
+
 # Desk (Support & Helpdesk) Documentation
 
 > **Status: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/desk/*` HTTP router and `backend/services/core-api/src/modules/desk/` code were retired and removed in Phase **D3** (`Rule 20 §4.2`). Legacy `desk_tickets` and `desk_ticket_messages` PostgreSQL tables were dropped in Phase **D4** (`Rule 04 §7`).
