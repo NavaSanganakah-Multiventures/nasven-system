@@ -46,6 +46,7 @@ import {
   switchBlockedNotice,
   type OpenSequencer,
 } from '@/lib/conversation-open';
+import { buildAdminReportMailto, captureAdminReport, safeReportReference, type AdminReportInput } from '@/lib/report-admin';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -99,6 +100,8 @@ interface Msg {
   imgPreview?: string;
   /** Original user text when this assistant bubble is a send failure. */
   failedText?: string;
+  /** Session-only safe report captured at the failed send, never at render time. */
+  errorReport?: AdminReportInput;
 }
 interface PendingImg {
   data: string;
@@ -211,14 +214,16 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   const data = (await res.json().catch(() => null)) as {
     success?: boolean;
     data?: T;
-    error?: { message?: string };
+    error?: { message?: string; code?: string };
   } | null;
   if (res.status === 401) {
     notifySessionExpired();
-    throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+    const error = new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: data?.error?.code || 'SESSION_EXPIRED' });
+    throw Object.assign(error, { requestId: safeReportReference(res.headers.get('x-request-id')) });
   }
   if (!res.ok || !data?.success) {
-    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+    const error = new CoworkStreamError(data?.error?.message || `HTTP ${res.status}`, { code: data?.error?.code });
+    throw Object.assign(error, { requestId: safeReportReference(res.headers.get('x-request-id')) });
   }
   return data.data as T;
 }
@@ -255,7 +260,8 @@ async function streamSend(
   content: unknown,
   onDelta: (delta: string) => void,
   aiProvider?: string,
-  mentionList?: Array<Record<string, unknown>>
+  mentionList?: Array<Record<string, unknown>>,
+  onRequestId?: (id: string | null) => void
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
@@ -285,9 +291,10 @@ async function streamSend(
       // Missing headers does not prove the server never accepted the POST.
       throw new CoworkStreamError('स्ट्रीम से संपर्क नहीं हो पाया', { code: 'AGENT_NETWORK_ERROR' });
     }
+    onRequestId?.(safeReportReference(res.headers.get('x-request-id')));
     if (res.status === 401) {
       notifySessionExpired();
-      throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+      throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: 'SESSION_EXPIRED' });
     }
     if (!res.ok || !res.body) {
       const detail = (await res.json().catch(() => null)) as {
@@ -320,7 +327,7 @@ async function streamSend(
       } else if (ev.type === 'error') {
         if ((ev.message || '').includes('Authorization')) {
           notifySessionExpired();
-          throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: ev.code || 'SESSION_EXPIRED' });
         }
         throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { code: ev.code });
       }
@@ -1030,6 +1037,10 @@ export default function CoworkPage() {
     }
     // Capture explicit composer input before creating/resetting a conversation.
     const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
+    // Explicit selection is a request, not proof of what actually ran.
+    const requestedProvider = selectedAiProvider || undefined;
+    const requestedModel = aiProviders.find((p) => p.provider === requestedProvider)?.model;
+    let responseRequestId: string | null = null;
     sendingLockRef.current = true;
     openSequencerRef.current?.next();
     historyPendingRef.current = null;
@@ -1107,7 +1118,7 @@ export default function CoworkPage() {
         // absence of a response cannot prove the upstream run never started.
         let reply: string;
         try {
-          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
+          reply = await streamSend(conv.id, content, appendDelta, requestedProvider, mentionsPayload, (id) => { responseRequestId = id; });
         } catch (streamErr) {
           if (streamedText.trim()) {
             setAssistantText(
@@ -1124,14 +1135,18 @@ export default function CoworkPage() {
           showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
         }
       } catch (e) {
-        if (!streamedText.trim() && targetsCurrentConv()) {
+        if (targetsCurrentConv()) {
+          const errorReport = captureAdminReport(e, requestedProvider, requestedModel, conv.id, responseRequestId);
           const friendly = friendlySendError(e);
           setMessages((prev) => {
             if (!targetsCurrentConv() || !prev.length) return prev;
             const copy = [...prev];
             const last = copy[copy.length - 1];
             if (last.role !== 'assistant') return prev;
-            copy[copy.length - 1] = { ...last, text: friendly, failedText: userMsg.text };
+            copy[copy.length - 1] = {
+              ...last, errorReport,
+              ...(streamedText.trim() ? {} : { text: friendly, failedText: userMsg.text }),
+            };
             return copy;
           });
         }
@@ -1152,12 +1167,14 @@ export default function CoworkPage() {
       // only into the conversation this send targeted — never into one the
       // user has since opened (H4).
       if (sendConvId && isCurrentConversation(sendConvId, currentConvIdRef.current)) {
+        const errorReport = captureAdminReport(e, requestedProvider, requestedModel, sendConvId, responseRequestId);
         setMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
             text: friendlySendError(e),
             failedText: text || undefined,
+            errorReport,
           },
         ]);
       } else {
@@ -2290,15 +2307,15 @@ export default function CoworkPage() {
                           {isStreamingTail && m.text ? (
                             <span className="cw-streamcaret" aria-hidden="true" />
                           ) : null}
-                          {m.failedText ? (
+                          {m.failedText || m.errorReport ? (
                             <span className="cw-bubbleactions">
-                              <button
-                                type="button"
-                                className="cw-retrybtn"
-                                onClick={() => restoreFailedText(m.failedText as string)}
-                              >
-                                फिर से भेजिए
-                              </button>
+                              {m.failedText ? (<button type="button" className="cw-retrybtn"
+                                onClick={() => restoreFailedText(m.failedText as string)}>फिर से भेजिए</button>) : null}
+                              {m.errorReport ? (<>
+                                <span className="cw-errcode">त्रुटि कोड: {m.errorReport.errorCode}</span>
+                                <a className="cw-retrybtn" href={buildAdminReportMailto(m.errorReport)}>Admin को रिपोर्ट करें</a>
+                                <span className="cw-errcode">ईमेल मसौदा खुलेगा; स्वयं भेजें। विवरण केवल इस सत्र में रहता है।</span>
+                              </>) : null}
                             </span>
                           ) : null}
                         </div>
