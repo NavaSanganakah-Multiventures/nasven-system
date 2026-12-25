@@ -40,9 +40,11 @@ function optionalBool(b: Record<string, unknown>, key: string): boolean | undefi
 
 function commonFields(b: Record<string, unknown>) {
   const model = optionalString(b, 'model', 160) ?? '';
-  const project = optionalString(b, 'project', 160) || undefined;
-  const location = optionalString(b, 'location', 80) || undefined;
-  const region = optionalString(b, 'region', 80) || undefined;
+  // Absent (undefined) vs present-but-empty ('') must stay distinguishable:
+  // absent keeps the saved value, explicit '' clears it (H14).
+  const project = optionalString(b, 'project', 160);
+  const location = optionalString(b, 'location', 80);
+  const region = optionalString(b, 'region', 80);
   if (location && !AI_PROVIDER_LOCATION_RE.test(location)) {
     throw new CoworkError(400, 'INVALID_INPUT', 'location अमान्य है');
   }

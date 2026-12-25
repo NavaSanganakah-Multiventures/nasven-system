@@ -13,6 +13,7 @@ import {
   CoworkError,
   DEFAULT_CONVERSATION_TITLE,
 } from './cowork.types';
+import { isAssistantMessage, readAssistantStreamText } from './cowork-reply-text';
 
 async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
   const result = await db.query<T>(text, params);
@@ -23,23 +24,18 @@ export function graphForSkills(skills: string[]): string {
   return skills && skills.length ? 'skill_agent' : 'chat_agent';
 }
 
+/**
+ * Wait-path reply extraction — same recognition and text rules as the
+ * stream path (M8). The latest assistant message is authoritative: when
+ * it is empty the result is empty, never the previous turn's answer
+ * re-served as this run's reply.
+ */
 export function extractReplyText(messages: unknown[]): string {
   if (!Array.isArray(messages)) return '';
   for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i] as { type?: string; role?: string; content?: unknown };
-    if (!m || (m.type !== 'ai' && m.role !== 'assistant')) continue;
-    if (typeof m.content === 'string' && m.content.trim()) return m.content;
-    if (Array.isArray(m.content)) {
-      const text = m.content
-        .map((b) =>
-          b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
-            ? String((b as Record<string, unknown>).text ?? '')
-            : ''
-        )
-        .join('')
-        .trim();
-      if (text) return text;
-    }
+    if (!isAssistantMessage(messages[i])) continue;
+    const text = readAssistantStreamText(messages[i]);
+    return text.trim() ? text : '';
   }
   return '';
 }
