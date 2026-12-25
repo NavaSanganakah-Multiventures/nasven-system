@@ -548,10 +548,12 @@ assert(resolveProviderChoice(provRows, 'groq', '', mockRead).provider === 'groq'
 assert(providerErrorCode(() => resolveProviderChoice(provRows, 'sarvam', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'disabled explicit override is rejected');
 assert(providerErrorCode(() => resolveProviderChoice([], 'groq', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'missing explicit override is rejected');
 assert(resolveProviderChoice([], undefined, '', mockRead).provider === 'local_ai', 'intentional no-selection default remains local');
+assert(resolveProviderChoice(provRows, 'local_ai', '', mockRead).provider === 'local_ai', 'explicit built-in local provider without a saved row remains available');
+assert(providerErrorCode(() => resolveProviderChoice([...provRows, provRow('local_ai', false, false)], 'local_ai', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'explicit disabled local row is not replaced by the built-in default');
 assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => '')) === 'AI_PROVIDER_KEY_REQUIRED', 'empty key does not choose local or alternate provider');
 assert(resolveProviderChoice([{ ...provRows[1], model: '' }], 'gemini', '', mockRead).model === AI_PROVIDER_DEFAULTS.gemini, 'blank saved Gemini model resolves canonical default');
 assert(providerErrorCode(() => resolveProviderChoice([{ ...provRow('oracle', true), model: '' }], 'oracle', '', mockRead)) === 'AI_PROVIDER_MODEL_REQUIRED', 'Oracle missing model is rejected');
-assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => { throw new Error('synthetic unreadable key'); })) === 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'unreadable key cannot silently switch provider');
+assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => { throw new Error('synthetic unreadable key'); })) === 'AI_PROVIDER_KEY_UNREADABLE', 'unreadable key gets a distinct code, never a different provider');
 const originalQuery = db.query;
 try {
   db.query = async () => { throw new Error('synthetic DB unavailable'); };

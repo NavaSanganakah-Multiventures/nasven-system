@@ -133,7 +133,8 @@ export function resolveProviderChoice(
 ): AiProviderConfig {
   const row = selectProviderRow(rows, providerOverride);
   if (!row) {
-    if (providerOverride) {
+    const implicitLocal = providerOverride === 'local_ai' && !rows.some(r => r.provider === 'local_ai');
+    if (providerOverride && !implicitLocal) {
       throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता सक्षम नहीं है');
     }
     return { provider: 'local_ai', apiKey: localToken, model: AI_PROVIDER_DEFAULTS.local_ai };
@@ -142,7 +143,8 @@ export function resolveProviderChoice(
   try {
     apiKey = row.provider === 'local_ai' ? localToken : readKey(row.api_key_encrypted);
   } catch {
-    throw new CoworkError(503, 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'AI प्रदाता का विन्यास पढ़ा नहीं जा सका');
+    // The callback is only key decoding; never surface the raw crypto exception.
+    throw new CoworkError(400, 'AI_PROVIDER_KEY_UNREADABLE', 'चुने हुए AI प्रदाता की सहेजी गई कुंजी पढ़ी नहीं जा सकी');
   }
   if (!apiKey && row.provider !== 'local_ai') {
     throw new CoworkError(400, 'AI_PROVIDER_KEY_REQUIRED', 'चुने हुए AI प्रदाता की कुंजी उपलब्ध नहीं है');
@@ -157,23 +159,26 @@ export function resolveProviderChoice(
   };
 }
 
-/** Default to the local model only when no explicit provider was requested. */
+/** Resolve a persisted choice or the built-in local provider; DB failure is distinct. */
 export async function resolveUserAiProvider(
   userId: string,
   providerOverride?: string | null
 ): Promise<AiProviderConfig> {
+  let rows: AiProviderRow[];
   try {
+    // Include only the requested disabled row, if any, to distinguish it
+    // from the built-in local provider. Selection still requires enabled.
     const result = await db.query<AiProviderRow>(
       `SELECT * FROM cowork_ai_providers
-       WHERE user_id = $1 AND enabled = TRUE
+       WHERE user_id = $1 AND (enabled = TRUE OR provider = $2)
        ORDER BY is_default DESC, updated_at DESC`,
-      [userId]
+      [userId, providerOverride ?? null]
     );
-    return resolveProviderChoice(result.rows, providerOverride, integrations.localAiToken(),
-      encrypted => CryptoEngine.decryptAiKey(encrypted));
-  } catch (err) {
-    if (err instanceof CoworkError) throw err;
+    rows = result.rows;
+  } catch {
     logger.warn('cowork_ai_provider_resolve_failed', { code: 'AI_PROVIDER_CONFIG_UNAVAILABLE' });
     throw new CoworkError(503, 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'AI प्रदाता का विन्यास पढ़ा नहीं जा सका');
   }
+  return resolveProviderChoice(rows, providerOverride, integrations.localAiToken(),
+    encrypted => CryptoEngine.decryptAiKey(encrypted));
 }
