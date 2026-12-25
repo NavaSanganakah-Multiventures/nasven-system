@@ -20,7 +20,10 @@ import { parseChatMentions } from './cowork-chat-context';
 
 function aiProviderOverride(b: Record<string, unknown>): string | undefined {
   const value = optionalString(b, 'aiProvider', 40);
-  return value && isAiProvider(value) ? value : undefined;
+  if (value && !isAiProvider(value)) {
+    throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता समर्थित नहीं है');
+  }
+  return value || undefined;
 }
 
 export class CoworkConversationsController {

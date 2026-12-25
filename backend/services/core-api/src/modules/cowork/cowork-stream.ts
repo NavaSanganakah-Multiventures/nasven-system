@@ -46,8 +46,8 @@ async function lgStreamFetch(
       body,
       signal: deadline.signal,
     }));
-  } catch {
-    throw deadline.failure();
+  } catch (error) {
+    throw deadline.failure(error);
   }
 }
 
