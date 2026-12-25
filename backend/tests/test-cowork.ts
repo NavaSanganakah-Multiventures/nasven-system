@@ -56,6 +56,7 @@ import {
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
+import { readAssistantStreamText } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -133,6 +134,27 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
+  'stream recognizes LangGraph AI text');
+assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
+  'stream recognizes LangGraph AI role');
+assert(readAssistantStreamText({ role: 'assistant', content: 'नमस्ते' }) === 'नमस्ते',
+  'stream recognizes assistant-role text accepted by wait parser');
+assert(readAssistantStreamText({ role: 'assistant', content: [
+  { type: 'text', text: 'a ' }, { type: 'text', text: 'b' },
+  { type: 'reasoning', text: 'not visible' },
+] }) === 'a b', 'stream recognizes assistant text blocks without non-text blocks');
+assert(readAssistantStreamText({ type: 'ai', content: ' ' }) === ' ',
+  'stream preserves partial text whitespace');
+assert(readAssistantStreamText({ type: 'tool', content: 'tool output' }) === '',
+  'stream ignores tool messages');
+assert(readAssistantStreamText({ type: 'human', role: 'assistant', content: 'not a reply' }) === '',
+  'stream ignores inconsistent non-assistant message');
+assert(readAssistantStreamText({ role: 'user', content: 'input' }) === '',
+  'stream ignores user messages');
+assert(readAssistantStreamText({ type: 'ai', content: [] }) === '',
+  'stream never invents an empty reply');
+
 
 // 3b. Thread messages for client: system/tool plumbing never renders as chat.
 assert(
