@@ -20,7 +20,10 @@ import { parseChatMentions } from './cowork-chat-context';
 
 function aiProviderOverride(b: Record<string, unknown>): string | undefined {
   const value = optionalString(b, 'aiProvider', 40);
-  return value && isAiProvider(value) ? value : undefined;
+  if (value && !isAiProvider(value)) {
+    throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता समर्थित नहीं है');
+  }
+  return value || undefined;
 }
 
 export class CoworkConversationsController {
@@ -153,7 +156,8 @@ export class CoworkConversationsController {
         } catch (e) {
           const message =
             e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
-          enqueue(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+          const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
+          enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
         } finally {
           try {
             await iterator.return?.(undefined as never);

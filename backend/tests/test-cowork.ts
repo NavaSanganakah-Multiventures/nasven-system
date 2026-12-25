@@ -56,7 +56,8 @@ import {
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
-import { readAssistantStreamText } from '../services/core-api/src/modules/cowork/cowork-reply-text';
+import { hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
+import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -79,9 +80,17 @@ import {
   maskApiKey,
   providerHeaders,
   selectProviderRow,
+  resolveProviderChoice,
+  resolveUserAiProvider,
 } from '../services/core-api/src/modules/cowork/cowork-ai';
 import type { AiProviderRow } from '../services/core-api/src/modules/cowork/cowork-ai';
+import { db } from '../services/core-api/src/core/db/pool';
 import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
+import {
+  probeFailureForNetwork,
+  probeFailureForStatus,
+  probeProvider,
+} from '../services/core-api/src/modules/cowork/cowork-ai-probe';
 import {
   assertPublicHttpsUrl,
   documentsFromJson,
@@ -134,6 +143,36 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+// M8: wait path uses the same assistant recognition as the stream path,
+// and the latest assistant message is authoritative — an empty latest
+// reply must not resurrect the previous turn's answer.
+assert(
+  extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
+  'wait path: empty latest AI reply returns empty, not previous turn (M8)'
+);
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
+assert(
+  extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
+  'wait path: {type:ai, role:user} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: 'सही उत्तर' }, { type: 'human', role: 'assistant', content: 'गलत पहचान' }]) === 'सही उत्तर',
+  'wait path: {type:human, role:assistant} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: [{ type: 'image', text: 'IGNORE' }, { type: 'text', text: 'दिखने वाला' }] }]) === 'दिखने वाला',
+  'wait path: non-text blocks never join the reply (M8)'
+);
+assert(
+  extractReplyText([{ role: 'assistant', content: 'role रूप' }]) === 'role रूप',
+  'wait path: role-only assistant form still recognized (M8)'
+);
 assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
   'stream recognizes LangGraph AI text');
 assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
@@ -154,6 +193,68 @@ assert(readAssistantStreamText({ role: 'user', content: 'input' }) === '',
   'stream ignores user messages');
 assert(readAssistantStreamText({ type: 'ai', content: [] }) === '',
   'stream never invents an empty reply');
+assert(readLanggraphSseFrame('event: error\ndata: {"error":"provider failure"}').event === 'error',
+  'stream distinguishes a terminal error frame from empty text');
+assert(readLanggraphSseFrame('event: error\r\ndata: {}').event === 'error',
+  'stream recognizes error frames with CRLF');
+const normalFrame = readLanggraphSseFrame('event: messages\ndata: [\ndata: {"type":"ai","content":"ok"}\ndata: ]');
+assert(normalFrame.event === 'messages' && readAssistantStreamText(JSON.parse(normalFrame.data)[0]) === 'ok',
+  'stream joins multiline message data');
+assert(readLanggraphSseFrame(': ping\ndata: {"event":"error"}').event === '',
+  'stream ignores error words inside data or comments');
+assert(hasLanggraphWaitError({ __error__: { error: 'provider failure' }, messages: [] }),
+  'wait recognizes a reported run failure before reply extraction');
+assert(!hasLanggraphWaitError({ messages: [{ content: '__error__' }] }) &&
+  !hasLanggraphWaitError({ __error__: null }) && !hasLanggraphWaitError(null),
+  'wait does not mistake ordinary messages or absent errors for a failed run');
+const stalled = createCoworkRunDeadline(10);
+try {
+  assert(await stalled.wait(Promise.resolve('headers')) === 'headers', 'deadline remains active after headers');
+  const reader = new ReadableStream<Uint8Array>({ start() { /* upstream never emits */ } }).getReader();
+  const timedOut = await stalled.wait(reader.read()).then(() => '', e => (e as { code: string }).code);
+  assert(timedOut === 'AGENT_TIMEOUT' && stalled.signal.aborted, 'stalled body rejects at original deadline');
+  await reader.cancel();
+  reader.releaseLock();
+} finally { stalled.dispose(); }
+const cancelledParent = new AbortController();
+cancelledParent.abort();
+const cancelled = createCoworkRunDeadline(1000, cancelledParent.signal);
+try {
+  const code = await cancelled.wait(new Promise<never>(() => undefined)).then(() => '', e => (e as { code: string }).code);
+  assert(code === 'AGENT_CANCELLED', 'already-aborted request cannot wait indefinitely');
+} finally { cancelled.dispose(); }
+const parent = new AbortController();
+const activeDeadline = createCoworkRunDeadline(1000, parent.signal);
+try {
+  const read = activeDeadline.wait(new Promise<never>(() => undefined));
+  parent.abort();
+  assert(await read.then(() => '', e => (e as { code: string }).code) === 'AGENT_CANCELLED', 'client cancellation releases stalled read');
+} finally { activeDeadline.dispose(); }
+const completed = createCoworkRunDeadline(10);
+completed.dispose();
+await new Promise(resolve => setTimeout(resolve, 20));
+assert(!completed.signal.aborted, 'completed deadline clears timer');
+for (const invalid of [0, -1, NaN, Infinity, 1.5, 2_147_483_648]) {
+  let rejected = false;
+  try { createCoworkRunDeadline(invalid); } catch (e) { rejected = e instanceof RangeError; }
+  assert(rejected, `invalid deadline ${invalid} is rejected`);
+}
+const network = createCoworkRunDeadline(1000);
+try {
+  const dns = await network.wait(Promise.reject(new Error('synthetic private detail', { cause: { code: 'ENOTFOUND' } }))).then(() => null, e => e as { code: string; message: string });
+  assert(dns?.code === 'AGENT_DNS_ERROR' && !dns.message.includes('synthetic private detail'), 'DNS failure keeps a safe category without raw details');
+  assert(network.failure(new Error('synthetic', { cause: { code: 'ECONNREFUSED' } })).code === 'AGENT_CONNECTION_ERROR', 'connection refusal has a distinct safe code');
+  assert(network.failure(new Error('synthetic', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } })).code === 'AGENT_CONNECTION_TIMEOUT', 'connection timeout differs from run deadline');
+  assert(network.failure(new Error('synthetic private detail')).code === 'AGENT_UNAVAILABLE', 'unknown network failure remains sanitized');
+  const direct = await network.wait(Promise.reject(Object.assign(new Error('synthetic body read'), { code: 'ECONNRESET' }))).then(() => '', e => (e as { code: string }).code);
+  assert(direct === 'AGENT_CONNECTION_ERROR', 'direct body-read code retains connection category');
+  assert(network.failure(new Error('synthetic outer', { cause: { cause: { code: 'ETIMEDOUT' } } })).code === 'AGENT_CONNECTION_TIMEOUT', 'nested cause code retains timeout category');
+  const cycle: { cause?: unknown } = {};
+  cycle.cause = cycle;
+  assert(network.failure(cycle).code === 'AGENT_UNAVAILABLE', 'cyclic unknown causes are bounded and sanitized');
+} finally { network.dispose(); }
+
+
 
 
 // 3b. Thread messages for client: system/tool plumbing never renders as chat.
@@ -442,11 +543,15 @@ assert(
     !AI_PROVIDER_LOCATION_RE.test('a b'),
   'location/region regex accepts safe slugs only'
 );
-assert(Object.keys(providerHeaders(null)).length === 0, 'no headers without config');
-assert(
-  Object.keys(providerHeaders({ provider: 'groq', apiKey: '', model: 'm' })).length === 0,
-  'no headers without API key'
-);
+function providerErrorCode(call: () => unknown): string | undefined {
+  try { call(); return undefined; } catch (error) {
+    return (error as { code?: string }).code;
+  }
+}
+assert(providerErrorCode(() => providerHeaders(null)) === 'AI_PROVIDER_CONFIG_UNAVAILABLE',
+  'missing configuration cannot silently send empty provider headers');
+assert(providerErrorCode(() => providerHeaders({ provider: 'groq', apiKey: '', model: 'm' })) === 'AI_PROVIDER_KEY_REQUIRED',
+  'missing cloud key cannot be silently replaced with another provider');
 const ph = providerHeaders({
   provider: 'vertex',
   apiKey: 'k-123',
@@ -466,10 +571,10 @@ assert(
 );
 const phMin = providerHeaders({ provider: 'gemini', apiKey: 'k', model: '' });
 assert(
-  Object.keys(phMin).length === 2 &&
-    !('x-cowork-ai-model' in phMin) &&
+  Object.keys(phMin).length === 3 &&
+    phMin['x-cowork-ai-model'] === AI_PROVIDER_DEFAULTS.gemini &&
     !('x-cowork-ai-project' in phMin),
-  'provider headers omit empty optional fields'
+  'provider headers resolve the model default and omit empty optional fields'
 );
 const aiListRes = await app.request('/api/v1/cowork/ai-providers');
 assert(aiListRes.status === 401, 'ai providers list requires login', `got ${aiListRes.status}`);
@@ -532,10 +637,81 @@ function provRow(provider: string, isDefault: boolean, enabled = true): AiProvid
 }
 const provRows = [provRow('groq', false), provRow('gemini', true), provRow('sarvam', false, false)];
 assert(selectProviderRow(provRows, 'groq')?.provider === 'groq', 'provider override picks matching enabled row');
-assert(selectProviderRow(provRows, 'sarvam')?.provider === 'gemini', 'disabled override falls back to default');
-assert(selectProviderRow(provRows, 'bogus')?.provider === 'gemini', 'invalid override falls back to default');
+assert(selectProviderRow(provRows, 'sarvam') === null, 'disabled override does not silently switch providers');
+assert(selectProviderRow(provRows, 'bogus') === null, 'invalid override does not silently switch providers');
 assert(selectProviderRow(provRows)?.provider === 'gemini', 'no override uses default row');
 assert(selectProviderRow([], 'groq') === null, 'no rows yields null provider');
+const mockRead = () => 'synthetic-key';
+assert(resolveProviderChoice(provRows, 'groq', '', mockRead).provider === 'groq', 'explicit enabled provider is preserved');
+assert(providerErrorCode(() => resolveProviderChoice(provRows, 'sarvam', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'disabled explicit override is rejected');
+assert(providerErrorCode(() => resolveProviderChoice([], 'groq', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'missing explicit override is rejected');
+assert(resolveProviderChoice([], undefined, '', mockRead).provider === 'local_ai', 'intentional no-selection default remains local');
+assert(resolveProviderChoice(provRows, 'local_ai', '', mockRead).provider === 'local_ai', 'explicit built-in local provider without a saved row remains available');
+assert(providerErrorCode(() => resolveProviderChoice([...provRows, provRow('local_ai', false, false)], 'local_ai', '', mockRead)) === 'AI_PROVIDER_NOT_CONFIGURED', 'explicit disabled local row is not replaced by the built-in default');
+assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => '')) === 'AI_PROVIDER_KEY_REQUIRED', 'empty key does not choose local or alternate provider');
+assert(resolveProviderChoice([{ ...provRows[1], model: '' }], 'gemini', '', mockRead).model === AI_PROVIDER_DEFAULTS.gemini, 'blank saved Gemini model resolves canonical default');
+assert(providerErrorCode(() => resolveProviderChoice([{ ...provRow('oracle', true), model: '' }], 'oracle', '', mockRead)) === 'AI_PROVIDER_MODEL_REQUIRED', 'Oracle missing model is rejected');
+assert(providerErrorCode(() => resolveProviderChoice(provRows, 'groq', '', () => { throw new Error('synthetic unreadable key'); })) === 'AI_PROVIDER_KEY_UNREADABLE', 'unreadable key gets a distinct code, never a different provider');
+
+// H2: probe failures carry real categories, not one generic message
+assert(probeFailureForStatus(401).code === 'AI_PROVIDER_KEY_INVALID' && probeFailureForStatus(401).status === 400, 'probe 401 -> key-invalid category (H2)');
+assert(probeFailureForStatus(403).code === 'AI_PROVIDER_ACCESS_DENIED', 'probe 403 -> access denied, not necessarily invalid key (H2)');
+assert(probeFailureForStatus(404).code === 'AI_PROVIDER_MODEL_NOT_FOUND', 'probe 404 -> model-not-found category (H2)');
+assert(probeFailureForStatus(429).code === 'AI_PROVIDER_QUOTA_OR_RATE_LIMIT' && probeFailureForStatus(429).status === 429, 'probe 429 -> quota/rate-limit category with 429 (H2)');
+assert(probeFailureForStatus(503).code === 'AI_PROVIDER_UPSTREAM_DOWN' && probeFailureForStatus(503).status === 502, 'probe 5xx -> provider-down category (H2)');
+assert(probeFailureForStatus(400).code === 'AI_PROVIDER_TEST_FAILED' && probeFailureForStatus(400).status === 400, 'probe other 4xx keeps generic test-failed (H2)');
+assert(probeFailureForNetwork({ name: 'TimeoutError' }).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout (DOMException name) -> timeout category (H2)');
+assert(probeFailureForNetwork(Object.assign(new Error('x'), { cause: { name: 'TimeoutError' } })).code === 'AI_PROVIDER_TIMEOUT', 'probe timeout via cause -> timeout category (H2)');
+assert(probeFailureForNetwork({ cause: { name: 'AbortError' } }).code === 'AI_PROVIDER_TIMEOUT', 'probe abort via cause -> timeout category (H2)');
+assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVIDER_UNREACHABLE', 'probe network failure -> unreachable category (H2)');
+{
+  const code = await probeProvider({ provider: 'bogus' as never, apiKey: 'synthetic', model: 'm' })
+    .then(() => undefined, (e: unknown) => (e as { code?: string }).code);
+  assert(code === 'INVALID_INPUT', 'unknown provider rejected before any fetch (L19)');
+}
+{
+  const originalFetch = globalThis.fetch;
+  let cancelled = false;
+  globalThis.fetch = (async () => ({
+    ok: true,
+    status: 200,
+    body: { cancel: async () => { cancelled = true; } },
+  })) as unknown as typeof fetch;
+  try {
+    const res = await probeProvider({ provider: 'groq', apiKey: 'synthetic', model: 'synthetic-model' });
+    assert(res.provider === 'groq' && res.model === 'synthetic-model', 'probe success returns provider/model');
+    assert(cancelled, 'probe drains response body on success (H2)');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+{
+  const originalFetch = globalThis.fetch;
+  let cancelled = false;
+  globalThis.fetch = (async () => ({
+    ok: false,
+    status: 429,
+    body: { cancel: async () => { cancelled = true; } },
+  })) as unknown as typeof fetch;
+  try {
+    const failure = await probeProvider({ provider: 'groq', apiKey: 'synthetic', model: 'synthetic-model' })
+      .then(() => null, (e: unknown) => e as { code?: string; status?: number });
+    assert(failure?.code === 'AI_PROVIDER_QUOTA_OR_RATE_LIMIT' && failure?.status === 429, 'probe surfaces quota category end-to-end (H2)');
+    assert(cancelled, 'probe drains response body on HTTP failure (H2)');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+const originalQuery = db.query;
+try {
+  db.query = async () => { throw new Error('synthetic DB unavailable'); };
+  const code = await resolveUserAiProvider('synthetic-user', 'groq').then(() => undefined, error => (error as { code?: string }).code);
+  assert(code === 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'DB failure cannot silently choose another provider');
+} finally {
+  db.query = originalQuery;
+}
+
+
 const kbCtx = formatKnowledgeContext([
   { id: 'kb1', user_id: 'u1', name: 'GitHub Docs', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
     documents: [{ id: 'd1', kb_id: 'kb1', user_id: 'u1', title: 'README', body: 'x'.repeat(5000), source: 'connector', source_ref: 'github:repo', created_at: '2026-01-01T00:00:00Z' }] } as never,
