@@ -3,6 +3,7 @@
 // Astrology NASA — Transit/Gochar/Sankranti tool
 
 import { useState } from 'react';
+import { useIstYearInput } from '@/lib/use-ist-year-input';
 import ToolShell from '@/components/ToolShell';
 import ResearchOutputNotice from '@/components/ResearchOutputNotice';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
@@ -25,9 +26,9 @@ export default function TransitToolPage() {
 
   const [transitPlanet, setTransitPlanet] = useState('moon');
   const [transitRashi, setTransitRashi] = useState(0);
-  const [transitYear, setTransitYear] = useState(2026);
+  const transitYear = useIstYearInput();
 
-  const [sankYear, setSankYear] = useState(2026);
+  const sankYear = useIstYearInput();
   const [sankRashi, setSankRashi] = useState(9);
 
   const [loading, setLoading] = useState(false);
@@ -46,18 +47,20 @@ export default function TransitToolPage() {
   };
 
   const runTransit = async () => {
+    if (!transitYear.valid) return;
     setLoading(true);
     setError('');
-    const res = await calcTransit({ planet: transitPlanet, rashiIndex: transitRashi, startYear: transitYear }, 'rashi');
+    const res = await calcTransit({ planet: transitPlanet, rashiIndex: transitRashi, startYear: transitYear.year }, 'rashi');
     setLoading(false);
     if (res.success && res.data) setTransit(res.data);
     else setError(res.error?.message || 'गोचर प्रवेश खोज विफल रही।');
   };
 
   const runSankranti = async () => {
+    if (!sankYear.valid) return;
     setLoading(true);
     setError('');
-    const res = await calcSankranti({ year: sankYear, rashiIndex: sankRashi });
+    const res = await calcSankranti({ year: sankYear.year, rashiIndex: sankRashi });
     setLoading(false);
     if (res.success && res.data) setSankranti(res.data);
     else setError(res.error?.message || 'संक्रांति खोज विफल रही।');
@@ -122,8 +125,8 @@ export default function TransitToolPage() {
               <option key={i} value={i}>{r} ({i + 1})</option>
             ))}
           </select>
-          <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear} onChange={(e) => setTransitYear(Number(e.target.value))} />
-          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
+          <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear.value} onChange={(e) => transitYear.setValue(e.target.value)} />
+          <button type="button" onClick={runTransit} disabled={loading || !transitYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
             प्रवेश काल खोजें
           </button>
         </div>
@@ -143,13 +146,13 @@ export default function TransitToolPage() {
       <div className="rounded-xl border border-line bg-surface/40 p-5">
         <h2 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h2>
         <div className="flex flex-wrap gap-3">
-          <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear} onChange={(e) => setSankYear(Number(e.target.value))} />
+          <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear.value} onChange={(e) => sankYear.setValue(e.target.value)} />
           <select aria-label="संक्रांति राशि" className={inputCls} value={sankRashi} onChange={(e) => setSankRashi(Number(e.target.value))}>
             {RASHI_NAMES.map((r, i) => (
               <option key={i} value={i}>{r} संक्रांति</option>
             ))}
           </select>
-          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
+          <button type="button" onClick={runSankranti} disabled={loading || !sankYear.valid} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong">
             संक्रांति काल खोजें
           </button>
         </div>

@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import { useIstYearInput } from '@/lib/use-ist-year-input';
 import ToolShell from '@/components/ToolShell';
 import CitySearchInput from '@/components/CitySearchInput';
 import { calcVarshphal } from '@/lib/tools';
@@ -19,7 +20,7 @@ export default function VarshphalToolPage() {
   const [birthHour, setBirthHour] = useState(10);
   const [birthMinute, setBirthMinute] = useState(30);
   const [timezoneOffset, setTimezoneOffset] = useState(5.5);
-  const [targetYear, setTargetYear] = useState(2026);
+  const targetYear = useIstYearInput();
   const [lat, setLat] = useState(28.6139);
   const [lon, setLon] = useState(77.209);
   const [city, setCity] = useState('New Delhi');
@@ -33,6 +34,7 @@ export default function VarshphalToolPage() {
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!targetYear.valid) return;
     setLoading(true);
     setError('');
     try {
@@ -42,7 +44,7 @@ export default function VarshphalToolPage() {
         birthDay,
         birthHour,
         birthMinute,
-        targetYear,
+        targetYear: targetYear.year,
         latitude: lat,
         longitude: lon,
         timezoneOffset,
@@ -104,13 +106,13 @@ export default function VarshphalToolPage() {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-amber-400 font-semibold">फलादेश वर्ष (Target Year)</span>
-            <input aria-label="फलादेश वर्ष (Target Year)" type="number" className={inputCls} value={targetYear} onChange={(e) => setTargetYear(Number(e.target.value))} required />
+            <input aria-label="फलादेश वर्ष (Target Year)" type="number" className={inputCls} value={targetYear.value} onChange={(e) => targetYear.setValue(e.target.value)} required />
           </label>
         </div>
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !targetYear.valid}
           className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:opacity-50"
         >
           {loading ? 'वर्षफल निकाला जा रहा है…' : 'वर्षफल देखें'}
