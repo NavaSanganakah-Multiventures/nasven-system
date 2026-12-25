@@ -18,7 +18,7 @@ import { body, fail, ok, optionalString, param, userId } from './cowork-http';
 import { isAiProvider } from './cowork-ai';
 import { parseChatMentions } from './cowork-chat-context';
 
-function aiProviderOverride(b: Record<string, unknown>): string | undefined {
+export function aiProviderOverride(b: Record<string, unknown>): string | undefined {
   const value = optionalString(b, 'aiProvider', 40);
   if (value && !isAiProvider(value)) {
     throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता समर्थित नहीं है');
