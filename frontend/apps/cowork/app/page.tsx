@@ -703,7 +703,7 @@ export default function CoworkPage() {
     // otherwise overwrite the newly opened conversation's last message.
     const blocked = switchBlockedNotice(sendingLockRef.current);
     if (blocked) {
-      showError(new Error(blocked));
+      showNotice(blocked);
       return;
     }
     // M10(b): only the latest open request may apply its result.
@@ -1727,7 +1727,7 @@ export default function CoworkPage() {
     if (mutating) return;
     const blocked = switchBlockedNotice(sendingLockRef.current);
     if (blocked) {
-      showError(new Error(blocked));
+      showNotice(blocked);
       return;
     }
     setMutating(true);
