@@ -3,11 +3,19 @@
  * both LangGraph type=ai and role=assistant. Match those representations,
  * preserve whitespace in partial stream text, and ignore non-text blocks.
  */
-export function readAssistantStreamText(message: unknown): string {
-  if (!message || typeof message !== 'object' || Array.isArray(message)) return '';
-  const m = message as { type?: unknown; role?: unknown; content?: unknown };
+/** Single assistant-recognition rule shared by stream and wait paths:
+ *  LangGraph `type=ai`, or a bare `role=assistant` with no type; an
+ *  explicit contradictory role disqualifies the message. */
+export function isAssistantMessage(message: unknown): boolean {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) return false;
+  const m = message as { type?: unknown; role?: unknown };
   const assistant = m.type === 'ai' || (m.role === 'assistant' && m.type === undefined);
-  if (!assistant || (m.role !== undefined && m.role !== 'assistant' && m.role !== 'ai')) return '';
+  return assistant && (m.role === undefined || m.role === 'assistant' || m.role === 'ai');
+}
+
+export function readAssistantStreamText(message: unknown): string {
+  if (!isAssistantMessage(message)) return '';
+  const m = message as { content?: unknown };
   if (typeof m.content === 'string') return m.content;
   if (!Array.isArray(m.content)) return '';
   return m.content.map(block => {

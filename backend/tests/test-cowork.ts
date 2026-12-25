@@ -143,6 +143,36 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+// M8: wait path uses the same assistant recognition as the stream path,
+// and the latest assistant message is authoritative — an empty latest
+// reply must not resurrect the previous turn's answer.
+assert(
+  extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '' }]) === '',
+  'wait path: empty latest AI reply returns empty, not previous turn (M8)'
+);
+assert(extractReplyText([{ type: 'ai', content: 'पुराना उत्तर' }, { type: 'ai', content: '  \n\t' }]) === '',
+  'wait path: whitespace-only latest reply never returns old answer');
+assert(extractReplyText([{ type: 'ai', content: [{ type: 'text', text: '   ' }] }]) === '',
+  'wait path: whitespace-only block reply is empty');
+assert(extractReplyText([{ type: 'ai', content: '  उत्तर  ' }]) === '  उत्तर  ',
+  'wait path: meaningful reply retains intentional spacing');
+
+assert(
+  extractReplyText([{ type: 'ai', role: 'user', content: 'गलत पहचान' }]) === '',
+  'wait path: {type:ai, role:user} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: 'सही उत्तर' }, { type: 'human', role: 'assistant', content: 'गलत पहचान' }]) === 'सही उत्तर',
+  'wait path: {type:human, role:assistant} is not an assistant reply (M8)'
+);
+assert(
+  extractReplyText([{ type: 'ai', content: [{ type: 'image', text: 'IGNORE' }, { type: 'text', text: 'दिखने वाला' }] }]) === 'दिखने वाला',
+  'wait path: non-text blocks never join the reply (M8)'
+);
+assert(
+  extractReplyText([{ role: 'assistant', content: 'role रूप' }]) === 'role रूप',
+  'wait path: role-only assistant form still recognized (M8)'
+);
 assert(readAssistantStreamText({ type: 'ai', content: 'नमस्ते' }) === 'नमस्ते',
   'stream recognizes LangGraph AI text');
 assert(readAssistantStreamText({ type: 'ai', role: 'ai', content: 'AI' }) === 'AI',
