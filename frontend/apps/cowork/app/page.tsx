@@ -28,6 +28,7 @@ import {
   docSourceTone,
   IntegrationsData,
 } from '@/lib/integrations';
+import { shouldSendOnEnter } from '@/lib/composer-keys';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -1885,8 +1886,12 @@ export default function CoworkPage() {
                 value={homeText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  // IME composition (e.g. Devanagari): Enter confirms the
+                  // composed character — it must neither send nor pick a
+                  // mention (M10g).
+                  if (e.nativeEvent.isComposing) return;
                   if (handleMentionKeyDown('home', e)) return;
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (shouldSendOnEnter({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing })) {
                     e.preventDefault();
                     void sendFrom('home');
                   }
@@ -2120,8 +2125,9 @@ export default function CoworkPage() {
                 value={chatText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
                   if (handleMentionKeyDown('chat', e)) return;
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (shouldSendOnEnter({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing })) {
                     e.preventDefault();
                     void sendFrom('chat');
                   }
