@@ -28,6 +28,7 @@ import {
   docSourceTone,
   IntegrationsData,
 } from '@/lib/integrations';
+import { buildAdminReportMailto, newCorrelationId } from '@/lib/report-admin';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -81,6 +82,10 @@ interface Msg {
   imgPreview?: string;
   /** Original user text when this assistant bubble is a send failure. */
   failedText?: string;
+  /** Safe server error code for failed bubbles (Report to Admin). */
+  errorCode?: string;
+  /** Provider selected at send time for failed bubbles. */
+  errorProvider?: string;
 }
 interface PendingImg {
   data: string;
@@ -175,6 +180,18 @@ type ApprovalUi =
   | { kind: 'zoho'; inv: ZohoInvoice }
   | { kind: 'github'; wf: GhWorkflow };
 
+/** Error carrying the server's safe error code (never keys/stacks). */
+function codedError(message: string, code?: string): Error {
+  const err = new Error(message) as Error & { code?: string };
+  if (code) err.code = code;
+  return err;
+}
+
+function errorCodeOf(e: unknown): string | undefined {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code ? code : undefined;
+}
+
 async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const token = getAccessToken();
   const res = await fetchWithTimeout(
@@ -193,14 +210,14 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   const data = (await res.json().catch(() => null)) as {
     success?: boolean;
     data?: T;
-    error?: { message?: string };
+    error?: { message?: string; code?: string };
   } | null;
   if (res.status === 401) {
     notifySessionExpired();
     throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
   }
   if (!res.ok || !data?.success) {
-    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+    throw codedError(data?.error?.message || `HTTP ${res.status}`, data?.error?.code);
   }
   return data.data as T;
 }
@@ -263,7 +280,7 @@ async function streamSend(
     let buffer = '';
     let reply = '';
     const handle = (payload: string) => {
-      let ev: { type?: string; text?: string; reply?: string; message?: string };
+      let ev: { type?: string; text?: string; reply?: string; message?: string; code?: string };
       try {
         ev = JSON.parse(payload) as typeof ev;
       } catch {
@@ -279,7 +296,7 @@ async function streamSend(
           notifySessionExpired();
           throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
         }
-        throw new Error(ev.message || 'स्ट्रीम त्रुटि');
+        throw codedError(ev.message || 'स्ट्रीम त्रुटि', ev.code);
       }
     };
     for (;;) {
@@ -959,7 +976,13 @@ export default function CoworkPage() {
             const copy = [...prev];
             const last = copy[copy.length - 1];
             if (last.role !== 'assistant') return prev;
-            copy[copy.length - 1] = { ...last, text: friendly, failedText: userMsg.text };
+            copy[copy.length - 1] = {
+              ...last,
+              text: friendly,
+              failedText: userMsg.text,
+              errorCode: errorCodeOf(e),
+              errorProvider: selectedAiProvider || undefined,
+            };
             return copy;
           });
         }
@@ -979,6 +1002,8 @@ export default function CoworkPage() {
           role: 'assistant',
           text: friendlySendError(e),
           failedText: text || undefined,
+          errorCode: errorCodeOf(e),
+          errorProvider: selectedAiProvider || undefined,
         },
       ]);
     } finally {
@@ -2083,6 +2108,25 @@ export default function CoworkPage() {
                               >
                                 फिर से भेजिए
                               </button>
+                              {m.errorCode ? (
+                                <span className="cw-errcode">त्रुटि कोड: {m.errorCode}</span>
+                              ) : null}
+                              <a
+                                className="cw-retrybtn"
+                                href={buildAdminReportMailto({
+                                  errorCode: m.errorCode,
+                                  provider: m.errorProvider || selectedAiProvider || null,
+                                  model:
+                                    aiProviders.find(
+                                      (p) => p.provider === (m.errorProvider || selectedAiProvider)
+                                    )?.model ?? null,
+                                  conversationId: currentConvId,
+                                  occurredAt: new Date(),
+                                  correlationId: newCorrelationId(),
+                                })}
+                              >
+                                Admin को रिपोर्ट करें
+                              </a>
                             </span>
                           ) : null}
                         </div>
