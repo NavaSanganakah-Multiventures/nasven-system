@@ -20,16 +20,21 @@ export function createCoworkRunDeadline(timeoutMs: number, parent?: AbortSignal)
     if (error instanceof CoworkError) return error;
     // Preserve only known network categories; never include raw error text,
     // URLs, provider responses or credentials in the client-visible result.
-    const cause = error instanceof Error ? error.cause : undefined;
-    const code = cause && typeof cause === 'object' ? (cause as { code?: unknown }).code : undefined;
-    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
-      return new CoworkError(502, 'AGENT_DNS_ERROR', 'एजेंट सेवा का पता नहीं मिला');
-    }
-    if (code === 'ECONNREFUSED' || code === 'ECONNRESET') {
-      return new CoworkError(502, 'AGENT_CONNECTION_ERROR', 'एजेंट सेवा का नेटवर्क संपर्क विफल रहा');
-    }
-    if (code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT') {
-      return new CoworkError(504, 'AGENT_CONNECTION_TIMEOUT', 'एजेंट सेवा से संपर्क की समय-सीमा समाप्त हुई');
+    let current: unknown = error;
+    // Fetch and body-read errors may carry codes directly or wrap their cause.
+    // Bound traversal even for malformed or cyclic cause chains.
+    for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
+      const { code, cause } = current as { code?: unknown; cause?: unknown };
+      if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+        return new CoworkError(502, 'AGENT_DNS_ERROR', 'एजेंट सेवा का पता नहीं मिला');
+      }
+      if (code === 'ECONNREFUSED' || code === 'ECONNRESET') {
+        return new CoworkError(502, 'AGENT_CONNECTION_ERROR', 'एजेंट सेवा का नेटवर्क संपर्क विफल रहा');
+      }
+      if (code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT') {
+        return new CoworkError(504, 'AGENT_CONNECTION_TIMEOUT', 'एजेंट सेवा से संपर्क की समय-सीमा समाप्त हुई');
+      }
+      current = cause;
     }
     return new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
   }

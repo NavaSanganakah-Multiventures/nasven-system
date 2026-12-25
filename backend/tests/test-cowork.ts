@@ -211,6 +211,12 @@ try {
   assert(network.failure(new Error('synthetic', { cause: { code: 'ECONNREFUSED' } })).code === 'AGENT_CONNECTION_ERROR', 'connection refusal has a distinct safe code');
   assert(network.failure(new Error('synthetic', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } })).code === 'AGENT_CONNECTION_TIMEOUT', 'connection timeout differs from run deadline');
   assert(network.failure(new Error('synthetic private detail')).code === 'AGENT_UNAVAILABLE', 'unknown network failure remains sanitized');
+  const direct = await network.wait(Promise.reject(Object.assign(new Error('synthetic body read'), { code: 'ECONNRESET' }))).then(() => '', e => (e as { code: string }).code);
+  assert(direct === 'AGENT_CONNECTION_ERROR', 'direct body-read code retains connection category');
+  assert(network.failure(new Error('synthetic outer', { cause: { cause: { code: 'ETIMEDOUT' } } })).code === 'AGENT_CONNECTION_TIMEOUT', 'nested cause code retains timeout category');
+  const cycle: { cause?: unknown } = {};
+  cycle.cause = cycle;
+  assert(network.failure(cycle).code === 'AGENT_UNAVAILABLE', 'cyclic unknown causes are bounded and sanitized');
 } finally { network.dispose(); }
 
 
