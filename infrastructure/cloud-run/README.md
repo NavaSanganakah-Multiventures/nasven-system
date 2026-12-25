@@ -1,7 +1,8 @@
-# Cloud Run — Track A (zero application-code change)
+# Cloud Run — Track A (historical experiment)
 
-This folder contains the operational path for running the NASVEN backend on
-Google Cloud Run **without changing any TypeScript or Python application file**.
+**Status: DEPRECATED as a production deployment runbook.** This is retained engineering history, not an active production route. The current contract is the VPS Docker backend, external Neon PostgreSQL and Cloudflare Worker frontends ([Rule 00](../../rules/00-SAMVIDHAN.md), [Rule 05](../../rules/05-deployment.md), [deployment portability](../DEPLOYMENT-PORTABILITY.md)).
+
+The commands, region, costs, bucket and cutover assumptions below describe the earlier experiment. Do not execute them as current deployment instructions. Any future isolated staging experiment needs a fresh scoped assessment and explicit approval; do not move production data or traffic by following this historical runbook.
 
 Track A works because both runtimes already read the same storage path:
 
@@ -13,14 +14,9 @@ Track A works because both runtimes already read the same storage path:
 Cloud Run can mount a GCS bucket read-write at that exact path. The only work
 outside the repo is a one-time R2 → GCS copy, plus the usual GCP setup.
 
-> Track B (native R2 S3 adapter) is a later performance/labelling improvement.
-> It requires code changes. Do not block the first cutover on it.
+> Historical Track B referred to a future native R2 adapter. The Node R2 adapter is now implemented and optional; that is not evidence that it is configured in production.
 
-> **Hosting direction (2026-12):** the backend is **VPS-first**. Cloud Run is
-> the **interim host of the same Node runtime** (`server.ts`,
-> `RUNTIME=node-vps`), so moving to the VPS later is an env + DNS change, not a
-> code change. See `infrastructure/DEPLOYMENT-PORTABILITY.md`. The backend
-> Cloudflare Worker is retired (manual-only legacy workflow).
+> The old interim-host assumption is superseded. There is no active production Cloud Run or backend Worker deployment workflow; no production cutover is prescribed here.
 
 > **Region default: Singapore (`asia-southeast1`).** It supports Cloud Run
 > domain mappings (free custom domain); if your Neon project is in Singapore,
