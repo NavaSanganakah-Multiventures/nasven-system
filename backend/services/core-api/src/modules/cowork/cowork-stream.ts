@@ -20,6 +20,7 @@ import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 import { LANGGRAPH_RUN_FAILED, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
+import { createCoworkRunDeadline } from './cowork-run-deadline';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
@@ -28,16 +29,13 @@ export type CoworkStreamEvent =
 async function lgStreamFetch(
   path: string,
   body: string,
-  signal?: AbortSignal,
-  extraHeaders: Record<string, string> = {},
-  timeoutMs = 300000
+  deadline: ReturnType<typeof createCoworkRunDeadline>,
+  extraHeaders: Record<string, string> = {}
 ): Promise<Response> {
   const base = requireLanggraphBase();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  signal?.addEventListener('abort', () => controller.abort(), { once: true });
+  deadline.throwIfAborted();
   try {
-    return await fetch(`${base}${path}`, {
+    return await deadline.wait(fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'error',
       headers: langgraphHeaders({
@@ -46,12 +44,10 @@ async function lgStreamFetch(
         ...extraHeaders,
       }),
       body,
-      signal: controller.signal,
-    });
+      signal: deadline.signal,
+    }));
   } catch {
-    throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
-  } finally {
-    clearTimeout(timer);
+    throw deadline.failure();
   }
 }
 
@@ -72,6 +68,11 @@ export async function* streamConversationMessage(
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
+    const deadline = createCoworkRunDeadline(
+      aiHeaders['x-cowork-ai-provider'] === 'local_ai' ? 90000 : 300000,
+      signal
+    );
+    try {
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
       JSON.stringify({
@@ -79,12 +80,11 @@ export async function* streamConversationMessage(
         input: { messages: payloadMessages },
         stream_mode: ['messages'],
       }),
-      signal,
-      aiHeaders,
-      // Self-hosted CPU model: fail fast instead of an endless spinner.
-      aiHeaders['x-cowork-ai-provider'] === 'local_ai' ? 90000 : 300000
+      deadline,
+      aiHeaders
     );
     if (res.status === 404 && attempt === 0) {
+      void res.body?.cancel().catch(() => undefined);
       // Thread or assistant vanished (service restart) - recreate both once.
       invalidateAssistant(conversation.graph_id);
       conversation.langgraph_thread_id = null;
@@ -92,6 +92,7 @@ export async function* streamConversationMessage(
       continue;
     }
     if (!res.ok || !res.body) {
+      void res.body?.cancel().catch(() => undefined);
       throw new CoworkError(
         502,
         'AGENT_UPSTREAM_ERROR',
@@ -148,7 +149,8 @@ export async function* streamConversationMessage(
 
     try {
       for (;;) {
-        const { done, value } = await reader.read();
+        deadline.throwIfAborted();
+        const { done, value } = await deadline.wait(reader.read());
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         if (buffer.length > 1_000_000) {
@@ -162,10 +164,13 @@ export async function* streamConversationMessage(
           delimiter = /\r?\n\r?\n/.exec(buffer);
         }
       }
+      deadline.throwIfAborted();
+      buffer += decoder.decode();
       if (buffer.trim()) yield* drainLines(buffer);
     } finally {
       try {
-        await reader.cancel();
+        // A stalled upstream cancellation must not hold the error response.
+        void reader.cancel().catch(() => undefined);
       } catch {
         /* already closed */
       }
@@ -190,6 +195,9 @@ export async function* streamConversationMessage(
     });
     yield { type: 'done', reply: finalReply };
     return;
+    } finally {
+      deadline.dispose();
+    }
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
   } catch (e) {

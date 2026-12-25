@@ -1,0 +1,42 @@
+import { CoworkError } from './cowork.types';
+
+/** One bounded upstream request, from fetch headers through the last body read. */
+export function createCoworkRunDeadline(timeoutMs: number, parent?: AbortSignal) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const relay = () => controller.abort();
+  if (parent?.aborted) relay();
+  else parent?.addEventListener('abort', relay, { once: true });
+  const timer = setTimeout(() => {
+    if (!controller.signal.aborted) { timedOut = true; controller.abort(); }
+  }, timeoutMs);
+
+  function failure(): CoworkError {
+    if (timedOut) return new CoworkError(504, 'AGENT_TIMEOUT', 'एजेंट का अनुरोध समय-सीमा में पूरा नहीं हुआ');
+    if (controller.signal.aborted) return new CoworkError(499, 'AGENT_CANCELLED', 'एजेंट का अनुरोध रद्द हुआ');
+    return new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
+  }
+  function throwIfAborted(): void {
+    if (controller.signal.aborted) throw failure();
+  }
+  // A body reader which never settles must not keep the generator alive.
+  // Attach handlers to the original promise even after abort so later rejection
+  // is observed, and remove the listener after every settled read.
+  function wait<T>(pending: Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const onAbort = () => { cleanup(); reject(failure()); };
+      const cleanup = () => controller.signal.removeEventListener('abort', onAbort);
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+      pending.then(
+        value => { cleanup(); resolve(value); },
+        error => { cleanup(); reject(controller.signal.aborted ? failure() : error); }
+      );
+      if (controller.signal.aborted) onAbort();
+    });
+  }
+  function dispose(): void {
+    clearTimeout(timer);
+    parent?.removeEventListener('abort', relay);
+  }
+  return { signal: controller.signal, failure, throwIfAborted, wait, dispose };
+}
