@@ -198,8 +198,6 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
     isAgniAuspicious = false;
   }
 
-  const samvatYear = date.getFullYear() + 57;
-
   // Formatted date string in Hindi (IST, not server timezone)
   const dateStr = new Intl.DateTimeFormat('hi-IN-u-nu-deva', {
     weekday: 'long',
@@ -217,7 +215,7 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
 
   return {
     dateStr,
-    samvat: `अनुमानित विक्रम संवत ${toHindiDigits(samvatYear)}`,
+    samvat: 'विक्रम संवत् की सत्यापित गणना उपलब्ध नहीं',
     ayana: 'सूर्य दक्षिणायन/उत्तरायण गति',
     ritu: 'हेमंत/शिशिर/वसंत ऋतु',
     tithi: tithiName,

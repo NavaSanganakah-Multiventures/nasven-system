@@ -37,7 +37,7 @@ npm run lint
 - Build, review and preview through a PR; production changes remain subject to Director approval.
 
 ## 6. Component Architecture
-- `lib/panchang-calc.ts`: **PARTIAL** local educational model: approximate solar/lunar longitudes, fixed 24.16° sidereal adjustment, approximate sunrise/sunset for fixed Suthaliya coordinates (23.83° N, 77.5° E), and traditional Agni-Vaas classification. Vikram year is a simple Gregorian-year offset; this is not a verified local ephemeris, regional calendar or Grah Laghav engine.
+- `lib/panchang-calc.ts`: **PARTIAL** local educational model: approximate solar/lunar longitudes, fixed 24.16° sidereal adjustment, approximate sunrise/sunset for fixed Suthaliya coordinates (23.83° N, 77.5° E), and traditional Agni-Vaas classification. Vikram Samvat is not displayed numerically because the earlier Gregorian-year offset did not establish the Chaitradi year boundary; this is not a verified local ephemeris, regional calendar or Grah Laghav engine.
 - `DailyPanchangWidget.tsx`: **IMPLEMENTED** date-shifting and display with approximation and fixed-location labels; preserves the research output notice. Numerical accuracy against original texts, location/time-zone generalization and boundary validation are **PLANNED**, not established by build success.
 - `AgnihotraVidhi.tsx`: Step-by-step Agnihotra manual, 4 sacred ingredients, and Pratah/Sayam Vedic mantras.
 - `YagyaServices.tsx`: 8 flagship Vedic Mahayagyas categorized into daily, health, graha-shanti, and wealth-prosperity tabs.
