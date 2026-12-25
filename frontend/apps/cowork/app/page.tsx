@@ -456,6 +456,14 @@ export default function CoworkPage() {
   const [currentConvId, setCurrentConvId] = useState<string | null>(null);
   const [currentConv, setCurrentConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  // Non-null when the opened conversation's history could not be loaded
+  // from the agent service — rendered as a banner, never as empty chat
+  // (H3). 'gone' (upstream thread vanished, HTTP 404) cannot be retried
+  // into existence; 'unavailable' is transient and offers reload.
+  const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
+  const historyStale = historyStaleReason !== null;
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyPendingRef = useRef<number | null>(null);
   const [homeText, setHomeText] = useState('');
   const [chatText, setChatText] = useState('');
   const [homeAgentId, setHomeAgentId] = useState('');
@@ -764,6 +772,8 @@ export default function CoworkPage() {
     creatingLockRef.current = true;
     // Invalidate an earlier pending open before the creation request starts.
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     try {
       const row = await coworkCall<Conversation>('/conversations', {
         method: 'POST',
@@ -774,6 +784,7 @@ export default function CoworkPage() {
       setCurrentConvId(row.id);
       setCurrentConv(row);
       setMessages([]);
+      setHistoryStaleReason(null);
       restoreChatComposer(row.id);
       return row;
     } finally {
@@ -781,7 +792,7 @@ export default function CoworkPage() {
     }
   }
 
-  async function openConversation(id: string) {
+  async function openConversation(id: string, retryControl?: HTMLButtonElement) {
     const blocked = switchBlockedNotice(sendingLockRef.current, creatingLockRef.current);
     if (blocked) {
       showNotice(blocked);
@@ -789,8 +800,10 @@ export default function CoworkPage() {
     }
     const sequence = openSequencerRef.current?.next() ?? 0;
     const isCurrent = () => openSequencerRef.current?.isCurrent(sequence) ?? false;
+    historyPendingRef.current = sequence;
+    setHistoryLoading(true);
     try {
-      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[] }>(
+      const detail = await coworkCall<{ conversation: Conversation; messages: Msg[]; messagesStale?: boolean; messagesStaleReason?: 'gone' | 'unavailable' | null }>(
         `/conversations/${id}`
       );
       if (!isCurrent()) return;
@@ -803,12 +816,33 @@ export default function CoworkPage() {
       currentConvIdRef.current = id;
       setCurrentConvId(id);
       setCurrentConv(detail.conversation);
-      setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      // When refreshing the same chat fails, keep any already displayed history.
+      if (!detail.messagesStale || shouldRestore) {
+        setMessages((detail.messages ?? []).filter((m) => m.text.trim()));
+      }
       if (shouldRestore) restoreChatComposer(id);
+      // If the retry control is about to disappear, preserve keyboard focus.
+      // Do not steal focus if the user moved elsewhere while waiting.
+      if (retryControl && document.activeElement === retryControl &&
+          (!detail.messagesStale || detail.messagesStaleReason === 'gone')) {
+        document.getElementById('cw-chat-input')?.focus();
+      }
+      setHistoryStaleReason(detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null);
       setView('chat');
     } catch (e) {
       if (isCurrent()) showError(e);
+    } finally {
+      if (historyPendingRef.current === sequence) {
+        historyPendingRef.current = null;
+        setHistoryLoading(false);
+      }
     }
+  }
+
+  async function retryHistory(control: HTMLButtonElement) {
+    const id = currentConvIdRef.current;
+    if (!id || historyPendingRef.current !== null || sendingLockRef.current || creatingLockRef.current) return;
+    await openConversation(id, control);
   }
 
   function mentionPayload(source: 'home' | 'chat'): Array<Record<string, unknown>> | undefined {
@@ -998,6 +1032,8 @@ export default function CoworkPage() {
     const mentionsPayload = presetText !== undefined ? undefined : mentionPayload(source);
     sendingLockRef.current = true;
     openSequencerRef.current?.next();
+    historyPendingRef.current = null;
+    setHistoryLoading(false);
     // Target conversation for this send, hoisted so the outer catch can
     // bind its error bubble to it as well (H4).
     let sendConvId: string | null = null;
@@ -1081,6 +1117,12 @@ export default function CoworkPage() {
           throw streamErr;
         }
         setAssistantText(reply);
+        // A completed new run supersedes the missing-thread warning, but
+        // does not prove that the former checkpoint/history was recovered.
+        if (targetsCurrentConv() && historyStaleReason === 'gone') {
+          setHistoryStaleReason(null);
+          showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
+        }
       } catch (e) {
         if (!streamedText.trim() && targetsCurrentConv()) {
           const friendly = friendlySendError(e);
@@ -2176,9 +2218,33 @@ export default function CoworkPage() {
                 {connOk ? 'AI सेवा चालू है' : 'सेवा स्थिति देख रहे हैं…'}
               </span>
             </div>
+            {historyStale ? (
+              <div className="cw-note" role="status">
+                {historyStaleReason === 'gone' ? (
+                  <>
+                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर नहीं मिला। नया संदेश
+                    पुराने संदर्भ के बिना शुरू हो सकता है।
+                  </>
+                ) : (
+                  <>
+                    <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला।
+                    इतिहास की पुष्टि नहीं हो सकी। कृपया फिर से लोड करके देखिए।{' '}
+                    <button
+                      type="button"
+                      className="cw-retrybtn"
+                      aria-disabled={!currentConvId || sending || historyLoading}
+                      aria-busy={historyLoading}
+                      onClick={(event) => void retryHistory(event.currentTarget)}
+                    >
+                      {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : null}
 
             <div className="cw-messages" ref={messagesRef} aria-live="polite">
-              {messages.length === 0 ? (
+              {messages.length === 0 && !historyStale ? (
                 <div className="cw-empty">
                   इस सहायक को अपना पहला कार्य लिखिए — जैसे &ldquo;इस दस्तावेज़ का सारांश बनाइए।&rdquo;
                 </div>
