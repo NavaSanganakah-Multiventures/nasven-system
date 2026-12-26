@@ -3,7 +3,8 @@
 **Modules:** `/api/v1/jobs` (Node.js Core) & `/internal/jobs/dispatch` (Python FastAPI on Port 8000)  
 **Brand:** NASVEN  
 **Security:** Secured via `INTERNAL_WORKER_SECRET` header validation (`X-Internal-Secret`)  
-**Storage Integration:** In-Built Dedicated VPS Dual-Zone Vault (`/var/nasven/storage`)
+**Storage Integration:** In-Built Dedicated VPS Dual-Zone Vault (`/var/nasven/storage`)  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — `/api/v1/jobs` and `backend/services/heavy-worker/app/main.py` exist with tests in `backend/tests/test-heavy-worker-pipeline.ts` and `backend/tests/test-job-dispatch.ts`; live VPS worker health is not certified by this document.
 
 ---
 

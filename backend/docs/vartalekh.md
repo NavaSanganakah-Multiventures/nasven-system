@@ -5,7 +5,8 @@
 `0077` (pending versions), `0078` (engagement), `0079` (comments), `0080` (newsletter),
 `0081` (preview tokens), `0082` (scheduled), `0083` (tags), `0084` (clarification loop)
 **Frontends:** `frontend/apps/vartalekh` (public + author dashboard), admin console tab
-(`frontend/apps/admin` → *VartaLekh प्रबंधन*, same endpoints).
+(`frontend/apps/admin` → *VartaLekh प्रबंधन*, same endpoints).  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/vartalekh` with tests in `backend/tests/test-vartalekh-{api,engagement,ai-generation,utils}.ts`.
 
 ## Guards
 

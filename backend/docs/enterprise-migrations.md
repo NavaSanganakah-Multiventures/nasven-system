@@ -2,7 +2,8 @@
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
-**Architecture:** Programmatic Migration Engine | Atomic Transactions (`BEGIN ... COMMIT`) | Zero-Lock-In
+**Architecture:** Programmatic Migration Engine | Atomic Transactions (`BEGIN ... COMMIT`) | Zero-Lock-In  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — programmatic migration runner and CI schema checks are implemented; Supabase references in the prose below are historical (production uses Neon PostgreSQL via `DATABASE_URL`).
 
 ---
 

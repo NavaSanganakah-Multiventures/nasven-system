@@ -4,7 +4,8 @@
 **Brand:** NASVEN  
 **Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **RBAC Permissions:** `OWNER`, `ADMIN`, `MANAGER`, `STAFF`  
-**Database Tables:** `organization_vastu_zones`, `user_triguna_profiles`, `enterprise_muhurta_logs` (Multi-Tenant with `org_id UUID`)
+**Database Tables:** `organization_vastu_zones`, `user_triguna_profiles`, `enterprise_muhurta_logs` (Multi-Tenant with `org_id UUID`)  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — mounted at `/api/v1/vedic-os` with tests in `backend/tests/test-vedic-enterprise-operating-system.ts`; several astronomical fields and psychometric scores are fixed/heuristic research models per §1 (not validated scientific measurements).
 
 ---
 

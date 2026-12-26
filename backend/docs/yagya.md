@@ -4,7 +4,8 @@
 **Brand:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED / NASVEN  
 **Public Website:** `https://www.yagyaashram.com`  
 **Domain Scope:** Vedic Yagya educational portal workflows, Daily Agnihotra guides, Digital Online Sankalps, and Cultural Devotee Reflections (OPC `NIC 62011` compliant — charitable donations disabled per `Rule 20`).  
-**Database Tables:** `yagya_services`, `yagya_sankalps`, `yagya_donations` *(historical schema retained read-only; donations disabled)*, `yagya_testimonials` (Migrations `0021_yagya_ashram_core.sql`, `0057_yagya_opc_compliance_content_sync.sql`).
+**Database Tables:** `yagya_services`, `yagya_sankalps`, `yagya_donations` *(historical schema retained read-only; donations disabled)*, `yagya_testimonials` (Migrations `0021_yagya_ashram_core.sql`, `0057_yagya_opc_compliance_content_sync.sql`).  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/yagya` with tests in `backend/tests/test-yagya-opc-compliance.ts`; `POST /api/v1/yagya/donations` is `DEPRECATED` (`410 Gone` under `Rule 20`).
 
 ---
 

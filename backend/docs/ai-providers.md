@@ -5,7 +5,8 @@ description: Core API provider selection, configuration-based capability reporti
 
 # AI Providers — Core API adapter capabilities
 
-**Module:** `modules/ai` · **Brand:** NASVEN · **Rules:** 08 §9–11, 20 §5
+**Module:** `modules/ai` · **Brand:** NASVEN · **Rules:** 08 §9–11, 20 §5  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — adapter registry and `/api/v1/ai` route are mounted (`backend/tests/test-ai-providers.ts`); live provider availability depends on configured API keys and runtime environment.
 
 NASVEN's AI and deep-technology research includes provider portability, evaluation and
 human–AI collaboration. Indian Knowledge Systems (IKS), including Vedic computational

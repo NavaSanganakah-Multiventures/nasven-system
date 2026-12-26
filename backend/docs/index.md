@@ -5,6 +5,8 @@ description: NASVEN के उपलब्ध module API और platform दस�
 
 # NASVEN Docs
 
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` (portal index page — individual linked documents carry their own lifecycle labels; retired/archived docs remain labeled as historical).
+
 NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED की sovereign technology platform
 का आधिकारिक दस्तावेज़ पोर्टल। यह पेज और बाकी सभी पेज `backend/docs/*.md` से
 dev/build config के समय स्वतः mirror होते हैं — प्रकाशित पोर्टल बदलने के लिए सफल build और deployment आवश्यक हैं, manual copy नहीं।

@@ -4,7 +4,8 @@
 **Brand:** NASVEN  
 **Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **RBAC Permissions:** `OWNER`, `ADMIN` (API key authentication for programmatic consumers)  
-**Database Tables:** `organization_api_keys`, `organization_webhooks`, `organization_webhook_logs` (Multi-Tenant with `org_id UUID`)
+**Database Tables:** `organization_api_keys`, `organization_webhooks`, `organization_webhook_logs` (Multi-Tenant with `org_id UUID`)  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/integrations` with integration tests in `backend/tests/test-custom-integrations-and-webhooks.ts`.
 
 ---
 

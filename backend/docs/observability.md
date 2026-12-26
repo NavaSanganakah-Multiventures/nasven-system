@@ -4,7 +4,8 @@
 **Brand:** NASVEN
 **Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
 **Endpoints:** `GET /metrics` (Prometheus exposition), `GET /health` (readiness, DB-backed), `GET /live` (liveness, process-only — no DB query)
-**Code:** `backend/services/core-api/src/core/observability/`, `backend/services/core-api/src/middlewares/observability.middleware.ts`
+**Code:** `backend/services/core-api/src/core/observability/`, `backend/services/core-api/src/middlewares/observability.middleware.ts`  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — middleware and endpoints exist with tests in `backend/tests/test-observability-and-webhook-retry.ts` (note: retired `/api/v1/books/invoices/:id` route strings below are illustrative examples only).
 
 ---
 
