@@ -42,12 +42,12 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     badgeColor: 'border-orange-500/40 text-orange-400 bg-orange-500/10',
     claimStatus: 'LIVE',
     description:
-      'Digital portal for Yagya Ashram — daily panchang, homa muhurta guidance, and sankalp status lookup via token-based tracking.',
+      'Digital portal for Yagya Ashram — daily panchang, homa muhurta guidance, and token-based sankalp registration.',
     longDescription:
-      'A structured Vedic software portal offering daily panchang, computational muhurta guidance, educational Shodasha Samskara reference content, and token + phone status lookup for registered requests. Operated under the same company and sovereign infrastructure as other Nasven products.',
+      'A structured Vedic software portal offering daily panchang, computational muhurta guidance, educational Shodasha Samskara reference content, and online sankalp registration with a generated confirmation token. Operated under the same company and sovereign infrastructure as other Nasven products.',
     features: [
       'Daily panchang and homa muhurta published for the ashram calendar',
-      'Sankalp registration with token + phone status lookup',
+      'Online sankalp registration with confirmation token',
       'Bilingual Hindi/English portal interface'
     ],
     specs: [

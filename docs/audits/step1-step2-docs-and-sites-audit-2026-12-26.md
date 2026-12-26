@@ -25,9 +25,13 @@ The following PRs were open when this branch was created and were intentionally 
 | `frontend/apps/navasanganakah-site/MODULE_GUIDE.md` | §3 Legal pages table listed 5 routes and omitted `app-privacy`, even though `lib/legal/registry.ts` and `app/[lang]/page-client.tsx` publish all 6. | Added `/[lang]/legal/app-privacy` row. |
 | `backend/docs/plivo.md` | Described `/api/v1/marketplace/plivo` and `/api/v1/crm/contacts` ("CRM, LMS, Desk, and Admissions") with no active Plivo route code in `backend/services/core-api/src` (only a fixture comment in `system/org-hygiene.ts`). | Added explicit `RETIRED / HISTORICAL — Phase D3` banner preserving the original body. |
 
-### Remaining Unlabeled Canonical Docs (`backend/docs/`, 31 total)
-At `2db29cea`, `oauth.md` carries explicit status labeling and 13 files carry retired/archived notices (14 including `plivo.md` after this PR). The following files still lack explicit `IMPLEMENTED` / `PARTIAL` / `PLANNED` / `DEPRECATED` lifecycle headers and require individual source-to-doc semantic verification before editing:
-`ai-providers.md`, `astrology.md`, `auth.md`, `database-schema.md`, `disaster-recovery.md`, `enterprise-migrations.md`, `index.md` (PR `#833`), `integrations.md`, `observability.md`, `panel.md`, `public.md`, `subscriptions.md`, `vartalekh.md`, `vedic-os.md`, `worker.md`.
+### Canonical Docs Inventory (`backend/docs/`, 31 total = 10 + 7 + 14)
+At `2db29cea` (after adding the retired banner to `plivo.md` in this PR):
+- **Retired / archived (10):** `ai-staff.md`, `books.md`, `crm.md`, `desk.md`, `lms.md`, `marketplace.md`, `plivo.md`, `portal.md`, `portal-verification-2026-11-17.md`, `supabase-integration.md`.
+- **Explicit `Status` / lifecycle markers (7):** `ai-system-prompt.md` (file-level `IMPLEMENTED`), `astrology.md` (section-level at line 561), `auth.md` (section-level at line 17), `mobile-sync.md` (line 5 `IMPLEMENTED`/`PLANNED`), `oauth.md` (file-level `IMPLEMENTED`), `storage.md` (line 5 `IMPLEMENTED`), `subscriptions.md` (section-level at line 20).
+- **No explicit file-level lifecycle header (14):** `ai-providers.md`, `architecture-roadmap.md` (line 12 is a policy/evidence note, not a lifecycle label), `database-schema.md`, `disaster-recovery.md`, `enterprise-migrations.md`, `index.md` (PR `#833`), `integrations.md`, `observability.md`, `panel.md`, `public.md`, `vartalekh.md`, `vedic-os.md`, `worker.md`, `yagya.md` (endpoint-table status at line 15, no file-level lifecycle header).
+
+These 14 files require individual source-to-doc semantic verification before assigning lifecycle headers.
 
 ## 3. Step 2 Findings — Public Websites (`nasven-site` & `navasanganakah-site`)
 
