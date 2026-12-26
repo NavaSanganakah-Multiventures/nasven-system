@@ -4,6 +4,7 @@
  */
 
 import { Context } from 'hono';
+import { logger } from '../../core/observability/logger';
 import { YagyaService } from './yagya.service';
 import { CreateSankalpInput } from './yagya.types';
 
@@ -12,14 +13,20 @@ export class YagyaController {
     try {
       const services = await YagyaService.listServices();
       return c.json({ success: true, data: services });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SERVICES_FETCH_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('yagya.services_fetch_failed');
+      return c.json({ success: false, error: { code: 'SERVICES_FETCH_FAILED', message: 'सेवाएँ अभी उपलब्ध नहीं हैं।' } }, 500);
     }
   }
 
   public static async createSankalp(c: Context) {
+    let body: CreateSankalpInput;
     try {
-      const body = (await c.req.json<Record<string, any>>()) as CreateSankalpInput;
+      body = (await c.req.json<Record<string, any>>()) as CreateSankalpInput;
+    } catch {
+      return c.json({ success: false, error: { code: 'INVALID_JSON', message: 'अनुरोध JSON प्रारूप में होना चाहिए।' } }, 400);
+    }
+    try {
       if (!body.fullName || !body.parentName || !body.gotra || !body.yagyaId || !body.sankalpDate || !body.phone) {
         return c.json(
           {
@@ -42,8 +49,9 @@ export class YagyaController {
         },
         201
       );
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SANKALP_REGISTRATION_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('yagya.sankalp_registration_failed');
+      return c.json({ success: false, error: { code: 'SANKALP_REGISTRATION_FAILED', message: 'संकल्प अभी पंजीकृत नहीं हो पाया।' } }, 500);
     }
   }
 
@@ -60,8 +68,9 @@ export class YagyaController {
       }
 
       return c.json({ success: true, data: sankalp });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SANKALP_FETCH_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('yagya.sankalp_fetch_failed');
+      return c.json({ success: false, error: { code: 'SANKALP_FETCH_FAILED', message: 'संकल्प विवरण अभी उपलब्ध नहीं है।' } }, 500);
     }
   }
 
@@ -83,8 +92,9 @@ export class YagyaController {
     try {
       const testimonials = await YagyaService.listTestimonials();
       return c.json({ success: true, data: testimonials });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'TESTIMONIALS_FETCH_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('yagya.testimonials_fetch_failed');
+      return c.json({ success: false, error: { code: 'TESTIMONIALS_FETCH_FAILED', message: 'अनुभव अभी उपलब्ध नहीं हैं।' } }, 500);
     }
   }
 }
