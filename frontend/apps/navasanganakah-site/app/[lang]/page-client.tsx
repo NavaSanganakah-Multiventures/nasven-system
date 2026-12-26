@@ -632,7 +632,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
                   rel="noopener noreferrer"
                   className="underline hover:text-primary"
                 >
-                  {lang === 'hi' ? 'मूल compiler परीक्षण' : 'Original compiler test'}
+                  {lang === 'hi' ? 'मूल इंटरप्रेटर परीक्षण' : 'Original interpreter test'}
                 </a>
               </div>
             </div>
