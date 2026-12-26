@@ -9,10 +9,11 @@
 
 import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
-import { assertZohoOrgId } from './cowork-zoho';
+import { assertZohoOrgId, getZohoAccessToken } from './cowork-zoho';
 import { isInvoiceStatusAction, updateZohoInvoiceStatus } from './cowork-zoho-write';
 import type { InvoiceStatusAction } from './cowork-zoho-write';
 import { dispatchGithubWorkflow, validateGithubDispatchPayload } from './cowork-github-actions';
+import { getMoreAccessToken } from './cowork-more-connectors';
 
 export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'executed' | 'expired';
 
@@ -154,36 +155,75 @@ export async function decideApproval(userId: string, id: string, allow: boolean)
   return rows[0];
 }
 
-/** Runs the approved Zoho write exactly for `allowed` rows, then marks executed. */
+/** Runs the approved write exactly once (atomic claim before external I/O). */
 export async function executeApproval(userId: string, id: string): Promise<ApprovalRow> {
-  const row = await loadApproval(userId, id);
-  if (row.status === 'pending' && approvalDecideOutcome(row, true) === 'expired') {
-    await markExpired(row);
-    throw new CoworkError(409, 'APPROVAL_EXPIRED', 'अनुरोध की अवधि समाप्त हो गई — फिर से अनुरोध करें');
-  }
-  if (row.status !== 'allowed') {
+  // Claim the row atomically BEFORE calling Zoho/GitHub so concurrent clicks
+  // cannot execute the external side effect twice.
+  const claimed = await q<ApprovalRow>(
+    `UPDATE cowork_approvals
+     SET status = 'executed', executed_at = CURRENT_TIMESTAMP, result_message = $3
+     WHERE id = $1 AND user_id = $2 AND status = 'allowed'
+       AND expires_at > CURRENT_TIMESTAMP
+     RETURNING *`,
+    [id, userId, 'निष्पादन जारी…']
+  );
+  const row = claimed[0];
+  if (!row) {
+    const existing = await loadApproval(userId, id);
+    const expired = new Date(existing.expires_at).getTime() <= Date.now();
+    if ((existing.status === 'pending' || existing.status === 'allowed') && expired) {
+      await q(
+        "UPDATE cowork_approvals SET status = 'expired' WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'allowed')",
+        [id, userId]
+      );
+      throw new CoworkError(409, 'APPROVAL_EXPIRED', 'अनुरोध की अवधि समाप्त हो गई — फिर से अनुरोध करें');
+    }
+    if (existing.status === 'executed') {
+      throw new CoworkError(409, 'ALREADY_DECIDED', 'यह कार्रवाई पहले ही निष्पादित हो चुकी है');
+    }
     throw new CoworkError(409, 'NOT_ALLOWED', 'पहले अनुमति (Allow) दें — बिना अनुमति कोई बदलाव नहीं होगा');
   }
   let resultMessage: string;
-  if (row.action === APPROVAL_ACTION_INVOICE_STATUS) {
-    const payload = validateZohoInvoiceStatusPayload(row.payload);
-    const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
-    const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
-    resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
-  } else if (row.action === APPROVAL_ACTION_GITHUB_DISPATCH) {
-    const payload = validateGithubDispatchPayload(row.payload);
-    await dispatchGithubWorkflow(userId, payload);
-    resultMessage = `workflow चलाया गया: ${payload.workflowId} @ ${payload.ref} (${payload.owner}/${payload.repo})`.slice(0, 300);
-  } else {
-    throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
+  let externalSent = false;
+  try {
+    if (row.action === APPROVAL_ACTION_INVOICE_STATUS) {
+      const payload = validateZohoInvoiceStatusPayload(row.payload);
+      // Resolve/refresh OAuth token before marking write as in-flight so a
+      // token-refresh 502 reverts cleanly to 'allowed' for retry.
+      await getZohoAccessToken(userId);
+      externalSent = true;
+      const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
+      const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
+      resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
+    } else if (row.action === APPROVAL_ACTION_GITHUB_DISPATCH) {
+      const payload = validateGithubDispatchPayload(row.payload);
+      await getMoreAccessToken(userId, 'github');
+      externalSent = true;
+      await dispatchGithubWorkflow(userId, payload);
+      resultMessage = `workflow चलाया गया: ${payload.workflowId} @ ${payload.ref} (${payload.owner}/${payload.repo})`.slice(0, 300);
+    } else {
+      throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
+    }
+  } catch (e) {
+    const detail = e instanceof Error ? e.message.slice(0, 220) : 'अज्ञात त्रुटि';
+    if (!externalSent || (e instanceof CoworkError && e.status < 500)) {
+      // Guaranteed pre-send failure (validation or token refresh): allow retry.
+      await q(
+        "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2",
+        [id, userId, `असफल: ${detail}`.slice(0, 300)]
+      );
+    } else {
+      // Remote outcome is unknown (5xx/timeout): keep locked to prevent duplicates.
+      await q(
+        'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2',
+        [id, userId, `स्थिति अस्पष्ट — पुनरावृत्ति रोकने हेतु लॉक: ${detail}`.slice(0, 300)]
+      );
+    }
+    throw e;
   }
   const rows = await q<ApprovalRow>(
-    `UPDATE cowork_approvals SET status = 'executed', executed_at = CURRENT_TIMESTAMP, result_message = $3
-     WHERE id = $1 AND user_id = $2 AND status = 'allowed' RETURNING *`,
+    'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2 RETURNING *',
     [id, userId, resultMessage]
   );
-  if (!rows[0]) {
-    throw new CoworkError(409, 'ALREADY_DECIDED', 'यह कार्रवाई पहले ही निष्पादित हो चुकी है');
-  }
-  return rows[0];
+  return rows[0] ?? { ...row, result_message: resultMessage };
 }

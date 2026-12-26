@@ -78,6 +78,9 @@ export function isPrivateHost(hostname: string): boolean {
       host === '::' ||
       host.startsWith('fc') ||
       host.startsWith('fd') ||
+      host.startsWith('64:ff9b:') || // NAT64 RFC 6052 / RFC 8215
+      host.startsWith('100::') || // discard-only prefix RFC 6666
+      /^ff[0-9a-f]{2}:/.test(host) || // multicast ff00::/8
       /^fe[89ab]/.test(host) // link-local fe80::/10
     );
   }
@@ -114,18 +117,117 @@ export function assertPublicHttpsUrl(raw: string): URL {
  * failure is not fatal here (the fetch itself will report unreachable).
  */
 export async function assertPublicFetchUrl(raw: string): Promise<URL> {
+  const { url } = await resolvePinnedPublicUrl(raw);
+  return url;
+}
+
+export interface PinnedAddress {
+  address: string;
+  family: 4 | 6;
+}
+
+export async function resolvePinnedPublicUrl(
+  raw: string
+): Promise<{ url: URL; pinned: PinnedAddress | null }> {
   const url = assertPublicHttpsUrl(raw);
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) return url; // literal already judged
-  try {
-    const { lookup } = await import('node:dns/promises');
-    const answers = await lookup(host, { all: true });
-    if (answers.some((a) => isPrivateHost(a.address))) {
-      throw new CoworkError(400, 'INVALID_INPUT', 'निजी/लोकल नेटवर्क URL स्वीकार्य नहीं');
-    }
-  } catch (e) {
-    if (e instanceof CoworkError) throw e;
-    /* DNS failure: fetch will surface it as unreachable */
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) {
+    return { url, pinned: null };
   }
-  return url;
+  const { lookup } = await import('node:dns/promises');
+  let answers: Array<{ address: string; family: number }>;
+  try {
+    answers = await lookup(host, { all: true });
+  } catch {
+    throw new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL से संपर्क नहीं हो पाया');
+  }
+  if (!answers.length || answers.some((a) => isPrivateHost(a.address))) {
+    throw new CoworkError(400, 'INVALID_INPUT', 'निजी/लोकल नेटवर्क URL स्वीकार्य नहीं');
+  }
+  const first = answers[0];
+  return { url, pinned: { address: first.address, family: first.family === 6 ? 6 : 4 } };
+}
+
+export interface PinnedFetchResult {
+  status: number;
+  contentType: string;
+  body: string;
+}
+
+/** HTTPS request pinned to the validated DNS IP (closes TTL-0 DNS rebinding). */
+export async function fetchPinnedHttps(
+  url: URL,
+  pinned: PinnedAddress | null,
+  opts: { method?: 'GET' | 'POST'; headers: Record<string, string>; maxBytes: number; timeoutMs: number }
+): Promise<PinnedFetchResult> {
+  const https = await import('node:https');
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  return new Promise<PinnedFetchResult>((resolve, reject) => {
+    let settled = false;
+    const done = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      fn();
+    };
+    const req = https.request(
+      {
+        hostname: host,
+        port: url.port ? Number(url.port) : 443,
+        path: `${url.pathname}${url.search}`,
+        method: opts.method ?? 'GET',
+        headers: { ...opts.headers, Host: url.host },
+        servername: host,
+        timeout: opts.timeoutMs,
+        ...(pinned
+          ? {
+              lookup: (_h, options, cb) => {
+                if (options && typeof options === 'object' && (options as { all?: boolean }).all) {
+                  (cb as (err: null, addrs: Array<{ address: string; family: number }>) => void)(null, [pinned]);
+                } else {
+                  cb(null, pinned.address, pinned.family);
+                }
+              },
+            }
+          : {}),
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          req.destroy();
+          return done(() => reject(new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL redirect स्वीकार्य नहीं')));
+        }
+        const declared = Number(res.headers['content-length'] ?? 0);
+        if (declared > opts.maxBytes) {
+          req.destroy();
+          return done(() => reject(new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)')));
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > opts.maxBytes) {
+            req.destroy();
+            return done(() => reject(new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ बहुत बड़ा है (अधिकतम 1MB)')));
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          done(() =>
+            resolve({
+              status,
+              contentType: String(res.headers['content-type'] ?? '').toLowerCase(),
+              body: Buffer.concat(chunks, total).toString('utf8'),
+            })
+          );
+        });
+        res.on('error', () => done(() => reject(new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL से संपर्क नहीं हो पाया'))));
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      done(() => reject(new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL से संपर्क नहीं हो पाया')));
+    });
+    req.on('error', () => done(() => reject(new CoworkError(502, 'IMPORT_UNREACHABLE', 'URL से संपर्क नहीं हो पाया'))));
+    req.end();
+  });
 }
