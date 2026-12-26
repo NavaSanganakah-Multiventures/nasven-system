@@ -43,7 +43,7 @@ deferral is valid only when all six hold:
 1. The deferred gate is **named** (e.g. `build:worker` dry run,
    `scripts/frontend/verify-domain.sh`) and the reason it could not be run is
    written in the PR.
-2. The PR carries **PARTIAL** status (Rule 14 §11) and the exact command that
+2. The PR carries **PARTIAL** status (Rule 06 §4.5) and the exact command that
    will prove the gate afterwards.
 3. The Director's written instruction **names that PR number**. A standing,
    blanket or "do whatever is needed" approval covers no PR at all.
@@ -93,17 +93,28 @@ names them. It does **not** extend to any other open PR, and no other row exists
 
 ## 4. GitHub Branch Protection (ताला)
 
-The technical lock on `main` (GitHub branch protection / rulesets) requires a
-paid plan for private repositories. Current status: **Free plan — the lock is
-our rule itself.** Until a Pro/Team plan is active:
+**PARTIAL** until an administrator verifies the effective rules on GitHub.
+Require a pull request, an independent approval, resolution of review threads
+and passing checks on the current revision. Block force pushes and branch
+deletion. Apply the same review process to dependency updates.
 
-1. The rule in this file IS the binding lock — no direct work on `main`, ever.
-2. Every AI agent and developer follows branch → PR → merge, strictly.
-3. A direct push to `main` (if it happens) is treated as a rule violation:
-   the change is reverted through the proper branch flow.
+Before enforcement, verify that a second eligible reviewer can approve the
+Director's own PRs. A PR author cannot provide their own approval. Validate
+CODEOWNERS through GitHub and test review routing on a draft PR. Assign a
+write-enabled team with coverage for sensitive paths when needed.
 
-When the plan allows (Pro/Team), enable: Require pull request before merging,
-required approvals = 1, block force pushes. Never remove it once enabled.
+Record the verification date and commit in the change PR. Check all three
+read-only endpoints after any repository visibility or plan change.
+
+```bash
+gh api 'repos/{owner}/{repo}/branches/main' --jq .protected
+gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'
+gh api 'repos/{owner}/{repo}/codeowners/errors' --jq '.errors'
+```
+
+When a check runs only for selected paths, require an aggregate result that
+also accounts for unaffected paths. Keep the manual review obligation in
+effect while configuration is pending.
 
 ## 5. What happens if the rule breaks
 

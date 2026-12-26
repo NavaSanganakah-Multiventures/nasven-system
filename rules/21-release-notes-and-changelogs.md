@@ -5,6 +5,11 @@ repository: internal, closed testing (`alpha`/`beta`) and production.
 
 ## 1. The law
 
+For changes to an app that require a Play upload, bump that app's
+`pubspec.yaml` version name and build number before opening the PR. For
+`flutter/astrology-offline`, keep both fields in `lib/app_info.dart` in sync.
+Check the target app's distribution directory for both languages.
+
 There is no silent release. Every upload through GitHub Actions carries
 **user-facing release notes that describe what changed in this release**, in
 simple Hindi and English, with emojis so they read warmly in the Play Store.
