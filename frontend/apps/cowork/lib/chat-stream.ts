@@ -35,17 +35,33 @@ export function requireCompletedReply(doneReceived: boolean, reply: string): str
   return reply;
 }
 
-/** Split complete SSE frames out of a buffer; handles LF and CRLF framing. */
-export function drainSseFrames(buffer: string): { frames: string[]; rest: string } {
+/** Split complete SSE frames; LF, CRLF and CR may be mixed.
+ * Keep a trailing CR until more bytes arrive (or EOF) because it may be
+ * the first half of CRLF. Never count CRLF as two line endings.
+ */
+export function drainSseFrames(buffer: string, eof = false): { frames: string[]; rest: string } {
   const frames: string[] = [];
-  let rest = buffer;
-  for (;;) {
-    const match = /\r\n\r\n|\n\n/.exec(rest);
-    if (!match) break;
-    frames.push(rest.slice(0, match.index));
-    rest = rest.slice(match.index + match[0].length);
+  let frameStart = 0;
+  let previousBreak = -1;
+  for (let i = 0; i < buffer.length;) {
+    const ch = buffer[i];
+    if (ch !== '\r' && ch !== '\n') {
+      previousBreak = -1;
+      i++;
+      continue;
+    }
+    if (ch === '\r' && i + 1 === buffer.length && !eof) break;
+    const next = ch === '\r' && buffer[i + 1] === '\n' ? i + 2 : i + 1;
+    if (previousBreak !== -1) {
+      frames.push(buffer.slice(frameStart, previousBreak));
+      frameStart = next;
+      previousBreak = -1;
+    } else {
+      previousBreak = i;
+    }
+    i = next;
   }
-  return { frames, rest };
+  return { frames, rest: buffer.slice(frameStart) };
 }
 
 /**
@@ -55,7 +71,7 @@ export function drainSseFrames(buffer: string): { frames: string[]; rest: string
  */
 export function sseFramePayload(frame: string): string | null {
   const lines: string[] = [];
-  for (const line of frame.split(/\r?\n/)) {
+  for (const line of frame.split(/\r\n|\r|\n/)) {
     if (!line.startsWith('data:')) continue;
     const value = line.slice(5);
     lines.push(value.startsWith(' ') ? value.slice(1) : value);

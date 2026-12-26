@@ -333,7 +333,7 @@ async function streamSend(
       }
     };
     const drainFrames = (flushTail: boolean) => {
-      const { frames, rest } = drainSseFrames(buffer);
+      const { frames, rest } = drainSseFrames(buffer, flushTail);
       buffer = rest;
       const all = flushTail && buffer.trim() ? [...frames, buffer] : frames;
       if (flushTail) buffer = '';
