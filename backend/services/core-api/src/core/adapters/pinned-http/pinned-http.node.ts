@@ -94,6 +94,7 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
               status,
               contentType: String(res.headers['content-type'] ?? '').toLowerCase(),
               body: Buffer.concat(chunks, total).toString('utf8'),
+              sessionId: typeof res.headers['mcp-session-id'] === 'string' ? res.headers['mcp-session-id'] : undefined,
             })
           );
         });

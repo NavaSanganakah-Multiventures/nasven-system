@@ -33,7 +33,9 @@ import {
   parseGithubRepoTarget,
   validateGithubDispatchPayload,
 } from '../services/core-api/src/modules/cowork/cowork-github-actions';
-import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
+import { CoworkError, VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
+import type { CoworkMcpServerRow } from '../services/core-api/src/modules/cowork/cowork.types';
+import { listMcpTools } from '../services/core-api/src/modules/cowork/cowork-mcp';
 import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
 import {
   cronExpressionValid,
@@ -1110,6 +1112,66 @@ for (const bad of ssrfBad) {
   assert(oauth.accessToken === 'test-access' && oauth.refreshToken === 'test-refresh', 'OAuth refresh parses pinned response');
   assert(oauthPinned === '203.0.113.10' && oauthBody.includes('refresh_token=test-refresh'), 'OAuth POST uses pinned adapter with form body');
   setPinnedHttpAdapter(null);
+}
+{
+  const server: CoworkMcpServerRow = {
+    id: 'mcp-test', user_id: 'test-user', name: 'Test MCP', transport: 'streamable_http',
+    url: 'https://mcp.example.com/rpc', auth_header_name: null, auth_value_encrypted: null,
+    enabled: true, last_status: null, last_checked_at: null, oauth_client_id: null,
+    oauth_client_secret_encrypted: null, oauth_access_token_encrypted: null,
+    oauth_refresh_token_encrypted: null, oauth_expires_at: null, oauth_token_endpoint: null,
+    oauth_scope: null, oauth_pkce_verifier_encrypted: null, created_at: new Date(), updated_at: new Date(),
+  };
+  let requests = 0;
+  let sessionSeen = false;
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    fetch: async (_url, pinned, opts) => {
+      requests++;
+      if (pinned?.address !== '203.0.113.10') throw new Error('missing DNS pin');
+      const method = (JSON.parse(opts.body ?? '{}') as { method?: string }).method;
+      if (method === 'tools/list') sessionSeen = opts.headers['Mcp-Session-Id'] === 'session-test';
+      const result = method === 'tools/list' ? { tools: [{ name: 'safe-tool' }] } : {};
+      return { status: 200, contentType: 'application/json', body: JSON.stringify({ result }), sessionId: 'session-test' };
+    },
+  });
+  const tools = await listMcpTools(server);
+  assert(tools[0]?.name === 'safe-tool' && requests === 3 && sessionSeen, 'MCP RPC uses pinned transport and retains session');
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }, { address: '127.0.0.1', family: 4 }],
+    fetch: async () => { requests++; throw new Error('must not connect'); },
+  });
+  threw = false;
+  try { await listMcpTools(server); } catch { threw = true; }
+  assert(threw && requests === 3, 'MCP RPC rejects private DNS answer before request');
+  let invalidStatus = 0;
+  try { await listMcpTools({ ...server, url: 'https://10.0.0.1/rpc' }); }
+  catch (error) { invalidStatus = error instanceof CoworkError ? error.status : 0; }
+  assert(invalidStatus === 400, 'MCP invalid URL retains validation status');
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    fetch: async () => { throw new Error('private upstream detail'); },
+  });
+  let unreachableCode = '';
+  try { await listMcpTools(server); }
+  catch (error) { unreachableCode = error instanceof CoworkError ? error.code : ''; }
+  assert(unreachableCode === 'INTEGRATION_UNREACHABLE', 'MCP transport failure maps to safe error');
+  setPinnedHttpAdapter(null);
+  const originalFetch = globalThis.fetch;
+  let localCalls = 0;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).includes('localhost:7777/') && init?.method === 'POST') localCalls++;
+    return new Response(JSON.stringify({ result: { tools: [{ name: 'local-tool' }] } }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const localTools = await listMcpTools({ ...server, url: 'http://localhost:7777/rpc' });
+    const localTlsTools = await listMcpTools({ ...server, url: 'https://localhost:7777/rpc' });
+    assert(localCalls === 6 && localTools[0]?.name === 'local-tool' && localTlsTools[0]?.name === 'local-tool', 'HTTP and HTTPS loopback MCP RPC remain available');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 }
 
 // 11. Custom API document extraction
