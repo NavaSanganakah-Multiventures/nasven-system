@@ -20,7 +20,12 @@ def main() -> None:
         ["git", "ls-files", "--error-unmatch", "--", ".env.development"],
         cwd=ROOT, capture_output=True, check=False,
     ).returncode == 0
-    if not tracked or not ENV_FILE.is_file() or not valid_contents(ENV_FILE.read_text()):
+    try:
+        resolved = ENV_FILE.resolve(strict=True)
+    except (OSError, RuntimeError):
+        resolved = None
+    if (not tracked or resolved != ENV_FILE or not ENV_FILE.is_file()
+            or not valid_contents(ENV_FILE.read_text(encoding="utf-8"))):
         raise SystemExit("FAIL: tracked root .env.development must contain only NODE_ENV=development")
     print("PASS: tracked root .env.development contains only NODE_ENV=development")
 
