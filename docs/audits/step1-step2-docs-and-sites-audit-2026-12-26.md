@@ -31,7 +31,7 @@ Updated on `docs/backend-lifecycle-headers-20261226` (base `1195c5a0`):
 - **Explicit `Status` / lifecycle markers (21):**
   - Previously labeled (7): `ai-system-prompt.md` (`IMPLEMENTED`), `astrology.md` (section-level line 561), `auth.md` (section-level line 17), `mobile-sync.md` (`IMPLEMENTED`/`PLANNED`), `oauth.md` (`IMPLEMENTED`), `storage.md` (`IMPLEMENTED`), `subscriptions.md` (section-level line 20).
   - Added source-backed file-level headers (14): `ai-providers.md` (`PARTIAL`), `architecture-roadmap.md` (`POLICY / REFERENCE`), `database-schema.md` (`IMPLEMENTED`), `disaster-recovery.md` (`PARTIAL`), `enterprise-migrations.md` (`PARTIAL`), `index.md` (`IMPLEMENTED`), `integrations.md` (`IMPLEMENTED`), `observability.md` (`IMPLEMENTED`), `panel.md` (`IMPLEMENTED`), `public.md` (`IMPLEMENTED`), `vartalekh.md` (`IMPLEMENTED`), `vedic-os.md` (`PARTIAL`), `worker.md` (`IMPLEMENTED`), `yagya.md` (`IMPLEMENTED`; `donations` endpoint `DEPRECATED`).
-- **Remaining unlabeled canonical docs:** `0`. Note that file-level headers do not certify every body sentence; stale prose noted in `disaster-recovery.md` (PM2), `enterprise-migrations.md` (Supabase), `observability.md` (retired example route), and `public.md` (CORS origins) still warrants focused cleanup PRs.
+- **Remaining unlabeled canonical docs:** `0`. Follow-up stale prose cleanup (`disaster-recovery.md` PM2, `enterprise-migrations.md` Supabase/retired example tables, `observability.md` retired example route and `pm2 logs`, `public.md` CORS middleware pointer and allowed origins) is addressed on `docs/fix-stale-backend-doc-prose-20261226`.
 
 ## 3. Step 2 Findings — Public Websites (`nasven-site` & `navasanganakah-site`)
 
