@@ -75,16 +75,15 @@ names them. It does **not** extend to any other open PR, and no other row exists
 3. Check all configured AI and human review results. Trigger manual AI review where supported if automatic review does not run. Wait for in-progress reviews; resolve valid findings and document any justified dismissal for human review. Never treat silence as approval or blindly apply bot suggestions.
 4. The existing Director approval requirement (Rule 08 §2, item 3) and review-before-merge requirement (Rule 01 §2, item 3) remain binding. Do not self-merge, deploy, or bypass branch workflow.
 
-### 2.3 Proposed temporary AI-review scheduling exception (Director-approved window)
+### 2.3 Proposed temporary optional AI-review scheduling trial
 
-For a temporary trial ending **2026-12-28 at 12:00 IST**, an optional AI review that has not yet started or completed need not delay an otherwise eligible, low-risk documentation-only PR. This exception applies only after this rule amendment has itself passed the existing review and CI process and has been merged by the authorized maintainer.
+**Status:** PROPOSED, not authorized by this text alone. Requires the Director's written approval naming this amendment PR, the existing §2.2 checks and review, and merge by an authorized maintainer. Only after all three occur may the trial begin, at that merge timestamp (UTC). It ends at **2026-12-28T12:00:00+05:30** (06:30 UTC), or earlier if the Director ends it. If approval or merge occurs at or after expiry, the trial never starts.
 
-- All required CI checks must pass on the exact current head; no required review, branch protection, explicit approval, human review, or the 15-minute minimum window may be bypassed.
-- AI review remains enabled. Review existing findings before merge; any known actionable finding blocks merge until resolved or justified and accepted. If later review reveals a genuine defect, log and correct it through a reviewed PR.
-- Exclude runtime changes, dependencies, workflows, release/deployment, database, authentication/authorization, credentials, privacy/security, and governance/rules changes from this exception. The existing review process remains mandatory for them.
-- Document the PR-specific decision, reviewer, checks, outstanding optional review, and rollback before merging. Continue to verify main CI and standard deployment after each merge.
-- This exception expires automatically at the stated time; §2.2 then applies in full. No extension without a separately reviewed amendment. The Director may end the trial earlier.
-
+- Eligibility: every changed path must be a Markdown file under `docs/audits/` or an existing app-local `README.md` or `MODULE_GUIDE.md` under `frontend/apps/`; an independent reviewer must verify the entire diff is ordinary descriptive documentation. Exclude policy/governance, security/privacy, legal claims, release/deployment, access, credentials, database, code samples that change operational procedures, and any mixed code, config, workflow, test, dependency or lockfile change. When uncertain, use §2.2.
+- Only an optional AI review that is not a required CI, branch protection or approval check may remain pending. All required checks on the exact head, human review, explicit approvals and the 15-minute window remain mandatory. Bots remain enabled; never dismiss, suppress, disable or bypass required results.
+- Before merge, the accountable maintainer records eligibility, complete diff review, exact head/check results, Director approval, pending optional review and rollback in the PR body or an identified PR comment. Known actionable findings block merge until resolved or justified and accepted. Verify main CI and ordinary deployment after each merge.
+- The same maintainer must track the outstanding review, triage its findings promptly, and record the outcome in the same PR before expiry. If still incomplete at expiry, explicitly record the pending follow-up and do not use the exception further; any later actionable defect requires a reviewed correction. An unfinished review is never approval.
+- At expiry, §2.2 applies in full without any edit. Record trial closure and unresolved follow-ups in the amendment PR. No extension without a separately reviewed amendment.
 
 ## 3. VPS & main
 
