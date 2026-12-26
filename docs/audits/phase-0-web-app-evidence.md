@@ -5,6 +5,8 @@
 
 > **Dated follow-up (26 December 2026):** The corporate website documentation correction [#785](https://github.com/NavaSanganakah-Multiventures/nasven-system/pull/785) cited as open in the baseline table has since merged. Its [main frontend deployment run](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51886286522) succeeded. The dedicated Docs job also reported success in [main run 51907005649](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51907005649). Keep the original matrix and counts as the 24 December snapshot; guide coverage and live app behavior require separate current verification.
 
+> **Dated follow-up (26 December 2026; checked main `2cb2b9b8673840780eb007c4335d63185a7fda5f`):** All 12 manifest-backed web app roots now have an exact `MODULE_GUIDE.md` (15 such files repository-wide). The original five-guide count and the table below represent the 24 December audit only. [Pass 2's dated inventory](phase-0-module-documentation-mapping.md) records the current file-presence checkpoint; the guides still require semantic source, route, test and operational validation. No live availability claim.
+
 ## 1. Manifest and documentation matrix
 
 Each linked manifest declares a build and lint script. Explicit typecheck scripts are noted where present; otherwise the affected frontend CI invokes TypeScript directly. Hostnames below are the repository configuration returned by [hostname-for.sh](../../scripts/frontend/hostname-for.sh), not an externally observed live host.

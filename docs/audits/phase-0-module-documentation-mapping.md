@@ -4,6 +4,8 @@
 **Baseline:** `main` at `8154a5952c43fa18f6d4244d58a8a58b223fa7c3`  
 **Working branch:** `docs-audit-phase0`
 
+> **Dated follow-up (26 December 2026, main `2cb2b9b8673840780eb007c4335d63185a7fda5f`):** Direct recursive Git tree count: 4,868 entries (including directories), 3,614 leaf entries (3,613 blobs and one gitlink), 1,373 Markdown, 635 TS, 367 TSX, 241 Python, 242 Dart, 119 SQL, 24 selected project manifests and 15 exact `MODULE_GUIDE.md` files. All 12 web app roots have guides. The inventory below is preserved as the historical 23 December snapshot; file presence is not semantic validation, an active capability count or operational certification.
+
 ## 1. Inventory facts from the recursive Git tree
 
 - 4,828 total tree entries; GitHub reported the tree was not truncated.
