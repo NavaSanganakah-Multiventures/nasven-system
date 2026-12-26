@@ -700,7 +700,7 @@ Migration `0069` adds `astrology_push_tokens` (FCM device registry, unique per `
 
 ## 7. Dual-Gateway Billing & Subscriptions (`Razorpay` + `Zoho Payments`)
 
-All recurring astrology subscriptions (`pro` â‚¹999/mo or â‚¹9,990/yr, `acharya` â‚¹1,999/mo or â‚¹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
+All recurring astrology subscriptions (`pro` ₹999/mo or ₹9,990/yr, `acharya` ₹1,999/mo or ₹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
 
 ### `GET /plans`
 - **Auth:** Public
