@@ -9,13 +9,13 @@
 
 ---
 
-**Status (2026-12-25 IST):** Current architecture policy and source inventory, not a live infrastructure certification. The previous three-repository/dual-server roadmap is preserved in the [immutable historical snapshot](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/746bd852e8d1bc87d0b830666e8e623ff53d067c/backend/docs/architecture-roadmap.md). Its topology and absolute guarantees are historical design proposals, not current deployment or performance evidence.
+**Status (2026-12-26 IST):** Current architecture policy and source inventory, not a live infrastructure certification. The previous three-repository/dual-server roadmap is preserved in the [immutable historical snapshot](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/746bd852e8d1bc87d0b830666e8e623ff53d067c/backend/docs/architecture-roadmap.md). Its topology and absolute guarantees are historical design proposals, not current deployment or performance evidence.
 
 ## 1. Mission and current source boundaries
 
 NASVEN's approved direction is AI and Deep Technology Research & Innovation: original engineering, research and product development, with Vedic Science and Indian Knowledge Systems as a continuing original research pillar (Rules 00, 12 and 20). Keep research hypotheses, prototypes, validated implementations and live outcomes separate.
 
-The repository constitution specifies a single sovereign monorepo. At the audited main commit above, the actual tracked source boundaries are:
+The repository constitution specifies a single sovereign monorepo. The current tracked source boundaries at the 26 December verification baseline `708eba6156c27a36e6d004a65b9c1a1bfcb6774c` are:
 
 | Boundary | Source evidence | Scope |
 |---|---|---|
@@ -31,6 +31,8 @@ The inventory excludes Flutter and separate model development; source presence i
 ## 2. Approved runtime direction
 
 Rules 00, 05 and 18 define the current backend policy as a VPS Docker Compose stack with external Neon PostgreSQL. The source supports local storage by default and optional Cloudflare R2; deployed selection is not established by this inventory. Web products use Cloudflare Workers (OpenNext or static assets), not a VPS web frontend or Cloudflare Pages. The former backend Worker path is retained for legacy compatibility, not an active production backend; Cloud Run is not the approved production topology. Verify actual deployed configuration separately before migration or cost planning.
+
+The independently packaged Cowork LangGraph component has a separate [Oracle VPS deployment workflow](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/708eba6156c27a36e6d004a65b9c1a1bfcb6774c/.github/workflows/deploy-cowork.yml). Its [26 December release run](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51904258979) reported service deployment and Core API link checks successful. This evidence does not establish model availability, a successful customer chat, or any relocation of the general Core API or database.
 
 Sovereignty means portable source, data and operational control, not a prohibition on managed providers. Portability is an engineering objective with explicit verification gates, not a guaranteed zero-cost or zero-rewrite migration in every workload.
 
