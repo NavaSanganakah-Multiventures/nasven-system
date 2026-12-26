@@ -20,6 +20,35 @@ assert(lf.frames.length === 2 && lf.rest === 'partial', 'LF frames drain हो�
 const crlf = drainSseFrames('data: {"type":"delta"}\r\n\r\n');
 assert(crlf.frames.length === 1 && crlf.rest === '', 'CRLF frames drain होते हैं');
 
+// CR-only / mixed separators, including CRLF split across network chunks.
+const endings = ['\n', '\r\n', '\r'];
+for (const first of endings) {
+  for (const second of endings) {
+    // A CR followed by LF is one CRLF terminator, not two.
+    if (first === '\r' && second === '\n') continue;
+    const input = `data: one${first}${second}data: two\n\npartial`;
+    for (let split = 0; split <= input.length; split++) {
+      const a = drainSseFrames(input.slice(0, split));
+      const b = drainSseFrames(a.rest + input.slice(split), true);
+      assert(
+        [...a.frames, ...b.frames].map(sseFramePayload).join('|') === 'one|two' &&
+          b.rest === 'partial',
+        `SSE mixed separator survives split ${split} (${JSON.stringify([first, second])})`
+      );
+    }
+  }
+}
+const pendingCr = drainSseFrames('data: x\r\r');
+assert(pendingCr.frames.length === 0, 'trailing CR waits for a possible LF');
+const crEof = drainSseFrames(pendingCr.rest, true);
+assert(crEof.frames.length === 1 && crEof.rest === '', 'CR-only final separator is drained at EOF');
+assert(
+  drainSseFrames('data: x\r\n', true).frames.length === 0,
+  'one CRLF cannot masquerade as a blank-line separator'
+);
+assert(sseFramePayload('data: a\rdata: b\r\ndata: c\ndata: d') === 'a\nb\nc\nd',
+  'mixed line endings preserve all data lines');
+
 // 2. ping comment frame payload नहीं है; multi-line data जुड़ता है
 assert(sseFramePayload(': ping') === null, 'ping comment का payload null है (timer reset नहीं)');
 assert(

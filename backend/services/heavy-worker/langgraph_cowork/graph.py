@@ -263,7 +263,7 @@ def build_provider_model(cfg: dict[str, str]):
     if provider == "opencode":
         return ChatOpenAI(streaming=True,
             model=model or "big-pickle",
-            base_url="https://opencode.ai/zen/v1",
+            base_url="https://opencode.ai/inference/openai/v1",
             api_key=api_key,
         )
     if provider == "local_ai":
