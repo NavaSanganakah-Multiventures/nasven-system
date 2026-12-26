@@ -13,6 +13,7 @@ export function Reveal({
   delay?: number;
   className?: string;
   as?: 'div' | 'section' | 'li';
+  key?: React.Key;
 }) {
   const MotionTag = motion[as] as typeof motion.div;
   return (

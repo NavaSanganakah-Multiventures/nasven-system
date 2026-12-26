@@ -3,10 +3,10 @@
  *
  * AI reuse decision: the core orchestrator (modules/ai) is called as a
  * service here — never through its org-RBAC-gated HTTP routes. Its
- * deterministic fallback returns placeholder text, which is NOT article
- * content, so generation only proceeds when a real provider reports
- * AVAILABLE and the result did not come from 'deterministic'. Otherwise
- * callers get an honest 501 AI_NOT_AVAILABLE — never fabricated content.
+ * Catalyst and deterministic fallback adapters currently produce local templates,
+ * not article inference. The isolated editorial generation helper excludes both
+ * capability labels and result providers, including repair results. An unavailable
+ * inference-capable provider yields 501 AI_NOT_AVAILABLE.
  */
 
 import { db } from '../../core/db/pool';
@@ -16,7 +16,8 @@ import { VartalekhProfileService } from './profile.service';
 import { integrationAuthorError, isUuidLike, isValidPostStatus, parseJsonObject, slugify } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
 
-export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' };
+import { generateEditorialJson, type AiOutcome } from './ai-generation';
+export type { AiOutcome } from './ai-generation';
 
 export interface GeneratedArticle {
   title: string;
@@ -29,48 +30,8 @@ const ARTICLE_SYSTEM =
   'You are a professional content generation assistant. Write high-quality, engaging, and structured content based on the user prompt. Output only the requested JSON content.';
 
 export class VartalekhAiService {
-  private static async hasRealProvider(): Promise<boolean> {
-    try {
-      const caps = await aiOrchestrator.getCapabilities();
-      return caps.some((c) => c.state === 'AVAILABLE' && c.provider !== 'deterministic');
-    } catch {
-      return false;
-    }
-  }
-
-  private static async generateJson(prompt: string): Promise<AiOutcome<Record<string, unknown>>> {
-    if (!(await VartalekhAiService.hasRealProvider())) return { ok: false, reason: 'unavailable' };
-    let text: string;
-    let provider: string;
-    try {
-      // 2048 tokens: the orchestrator default (1024) truncates a 1500-2000
-      // char Hindi article + JSON envelope, which then fails JSON parsing.
-      const result = await aiOrchestrator.generateText({ prompt, systemInstruction: ARTICLE_SYSTEM, maxTokens: 2048 });
-      text = result.text;
-      provider = result.provider;
-    } catch {
-      return { ok: false, reason: 'unavailable' };
-    }
-    if (provider === 'deterministic' || !text) return { ok: false, reason: 'unavailable' };
-    const parsed = parseJsonObject(text);
-    if (parsed) return { ok: true, data: parsed };
-    // One repair attempt: models often wrap/truncate JSON (prose preambles,
-    // unescaped quotes). Ask once for a strict-JSON conversion of the
-    // previous output instead of failing the whole generation on first pass.
-    try {
-      const repair = await aiOrchestrator.generateText({
-        prompt: `Convert the following text into a single valid JSON object with the same keys. Output ONLY the JSON, no explanations.\n\n${text.slice(0, 6000)}`,
-        systemInstruction: ARTICLE_SYSTEM,
-        maxTokens: 4096,
-      });
-      if (repair.provider !== 'deterministic' && repair.text) {
-        const reparsed = parseJsonObject(repair.text);
-        if (reparsed) return { ok: true, data: reparsed };
-      }
-    } catch {
-      /* repair is best-effort; fall through to honest invalid */
-    }
-    return { ok: false, reason: 'invalid' };
+  private static generateJson(prompt: string): Promise<AiOutcome<Record<string, unknown>>> {
+    return generateEditorialJson(aiOrchestrator, prompt, ARTICLE_SYSTEM, parseJsonObject);
   }
 
   /** POST /ai/generate — source shape {title, category, slug, content}. */
