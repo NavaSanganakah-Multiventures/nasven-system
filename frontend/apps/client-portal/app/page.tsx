@@ -119,8 +119,17 @@ export default function ClientPortalPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const gh = params.get('github');
-    if (gh === 'connected') setBanner({ kind: 'success', text: '✅ GitHub सफलतापूर्वक connect हो गया।' });
-    if (gh === 'error') setBanner({ kind: 'error', text: '⚠️ GitHub connect पूरा नहीं हुआ — कृपया फिर प्रयास करें।' });
+    const bannerFromUrl: Banner = gh === 'connected'
+      ? { kind: 'success', text: '✅ GitHub सफलतापूर्वक connect हो गया।' }
+      : gh === 'error'
+        ? { kind: 'error', text: '⚠️ GitHub connect पूरा नहीं हुआ — कृपया फिर प्रयास करें।' }
+        : null;
+    // Read the URL after hydration; defer the state update to avoid an effect
+    // render cascade while preserving the one-time OAuth result notice.
+    const bootstrapTimer = window.setTimeout(() => {
+      if (bannerFromUrl) setBanner(bannerFromUrl);
+      void loadProjects(false);
+    }, 0);
     if (gh) {
       // Clear the spoofable result param so a refresh/share can't keep
       // showing a state this page did not verify.
@@ -128,8 +137,8 @@ export default function ClientPortalPage() {
       const qs = params.toString();
       window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
     }
-    void loadProjects(false);
     return () => {
+      window.clearTimeout(bootstrapTimer);
       listReq.current++;
       detailReq.current++;
     };
