@@ -694,7 +694,7 @@ Migration `0069` adds `astrology_push_tokens` (FCM device registry, unique per `
 - **`DELETE /kundli/:id`** (`Bearer JWT`): Deletes a saved kundli owned by the authenticated user (`id` must be a valid UUID).
   - **Response (`200 OK`):** `{ "success": true, "message": "कुंडली हटाई गई (Kundli deleted successfully)", "data": { "id": "uuid" } }`
   - **Errors:** `400 INVALID_ID`, `401 UNAUTHORIZED`, `404 NOT_FOUND`
-- **`POST /varga` coordinate normalization:** Accepts either `{ lat, lon }` or `{ latitude, longitude }` alongside `{ year, month, day, hour, minute, timezoneOffset, method }`.
+- **`POST /varga` coordinate & frame normalization:** Accepts either `{ lat, lon }` or `{ latitude, longitude }` alongside `{ year, month, day, hour, minute, timezoneOffset, method }`, plus optional `{ ayanamsa, observerType, calculationMode }`. When omitted, `varga` (and non-D1 `POST /chart/svg`) keeps its existing `topocentric` / `LAHIRI` default for backwards compatibility; pass `observerType: "geocentric"` (or `"topocentric"`) to match `POST /astro` exactly.
 
 ---
 

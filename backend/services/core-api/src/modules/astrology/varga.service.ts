@@ -5,7 +5,17 @@
  */
 
 import { AstroTime, Observer, Body } from 'astronomy-engine';
-import { localToUTC, normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import {
+  localToUTC,
+  normalizeAngle,
+  normalizeAyanamsaKey,
+  normalizeCalculationFrame,
+  toNirayana,
+  getAyanamsaFromTime,
+  getEclipticOfDate,
+  getRahuSayana,
+  getLagnaNirayanaFromTime,
+} from './engine/astro-engine-core';
 import { calculateVarga, VARGA_DIVISIONS, VARGA_NAMES_HINDI, VargaResult } from './engine/varga-logic';
 
 export interface VargaInput {
@@ -20,6 +30,9 @@ export interface VargaInput {
   latitude?: number;
   longitude?: number;
   method?: string;
+  ayanamsa?: string;
+  observerType?: 'geocentric' | 'topocentric' | string;
+  calculationMode?: 'geocentric' | 'topocentric' | string;
 }
 
 const BODIES: Array<{ key: string; name: string; id: Body }> = [
@@ -59,16 +72,20 @@ export function calculateVargas(input: VargaInput): Record<string, VargaChart> {
   const observer = new Observer(lat, lon, 0);
 
   const T = astroTime.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(astroTime);
+  const ayanamsaSystem = normalizeAyanamsaKey(input.ayanamsa);
+  const calculationMode = normalizeCalculationFrame(
+    input.calculationMode || input.observerType || 'topocentric'
+  );
+  const ayanamsa = getAyanamsaFromTime(astroTime, ayanamsaSystem);
 
   const nirayanaLongitudes: Record<string, { name: string; lon: number }> = {};
   nirayanaLongitudes['Ascendant'] = {
     name: 'लग्न',
-    lon: getLagnaNirayanaFromTime(astroTime, observer),
+    lon: getLagnaNirayanaFromTime(astroTime, observer, ayanamsaSystem),
   };
 
   for (const body of BODIES) {
-    const ecl = getEclipticOfDate(body.id, astroTime, observer, 'topocentric');
+    const ecl = getEclipticOfDate(body.id, astroTime, observer, calculationMode);
     nirayanaLongitudes[body.key] = { name: body.name, lon: toNirayana(ecl.elon, ayanamsa) };
   }
 
