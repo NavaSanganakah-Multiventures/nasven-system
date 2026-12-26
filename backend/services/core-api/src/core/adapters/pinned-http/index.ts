@@ -4,7 +4,7 @@ import { NodePinnedHttpAdapter } from './pinned-http.node';
 import { WorkersPinnedHttpAdapter } from './pinned-http.workers';
 
 export interface PinnedAddress { address: string; family: 4 | 6 }
-export interface PinnedFetchResult { status: number; contentType: string; body: string }
+export interface PinnedFetchResult { status: number; contentType: string; body: string; sessionId?: string }
 export interface PinnedStream {
   status: number;
   chunks: AsyncIterable<Uint8Array>;
