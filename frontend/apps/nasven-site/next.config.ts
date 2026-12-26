@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // packaged by the adapter, and the VPS no longer serves any frontend.
   reactStrictMode: true,
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false,
   },
   typescript: {
     ignoreBuildErrors: false,
