@@ -88,6 +88,14 @@ async function main() {
     const badJson = await failApp.request('/org-modules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{' });
     assert.equal(badJson.status, 400);
     passed++;
+    for (const enabledModules of [[], ['unknown'], [42]]) {
+      const res = await failApp.request('/org-modules', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabledModules }),
+      });
+      assert.equal(res.status, 400);
+      assert.equal((await res.json()).error.code, 'INVALID_INPUT');
+      passed++;
+    }
   } finally {
     OrgModulesService.getOrgModules = origGetOrgModules;
     OrgModulesService.updateOrgModules = origUpdateOrgModules;

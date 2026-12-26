@@ -6,7 +6,7 @@
 
 import { Context } from 'hono';
 import { logger } from '../../core/observability/logger';
-import { OrgModulesService } from './org-modules.service';
+import { OrgModulesService, VALID_MODULES } from './org-modules.service';
 
 export class OrgModulesController {
   public static async getModules(c: Context) {
@@ -41,6 +41,10 @@ export class OrgModulesController {
     try {
       if (!Array.isArray(body?.enabledModules)) {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'enabledModules array is required' } }, 400);
+      }
+      if (!body.enabledModules.every((module) => typeof module === 'string') ||
+          !body.enabledModules.some((module: string) => VALID_MODULES.includes(module.toLowerCase().trim() as typeof VALID_MODULES[number]))) {
+        return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'At least one valid module is required.' } }, 400);
       }
 
       const data = await OrgModulesService.updateOrgModules(orgId, body.enabledModules);
