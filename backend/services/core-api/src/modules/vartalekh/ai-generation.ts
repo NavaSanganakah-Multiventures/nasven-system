@@ -4,7 +4,7 @@
  */
 import type { AiGenerateRequest, AiProviderName } from '../ai/adapters/ai.interface';
 
-export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' };
+export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' | 'failed' };
 
 type EditorialGenerationSource = {
   getCapabilities(): Promise<readonly { provider: string; state: string }[]>;
@@ -33,12 +33,15 @@ export async function generateEditorialJson(
       return { ok: false, reason: 'unavailable' };
     }
     const result = await source.generateText({ prompt, systemInstruction, maxTokens: 2048 });
-    if (!isEditorialInferenceProvider(result.provider) || !result.text.trim()) {
+    if (!isEditorialInferenceProvider(result.provider)) {
       return { ok: false, reason: 'unavailable' };
     }
+    if (!result.text.trim()) return { ok: false, reason: 'invalid' };
     text = result.text;
   } catch {
-    return { ok: false, reason: 'unavailable' };
+    // A failed capability probe or inference call is an operational failure,
+    // not proof that no inference provider was configured.
+    return { ok: false, reason: 'failed' };
   }
 
   const parsed = parse(text);
