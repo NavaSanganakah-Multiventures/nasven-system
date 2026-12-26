@@ -85,13 +85,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The callback page itself calls refreshUser() after the exchange.
     const isOidcCallback =
       typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback');
-    if (!isOidcCallback) {
-      void refreshUser();
-    }
+    const timer = isOidcCallback ? null : window.setTimeout(() => void refreshUser(), 0);
     const onChange = () => void refreshUser();
     window.addEventListener(AUTH_EVENT, onChange);
     window.addEventListener('storage', onChange);
     return () => {
+      if (timer !== null) window.clearTimeout(timer);
       window.removeEventListener(AUTH_EVENT, onChange);
       window.removeEventListener('storage', onChange);
     };
