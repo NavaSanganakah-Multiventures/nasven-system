@@ -9,7 +9,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(process.cwd()),
 
   eslint: {
-    ignoreDuringBuilds: true,
+    // Kept explicitly false (Next.js default) so lint errors always fail builds.
+    ignoreDuringBuilds: false,
   },
   typescript: {
     ignoreBuildErrors: false,
