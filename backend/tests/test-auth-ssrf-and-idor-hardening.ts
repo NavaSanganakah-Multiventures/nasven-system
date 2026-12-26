@@ -62,6 +62,37 @@ async function main() {
     OrgModulesService.getOrgModules = origGetOrgModules;
   }
 
+  // Internal service errors must not become client-visible module responses.
+  const origUpdateOrgModules = OrgModulesService.updateOrgModules;
+  const failApp = new Hono();
+  failApp.use('*', async (c, next) => {
+    c.set('user' as never, { userId: 'u1', orgId: 'org_own', role: 'OWNER', isSuperAdmin: false } as never);
+    c.set('orgId' as never, 'org_own' as never);
+    await next();
+  });
+  failApp.get('/org-modules', OrgModulesController.getModules);
+  failApp.put('/org-modules', OrgModulesController.updateModules);
+  OrgModulesService.getOrgModules = async () => { throw new Error('internal-database-detail'); };
+  OrgModulesService.updateOrgModules = async () => { throw new Error('internal-database-detail'); };
+  try {
+    for (const [method, code] of [['GET', 'MODULES_FETCH_FAILED'], ['PUT', 'MODULES_UPDATE_FAILED']] as const) {
+      const res = await failApp.request('/org-modules', method === 'PUT' ? {
+        method, headers: { 'Content-Type': 'application/json' }, body: '{"enabledModules":["astrology"]}',
+      } : { method });
+      const text = await res.text();
+      assert.equal(res.status, 500);
+      assert.equal(JSON.parse(text).error.code, code);
+      assert.ok(!text.includes('internal-database-detail'));
+      passed++;
+    }
+    const badJson = await failApp.request('/org-modules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{' });
+    assert.equal(badJson.status, 400);
+    passed++;
+  } finally {
+    OrgModulesService.getOrgModules = origGetOrgModules;
+    OrgModulesService.updateOrgModules = origUpdateOrgModules;
+  }
+
   // 3. InstitutionalPolicyController ignores cross-tenant orgId/userId query params for students
   const { InstitutionalPolicyService } = await import(
     '../services/core-api/src/modules/auth/institutional-policy.service.ts'
