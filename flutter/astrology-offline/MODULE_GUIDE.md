@@ -33,8 +33,7 @@ Plan: `PLAN.md` in this folder.
 | D1, Moon, D9 Kundli calculator | `lib/engine/chart_calculator.dart` |
 | Chart engine verification suite | `test/chart_engine_test.dart` |
 | Vimshottari Dasha engine | `lib/engine/dasha.dart` |
-| Vedic Panchang engine (elements at sunrise; 60-karana cycle corrected Dec 2026; moonrise/moonset + tithi/nakshatra end times) | `lib/engine/panchang.dart` |
-| Vedic Panchang engine (elements at sunrise; karana per the printed 7-cycle scheme, verified Dec 2026) | `lib/engine/panchang.dart` |
+| Vedic Panchang engine (elements at sunrise; 60-karana cycle / printed seven-cycle scheme; moonrise/moonset + tithi/nakshatra end times) | `lib/engine/panchang.dart` |
 | Dasha & Panchang test suite | `test/dasha_panchang_test.dart` |
 | Client model & UTC converter | `lib/data/client.dart` |
 | Client repository (SQLite) | `lib/data/client_repository.dart` |
@@ -94,8 +93,9 @@ Plan: `PLAN.md` in this folder.
 | Engine data guards | `test/vimsopaka_test.dart`, `test/ashtakavarga_test.dart`, `test/gun_milan_test.dart` |
 | ग्रह परिचय — classical graha associations, each field with its text | `lib/engine/graha_reference.dart`, `test/graha_reference_test.dart` |
 | ग्रह परिचय screen (index of nine, or one graha) | `lib/screens/analysis/graha_reference_screen.dart` |
+| पाया / राशि / दोष जानकारी — standalone page + 'पाया / राशि' kundli tab between Lagna (D1) and Chandra | `lib/screens/dosha_info_screen.dart` (`DoshaInfoScreen` + shared `DoshaInfoBody`), `lib/engine/dosha.dart`, `lib/engine/kundli_basic.dart` |
 | The two mandatory notices, word for word | `lib/content/notices.dart` |
-| CI | `.github/workflows/flutter.yml` |
+| CI | [Flutter — Jyotish Offline Check](../../.github/workflows/flutter-offline-check.yml) |
 
 ## Gun Milan rules
 

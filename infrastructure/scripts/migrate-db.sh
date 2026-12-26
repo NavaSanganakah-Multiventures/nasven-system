@@ -37,9 +37,11 @@ elif [ -z "${NASVEN_DB_PASSWORD:-}" ]; then
     exit 1
 fi
 
-NODE_ENV=production PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-5432}" \
-PGDATABASE="${PGDATABASE:-nasven_db}" PGUSER="${PGUSER:-nasven_user}" \
-  npx tsx backend/scripts/ci/run-migrations.ts
+export NODE_ENV=production USE_REAL_DB=true ALLOW_MOCK_FALLBACK=false
+export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-5432}"
+export PGDATABASE="${PGDATABASE:-nasven_db}" PGUSER="${PGUSER:-nasven_user}"
+node_modules/.bin/tsx backend/scripts/ci/run-migrations.ts
+node_modules/.bin/tsx backend/scripts/ci/verify-database-schema.ts
 
 echo "=================================================================="
 echo "SQL MIGRATION RUN COMPLETED (see summary above)."

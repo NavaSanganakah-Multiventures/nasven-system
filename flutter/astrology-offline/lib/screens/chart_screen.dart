@@ -145,7 +145,7 @@ class _ChartScreenState extends State<ChartScreen> {
     }
 
     return DefaultTabController(
-      length: 11,
+      length: 12,
       child: Scaffold(
         appBar: AppBar(
           leadingWidth: 104,
@@ -229,6 +229,7 @@ class _ChartScreenState extends State<ChartScreen> {
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'लग्न (D1)'),
+              Tab(text: 'पाया / राशि'),
               Tab(text: 'चन्द्र'),
               Tab(text: 'नवांश (D9)'),
               Tab(text: 'सप्तांश (D7)'),
@@ -249,6 +250,12 @@ class _ChartScreenState extends State<ChartScreen> {
               title: 'लग्न कुण्डली (D1)',
               subtitle: 'तनु भाव, मूल व्यक्तित्व व समग्र जीवन रेखा',
             ),
+            // Dosha/mool details as its own tab, right after the Janma
+            // (Lagna) kundli and before the Chandra kundli, so the page is
+            // visible in the tab menu itself instead of hiding in the
+            // ⋮ overflow menu. The standalone DoshaInfoScreen (⋮ menu and
+            // the विश्लेषण tile) reuses the same body widget.
+            DoshaInfoBody(client: widget.client, d1: _d1Chart),
             ChartViewTab(
               chart: _moonChart,
               title: 'चन्द्र कुण्डली',

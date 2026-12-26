@@ -24,11 +24,12 @@ export function AboutFounder() {
             <span>About NASVEN</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-            Ancient knowledge systems,{' '}
+            Original AI and deep technology research,{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
-              engineered as production software
+              grounded in evidence and engineering
             </span>
           </h2>
+          <p className="mt-4 text-base text-text-soft leading-relaxed">Our primary mission is original research, engineering and product development in AI and deep technology. Vedic Science and Indian Knowledge Systems are a core, continuing research pillar. We distinguish source-based computational work and research hypotheses from independently established scientific evidence.</p>
           <p className="mt-4 text-base text-text-soft leading-relaxed">{ABOUT_NASVEN}</p>
         </div>
 
@@ -38,8 +39,8 @@ export function AboutFounder() {
             <h3 className="mt-3 text-2xl font-bold text-foreground">Acharya Pandit Dheerendra Tripathi</h3>
             <p className="mt-3 text-sm text-text-soft leading-relaxed">
               Founder and Director of NavaSanganakah Multiventures (OPC) Private Limited. His work centres on
-              computational Vedic astrology, Paninian linguistics and Indian knowledge systems, translated into
-              production software — computing engines, public portals and consumer products used daily.
+              computational Vedic astrology, Paninian linguistics and Indian Knowledge Systems, with a focus on
+              original research, software engineering and developing useful products.
             </p>
             <p className="mt-4 text-sm text-muted">
               Reach the company through the contact section below, or write to{' '}

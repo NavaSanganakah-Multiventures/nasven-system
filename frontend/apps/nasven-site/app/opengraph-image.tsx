@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { SITE_BRAND, SITE_TAGLINE, SITE_TITLE, SITE_RESEARCH_PILLAR } from '@/lib/site-positioning';
 
 /**
  * Social-card image (startup-readiness audit 2026-12-13): the site declares
@@ -6,7 +7,7 @@ import { ImageResponse } from 'next/og';
  * of shipping a binary asset. No explicit runtime: OpenNext rejects
  * `runtime = 'edge'` on metadata routes.
  */
-export const alt = 'Nasven — Sovereign Vedic & Computational Systems';
+export const alt = SITE_TITLE;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -28,9 +29,12 @@ export default function OpenGraphImage() {
           textAlign: 'center',
         }}
       >
-        <div style={{ display: 'flex', fontSize: 96, fontWeight: 800 }}>{'Nasven'}</div>
+        <div style={{ display: 'flex', fontSize: 96, fontWeight: 800 }}>{SITE_BRAND}</div>
         <div style={{ display: 'flex', marginTop: 24, fontSize: 36, color: '#67e8f9' }}>
-          {'Sovereign Vedic & Computational Systems'}
+          {SITE_TAGLINE}
+        </div>
+        <div style={{ display: 'flex', marginTop: 16, fontSize: 26, opacity: 0.75 }}>
+          {SITE_RESEARCH_PILLAR}
         </div>
         <div style={{ display: 'flex', marginTop: 28, fontSize: 24, color: '#94a3b8' }}>
           {'NavaSanganakah Multiventures (OPC) Private Limited · DPIIT DIPP291795'}

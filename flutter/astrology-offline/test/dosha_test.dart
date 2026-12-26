@@ -1,8 +1,14 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nasven_astrology_offline/data/client.dart';
+import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/dosha.dart';
 import 'package:nasven_astrology_offline/engine/ephemeris.dart';
 import 'package:nasven_astrology_offline/engine/gun_milan.dart';
 import 'package:nasven_astrology_offline/engine/kundli_basic.dart';
+import 'package:nasven_astrology_offline/screens/dosha_info_screen.dart';
 
 PlanetPosition position(String id, double longitude) =>
     PlanetPosition.fromLongitude(
@@ -76,5 +82,61 @@ void main() {
     expect(DoshaEngine.kaalSarp(planets: planets).isPossible, isFalse);
     planets.remove('moon');
     expect(DoshaEngine.kaalSarp(planets: planets).note, contains('अधूरी'));
+  });
+
+  testWidgets('DoshaInfoScreen renders the dosha sections', (tester) async {
+    const client = Client(
+      id: 1,
+      name: 'परीक्षण जातक',
+      dob: '1995-10-24',
+      tob: '10:30:00',
+      tzOffset: 5.5,
+      placeName: 'उज्जैन',
+      lat: 23.1765,
+      lon: 75.7885,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    );
+    final d1 = ChartCalculator.computeChart(
+      type: ChartType.d1,
+      utcTime: DateTime.utc(1995, 10, 24, 5, 0),
+      latitude: 23.1765,
+      longitude: 75.7885,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: DoshaInfoScreen(client: client, d1: d1)),
+    );
+    await tester.pump();
+
+    expect(find.text('राशि / नक्षत्र / दोष जानकारी'), findsOneWidget);
+    expect(find.text('मूल जन्म विवरण'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('मंगल दोष'), 300);
+    expect(find.text('मंगल दोष'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('काल सर्प दोष'), 300);
+    expect(find.text('काल सर्प दोष'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('kundli tab order places paya/rashi info between Lagna and Chandra',
+      () {
+    final String src =
+        File('lib/screens/chart_screen.dart').readAsStringSync();
+    final int lagna = src.indexOf("Tab(text: 'लग्न (D1)')");
+    final int dosha = src.indexOf("Tab(text: 'पाया / राशि')");
+    final int chandra = src.indexOf("Tab(text: 'चन्द्र')");
+
+    expect(lagna, greaterThanOrEqualTo(0), reason: 'लग्न tab missing');
+    expect(dosha, greaterThan(lagna),
+        reason: 'पाया / राशि tab must follow लग्न');
+    expect(chandra, greaterThan(dosha),
+        reason: 'चन्द्र must follow पाया / राशि tab');
+    expect(src, contains('length: 12'));
+    expect(
+      src,
+      contains('DoshaInfoBody(client: widget.client, d1: _d1Chart)'),
+    );
   });
 }

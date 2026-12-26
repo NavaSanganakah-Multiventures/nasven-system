@@ -37,14 +37,33 @@ jobs:
             exit 0
           fi
           python3 - << 'PY'
-          import json, os, urllib.parse, urllib.request
+          import json, os, urllib.error, urllib.parse, urllib.request
 
           base = os.environ['ASTROLOGY_SITE_URL'].rstrip('/')
           host = urllib.parse.urlparse(base).netloc
+          key = os.environ['INDEXNOW_KEY']
+          key_location = f'{base}/api/indexnow-key.txt'
+
+          # Preflight: IndexNow rejects a key whose keyLocation does not serve
+          # the same value (HTTP 422). Check the served key first so a stale
+          # Worker env gives a clear message instead of a traceback.
+          try:
+              with urllib.request.urlopen(key_location, timeout=15) as resp:
+                  served_key = resp.read().decode().strip()
+          except urllib.error.URLError as exc:
+              print(f'IndexNow preflight: could not fetch {key_location}: {exc}')
+              print('IndexNow preflight: skipping push (keyLocation unreachable).')
+              raise SystemExit(0)
+          if served_key != key:
+              print(f'IndexNow preflight: {key_location} does not serve the INDEXNOW_KEY value.')
+              print('Set INDEXNOW_KEY in the astrology Worker environment to match the GitHub secret.')
+              print('IndexNow preflight: skipping push (key mismatch).')
+              raise SystemExit(0)
+
           payload = {
               'host': host,
-              'key': os.environ['INDEXNOW_KEY'],
-              'keyLocation': f'{base}/api/indexnow-key.txt',
+              'key': key,
+              'keyLocation': key_location,
               'urlList': [
                   f'{base}/',
                   f'{base}/tools/panchang',
@@ -59,8 +78,12 @@ jobs:
               data=json.dumps(payload).encode(),
               headers={'Content-Type': 'application/json; charset=utf-8'},
           )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              print('IndexNow HTTP', resp.status)
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  print('IndexNow HTTP', resp.status)
+          except urllib.error.HTTPError as exc:
+              print('IndexNow HTTP', exc.code, exc.read().decode(errors='replace')[:500])
+              raise SystemExit(1)
           PY
 
       - name: Notify Google Indexing API v3

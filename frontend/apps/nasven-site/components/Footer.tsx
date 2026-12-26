@@ -201,7 +201,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
           <div className="text-muted text-center sm:text-left">
             <span>© 2026 </span>
-            <span className="whitespace-nowrap font-bold text-cyan-300 inline-block">
+            <span className="font-bold text-cyan-300">
               NavaSanganakah Multiventures (OPC) Private Limited
             </span>
             <span>. All rights reserved.</span>

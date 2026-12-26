@@ -3,11 +3,13 @@
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**System Designation:** Navasanganakah V-OS (World's First Vedic Enterprise Operating System)
+**System Designation:** Navasanganakah V-OS (Vedic Enterprise Operating System)
 
 ---
 
 ## 1. Supreme Mission & Philosophy
+V-OS remains a core and continuing Vedic/IKS research and product pillar within NASVEN's broader AI and Deep Technology mission (Rule 20 §5). Preserve authentic textual sources and transparent computational methods; distinguish traditional concepts and interpretations from experimentally established scientific results. The broader company direction does not reduce or discontinue Vedic research.
+
 Navasanganakah V-OS decodes ancient **Vedic Knowledge Systems (वेद, वेदांग — ज्योतिष, व्याकरण, छन्द, निरुक्त, कल्प, शिक्षा), Upanishads (उपनिषद), and Shad-Darshana (सांख्य, योग, न्याय, वैशेषिक, मीमांसा, वेदांत)** into rigorous, structured digital tools, educational databases, and modern computational software — without distortion or superstition.
 
 Technically, every module runs on a **single unified PostgreSQL architecture** (Neon PostgreSQL reached over TLS via `DATABASE_URL` from the VPS Docker API; the Workers and local VPS PostgreSQL paths are retired per Rule 18) using the Zero-Copy In-Database Cross-Module Mesh (`Rule 09`), TypeScript (`Hono.js`) core computation, and portable async rendering.

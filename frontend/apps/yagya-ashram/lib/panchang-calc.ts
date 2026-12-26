@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Sovereign Vedic Astronomical Panchang & Agni-Vaas Engine
+ * Approximate local Panchang & traditional Agni-Vaas educational calculation
  */
 
 export interface PanchangInfo {
@@ -180,25 +180,23 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
 
   // Agni-Vaas Calculation (शास्त्रोक्त अग्निवास विचार)
   // नियम: (तिथि + वार क्रमांक + 1) / 4
-  // 0 या 3 = पृथ्वी पर वास (अति शुभ एवं सर्वसिद्धिकर)
+  // 0 या 3 = पृथ्वी पर वास (परम्परागत शुभ वर्ग)
   // 1 = पाताल में वास, 2 = स्वर्ग में वास
   const weekday = date.getDay(); // 0 = Sun, 1 = Mon ...
   const agniRem = (tithiNum + weekday + 1) % 4;
   let agnivasStatus = 'पृथ्वी पर वास';
-  let agnivasDesc = 'अति-शुभ एवं मंगलकारी • हवन व यज्ञ का पूर्ण फल यजमान को प्राप्त होता है।';
+  let agnivasDesc = 'परम्परागत विचार में हवन एवं यज्ञ के लिए अनुकूल वर्ग; फल की सुनिश्चितता नहीं।';
   let isAgniAuspicious = true;
 
   if (agniRem === 1) {
     agnivasStatus = 'पाताल में वास';
-    agnivasDesc = 'नित्य साधना व अग्निहोत्र अनुष्ठेय • काम्य अनुष्ठान हेतु विशेष संकल्प आवश्यक।';
+    agnivasDesc = 'परम्परागत विचार में नित्य साधना एवं काम्य अनुष्ठान का भेद बताया जाता है।';
     isAgniAuspicious = false;
   } else if (agniRem === 2) {
     agnivasStatus = 'स्वर्ग में वास';
-    agnivasDesc = 'देवाराधना एवं नित्य हवन हेतु अनुकूल • आत्मिक शांति प्रदायक।';
+    agnivasDesc = 'परम्परागत विचार में देवाराधना एवं नित्य हवन से सम्बद्ध वर्ग।';
     isAgniAuspicious = false;
   }
-
-  const samvatYear = date.getFullYear() + 57;
 
   // Formatted date string in Hindi (IST, not server timezone)
   const dateStr = new Intl.DateTimeFormat('hi-IN-u-nu-deva', {
@@ -217,7 +215,7 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
 
   return {
     dateStr,
-    samvat: `विक्रम संवत ${toHindiDigits(samvatYear)} • श्री कालयुक्त संवत्सर`,
+    samvat: 'विक्रम संवत् की सत्यापित गणना उपलब्ध नहीं',
     ayana: 'सूर्य दक्षिणायन/उत्तरायण गति',
     ritu: 'हेमंत/शिशिर/वसंत ऋतु',
     tithi: tithiName,

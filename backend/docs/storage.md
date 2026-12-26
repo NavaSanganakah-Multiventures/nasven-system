@@ -2,69 +2,76 @@
 
 **Module:** `/api/v1/storage`  
 **Brand:** NASVEN  
-**Architecture:** Zero-Lock-In Storage Adapter (Zoho Catalyst File Store -> Linux VPS Local Disk)
+**Status:** **IMPLEMENTED** in the repository; production R2 configuration is not verified by this document.
+**Architecture:** portable storage adapter — local VPS disk by default, optional Cloudflare R2.
 
----
+## 1. Storage isolation and driver contract
 
-## 1. Storage Isolation Principle
-* Module business logic never invokes Zoho Catalyst SDKs directly.
-* All uploads and downloads route via `src/core/adapters/storage.adapter.ts`.
-* Controlled strictly via `.env` variable `STORAGE_DRIVER` (`catalyst_filestore` vs `local_disk`).
-* Direct vendor URLs are never exposed to frontends; files stream exclusively through the secure proxy:
-  `/api/v1/storage/files/:file_id`
+- Storage module operations use `backend/services/core-api/src/core/adapters/storage.adapter.ts` and its driver interface.
+- For the active Node VPS runtime, `STORAGE_DRIVER=local` is the default; `STORAGE_DRIVER=r2` selects the implemented R2 adapter when appropriately configured. The retired Workers runtime has a separate R2 adapter for portability. These are code-supported options, not a claim that R2 serves production media.
+- Metadata driver values are `vps_local_disk` and `cloudflare_r2`, distinct from the configuration values.
+- Local storage uses `STORAGE_VAULT_PATH`. Private files stream through the authenticated API. Public files can stream through the API or use an R2 public URL when configured; private files do not receive a public URL.
+- The production topology is governed by repository Rules 00, 05 and 18.
 
----
+## 2. API endpoints
 
-## 2. API Endpoints
+### 2.1 File upload (`POST /api/v1/storage/upload`)
 
-### 2.1 File Upload (`POST /api/v1/storage/upload`)
-Uploads a binary file, saves to configured driver vault, and registers metadata in PostgreSQL `media_files`.
+Requires authentication. Upload a multipart binary field named `file` and optionally `isPublic` (defaults to false). The maximum file size is 25 MiB. Metadata is stored in PostgreSQL `media_files`; the content type is determined from the uploaded bytes.
 
-**cURL Request:**
+**Request example:**
+
 ```bash
 curl -X POST https://api.nasven.com/api/v1/storage/upload \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
-  -H "x-org-id: org_48ae92fc01" \
-  -F "file=@invoice_receipt.pdf;type=application/pdf"
+  -F "file=@invoice_receipt.pdf;type=application/pdf" \
+  -F "isPublic=false"
 ```
 
-**Success Response (HTTP 201 Created):**
+**Success response (HTTP 201, illustrative metadata):**
+
 ```json
 {
   "success": true,
   "data": {
-    "id": "file_1729780000_a8bc12",
-    "orgId": "org_48ae92fc01",
-    "uploadedBy": "usr_99bf21ab45",
-    "fileName": "invoice_receipt.pdf",
-    "fileSize": 142050,
-    "mimeType": "application/pdf",
-    "storageDriver": "local_disk",
-    "storageKey": "org_48ae92fc01/1729780000_invoice_receipt.pdf",
-    "proxyUrl": "/api/v1/storage/files/file_1729780000_a8bc12",
-    "createdAt": "2026-10-24T17:00:00.000Z"
+    "id": "00000000-0000-4000-8000-000000000001",
+    "org_id": "<organization-id>",
+    "file_name": "invoice_receipt.pdf",
+    "file_size": 142050,
+    "mime_type": "application/pdf",
+    "storage_driver": "vps_local_disk",
+    "storage_key": "private/<organization-id>/1729780000_invoice_receipt.pdf",
+    "is_public": false,
+    "created_at": "2026-10-24T17:00:00.000Z",
+    "isPublic": false,
+    "url": "/api/v1/storage/files/00000000-0000-4000-8000-000000000001",
+    "accessType": "AUTH_RESTRICTED_VAULT"
   }
 }
 ```
 
----
+The client should consume the returned `url`, not construct a vendor URL. For public uploads, `accessType` is `PUBLIC_STREAM`; the URL is the public API route or an appropriately configured direct public URL.
 
-### 2.2 Secure File Proxy (`GET /api/v1/storage/files/:file_id`)
-Streams the binary file directly with proper `Content-Type` and `Content-Disposition` headers.
+### 2.2 Public media (`GET /api/v1/storage/public/:file_id`)
 
-**cURL Request:**
+Public-only endpoint; streams the stored bytes or redirects to a configured R2 public URL. Use publicly designated assets only.
+
+### 2.3 Private media (`GET /api/v1/storage/files/:file_id`)
+
+Requires authentication and server-side authorization for the file's organization. Streams the binary with content headers.
+
 ```bash
-curl -X GET https://api.nasven.com/api/v1/storage/files/file_1729780000_a8bc12 \
+curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  https://api.nasven.com/api/v1/storage/files/00000000-0000-4000-8000-000000000001 \
   -o downloaded_file.pdf
 ```
 
----
+### 2.4 Delete file (`DELETE /api/v1/storage/files/:file_id`)
 
-### 2.3 Delete File (`DELETE /api/v1/storage/files/:file_id`)
-Removes file binary from storage vault and deletes corresponding record.
+Requires authentication, organization authorization and applicable deletion permission. The controller invokes the configured vault adapter and removes the metadata record.
 
-**cURL Request:**
-```bash
-curl -X DELETE https://api.nasven.com/api/v1/storage/files/file_1729780000_a8bc12 \
-  -H "Authorization: Bearer <ACCESS_TOKEN>"
-```
+## 3. Repository evidence
+
+- Driver selection and output types: `backend/services/core-api/src/core/adapters/storage/index.ts`.
+- Route and response contract: `backend/services/core-api/src/modules/storage/storage.routes.ts` and `storage.controller.ts` in the same module.
+- Existing `backend/tests/test-security-storage-and-subscriptions.ts` covers the local adapter and public media handling; it does not certify live deployments or R2 configuration.

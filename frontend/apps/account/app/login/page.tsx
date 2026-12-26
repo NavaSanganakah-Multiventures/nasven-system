@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -37,6 +37,8 @@ type LoginResponse = {
   data?: { requiresTwoFactor?: boolean; twoFactorToken?: string };
 };
 
+const subscribeReturnTo = () => () => {};
+
 function LoginForm() {
   const params = useSearchParams();
 
@@ -45,9 +47,13 @@ function LoginForm() {
   const forceLogin = params.get('prompt') === 'login';
 
   const paramReturnTo = safeReturnTo(params.get('return_to'));
-  const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
+  const returnTo = useSyncExternalStore(
+    subscribeReturnTo,
+    () => paramReturnTo ?? readReturnTo(null),
+    () => paramReturnTo,
+  );
   useEffect(() => {
-    setReturnTo(readReturnTo(paramReturnTo));
+    if (paramReturnTo) readReturnTo(paramReturnTo);
   }, [paramReturnTo]);
 
   const [email, setEmail] = useState('');

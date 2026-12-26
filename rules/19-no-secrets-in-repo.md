@@ -34,12 +34,14 @@ never carries a real one.
 
 ## Enforcement
 
-1. `.gitignore` excludes `.env*` (except `.env.example`), `key.properties`,
+1. `.gitignore` excludes `.env*` (except `.env.example` and
+   the tracked root `.env.development` whose only active assignment is `NODE_ENV=development`), `key.properties`,
    `*.jks`, `*.keystore`, `*.pem` and `id_rsa*`.
-2. `.github/workflows/secret-scan.yml` runs gitleaks on every push and pull
+2. The secret-scan workflow checks that the tracked root `.env.development` has exactly one active assignment: `NODE_ENV=development`.
+3. `.github/workflows/secret-scan.yml` runs gitleaks on every push and pull
    request, over the full history, and fails the job on a finding. The value is
    redacted in the log.
-3. Optional but recommended locally:
+4. Optional but recommended locally:
    ```bash
    docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
      detect --source /repo --config /repo/.gitleaks.toml --redact

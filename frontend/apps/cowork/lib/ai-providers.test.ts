@@ -7,6 +7,8 @@ import {
   providerChipLabel,
   providerMeta,
   providerModelLabel,
+  pruneSelectedAiProvider,
+  selectableAiProviders,
 } from './ai-providers';
 
 function assert(condition: boolean, message: string): void {
@@ -45,15 +47,17 @@ const sampleRows: AiProviderView[] = [
   },
 ];
 
-// 1. सभी छह प्रदाता रिपोर्ट होते हैं
-assert(AI_PROVIDERS_UI.length === 6, 'छह प्रदाता रिपोर्ट होते हैं');
+// 1. सभी सात प्रदाता रिपोर्ट होते हैं (local_ai सहित)
+assert(AI_PROVIDERS_UI.length === 7, 'सात प्रदाता रिपोर्ट होते हैं');
 const ids = AI_PROVIDERS_UI.map((p) => p.id);
 assert(ids.includes('sarvam'), 'Sarvam मौजूद है');
 assert(ids.includes('vertex'), 'Vertex मौजूद है');
 assert(ids.includes('oracle'), 'Oracle मौजूद है');
 assert(ids.includes('groq'), 'Groq मौजूद है');
 assert(ids.includes('opencode'), 'OpenCode मौजूद है');
+assert(providerMeta('opencode').modelNote.includes('शुल्क'), 'OpenCode external API cost caveat is visible');
 assert(ids.includes('gemini'), 'Gemini मौजूद है');
+assert(ids.includes('local_ai'), 'local_ai (Vishtuti) मौजूद है');
 
 // 2. providerMeta सही मेटाडेटा लौटाता है
 const geminiMeta = providerMeta('gemini');
@@ -105,5 +109,14 @@ assert(activeNoDefault?.provider === 'groq', 'कोई डिफ़ॉल्ट
 // 8. सभी बंद — नल
 const allDisabled = sampleRows.map((r) => ({ ...r, enabled: false }));
 assert(activeAiProvider(allDisabled) === null, 'सभी बंद होने पर नल लौटता है');
+
+// 9. M10d: dropdown केवल सक्षम प्रदाता दिखाता है; stale selection prune होता है
+const selectable = selectableAiProviders(sampleRows);
+assert(selectable.length === 2 && selectable.every((p) => p.enabled), 'selectableAiProviders केवल सक्षम rows देता है');
+assert(pruneSelectedAiProvider('groq', sampleRows) === 'groq', 'सक्षम चुना प्रदाता बना रहता है');
+assert(pruneSelectedAiProvider('vertex', sampleRows) === '', 'list में न मौजूद प्रदाता prune होकर default बनता है');
+const withDisabled = sampleRows.map((p) => (p.provider === 'groq' ? { ...p, enabled: false } : p));
+assert(pruneSelectedAiProvider('groq', withDisabled) === '', 'अभी-अभी बंद किया प्रदाता prune होता है');
+assert(pruneSelectedAiProvider('', sampleRows) === '', 'खाली selection अपरिवर्तित रहता है');
 
 console.log('\nसभी ai-providers टेस्ट पास हुए।');
