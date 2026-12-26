@@ -5,7 +5,7 @@
 **Director:** Acharya Pandit Dheerendra Tripathi  
 **Base URL:** `https://api.nasven.com/api/v1/public`  
 **Authentication:** Unauthenticated (Public endpoints with rate limits and size guards)  
-**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/public` with tests in `backend/tests/test-public-site-api.ts` (note: CORS also governs corporate-site callers; verify allowed origins in `backend/services/core-api/src/index.ts`).
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/public` with tests in `backend/tests/test-public-site-api.ts`. Allowed CORS origins are enforced centrally by `backend/services/core-api/src/middlewares/cors.middleware.ts`.
 
 ---
 
@@ -13,7 +13,7 @@
 
 The Public Site API serves unauthenticated endpoints called directly by the corporate landing portal (`www.nasven.com`). It manages visitor inquiries from the contact form and email OTP issuance/verification for initial access sessions.
 
-CORS headers strictly allow `https://nasven.com` and `https://*.nasven.com`.
+CORS is enforced centrally in `backend/services/core-api/src/middlewares/cors.middleware.ts`, allowing HTTPS requests from official domains (`nasven.com`, `*.nasven.com`, `navasanganakah.com`, `*.navasanganakah.com`, `yagyaashram.com`, `*.yagyaashram.com`, `acharypdt.com`, `*.acharypdt.com`, `vartalekh.in`, `*.vartalekh.in`, and `*.nasven.workers.dev`), configured `ALLOWED_ORIGINS` entries, and non-credentialed `x-api-key` consumers. Retired `dheetantra.*` hosts are explicitly blocked.
 
 ---
 

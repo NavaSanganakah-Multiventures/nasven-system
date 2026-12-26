@@ -6,14 +6,14 @@
 **RBAC Permissions:** System Superadmin Only (`is_superadmin = true`)  
 **Encryption Standard:** OpenSSL AES-256-CBC with PBKDF2 (100,000 Iterations)  
 **Off-Site Vault:** Cloudflare R2 / S3-Compatible Object Storage  
-**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — `/api/v1/system` backup routes and `backend/tests/test-backup-and-disaster-recovery.ts` exist; prose below referencing legacy PM2 app topology is historical (production backend runs via Docker Compose), and live RTO restore drills are not verified by this document.  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — `/api/v1/system` backup routes and `backend/tests/test-backup-and-disaster-recovery.ts` exist; live restore drills and measured RTO are not certified by this document.  
 
 ---
 
 ## 1. Architectural & Compliance Protocol
 * **Zero Third-Party Vendor Lock-In:** Independent of proprietary platform backup tools. Backups can be restored on ANY dedicated Linux VPS running Ubuntu.
 * **Dual-Zone Coverage:** Archives PostgreSQL database (`nasven_db`), Storage Vault (`/var/nasven/storage`), Environment secrets (`.env`), and Cloudflare SSL certificates.
-* **Sub-5-Minute Recovery Time Objective (RTO):** 1-command restore restores all 10 PM2 applications and reverses DNS within minutes.
+* **Recovery Time Objective (RTO) Target:** Designed to restore the backend Docker Compose stack (`api`, `heavy-worker`, `caddy`, `cloudflared`) and configuration backups; live restore drills and measured RTO are not yet recorded here.
 
 ---
 

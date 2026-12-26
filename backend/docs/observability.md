@@ -5,7 +5,7 @@
 **Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
 **Endpoints:** `GET /metrics` (Prometheus exposition), `GET /health` (readiness, DB-backed), `GET /live` (liveness, process-only — no DB query)
 **Code:** `backend/services/core-api/src/core/observability/`, `backend/services/core-api/src/middlewares/observability.middleware.ts`  
-**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — middleware and endpoints exist with tests in `backend/tests/test-observability-and-webhook-retry.ts` (note: retired `/api/v1/books/invoices/:id` route strings below are illustrative examples only).
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — middleware and endpoints exist with tests in `backend/tests/test-observability-and-webhook-retry.ts`.
 
 ---
 
@@ -13,7 +13,7 @@
 
 1. **Zero third-party agent.** Metrics live in an in-process registry (`metrics.registry.ts`) and are rendered in the Prometheus text format (version 0.0.4). No `prom-client`, no SaaS APM — the platform stays sovereign.
 2. **One middleware, three jobs.** `observabilityMiddleware` assigns a correlation id, records metrics and writes one structured log line per request. It is registered globally in `index.ts` right after CORS.
-3. **Bounded label cardinality.** The `route` label is the matched Hono route pattern (`/api/v1/books/invoices/:id`), never the raw URL, so the series count cannot explode with traffic.
+3. **Bounded label cardinality.** Because Hono v5 removed `c.req.routePath`, `resolveRouteLabel` derives the `route` label from `c.req.path` by collapsing ID-like segments (UUID, 3+ digits, `rec_*`, 24+ hex chars) to `:id` (e.g., `/api/v1/yagya/sankalp/:id`) and capping distinct labels at `1000` (excess labels become `overflow`).
 4. **Internal telemetry is never public.** `/metrics` answers only on the loopback interface or with a bearer token (Section 4).
 
 ---
@@ -43,7 +43,7 @@
 * One JSON line per request, emitted through `core/observability/logger.ts`:
 
 ```json
-{"ts":"2026-11-09T16:13:46.604Z","level":"info","event":"http_request","service":"nasven-core-api","request_id":"afddd6b9-...","method":"GET","path":"/api/v1/books/invoices","route":"/api/v1/books/invoices","status":200,"duration_ms":7,"org_id":"...","user_id":"..."}
+{"ts":"2026-11-09T16:13:46.604Z","level":"info","event":"http_request","service":"nasven-core-api","request_id":"afddd6b9-...","method":"GET","path":"/api/v1/yagya/services","route":"/api/v1/yagya/services","status":200,"duration_ms":7,"org_id":"...","user_id":"..."}
 ```
 
 `level` is `info` for 2xx/3xx, `warn` for 4xx and `error` for 5xx.
@@ -51,11 +51,11 @@
 Useful commands:
 
 ```bash
-# All 5xx lines in the last hour
-pm2 logs nasven-core-api --lines 5000 --nostream | jq -c 'select(.level=="error")'
+# All 5xx lines in recent logs (Docker Compose production stack; --no-log-prefix strips container prefix for jq)
+docker compose logs --no-log-prefix --tail=5000 api | jq -Rc 'fromjson? | select(.level=="error")'
 
 # Trace one request end to end
-pm2 logs nasven-core-api --lines 5000 --nostream | jq -c 'select(.request_id=="afddd6b9-...")'
+docker compose logs --no-log-prefix --tail=5000 api | jq -Rc 'fromjson? | select(.request_id=="afddd6b9-...")'
 ```
 
 ---

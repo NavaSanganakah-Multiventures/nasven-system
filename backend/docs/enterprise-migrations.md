@@ -3,15 +3,15 @@
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
 **Architecture:** Programmatic Migration Engine | Atomic Transactions (`BEGIN ... COMMIT`) | Zero-Lock-In  
-**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — programmatic migration runner and CI schema checks are implemented; Supabase references in the prose below are historical (production uses Neon PostgreSQL via `DATABASE_URL`).
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — programmatic migration runner and CI schema checks are implemented; historical example migration filenames below remain preserved for sequence context.
 
 ---
 
 ## 1. Enterprise Principles
-1. **No Manual Dashboard Dependency:** Never rely on manual SQL execution in Supabase or VPS terminals for production schema changes.
+1. **No Manual Dashboard Dependency:** Never rely on manual SQL execution in external database consoles or ad-hoc VPS terminals for production schema changes.
 2. **Atomic Rollback Guarantee:** Every migration file runs inside an isolated PostgreSQL transaction. If an error occurs, it rolls back automatically without corrupting existing data.
 3. **Execution History:** PostgreSQL maintains an internal tracking table `_schema_migrations` storing executed versions, checksums, and latency in milliseconds.
-4. **100% VPS Portability:** Uses standard PostgreSQL connection pooling (`pg-pool`). Works identically on Supabase PostgreSQL and Linux VPS PostgreSQL.
+4. **PostgreSQL Portability:** Uses standard PostgreSQL connection pooling (`pg-pool`). Runs on Neon PostgreSQL in production (`DATABASE_URL`) and local PostgreSQL for development/offline debugging.
 
 ---
 
@@ -19,7 +19,7 @@
 All versioned SQL files reside in: `/backend/shared/database/migrations/`
 ```text
 /backend/shared/database/migrations/
-├── 0001_initial_core_schema.sql         # Master tables (Users, Orgs, CRM, LMS, Books, Desk)
+├── 0001_initial_core_schema.sql         # Historical initial schema (legacy SaaS tables retired via migration 0060)
 ├── 0002_add_composite_indexes.sql       # Performance B-Tree indexes (org_id, created_at)
 ├── 0003_add_maintenance_routines.sql    # Automated cleanup and purge functions
 └── 0004_...sql                          # Your future schema additions / modifications
@@ -29,13 +29,13 @@ All versioned SQL files reside in: `/backend/shared/database/migrations/`
 
 ## 3. How to Add a New Migration in the Future
 When you need to add a new table, column, or index:
-1. Create a new numbered file in `/backend/shared/database/migrations/`, e.g., `0004_add_custom_crm_fields.sql`:
+1. Create a new numbered additive file in `/backend/shared/database/migrations/`, e.g., `NNNN_add_custom_field.sql`:
    ```sql
-   ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS lead_score INTEGER DEFAULT 0;
-   CREATE INDEX IF NOT EXISTS idx_crm_lead_score ON crm_contacts (org_id, lead_score DESC);
+   ALTER TABLE <table_name> ADD COLUMN IF NOT EXISTS custom_score INTEGER DEFAULT 0;
+   CREATE INDEX IF NOT EXISTS idx_<table_name>_custom_score ON <table_name> (org_id, custom_score DESC);
    ```
 2. Trigger the migration via API: `POST /api/v1/system/migrations/apply`.
-3. The engine detects that `0001`, `0002`, `0003` are already applied, executes only `0004`, and updates `_schema_migrations`.
+3. The engine detects that earlier migrations are already applied, executes only `NNNN`, and updates `_schema_migrations`.
 
 ---
 
@@ -216,7 +216,7 @@ npx tsx backend/scripts/ci/verify-database-schema.ts
 
 **Audit Checks Performed:**
 1. **Migration Completeness:** Verifies that all `backend/shared/database/migrations/*.sql` have been executed and recorded in `_schema_migrations`.
-2. **Table Symmetry (Match/Unmatch):** Confirms that all core operational tables exist in PostgreSQL (`organizations`, `users`, `subscription_plans`, `lms_scholar_register`, `lms_transfer_certificates`, etc.).
+2. **Table Symmetry (Match/Unmatch):** Confirms that retained operational tables exist in PostgreSQL (`organizations`, `users`, `astrology_appointments`, `billing_invoices`, etc.).
 3. **Multi-Tenancy Isolation (`org_id`):** Ensures that every operational table enforces `org_id` column for tenant isolation.
 4. **Index Verification:** Validates that composite B-tree indexes defined in `indexes.sql` exist in PostgreSQL.
 
@@ -230,4 +230,4 @@ Scans all TypeScript source files in `backend/services/core-api/src/` to strictl
 The workflow automatically runs on `push` to `main` and `feat/**`, as well as on all Pull Requests (`pull_request`), executing:
 * Job 1: `code-quality` (ESLint, `tsc --noEmit`, `check-file-limits.ts`)
 * Job 2: `database-schema-integrity` (Ephemeral PostgreSQL 17 container, migrations runner, schema symmetry verifier)
-* Job 3: `api-integration-tests` (Live endpoint testing, subscription upgrades, TC anti-fraud verification, LMS marketplace)
+* Job 3: `api-integration-tests` (active API regression test suites against an isolated PostgreSQL instance)
