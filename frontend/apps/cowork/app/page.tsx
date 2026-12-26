@@ -47,6 +47,7 @@ import {
   type OpenSequencer,
 } from '@/lib/conversation-open';
 import { buildAdminReportMailto, captureAdminReport, safeReportReference, type AdminReportInput } from '@/lib/report-admin';
+import { createComposerImeGuard, shouldSendOnEnter } from '@/lib/composer-keys';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -482,6 +483,7 @@ export default function CoworkPage() {
   // fast Enter presses could otherwise both pass the `sending` check and
   // create two conversations/messages.
   const sendingLockRef = useRef(false);
+  const composerImeRef = useRef({ home: createComposerImeGuard(), chat: createComposerImeGuard() });
   const creatingLockRef = useRef(false);
   // Synchronous mirror of currentConvId for async send/open completions —
   // state values in closures can be stale by the time a stream finishes.
@@ -2093,9 +2095,14 @@ export default function CoworkPage() {
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
+                onCompositionStart={() => composerImeRef.current.home.start()}
+                onCompositionEnd={() => composerImeRef.current.home.end(performance.now())}
+                onBlur={() => composerImeRef.current.home.reset()}
                 onKeyDown={(e) => {
+                  const event = { key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode };
+                  if (composerImeRef.current.home.blocks(event, performance.now())) return;
                   if (handleMentionKeyDown('home', e)) return;
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (shouldSendOnEnter(event)) {
                     e.preventDefault();
                     void sendFrom('home');
                   }
@@ -2352,9 +2359,14 @@ export default function CoworkPage() {
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
+                onCompositionStart={() => composerImeRef.current.chat.start()}
+                onCompositionEnd={() => composerImeRef.current.chat.end(performance.now())}
+                onBlur={() => composerImeRef.current.chat.reset()}
                 onKeyDown={(e) => {
+                  const event = { key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode };
+                  if (composerImeRef.current.chat.blocks(event, performance.now())) return;
                   if (handleMentionKeyDown('chat', e)) return;
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (shouldSendOnEnter(event)) {
                     e.preventDefault();
                     void sendFrom('chat');
                   }
