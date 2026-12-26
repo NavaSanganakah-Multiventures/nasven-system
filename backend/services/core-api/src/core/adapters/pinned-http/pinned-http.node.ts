@@ -17,11 +17,21 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
   const host = url.hostname.replace(/^\[|\]$/g, '');
   return new Promise<PinnedFetchResult>((resolve, reject) => {
     let settled = false;
+    let activeRes: { destroy: () => void } | null = null;
+    let reqRef: { destroy: () => void } | null = null;
     const done = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      clearTimeout(deadlineTimer);
       fn();
     };
+    // Socket timeout alone resets on every incoming byte; enforce an overall wall-clock deadline.
+    const deadlineTimer = setTimeout(() => {
+      activeRes?.destroy();
+      reqRef?.destroy();
+      done(() => reject(new PinnedHttpError('UNREACHABLE')));
+    }, opts.timeoutMs);
+    deadlineTimer.unref?.();
     const req = https.request(
       {
         hostname: host,
@@ -47,6 +57,12 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
           : {}),
       },
       (res) => {
+        if (settled) {
+          res.destroy();
+          req.destroy();
+          return;
+        }
+        activeRes = res;
         const status = res.statusCode ?? 0;
         if (status >= 300 && status < 400) {
           req.destroy();
@@ -84,11 +100,16 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
         res.on('error', () => done(() => reject(new PinnedHttpError('UNREACHABLE'))));
       }
     );
+    reqRef = req;
     req.on('timeout', () => {
       req.destroy();
       done(() => reject(new PinnedHttpError('UNREACHABLE')));
     });
     req.on('error', () => done(() => reject(new PinnedHttpError('UNREACHABLE'))));
+    if (settled) {
+      req.destroy();
+      return;
+    }
     req.end(opts.body);
   });
   }
