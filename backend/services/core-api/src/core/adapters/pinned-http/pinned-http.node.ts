@@ -29,7 +29,7 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
         path: `${url.pathname}${url.search}`,
         method: opts.method ?? 'GET',
         headers: { ...opts.headers, Host: url.host },
-        servername: isIP(host) ? '' : host,
+        ...(!isIP(host) ? { servername: host } : {}),
         timeout: opts.timeoutMs,
         ...(pinned
           ? {
@@ -49,7 +49,12 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
           req.destroy();
           return done(() => reject(new PinnedHttpError('REDIRECT')));
         }
-        const declared = Number(res.headers['content-length'] ?? 0);
+        const rawLength = res.headers['content-length'];
+        const declared = rawLength === undefined ? 0 : Number(rawLength);
+        if ((rawLength !== undefined && !/^\d+$/.test(rawLength)) || !Number.isSafeInteger(declared)) {
+          req.destroy();
+          return done(() => reject(new PinnedHttpError('INVALID_LENGTH')));
+        }
         if (declared > opts.maxBytes) {
           req.destroy();
           return done(() => reject(new PinnedHttpError('TOO_LARGE')));

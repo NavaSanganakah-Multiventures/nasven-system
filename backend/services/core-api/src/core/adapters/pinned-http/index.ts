@@ -8,7 +8,7 @@ export interface PinnedFetchResult { status: number; contentType: string; body: 
 export interface PinnedFetchOptions {
   method?: 'GET' | 'POST'; headers: Record<string, string>; maxBytes: number; timeoutMs: number;
 }
-export type PinnedHttpFailure = 'UNREACHABLE' | 'REDIRECT' | 'TOO_LARGE' | 'UNSUPPORTED';
+export type PinnedHttpFailure = 'UNREACHABLE' | 'REDIRECT' | 'TOO_LARGE' | 'INVALID_LENGTH' | 'UNSUPPORTED';
 
 export class PinnedHttpError extends Error {
   constructor(readonly reason: PinnedHttpFailure) { super(reason); }
