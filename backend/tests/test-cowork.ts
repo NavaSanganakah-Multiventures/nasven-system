@@ -280,10 +280,12 @@ const modelFailures: Array<[string, string]> = [
   ['RateLimitError', 'AGENT_MODEL_LIMIT'], ['ModelRateLimitError', 'AGENT_MODEL_LIMIT'],
   ['NotFoundError', 'AGENT_MODEL_NOT_FOUND'], ['ModelNotFoundError', 'AGENT_MODEL_NOT_FOUND'],
   ['BadRequestError', 'AGENT_MODEL_REQUEST'], ['ModelInvalidRequestError', 'AGENT_MODEL_REQUEST'],
-  ['ContextOverflowError', 'AGENT_MODEL_REQUEST'], ['APITimeoutError', 'AGENT_MODEL_TIMEOUT'],
+  ['ContextOverflowError', 'AGENT_MODEL_REQUEST'], ['UnprocessableEntityError', 'AGENT_MODEL_REQUEST'],
+  ['APITimeoutError', 'AGENT_MODEL_TIMEOUT'],
   ['ModelTimeoutError', 'AGENT_MODEL_TIMEOUT'], ['APIConnectionError', 'AGENT_MODEL_CONNECTION'],
   ['ModelConnectionError', 'AGENT_MODEL_CONNECTION'], ['APIError', 'AGENT_MODEL_UPSTREAM'],
-  ['ModelAPIError', 'AGENT_MODEL_UPSTREAM'], ['InternalServerError', 'AGENT_MODEL_UPSTREAM'],
+  ['ModelAPIError', 'AGENT_MODEL_UPSTREAM'], ['APIStatusError', 'AGENT_MODEL_UPSTREAM'],
+  ['InternalServerError', 'AGENT_MODEL_UPSTREAM'],
   ['IncompleteStreamError', 'AGENT_MODEL_UPSTREAM'],
 ];
 for (const [error, code] of modelFailures) {

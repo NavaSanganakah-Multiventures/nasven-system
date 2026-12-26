@@ -52,12 +52,14 @@ export function classifyLanggraphRunError(payload: unknown): { code: string; mes
     case 'NotFoundError': case 'ModelNotFoundError':
       return { code: 'AGENT_MODEL_NOT_FOUND', message: 'प्रदाता को चुना हुआ मॉडल नहीं मिला। मॉडल का नाम जाँचें।' };
     case 'BadRequestError': case 'ModelInvalidRequestError': case 'ContextOverflowError':
+    case 'UnprocessableEntityError':
       return { code: 'AGENT_MODEL_REQUEST', message: 'मॉडल अनुरोध स्वीकार नहीं हुआ। मॉडल की क्षमताएँ और संदर्भ सीमा जाँचें।' };
     case 'APITimeoutError': case 'ModelTimeoutError':
       return { code: 'AGENT_MODEL_TIMEOUT', message: 'मॉडल प्रदाता ने समय सीमा में उत्तर नहीं दिया।' };
     case 'APIConnectionError': case 'ModelConnectionError':
       return { code: 'AGENT_MODEL_CONNECTION', message: 'मॉडल प्रदाता से संपर्क नहीं हुआ। कनेक्शन जाँचें।' };
-    case 'APIError': case 'ModelAPIError': case 'InternalServerError': case 'IncompleteStreamError':
+    case 'APIError': case 'ModelAPIError': case 'APIStatusError':
+    case 'InternalServerError': case 'IncompleteStreamError':
       return { code: 'AGENT_MODEL_UPSTREAM', message: 'मॉडल प्रदाता का उत्तर पूरा नहीं हुआ या उसकी सेवा असफल रही।' };
     default: return fallback;
   }
