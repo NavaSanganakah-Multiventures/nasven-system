@@ -109,7 +109,7 @@ export function ArchitectureSection() {
           </div>
 
           <div className="text-xs font-mono text-muted">
-            Unit of: <span className="font-medium text-cyan-400">NavaSanganakah Multiventures (OPC) Private Limited</span>
+            Unit of: <span className="whitespace-nowrap font-medium text-cyan-400">NavaSanganakah Multiventures (OPC) Private Limited</span>
           </div>
         </div>
 

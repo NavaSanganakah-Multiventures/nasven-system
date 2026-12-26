@@ -268,7 +268,7 @@ export function ContactSection() {
 
                   <div className="text-center pt-2">
                     <span className="text-[11px] text-muted font-mono">
-                      Authorized by <span className="text-cyan-400 font-semibold">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                      Authorized by <span className="whitespace-nowrap text-cyan-400 font-semibold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                     </span>
                   </div>
                 </form>
