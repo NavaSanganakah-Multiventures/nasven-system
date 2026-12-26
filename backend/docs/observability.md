@@ -13,7 +13,7 @@
 
 1. **Zero third-party agent.** Metrics live in an in-process registry (`metrics.registry.ts`) and are rendered in the Prometheus text format (version 0.0.4). No `prom-client`, no SaaS APM — the platform stays sovereign.
 2. **One middleware, three jobs.** `observabilityMiddleware` assigns a correlation id, records metrics and writes one structured log line per request. It is registered globally in `index.ts` right after CORS.
-3. **Bounded label cardinality.** The `route` label is the matched Hono route pattern (e.g., `/api/v1/yagya/sankalp/:token`), never the raw URL, so the series count cannot explode with traffic.
+3. **Bounded label cardinality.** Because Hono v5 removed `c.req.routePath`, `resolveRouteLabel` derives the `route` label from `c.req.path` by collapsing ID-like segments (UUID, 3+ digits, `rec_*`, 24+ hex chars) to `:id` (e.g., `/api/v1/yagya/sankalp/:id`) and capping distinct labels at `1000` (excess labels become `overflow`).
 4. **Internal telemetry is never public.** `/metrics` answers only on the loopback interface or with a bearer token (Section 4).
 
 ---
@@ -51,11 +51,11 @@
 Useful commands:
 
 ```bash
-# All 5xx lines in recent logs (Docker Compose production stack)
-docker compose logs --tail=5000 api | jq -c 'select(.level=="error")'
+# All 5xx lines in recent logs (Docker Compose production stack; --no-log-prefix strips container prefix for jq)
+docker compose logs --no-log-prefix --tail=5000 api | jq -Rc 'fromjson? | select(.level=="error")'
 
 # Trace one request end to end
-docker compose logs --tail=5000 api | jq -c 'select(.request_id=="afddd6b9-...")'
+docker compose logs --no-log-prefix --tail=5000 api | jq -Rc 'fromjson? | select(.request_id=="afddd6b9-...")'
 ```
 
 ---
