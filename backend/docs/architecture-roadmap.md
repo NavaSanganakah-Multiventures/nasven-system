@@ -1,4 +1,4 @@
-# NASVEN Multi-Tier Sovereign Architecture Specification
+# NASVEN Architecture Roadmap and Evidence Boundary
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708 | **PAN:** AAMCN2157L | **TAN:** BPLN09084F  
@@ -6,68 +6,39 @@
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
 
+
 ---
 
-## 1. 3-Tier Sovereign Repository Architecture
+**Status (2026-12-25 IST):** Current architecture policy and source inventory, not a live infrastructure certification. The previous three-repository/dual-server roadmap is preserved in the [immutable historical snapshot](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/746bd852e8d1bc87d0b830666e8e623ff53d067c/backend/docs/architecture-roadmap.md). Its topology and absolute guarantees are historical design proposals, not current deployment or performance evidence.
 
-To guarantee absolute data sovereignty, high availability, and zero cloud vendor lock-in, the Nasven platform operates across three dedicated repositories:
+## 1. Mission and current source boundaries
 
-| Repository | Scope & Core Responsibility | Technologies & Topology |
+NASVEN's approved direction is AI and Deep Technology Research & Innovation: original engineering, research and product development, with Vedic Science and Indian Knowledge Systems as a continuing original research pillar (Rules 00, 12 and 20). Keep research hypotheses, prototypes, validated implementations and live outcomes separate.
+
+The repository constitution specifies a single sovereign monorepo. At the audited main commit above, the actual tracked source boundaries are:
+
+| Boundary | Source evidence | Scope |
 |---|---|---|
-| **`nasven-backend`** | Pure Central Headless API Gateway, In-Built PostgreSQL, Async Compute | Node.js 22, TypeScript, Hono.js (Port 3000), Python 3.11 FastAPI (Astrology & PDF), PostgreSQL 17 |
-| **`nasven-frontend`** | Turborepo + pnpm Monorepo Workspace (120+ Independent Modular Apps) | Next.js 15, React 19, Tailwind CSS, Turborepo, pnpm workspaces (`packages/ui`, `apps/*`) |
-| **`nasven-infrastructure`** | Sovereign VPS Engine, WebRTC Streaming & High-Availability Mesh | Caddy Reverse Proxy, LiveKit Server (Go), Coturn, WireGuard Mesh (10.100.0.x), lsyncd, PostgreSQL Streaming |
+| Core backend | `backend/services/core-api` | Node/TypeScript API service; domain modules under its source tree |
+| Heavy compute | `backend/services/heavy-worker` | Python worker and a separately packaged LangGraph Cowork component |
+| Data | `backend/shared/database` | PostgreSQL schema, migration history and index definitions |
+| Web products | `frontend/apps` | Independently manifest-backed web products; not a claim of 120+ active apps |
+| Shared web packages | `frontend/packages` | SDK, types and UI |
+| Deployment definitions | `infrastructure`, root Docker Compose, and `.github/workflows` | Configuration and CI evidence; not proof of infrastructure ownership or live state |
 
----
+The inventory excludes Flutter and separate model development; source presence is not a feature delivery claim.
 
-## 2. In-Repo AI Guardrails & Governance (`GEMINI.md` & `MODULE_GUIDE.md`)
+## 2. Approved runtime direction
 
-When collaborating with AI models in Google AI Studio or IDE coding agents:
-1. **Zero Cloud Lock-in Rule:** Strictly no third-party managed services (Vercel, Supabase Auth, AWS S3 default SDKs). All storage and compute run on sovereign VPS infrastructure.
-2. **Strict Module Isolation:** Each domain app in `nasven-frontend/apps/<module>/` contains an authoritative `MODULE_GUIDE.md`. AI is strictly prohibited from modifying adjacent modules or shared configurations without explicit instructions.
-3. **Additive Database Migrations:** All PostgreSQL changes strictly use additive migrations (`ADD COLUMN IF NOT EXISTS`). Relational columns are never dropped or destructively modified in production.
+Rules 00, 05 and 18 define the current backend policy as a VPS Docker Compose stack with external Neon PostgreSQL. The source supports local storage by default and optional Cloudflare R2; deployed selection is not established by this inventory. Web products use Cloudflare Workers (OpenNext or static assets), not a VPS web frontend or Cloudflare Pages. The former backend Worker path is retained for legacy compatibility, not an active production backend; Cloud Run is not the approved production topology. Verify actual deployed configuration separately before migration or cost planning.
 
----
+Sovereignty means portable source, data and operational control, not a prohibition on managed providers. Portability is an engineering objective with explicit verification gates, not a guaranteed zero-cost or zero-rewrite migration in every workload.
 
-## 3. High Availability, Replication & Disaster Recovery
+## 3. Operational and release evidence
 
-### 3.1 Dual-Server Topology (Active-Passive / Hot Standby)
-* **Server A (Primary - Master):** Serves active HTTP/REST and WebSocket connections on port 3000. Handles all transaction writes and reads.
-* **Server B (Replica - Standby):** Continuously synchronizes via PostgreSQL Streaming Replication (`Hot Standby` mode) over private WireGuard tunnel (`10.100.0.x`).
-* **Automated Cloudflare Failover:** Cloudflare DNS health-checks continuously ping Server A. On detection of hardware or network interruption, traffic automatically routes to Server B.
+- Source governance: `rules/00-SAMVIDHAN.md`, `rules/05-deployment.md`, `rules/08-ai-governance.md`, `rules/18-runtime-portability.md` and `rules/20-corporate-compliance-and-vedic-iks.md`.
+- Documentation and review: use each available module guide and the dated Phase 0 audits; missing guides and incomplete verification are gaps, not evidence of completeness.
+- Database and release changes follow the current migration and safeguard rules, not old blanket commitments. CI and isolated tests must be checked at the relevant commit. An existing workflow or successful check does not certify a production deployment.
+- High availability, backup/restore readiness, latency, capacity, portability, and security outcomes require appropriate measurements and controlled verification. This roadmap claims none of those outcomes without evidence.
 
-### 3.2 Instant Storage Mirroring
-* File uploads to `/var/nasven/storage/` trigger Linux `inotify` kernel events via `lsyncd`, mirroring data to the standby node within sub-second latency.
-
----
-
-## 4. Absolute VPS Security & Firewall Hardening
-
-### 4.1 UFW Default Deny
-All incoming VPS network ports are blocked by default. Only essential public gates remain open:
-* **Port 80 / 443 (TCP/UDP):** Caddy Reverse Proxy (Web Traffic & SSL).
-* **Port 3478 / 50000-60000 (UDP):** LiveKit & Coturn WebRTC Media Streaming.
-* **Port 51820 (UDP):** WireGuard Private Mesh Inter-Server Tunnel.
-
-### 4.2 Docker IP Isolation (Zero External Leakage)
-All internal containers and backend services bind strictly to `127.0.0.1` or the WireGuard private subnet (`10.100.0.x`), remaining completely hidden from public port scanning:
-* PostgreSQL 17: `127.0.0.1:5432` / `10.100.0.x:5432`
-* Redis Cache: `127.0.0.1:6379` / `10.100.0.x:6379`
-* Python Worker (Astrology & PDF): `127.0.0.1:8001`
-* Ollama / Local AI: `127.0.0.1:11434`
-
----
-
-## 5. API & Auth Versioning Architecture
-
-### 5.1 Immutable `/api/v1/` Guarantee
-* Existing `/api/v1/*` endpoints are never modified with breaking changes.
-* Version co-existence: Major redesigns mount alongside existing routes (`/api/v1/lms` and `/api/v2/lms`).
-
-### 5.2 Auth Evolution Roadmap
-1. **Multi-Organization Tenant Switching:** Seamless JWT session switching across authorized organizations without re-entering credentials.
-2. **Specialized Gateways:**
-   - Student PIN Login: Institutional Scholar Number + Date of Birth (DOB).
-   - Parent Mobile OTP: Instant mobile OTP verification.
-3. **Enterprise Education SSO:** Pre-configured Google Workspace for Education and Microsoft 365 OAuth 2.0 / SAML gateways.
-4. **Active Session Governance:** Real-time IP and device tracking with 1-click global revocation.
+For the active documentation portal, edit the canonical files in `backend/docs/`; generated portal copies are not editing sources. The old roadmap remains available as the historical snapshot linked above.

@@ -2,7 +2,7 @@
 
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Yagya Ashram Sovereign Portal — Real-Time Astronomical Panchang & Muhurat Widget
+ * Yagya Ashram Sovereign Portal — Approximate Educational Panchang & Agni-Vaas Widget
  */
 
 import React, { useState, useMemo, useSyncExternalStore } from 'react';
@@ -19,14 +19,14 @@ function PanchangHeading() {
     <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
       <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-        <span>प्रत्यक्ष वैदिक काल-गणना</span>
+        <span>अनुमानित पञ्चाङ्ग गणना</span>
       </div>
       <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
-        दैनिक पंचांग एवं हवन मुहूर्त
+        दैनिक पञ्चाङ्ग एवं अग्निवास अध्ययन
       </h2>
       <p className="text-xs sm:text-sm text-soft">
-        शास्त्रानुसार नित्य अग्निहोत्र एवं काम्य अनुष्ठान सदैव शुभ लग्न, नक्षत्र एवं
-        अग्निवास का सम्यक विचार करके ही किए जाने चाहिए।
+        यह स्थानीय गणना स्वाध्याय हेतु अनुमानित है। सूर्य-चन्द्र की सन्निकट स्थितियाँ और स्थिर अयनांश प्रयुक्त हैं।
+        सूर्योदय-सूर्यास्त का अनुमान सुठालिया, जिला राजगढ़ (म.प्र.) के लिए है; इसे अपने स्थान का प्रमाणित मुहूर्त न मानें।
       </p>
     </div>
   );
@@ -156,14 +156,14 @@ export function DailyPanchangWidget() {
               <span className="text-[10px] font-mono text-muted block mb-1">योग</span>
               <p className="text-xs sm:text-sm font-bold text-foreground">{panchang.yoga}</p>
               <span className={`text-[10px] block mt-1 ${panchang.isYogaAuspicious ? 'text-ok' : 'text-danger'}`}>
-                {panchang.isYogaAuspicious ? 'शुभ प्रभाव' : 'अशुभ प्रभाव'}
+                {panchang.isYogaAuspicious ? 'परम्परागत शुभ वर्ग' : 'परम्परागत अशुभ वर्ग'}
               </span>
             </div>
             <div className="p-4 rounded-xl bg-surface/60 border border-line">
               <span className="text-[10px] font-mono text-muted block mb-1">करण</span>
               <p className="text-xs sm:text-sm font-bold text-foreground">{panchang.karana}</p>
               <span className={`text-[10px] block mt-1 ${panchang.isKaranaAuspicious ? 'text-muted' : 'text-danger'}`}>
-                {panchang.isKaranaAuspicious ? 'कार्य सिद्धि' : 'भद्रा — अशुभ'}
+                {panchang.isKaranaAuspicious ? 'परम्परागत अनुकूल वर्ग' : 'भद्रा — परम्परागत अशुभ वर्ग'}
               </span>
             </div>
           </div>
@@ -176,7 +176,7 @@ export function DailyPanchangWidget() {
             <div className="flex-grow">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-bold text-orange-300">
-                  अग्निवास विचार:
+                  अग्निवास का परम्परागत विचार:
                 </p>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${panchang.isAgniAuspicious ? 'bg-ok-soft text-ok border border-ok-border' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
                   {panchang.agnivasStatus}
@@ -196,7 +196,7 @@ export function DailyPanchangWidget() {
                 <Sun className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] uppercase font-mono text-muted block">प्रातः अग्निहोत्र वेला:</span>
+                <span className="text-[10px] uppercase font-mono text-muted block">अनुमानित प्रातः वेला:</span>
                 <p className="text-xs font-bold text-foreground mt-0.5">{panchang.pratahHavanStr}</p>
                 <span className="text-[10px] text-amber-400/80">{panchang.sunriseStr}</span>
               </div>
@@ -206,7 +206,7 @@ export function DailyPanchangWidget() {
                 <Moon className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] uppercase font-mono text-muted block">सायं अग्निहोत्र वेला:</span>
+                <span className="text-[10px] uppercase font-mono text-muted block">अनुमानित सायं वेला:</span>
                 <p className="text-xs font-bold text-foreground mt-0.5">{panchang.sayamHavanStr}</p>
                 <span className="text-[10px] text-sky-400/80">{panchang.sunsetStr}</span>
               </div>
