@@ -76,7 +76,7 @@ export function ArchitectureSection() {
       details: [
         'OIDC single sign-on: RS256 id_tokens with published JWKS, short-lived access tokens bound to server-side sessions',
         'Hybrid authentication: Enterprise Social OAuth and email one-time-code two-factor verification',
-        'Granular role-based access control (RBAC) across educational, social, and cloud platforms'
+        'Granular role-based access control (RBAC) across retained NASVEN platforms'
       ],
       tag: 'Security & Auth',
       metric: 'OIDC RS256 id_tokens + JWKS',
@@ -119,8 +119,8 @@ export function ArchitectureSection() {
           {/* Navigation selectors (4 cols) */}
           <div className="lg:col-span-4 flex flex-col gap-2.5">
             {[
-              { id: 'edge', title: 'Distributed Serverless Compute', icon: Server, badge: 'Compute' },
-              { id: 'd1', title: 'Distributed Relational Database', icon: Database, badge: 'Relational' },
+              { id: 'edge', title: 'Cloudflare Workers + VPS API', icon: Server, badge: 'Compute' },
+              { id: 'd1', title: 'Managed PostgreSQL (Neon)', icon: Database, badge: 'Relational' },
               { id: 'durable', title: 'Stateful Real-Time Actors', icon: Radio, badge: 'Real-time' },
               { id: 'sso', title: 'Unified Nasven SSO Gate', icon: Lock, badge: 'Identity' }
             ].map((tab) => {
