@@ -125,7 +125,13 @@ async function rpc(
     }
     return { response: sseResponse, sessionId };
   }
-  const doFetch = (hdrs: Record<string, string>) => postMcpHttp(safeUrl, hdrs, payload);
+  const doFetch = async (hdrs: Record<string, string>) => {
+    try { return await postMcpHttp(safeUrl, hdrs, payload); }
+    catch (error) {
+      if (error instanceof CoworkError) throw error;
+      throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
+    }
+  };
   let res = await doFetch(headers);
   if (res.status === 401 && method !== 'notifications/initialized') {
     const refreshed = await refreshServerOAuthToken(server).catch(() => null);

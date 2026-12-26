@@ -26,6 +26,7 @@ export async function postMcpHttp(
         method: 'POST', headers, body, maxBytes: MAX_BODY_BYTES, timeoutMs: TIMEOUT_MS,
       });
     } catch (error) {
+      if (error instanceof CoworkError) throw error;
       if (error instanceof PinnedHttpError && error.reason === 'TOO_LARGE') {
         throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP उत्तर बहुत बड़ा है');
       }

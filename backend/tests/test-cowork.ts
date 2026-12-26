@@ -33,7 +33,7 @@ import {
   parseGithubRepoTarget,
   validateGithubDispatchPayload,
 } from '../services/core-api/src/modules/cowork/cowork-github-actions';
-import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
+import { CoworkError, VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
 import type { CoworkMcpServerRow } from '../services/core-api/src/modules/cowork/cowork.types';
 import { listMcpTools } from '../services/core-api/src/modules/cowork/cowork-mcp';
 import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
@@ -1144,6 +1144,18 @@ for (const bad of ssrfBad) {
   threw = false;
   try { await listMcpTools(server); } catch { threw = true; }
   assert(threw && requests === 3, 'MCP RPC rejects private DNS answer before request');
+  let invalidStatus = 0;
+  try { await listMcpTools({ ...server, url: 'https://10.0.0.1/rpc' }); }
+  catch (error) { invalidStatus = error instanceof CoworkError ? error.status : 0; }
+  assert(invalidStatus === 400, 'MCP invalid URL retains validation status');
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    fetch: async () => { throw new Error('private upstream detail'); },
+  });
+  let unreachableCode = '';
+  try { await listMcpTools(server); }
+  catch (error) { unreachableCode = error instanceof CoworkError ? error.code : ''; }
+  assert(unreachableCode === 'INTEGRATION_UNREACHABLE', 'MCP transport failure maps to safe error');
   setPinnedHttpAdapter(null);
   const originalFetch = globalThis.fetch;
   let localCalls = 0;
