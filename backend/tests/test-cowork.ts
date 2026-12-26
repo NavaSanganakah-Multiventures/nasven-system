@@ -59,7 +59,7 @@ import {
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
-import { hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
+import { classifyLanggraphRunError, hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
@@ -267,6 +267,31 @@ assert(hasLanggraphWaitError({ __error__: { error: 'provider failure' }, message
 assert(!hasLanggraphWaitError({ messages: [{ content: '__error__' }] }) &&
   !hasLanggraphWaitError({ __error__: null }) && !hasLanggraphWaitError(null),
   'wait does not mistake ordinary messages or absent errors for a failed run');
+// Error payloads are untrusted. Exact class names map to fixed diagnostics only.
+const modelFailures: Array<[string, string]> = [
+  ['AuthenticationError', 'AGENT_MODEL_AUTH'], ['ModelAuthenticationError', 'AGENT_MODEL_AUTH'],
+  ['PermissionDeniedError', 'AGENT_MODEL_PERMISSION'], ['ModelPermissionDeniedError', 'AGENT_MODEL_PERMISSION'],
+  ['RateLimitError', 'AGENT_MODEL_LIMIT'], ['ModelRateLimitError', 'AGENT_MODEL_LIMIT'],
+  ['NotFoundError', 'AGENT_MODEL_NOT_FOUND'], ['ModelNotFoundError', 'AGENT_MODEL_NOT_FOUND'],
+  ['BadRequestError', 'AGENT_MODEL_REQUEST'], ['ModelInvalidRequestError', 'AGENT_MODEL_REQUEST'],
+  ['ContextOverflowError', 'AGENT_MODEL_REQUEST'], ['APITimeoutError', 'AGENT_MODEL_TIMEOUT'],
+  ['ModelTimeoutError', 'AGENT_MODEL_TIMEOUT'], ['APIConnectionError', 'AGENT_MODEL_CONNECTION'],
+  ['ModelConnectionError', 'AGENT_MODEL_CONNECTION'], ['APIError', 'AGENT_MODEL_UPSTREAM'],
+  ['ModelAPIError', 'AGENT_MODEL_UPSTREAM'], ['InternalServerError', 'AGENT_MODEL_UPSTREAM'],
+  ['IncompleteStreamError', 'AGENT_MODEL_UPSTREAM'],
+];
+for (const [error, code] of modelFailures) {
+  const payload = { error, message: 'PRIVATE_PROVIDER_SENTINEL' };
+  const wait = classifyLanggraphRunError(payload);
+  const stream = classifyLanggraphRunError(JSON.stringify(payload));
+  assert(wait.code === code && stream.code === code, 'same safe error category for wait and stream: ' + error);
+  assert(wait.message === stream.message && !stream.message.includes('PRIVATE_PROVIDER_SENTINEL'), 'raw provider message is not exposed: ' + error);
+}
+for (const invalid of [null, [], {}, { error: 'UnknownError' }, { error: 'RateLimitError: details' },
+  { error: { name: 'RateLimitError' } }, 'not-json', 'x'.repeat(65_537)]) {
+  assert(classifyLanggraphRunError(invalid).code === 'AGENT_RUN_FAILED', 'unknown/malformed provider error stays generic');
+}
+
 const stalled = createCoworkRunDeadline(10);
 try {
   assert(await stalled.wait(Promise.resolve('headers')) === 'headers', 'deadline remains active after headers');

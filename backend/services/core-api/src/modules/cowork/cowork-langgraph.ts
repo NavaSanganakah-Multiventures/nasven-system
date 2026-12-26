@@ -19,7 +19,7 @@ import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
-import { LANGGRAPH_RUN_FAILED, hasLanggraphWaitError } from './cowork-reply-text';
+import { classifyLanggraphRunError, hasLanggraphWaitError } from './cowork-reply-text';
 
 function langgraphUrl(): string {
   return integrations.coworkLanggraphUrl();
@@ -203,9 +203,10 @@ export async function sendConversationMessage(
         `एजेंट सेवा से उत्तर नहीं मिला (HTTP ${res.status})`
       );
     }
-    const result = (await res.json().catch(() => null)) as { messages?: unknown[] } | null;
+    const result = (await res.json().catch(() => null)) as { messages?: unknown[]; __error__?: unknown } | null;
     if (hasLanggraphWaitError(result)) {
-      throw new CoworkError(502, 'AGENT_RUN_FAILED', LANGGRAPH_RUN_FAILED);
+      const diagnostic = classifyLanggraphRunError(result?.__error__);
+      throw new CoworkError(502, diagnostic.code, diagnostic.message);
     }
     const text = extractReplyText(result?.messages ?? []);
     if (!text) {

@@ -29,6 +29,37 @@ export function readAssistantStreamText(message: unknown): string {
 // Upstream error text can include provider details; expose only a fixed message.
 export const LANGGRAPH_RUN_FAILED = 'एजेंट का अनुरोध असफल रहा। मॉडल, प्रदाता और उसकी उपलब्ध सीमा जाँचें।';
 
+/** Classify only an exact, allowlisted upstream exception name. Never return its
+ * message, headers, provider payload or any arbitrary upstream string. */
+export function classifyLanggraphRunError(payload: unknown): { code: string; message: string } {
+  const fallback = { code: 'AGENT_RUN_FAILED', message: LANGGRAPH_RUN_FAILED };
+  if (typeof payload === 'string') {
+    if (payload.length > 65_536) return fallback;
+    try { payload = JSON.parse(payload); } catch { return fallback; }
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      !Object.prototype.hasOwnProperty.call(payload, 'error')) return fallback;
+  switch ((payload as { error?: unknown }).error) {
+    case 'AuthenticationError': case 'ModelAuthenticationError':
+      return { code: 'AGENT_MODEL_AUTH', message: 'मॉडल प्रदाता ने प्रमाणीकरण अस्वीकार किया। कनेक्शन सेटिंग जाँचें।' };
+    case 'PermissionDeniedError': case 'ModelPermissionDeniedError':
+      return { code: 'AGENT_MODEL_PERMISSION', message: 'चुने हुए मॉडल के लिए प्रदाता की अनुमति उपलब्ध नहीं है।' };
+    case 'RateLimitError': case 'ModelRateLimitError':
+      return { code: 'AGENT_MODEL_LIMIT', message: 'मॉडल प्रदाता की उपयोग सीमा पूरी हो गई है। अपनी उपलब्ध सीमा जाँचें।' };
+    case 'NotFoundError': case 'ModelNotFoundError':
+      return { code: 'AGENT_MODEL_NOT_FOUND', message: 'प्रदाता को चुना हुआ मॉडल नहीं मिला। मॉडल का नाम जाँचें।' };
+    case 'BadRequestError': case 'ModelInvalidRequestError': case 'ContextOverflowError':
+      return { code: 'AGENT_MODEL_REQUEST', message: 'मॉडल अनुरोध स्वीकार नहीं हुआ। मॉडल की क्षमताएँ और संदर्भ सीमा जाँचें।' };
+    case 'APITimeoutError': case 'ModelTimeoutError':
+      return { code: 'AGENT_MODEL_TIMEOUT', message: 'मॉडल प्रदाता ने समय सीमा में उत्तर नहीं दिया।' };
+    case 'APIConnectionError': case 'ModelConnectionError':
+      return { code: 'AGENT_MODEL_CONNECTION', message: 'मॉडल प्रदाता से संपर्क नहीं हुआ। कनेक्शन जाँचें।' };
+    case 'APIError': case 'ModelAPIError': case 'InternalServerError': case 'IncompleteStreamError':
+      return { code: 'AGENT_MODEL_UPSTREAM', message: 'मॉडल प्रदाता का उत्तर पूरा नहीं हुआ या उसकी सेवा असफल रही।' };
+    default: return fallback;
+  }
+}
+
 /** Decode one complete SSE frame, including CRLF and multi-line data. */
 export function readLanggraphSseFrame(block: string): { event: string; data: string } {
   let event = '';
