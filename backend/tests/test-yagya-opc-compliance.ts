@@ -9,6 +9,7 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { YagyaService } from '../services/core-api/src/modules/yagya/yagya.service';
 
 let passed = 0;
 let failed = 0;
@@ -66,6 +67,52 @@ async function run() {
     typeof sankalpJson.data?.purpose === 'string' && !/आरोग्य/.test(sankalpJson.data.purpose),
     `Clean default purpose set: ${sankalpJson.data?.purpose}`
   );
+  const invalidJsonRes = await app.request('/api/v1/yagya/sankalp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+  });
+  const invalidJsonBody = await invalidJsonRes.json();
+  assert(invalidJsonRes.status === 400 && invalidJsonBody.error?.code === 'INVALID_JSON', 'Malformed sankalp JSON returns 400');
+  for (const invalidBody of ['null', '[]']) {
+    const res = await app.request('/api/v1/yagya/sankalp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: invalidBody,
+    });
+    const response = await res.json();
+    assert(res.status === 400 && response.error?.code === 'VALIDATION_FAILED', `Sankalp ${invalidBody} body returns 400`);
+  }
+
+  const internalMarker = 'internal-db-detail-never-public';
+  const originals = {
+    listServices: YagyaService.listServices,
+    createSankalp: YagyaService.createSankalp,
+    getSankalpByToken: YagyaService.getSankalpByToken,
+    listTestimonials: YagyaService.listTestimonials,
+  };
+  try {
+    YagyaService.listServices = async () => { throw new Error(internalMarker); };
+    YagyaService.createSankalp = async () => { throw new Error(internalMarker); };
+    YagyaService.getSankalpByToken = async () => { throw new Error(internalMarker); };
+    YagyaService.listTestimonials = async () => { throw new Error(internalMarker); };
+    const failures = [
+      ['/api/v1/yagya/services', 'GET', 'SERVICES_FETCH_FAILED'],
+      ['/api/v1/yagya/sankalp', 'POST', 'SANKALP_REGISTRATION_FAILED'],
+      ['/api/v1/yagya/sankalp/YA-TEST', 'GET', 'SANKALP_FETCH_FAILED'],
+      ['/api/v1/yagya/testimonials', 'GET', 'TESTIMONIALS_FETCH_FAILED'],
+    ] as const;
+    for (const [path, method, code] of failures) {
+      const res = await app.request(path, method === 'POST' ? {
+        method, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: 'Test', parentName: 'Test', gotra: 'Test', yagyaId: 'agnihotra', sankalpDate: '2026-12-10', phone: '123' }),
+      } : { method });
+      const text = await res.text();
+      const body = JSON.parse(text);
+      assert(res.status === 500 && body.error?.code === code && !text.includes(internalMarker), `${code} hides internal failure details`);
+    }
+  } finally {
+    YagyaService.listServices = originals.listServices;
+    YagyaService.createSankalp = originals.createSankalp;
+    YagyaService.getSankalpByToken = originals.getSankalpByToken;
+    YagyaService.listTestimonials = originals.listTestimonials;
+  }
 
   console.log(`\nTOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}\n`);
   process.exit(failed > 0 ? 1 : 0);
