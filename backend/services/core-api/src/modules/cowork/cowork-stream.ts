@@ -19,7 +19,7 @@ import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
-import { LANGGRAPH_RUN_FAILED, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
+import { classifyLanggraphRunError, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
 import { createCoworkRunDeadline } from './cowork-run-deadline';
 
 export type CoworkStreamEvent =
@@ -142,7 +142,8 @@ export async function* streamConversationMessage(
     const drainLines = function* (block: string): Generator<CoworkStreamEvent> {
       const frame = readLanggraphSseFrame(block);
       if (frame.event === 'error') {
-        throw new CoworkError(502, 'AGENT_RUN_FAILED', LANGGRAPH_RUN_FAILED);
+        const diagnostic = classifyLanggraphRunError(frame.data);
+        throw new CoworkError(502, diagnostic.code, diagnostic.message);
       }
       if (frame.data) yield* handlePayload(frame.data);
     };
