@@ -87,7 +87,7 @@
   --font-serif: "Playfair Display", ui-serif, Georgia, Cambria, "Times New Roman",
     "Noto Serif Devanagari", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
-    "Liberation Mono", monospace;
+    "Liberation Mono", "Noto Sans Devanagari", monospace;
 }
 
 /* Inlined keyframes from `shadcn/tailwind.css` so the shadcn CLI is not a build dependency. */

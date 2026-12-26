@@ -1,18 +1,6 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'motion/react';
-import { 
-  Sparkles, 
-  ShieldCheck, 
-  Compass, 
-  BookOpen, 
-  Fingerprint, 
-  CheckCircle2, 
-  Globe2, 
-  Cpu,
-  Layers
-} from 'lucide-react';
+import { Sparkles, ShieldCheck, Compass, BookOpen, Cpu } from 'lucide-react';
 
 export function IdentitySection() {
   return (
@@ -41,7 +29,7 @@ export function IdentitySection() {
           </p>
 
           <p className="mt-2 text-base sm:text-lg text-text-soft leading-relaxed font-normal">
-            A fusion of ancient Bharatiya computational insight, Paninian linguistic rigor, and future-proof distributed edge engineering.
+            Our focus is original AI and deep technology research, engineering and product development. Vedic Science and Indian Knowledge Systems remain a core research pillar, with source evidence, hypotheses and evaluated results kept distinct.
           </p>
         </div>
 
@@ -99,42 +87,42 @@ export function IdentitySection() {
             {/* Enterprise Principles Grid */}
             <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6">
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-cyan-400 mb-2">
-                  <Cpu className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-cyan-400 mb-2 lg:min-h-8">
+                  <Cpu className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Technological Sovereignty</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
-                  Building proprietary serverless runtimes, algorithmic foundations, and zero-compromise sovereign computing fabrics.
+                  Developing original software and researching portable infrastructure, intelligent systems and computational methods. Portability and ownership are engineering goals, not claims that every infrastructure layer is proprietary.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-indigo-400 mb-2">
-                  <BookOpen className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-indigo-400 mb-2 lg:min-h-8">
+                  <BookOpen className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Computational Sanskrit</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
-                  Leveraging Paninian formal grammar and Vedic linguistic logic as an uncompromising blueprint for compilers, NLP, and ASTs.
+                  Researching Paninian formal grammar and Sanskrit computational linguistics for language tooling, parsers and knowledge representation; evaluate results on documented sources and tests.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-purple-400 mb-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span className="text-xs font-mono uppercase">Surya Siddhantic Math</span>
+                <div className="flex items-center gap-2 text-purple-400 mb-2 lg:min-h-8">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span className="text-xs font-mono uppercase">Astronomical Math</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
-                  Pioneering algorithmic engines like Nava-Astro, computing complex celestial mathematics through timeless astronomical treatises.
+                  Studying classical Jyotish and astronomical texts through source-traceable computational methods, separating historical models and interpretations from independently validated observations.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-background/50 border border-line">
-                <div className="flex items-center gap-2 text-emerald-400 mb-2">
-                  <ShieldCheck className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-emerald-400 mb-2 lg:min-h-8">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-mono uppercase">Digital Integrity</span>
                 </div>
                 <p className="text-xs text-text-soft leading-normal font-normal">
-                  Rooted in the ethical governance of Dushṭ Sanhār Abhiyan—supporting tamper-evident, accountable digital systems and consumer trust.
+                  Human expertise, ethical judgement and accountable AI guide our engineering. The cultural values of Dushṭ Sanhār Abhiyan remain part of our heritage; technical claims require their own evidence.
                 </p>
               </div>
             </div>

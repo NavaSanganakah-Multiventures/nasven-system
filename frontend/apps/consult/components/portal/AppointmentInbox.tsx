@@ -58,7 +58,8 @@ export default function AppointmentInbox() {
   }, []);
 
   useEffect(() => {
-    void load(filter);
+    const timer = window.setTimeout(() => void load(filter), 0);
+    return () => window.clearTimeout(timer);
   }, [filter, load]);
 
   const update = async (id: string, status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED') => {

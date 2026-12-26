@@ -24,15 +24,9 @@ export default function NasvenHomePage() {
   const [isVisionOpen, setIsVisionOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<EcosystemProject | null>(null);
 
-  const handleScrollToEcosystem = () => {
-    const el = document.getElementById('ecosystem');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+      <a className="ns-skip-link" href="#main-content" lang="hi">मुख्य सामग्री पर जाएँ</a>
       {/* Sticky Navigation */}
       <Navbar 
         onOpenSSO={goToLogin}
@@ -40,12 +34,9 @@ export default function NasvenHomePage() {
       />
 
       {/* Main Content Sections */}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {/* Hero Section */}
-        <Hero 
-          onOpenVision={() => setIsVisionOpen(true)}
-          onExploreEcosystem={handleScrollToEcosystem}
-        />
+        <Hero />
 
         {/* Our Ecosystem: Central Hub Grid (Educational, Cloud, Social, AI) */}
         <Ecosystem 

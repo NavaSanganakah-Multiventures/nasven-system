@@ -80,10 +80,10 @@ export const AI_PROVIDERS_UI: AiProviderMeta[] = [
   {
     id: 'opencode',
     label: 'OpenCode Zen',
-    tagline: 'OpenCode Zen की कुंजी से — डिफ़ॉल्ट मॉडल big-pickle।',
+    tagline: 'OpenCode Console की कुंजी से — केवल बाहरी API के लिए अनुमत मॉडल।',
     defaultModel: 'big-pickle',
     modelPlaceholder: 'big-pickle',
-    modelNote: 'खाली छोड़ने पर डिफ़ॉल्ट मॉडल चलेगा।',
+    modelNote: 'खाली छोड़ने पर big-pickle चुना जाएगा, लेकिन मुफ्त chat मॉडल केवल OpenCode के अंदर उपलब्ध हैं। बाहरी API के लिए अनुमत मॉडल ID भरें; सशुल्क मॉडल पर शुल्क लग सकता है।',
     fields: [],
   },
   {
@@ -119,4 +119,18 @@ export function activeAiProvider(rows: AiProviderView[]): AiProviderView | null 
     rows.find((p) => p.enabled) ??
     null
   );
+}
+
+/** केवल सक्षम प्रदाता — chat model dropdown में यही दिखने चाहिए (M10d):
+ *  disabled/deleted row चुना दिखाना backend के explicit reject से
+ *  टकराता है और UI में ग़लत प्रदाता का भ्रम देता है। */
+export function selectableAiProviders(rows: AiProviderView[]): AiProviderView[] {
+  return rows.filter((p) => p.enabled);
+}
+
+/** Selection prune: चुना प्रदाता अब सक्षम सूची में न हो (बंद/हटाया गया)
+ *  तो खाली (default) पर लौटें, stale value कभी send न हो। */
+export function pruneSelectedAiProvider(selected: string, rows: AiProviderView[]): string {
+  if (!selected) return selected;
+  return selectableAiProviders(rows).some((p) => p.provider === selected) ? selected : '';
 }

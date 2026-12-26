@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
@@ -38,12 +38,18 @@ interface VerificationResponse {
   data?: { verified?: boolean };
 }
 
+const subscribeReturnTo = () => () => {};
+
 function RegisterForm() {
   const params = useSearchParams();
   const paramReturnTo = safeReturnTo(params.get('return_to'));
-  const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
+  const returnTo = useSyncExternalStore(
+    subscribeReturnTo,
+    () => paramReturnTo ?? readReturnTo(null),
+    () => paramReturnTo,
+  );
   useEffect(() => {
-    setReturnTo(readReturnTo(paramReturnTo));
+    if (paramReturnTo) readReturnTo(paramReturnTo);
   }, [paramReturnTo]);
 
   const [fullName, setFullName] = useState('');
