@@ -17,9 +17,9 @@ export async function openSse(raw: string, headers: Record<string, string>): Pro
   if (remote) {
     const { pinned } = await resolvePinnedPublicUrl(url.toString());
     try {
-      const open = getPinnedHttpAdapter().openStream;
-      if (!open) throw new Error('stream transport unavailable');
-      return { stream: await open.call(getPinnedHttpAdapter(), url, pinned, { ...headers, Accept: 'text/event-stream' }, TIMEOUT_MS), pinned, remote };
+      const adapter = getPinnedHttpAdapter();
+      if (!adapter.openStream) throw new Error('stream transport unavailable');
+      return { stream: await adapter.openStream(url, pinned, { ...headers, Accept: 'text/event-stream' }, TIMEOUT_MS), pinned, remote };
     } catch { throw unreachable(); }
   }
   try {

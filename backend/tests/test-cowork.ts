@@ -1214,14 +1214,16 @@ for (const bad of ssrfBad) {
   threw = false;
   try { await sseRpc('https://mcp.example.com/sse', {}, { id: 8, method: 'tools/list' }); } catch { threw = true; }
   assert(threw && !postedTo, 'SSE rejects cross-origin endpoint before POST');
+  let openedPrivate = false;
+  let postedPrivate = false;
   setPinnedHttpAdapter({
     lookup: async () => [{ address: '127.0.0.1', family: 4 }],
-    openStream: async () => { throw new Error('must not open'); },
-    fetch: async () => { throw new Error('must not post'); },
+    openStream: async () => { openedPrivate = true; throw new Error('must not open'); },
+    fetch: async () => { postedPrivate = true; throw new Error('must not post'); },
   });
   threw = false;
   try { await sseRpc('https://mcp.example.com/sse', {}, { id: 8, method: 'tools/list' }); } catch { threw = true; }
-  assert(threw, 'SSE rejects private DNS before connecting');
+  assert(threw && !openedPrivate && !postedPrivate, 'SSE rejects private DNS before connecting');
   setPinnedHttpAdapter(null);
 }
 
