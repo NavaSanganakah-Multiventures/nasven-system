@@ -4,7 +4,8 @@
 **Brand:** NASVEN  
 **Director:** Acharya Pandit Dheerendra Tripathi  
 **Base URL:** `https://api.nasven.com/api/v1/public`  
-**Authentication:** Unauthenticated (Public endpoints with rate limits and size guards)
+**Authentication:** Unauthenticated (Public endpoints with rate limits and size guards)  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/public` with tests in `backend/tests/test-public-site-api.ts` (note: CORS also governs corporate-site callers; verify allowed origins in `backend/services/core-api/src/index.ts`).
 
 ---
 

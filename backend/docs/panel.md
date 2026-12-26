@@ -3,6 +3,7 @@
 **Module:** `/api/v1/hosting` (backend/services/core-api/src/modules/hosting/)  
 **Brand:** NASVEN  
 **Security:** Superadmin (OWNER) JWT required on every endpoint  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — mounted at `/api/v1/hosting` with access-control coverage in `backend/tests/test-admin-ip-allowlist.ts`; live Caddy/Origin CA state is not certified by this document.  
 **Purpose:** Manage public domains, Cloudflare Origin CA certificates, and the
 Caddy reverse proxy from the Admin Console — no SSH, no manual file edits.
 

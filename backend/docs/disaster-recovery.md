@@ -6,6 +6,7 @@
 **RBAC Permissions:** System Superadmin Only (`is_superadmin = true`)  
 **Encryption Standard:** OpenSSL AES-256-CBC with PBKDF2 (100,000 Iterations)  
 **Off-Site Vault:** Cloudflare R2 / S3-Compatible Object Storage  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `PARTIAL` — `/api/v1/system` backup routes and `backend/tests/test-backup-and-disaster-recovery.ts` exist; prose below referencing legacy PM2 app topology is historical (production backend runs via Docker Compose), and live RTO restore drills are not verified by this document.  
 
 ---
 

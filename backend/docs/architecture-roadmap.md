@@ -9,6 +9,7 @@
 
 ---
 
+**Lifecycle:** `POLICY / REFERENCE` (not a shipped-feature SLA).  
 **Status (2026-12-26 IST):** Current architecture policy and source inventory, not a live infrastructure certification. The previous three-repository/dual-server roadmap is preserved in the [immutable historical snapshot](https://github.com/NavaSanganakah-Multiventures/nasven-system/blob/746bd852e8d1bc87d0b830666e8e623ff53d067c/backend/docs/architecture-roadmap.md). Its topology and absolute guarantees are historical design proposals, not current deployment or performance evidence.
 
 ## 1. Mission and current source boundaries

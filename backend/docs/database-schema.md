@@ -2,7 +2,8 @@
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
-**Architecture:** Single Unified Multi-Tenant PostgreSQL Instance (Connection Pooled via `pg-pool`)
+**Architecture:** Single Unified Multi-Tenant PostgreSQL Instance (Connection Pooled via `pg-pool`)  
+**Status (`Rule 06 §4.5`, 2026-12-26):** `IMPLEMENTED` — canonical schema symmetry is checked by `backend/scripts/ci/verify-database-schema.ts` in CI; verify individual table prose below against `shared/database/schema.sql`.
 
 ---
 
