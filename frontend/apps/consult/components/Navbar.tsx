@@ -9,8 +9,8 @@ export function Navbar() {
 
   return (
     <nav className="border-b border-[var(--border)] bg-surface">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-y-3 px-4 py-3 sm:flex-nowrap">
+        <Link href="/" className="flex shrink-0 items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent-strong to-accent-pressed text-lg text-accent-contrast">
             🕉️
           </span>
@@ -24,8 +24,8 @@ export function Navbar() {
           </span>
         </Link>
 
-        <div className="flex items-center gap-3 text-xs">
-          <Link href="/appointments" className="text-[var(--text-muted)] hover:text-[var(--accent)]">
+        <div className="flex w-full items-center justify-between gap-3 text-xs sm:w-auto sm:justify-end">
+          <Link href="/appointments" className="inline-flex min-h-11 items-center whitespace-nowrap text-[var(--text-muted)] hover:text-[var(--accent)]">
             मेरे अपॉइंटमेंट
           </Link>
           <Link href="/portal" className="hidden text-[var(--text-muted)] hover:text-[var(--accent)] sm:inline">
@@ -51,7 +51,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-accent-contrast hover:bg-[var(--accent-hover)]"
+              className="inline-flex min-h-11 items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-accent-contrast hover:bg-[var(--accent-hover)]"
             >
               लॉगिन
             </Link>
