@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@nasven/ui": "file:../../packages/ui",
     "@google/genai": "^3.12.0",
+    "@nasven/ui": "file:../../packages/ui",
     "@next/env": "^16.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -44,6 +44,6 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "postcss-selector-parser": "6.1.5"
+    "postcss-selector-parser": "6.1.6"
   }
 }
