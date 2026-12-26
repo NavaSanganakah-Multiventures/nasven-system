@@ -286,9 +286,12 @@ for (const [error, code] of modelFailures) {
   const stream = classifyLanggraphRunError(JSON.stringify(payload));
   assert(wait.code === code && stream.code === code, 'same safe error category for wait and stream: ' + error);
   assert(wait.message === stream.message && !stream.message.includes('PRIVATE_PROVIDER_SENTINEL'), 'raw provider message is not exposed: ' + error);
+  assert(classifyLanggraphRunError(error).code === code && classifyLanggraphRunError(JSON.stringify(error)).code === code,
+    'bare and JSON-string names map only to the same allowlisted category: ' + error);
 }
 for (const invalid of [null, [], {}, { error: 'UnknownError' }, { error: 'RateLimitError: details' },
-  { error: { name: 'RateLimitError' } }, 'not-json', 'x'.repeat(65_537)]) {
+  { error: { name: 'RateLimitError' } }, 'not-json', 'RateLimitError: PRIVATE_PROVIDER_SENTINEL',
+  ' RateLimitError ', JSON.stringify('RateLimitError: PRIVATE_PROVIDER_SENTINEL'), 'x'.repeat(65_537)]) {
   assert(classifyLanggraphRunError(invalid).code === 'AGENT_RUN_FAILED', 'unknown/malformed provider error stays generic');
 }
 

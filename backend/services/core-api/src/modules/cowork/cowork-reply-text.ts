@@ -35,11 +35,14 @@ export function classifyLanggraphRunError(payload: unknown): { code: string; mes
   const fallback = { code: 'AGENT_RUN_FAILED', message: LANGGRAPH_RUN_FAILED };
   if (typeof payload === 'string') {
     if (payload.length > 65_536) return fallback;
-    try { payload = JSON.parse(payload); } catch { return fallback; }
+    // A bare exception name can also be carried by the wait/stream envelope.
+    // A non-JSON string is still subject to the exact-name allowlist below.
+    try { payload = JSON.parse(payload); } catch { /* keep the string */ }
   }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
-      !Object.prototype.hasOwnProperty.call(payload, 'error')) return fallback;
-  switch ((payload as { error?: unknown }).error) {
+  const errorName = typeof payload === 'string' ? payload :
+    payload && typeof payload === 'object' && !Array.isArray(payload) &&
+    Object.prototype.hasOwnProperty.call(payload, 'error') ? (payload as { error?: unknown }).error : undefined;
+  switch (errorName) {
     case 'AuthenticationError': case 'ModelAuthenticationError':
       return { code: 'AGENT_MODEL_AUTH', message: 'मॉडल प्रदाता ने प्रमाणीकरण अस्वीकार किया। कनेक्शन सेटिंग जाँचें।' };
     case 'PermissionDeniedError': case 'ModelPermissionDeniedError':
