@@ -7,8 +7,8 @@
  */
 
 import { CoworkError } from './cowork.types';
+import { openSse, postSse } from './cowork-mcp-sse-http';
 
-const TIMEOUT_MS = 20000;
 const MAX_BODY_BYTES = 1_000_000;
 
 export async function sseRpc(
@@ -17,23 +17,15 @@ export async function sseRpc(
   payload: Record<string, unknown>,
   _sessionId?: string
 ): Promise<unknown> {
-  let streamRes: Response;
-  try {
-    streamRes = await fetch(url, {
-      method: 'GET',
-      redirect: 'error',
-      headers: { ...headers, Accept: 'text/event-stream' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch {
-    throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
+  const connection = await openSse(url, headers);
+  if (connection.stream.status < 200 || connection.stream.status >= 300) {
+    connection.stream.close();
+    throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', `MCP सर्वर त्रुटि (HTTP ${connection.stream.status})`);
   }
-  if (!streamRes.ok || !streamRes.body) {
-    throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', `MCP सर्वर त्रुटि (HTTP ${streamRes.status})`);
-  }
-  const reader = streamRes.body.getReader();
+  const reader = connection.stream.chunks[Symbol.asyncIterator]();
   const decoder = new TextDecoder();
   let buffer = '';
+  let total = 0;
   const readEventData = async (): Promise<string> => {
     for (;;) {
       const sep = buffer.indexOf('\n\n');
@@ -47,8 +39,13 @@ export async function sseRpc(
         if (dataLines.length) return dataLines.join('\n');
         continue;
       }
-      const { done, value } = await reader.read();
+      let next: IteratorResult<Uint8Array>;
+      try { next = await reader.next(); }
+      catch { throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया'); }
+      const { done, value } = next;
       if (done) throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP SSE stream बंद हो गया');
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP उत्तर बहुत बड़ा है');
       buffer += decoder.decode(value, { stream: true });
       if (Buffer.byteLength(buffer, 'utf8') > MAX_BODY_BYTES) {
         throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP उत्तर बहुत बड़ा है');
@@ -73,20 +70,9 @@ export async function sseRpc(
     if (endpoint.origin !== new URL(url).origin) {
       throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'SSE endpoint origin मेल नहीं खाता');
     }
-    let postRes: Response;
-    try {
-      postRes = await fetch(endpoint.toString(), {
-        method: 'POST',
-        redirect: 'error',
-        headers,
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
-    }
-    if (!postRes.ok && postRes.status !== 202) {
-      throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', `MCP सर्वर त्रुटि (HTTP ${postRes.status})`);
+    const postStatus = await postSse(endpoint, headers, payload, connection);
+    if (postStatus < 200 || postStatus >= 300) {
+      throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', `MCP सर्वर त्रुटि (HTTP ${postStatus})`);
     }
     if (typeof payload.method === 'string' && payload.method.startsWith('notifications/')) return null;
     for (;;) {
@@ -100,6 +86,6 @@ export async function sseRpc(
       if (parsed && typeof parsed === 'object' && (parsed as { id?: unknown }).id === expectedId) return parsed;
     }
   } finally {
-    reader.cancel().catch(() => undefined);
+    connection.stream.close();
   }
 }
