@@ -234,7 +234,7 @@ export async function probeProvider(
 
   if (provider === 'opencode') {
     await postJson(provider,
-      'https://opencode.ai/zen/v1/chat/completions',
+      'https://opencode.ai/inference/openai/v1/chat/completions',
       { Authorization: `Bearer ${key}` },
       openAiChatBody(model)
     );
