@@ -35,7 +35,7 @@ async function run() {
   assert.equal(templates.parses(), 0);
 
   for (const provider of ['catalyst', 'deterministic']) {
-    const returnedTemplate = fixture([available('gemini'), available(provider)], [{ provider, text: 'Template response' }]);
+    const returnedTemplate = fixture([available('gemini'), available(provider)], [{ provider, text: '{"title":"Template response"}' }]);
     assert.deepEqual(await returnedTemplate.run(), { ok: false, reason: 'unavailable' });
     assert.equal(returnedTemplate.calls(), 1);
     assert.equal(returnedTemplate.parses(), 0);
@@ -43,7 +43,7 @@ async function run() {
 
   for (const text of ['', '  \n\t  ']) {
     const empty = fixture([available('gemini')], [{ provider: 'gemini', text }]);
-    assert.deepEqual(await empty.run(), { ok: false, reason: 'unavailable' });
+    assert.deepEqual(await empty.run(), { ok: false, reason: 'invalid' });
     assert.equal(empty.calls(), 1);
     assert.equal(empty.parses(), 0);
   }
@@ -62,7 +62,7 @@ async function run() {
 
   const templateRepair = fixture([available('gemini'), available('catalyst')], [
     { provider: 'gemini', text: 'Unformatted text' },
-    { provider: 'catalyst', text: 'Template response' },
+    { provider: 'catalyst', text: '{"title":"Template response"}' },
   ]);
   assert.deepEqual(await templateRepair.run(), { ok: false, reason: 'invalid' });
   assert.equal(templateRepair.calls(), 2);
@@ -80,12 +80,19 @@ async function run() {
   assert.deepEqual(await notConfigured.run(), { ok: false, reason: 'unavailable' });
   assert.equal(notConfigured.calls(), 0);
 
+  let failedProbeGenerations = 0;
   const failed = await generateEditorialJson({
     getCapabilities: async () => { throw new Error('Synthetic capability error'); },
-    generateText: async () => { throw new Error('Must not generate'); },
+    generateText: async () => { failedProbeGenerations++; throw new Error('Must not generate'); },
   }, 'Example article', 'Example instruction', () => null);
-  assert.deepEqual(failed, { ok: false, reason: 'unavailable' });
+  assert.deepEqual(failed, { ok: false, reason: 'failed' });
+  assert.equal(failedProbeGenerations, 0);
 
-  console.log('PASS: editorial provider policy, template exclusion, eligible generation, repair, unavailable and capability error (no I/O)');
+  const failedInference = fixture([available('gemini')], []);
+  assert.deepEqual(await failedInference.run(), { ok: false, reason: 'failed' });
+  assert.equal(failedInference.calls(), 1);
+  assert.equal(failedInference.parses(), 0);
+
+  console.log('PASS: editorial provider policy, template exclusion, eligible generation, repair, unavailable, invalid and operational failures (no I/O)');
 }
 void run().catch((error) => { console.error(error); process.exitCode = 1; });
