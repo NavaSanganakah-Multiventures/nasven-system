@@ -156,7 +156,10 @@ npm --prefix frontend/apps/astrology ci --legacy-peer-deps
 npm run dev:backend
 
 # Python FastAPI Heavy Worker (Port 8000)
-(cd backend/services/heavy-worker && python -m uvicorn app.main:app --port 8000)
+(cd backend/services/heavy-worker \
+  && python3 -m venv venv \
+  && venv/bin/python -m pip install -r requirements.txt \
+  && venv/bin/python -m uvicorn app.main:app --port 8000)
 
 # Individual Frontend Applications
 npm run dev:admin       # Superadmin Command Console (Port 3100)

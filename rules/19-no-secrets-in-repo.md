@@ -34,8 +34,7 @@ never carries a real one.
 
 ## Enforcement
 
-1. `.gitignore` excludes `.env*` (except `.env.example` and
-   the tracked `.env.development` containing only `NODE_ENV=development`), `key.properties`,
+1. `.gitignore` excludes `.env*` (except `.env.example`), `key.properties`,
    `*.jks`, `*.keystore`, `*.pem` and `id_rsa*`.
 2. `.github/workflows/secret-scan.yml` runs gitleaks on every push and pull
    request, over the full history, and fails the job on a finding. The value is
