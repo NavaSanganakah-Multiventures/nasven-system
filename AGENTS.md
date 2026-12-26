@@ -28,7 +28,7 @@
 ### Mandatory Frontend Execution Protocol (Rule 25 §4)
 `frontend/` या user-facing `docs/` बदलने से **पहले** एजेंट अनिवार्य रूप से:
 1. `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`, `rules/25-ui-design-system.md`,
-   target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (`@nasven/ui`) के
+   target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (npm package @nasven/ui) के
    मौजूदा tokens/shells/primitives पढ़ें।
 2. `.opencode/skills/frontend-ui-engineering` load करें (visual polish/redesign पर
    `impeccable`/`oil-ui`, components/tokens पर `shadcn`/`oh-my-design`)।
@@ -48,14 +48,14 @@
    (keyboard/focus, console errors, 320/768/1024/1440px responsive);
    तभी काम पूरा माना जाए। GitHub Actions हर push/PR पर यही guards चलाता है।
 
-## Version Rules (Rule 22)
-- **हर Play Store release से पहले** `flutter/astrology-app/pubspec.yaml`
+## Version Rules (Rule 21)
+- **हर Play Store release से पहले** बदले गए app के `pubspec.yaml`
   में `version` को **bump** करना **अनिवार्य** है:
   - **Major feature** → `X.0.0+X`
   - **नया feature/fix** → `0.X.0+X`
   - **छोटा fix** → `0.0.X+X`
 - Example: `0.1.0+1` → `0.2.0+2` → `0.2.1+3`
 - **PR खोलने से पहले** version bump commit ज़रूरी है।
-- Workflow versionCode (100000+run) build number के लिए है;
-  `pubspec.yaml` का version+number user-facing version है।
+- Offline app में `lib/app_info.dart` का version और build भी मिलाएँ।
+- संबंधित app की `distribution/whatsnew/` में हिंदी और अंग्रेज़ी release notes दें।
 - **बिना version bump के Play deploy push न करें।**

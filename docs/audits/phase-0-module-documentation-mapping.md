@@ -91,3 +91,5 @@ Only after this map is complete should the audit declare documentation coverage 
 No semantic feature claim should be automatically marked correct solely because a matching filename or symbol exists. Evidence must include implementation path and, where applicable, a test or runtime contract.
 
 **Status:** inventory pass 2 committed; Phase 0 remains in progress. No application source, runtime configuration, or production code has been modified.
+
+**Follow-up (24 December 2026):** [Pass 3 — web boundary and documentation evidence](phase-0-web-app-evidence.md) uses a later exact baseline, lists the 12 web manifests and checks the current dedicated Docs CI job and affected frontend selector. It does not amend the historical inventory or certify complete Phase 0.

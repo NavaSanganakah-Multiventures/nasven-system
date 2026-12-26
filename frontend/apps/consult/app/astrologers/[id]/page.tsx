@@ -1,7 +1,8 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { Star, BadgeCheck, Clock, Languages, Calendar, Phone, Video, User } from 'lucide-react';
+import Link from 'next/link';
+import { Star, BadgeCheck, Clock, Languages, Phone, Video, User } from 'lucide-react';
 import { fetchAstrologer, fetchAvailability, createBooking } from '@/lib/astrologers';
 import type { AstrologerService, AstrologerReview, Astrologer, SlotAvailability } from '@/lib/types';
 
@@ -52,13 +53,15 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
   }, [id, date, selectedService]);
 
   useEffect(() => {
-    void loadSlots();
+    const timer = window.setTimeout(() => void loadSlots(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadSlots]);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetchAstrologer(id).then((res) => {
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      void fetchAstrologer(id).then((res) => {
       if (!active) return;
       setLoading(false);
       if (res.success && res.data) {
@@ -74,9 +77,11 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       } else {
         setError(res.error?.message || 'प्रोफ़ाइल नहीं मिली।');
       }
-    });
+      });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [id]);
 
@@ -114,7 +119,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
     return (
       <main className="mx-auto max-w-4xl px-4 py-14 text-center">
         <h1 className="text-xl font-bold">{error || 'ज्योतिषी नहीं मिला।'}</h1>
-        <a href="/" className="btn-outline mt-4 inline-block">← सभी ज्योतिषी</a>
+        <Link href="/" className="btn-outline mt-4 inline-block">← सभी ज्योतिषी</Link>
       </main>
     );
   }
@@ -148,7 +153,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             </p>
           )}
           <div className="mt-4">
-            <a href="/appointments" className="btn-outline inline-block">मेरे अपॉइंटमेंट देखें</a>
+            <Link href="/appointments" className="btn-outline inline-block">मेरे अपॉइंटमेंट देखें</Link>
           </div>
         </div>
       </main>
@@ -163,7 +168,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 space-y-6">
-      <a href="/" className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]">← सभी ज्योतिषी</a>
+      <Link href="/" className="text-xs text-[var(--text-muted)] hover:text-[var(--accent)]">← सभी ज्योतिषी</Link>
 
       {/* Profile header */}
       <section className="trust-card p-6">

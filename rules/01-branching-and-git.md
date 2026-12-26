@@ -43,7 +43,7 @@ deferral is valid only when all six hold:
 1. The deferred gate is **named** (e.g. `build:worker` dry run,
    `scripts/frontend/verify-domain.sh`) and the reason it could not be run is
    written in the PR.
-2. The PR carries **PARTIAL** status (Rule 14 §11) and the exact command that
+2. The PR carries **PARTIAL** status (Rule 06 §4.5) and the exact command that
    will prove the gate afterwards.
 3. The Director's written instruction **names that PR number**. A standing,
    blanket or "do whatever is needed" approval covers no PR at all.
@@ -75,6 +75,16 @@ names them. It does **not** extend to any other open PR, and no other row exists
 3. Check all configured AI and human review results. Trigger manual AI review where supported if automatic review does not run. Wait for in-progress reviews; resolve valid findings and document any justified dismissal for human review. Never treat silence as approval or blindly apply bot suggestions.
 4. The existing Director approval requirement (Rule 08 §2, item 3) and review-before-merge requirement (Rule 01 §2, item 3) remain binding. Do not self-merge, deploy, or bypass branch workflow.
 
+### 2.3 Proposed temporary optional AI-review scheduling trial
+
+**Status:** PROPOSED, not authorized by this text alone. Requires the Director's written approval naming this amendment PR, the existing §2.2 checks and review, and merge by an authorized maintainer. Only after all three occur may the trial begin, at that merge timestamp (UTC). It ends at **2026-12-28T12:00:00+05:30** (06:30 UTC), or earlier if the Director ends it. If approval or merge occurs at or after expiry, the trial never starts.
+
+- Eligibility: every changed path must be a Markdown file under `docs/audits/` or an existing app-local `README.md` or `MODULE_GUIDE.md` under `frontend/apps/`; an independent reviewer must verify the entire diff is ordinary descriptive documentation. Exclude policy/governance, security/privacy, legal claims, release/deployment, access, credentials, database, code samples that change operational procedures, and any mixed code, config, workflow, test, dependency or lockfile change. When uncertain, use §2.2.
+- Only an optional AI review that is not a required CI, branch protection or approval check may remain pending. All required checks on the exact head, human review, explicit approvals and the 15-minute window remain mandatory. Bots remain enabled; never dismiss, suppress, disable or bypass required results.
+- Before merge, the accountable maintainer records eligibility, complete diff review, exact head/check results, Director approval, pending optional review and rollback in the PR body or an identified PR comment. Known actionable findings block merge until resolved or justified and accepted. Verify main CI and ordinary deployment after each merge.
+- The same maintainer must track the outstanding review, triage its findings promptly, and record the outcome in the same PR before expiry. If still incomplete at expiry, explicitly record the pending follow-up and do not use the exception further; any later actionable defect requires a reviewed correction. An unfinished review is never approval.
+- At expiry, §2.2 applies in full without any edit. Record trial closure and unresolved follow-ups in the amendment PR. No extension without a separately reviewed amendment.
+
 ## 3. VPS & main
 
 1. The VPS deploys **only** from `main` (`git pull --ff-only origin main`).
@@ -83,17 +93,28 @@ names them. It does **not** extend to any other open PR, and no other row exists
 
 ## 4. GitHub Branch Protection (ताला)
 
-The technical lock on `main` (GitHub branch protection / rulesets) requires a
-paid plan for private repositories. Current status: **Free plan — the lock is
-our rule itself.** Until a Pro/Team plan is active:
+**PARTIAL** until an administrator verifies the effective rules on GitHub.
+Require a pull request, an independent approval, resolution of review threads
+and passing checks on the current revision. Block force pushes and branch
+deletion. Apply the same review process to dependency updates.
 
-1. The rule in this file IS the binding lock — no direct work on `main`, ever.
-2. Every AI agent and developer follows branch → PR → merge, strictly.
-3. A direct push to `main` (if it happens) is treated as a rule violation:
-   the change is reverted through the proper branch flow.
+Before enforcement, verify that a second eligible reviewer can approve the
+Director's own PRs. A PR author cannot provide their own approval. Validate
+CODEOWNERS through GitHub and test review routing on a draft PR. Assign a
+write-enabled team with coverage for sensitive paths when needed.
 
-When the plan allows (Pro/Team), enable: Require pull request before merging,
-required approvals = 1, block force pushes. Never remove it once enabled.
+Record the verification date and commit in the change PR. Check all three
+read-only endpoints after any repository visibility or plan change.
+
+```bash
+gh api 'repos/{owner}/{repo}/branches/main' --jq .protected
+gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[].type'
+gh api 'repos/{owner}/{repo}/codeowners/errors' --jq '.errors'
+```
+
+When a check runs only for selected paths, require an aggregate result that
+also accounts for unaffected paths. Keep the manual review obligation in
+effect while configuration is pending.
 
 ## 5. What happens if the rule breaks
 

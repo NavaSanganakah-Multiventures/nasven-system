@@ -58,8 +58,8 @@
         "description": "Surya Siddhantic astronomical mathematics — seven ayanamsa systems, geocentric and topocentric frames, BPHS-verified tables enforced in CI."
       },
       "ns": {
-        "title": "Nava Sanskritam (.ns) Computational Layer",
-        "description": "Domain-specific algorithmic syntax bridging classical structured rules with modern LLM tool-use."
+        "title": "Nava Sanskritam (.ns) Programming Language",
+        "description": "A Sanskrit programming language and grammar-driven compiler under development."
       }
     }
   },
@@ -67,11 +67,11 @@
     "badge": "Flagship Product",
     "title": "Nava Sanskritam",
     "subtitle": "The `.ns` Extension",
-    "description": "A deterministic computational layer for Sanskrit knowledge systems — structured, grammar-driven syntax designed to feed verified context into modern AI pipelines.",
+    "description": "A Sanskrit programming language under development, designed around grammar-driven syntax and computational research. The example is from an NVC interpreter regression test.",
     "list": [
-      "Unambiguous, grammar-driven syntax rooted in Paninian rules.",
-      "Deterministic ephemeris output feeds verified JSON context into LLM reasoning — numbers are computed, never invented.",
-      "Designed for the same sovereign stack as our production products (Workers + VPS)."
+      "Sanskrit keywords and Devanagari identifiers and numerals supported in the displayed test.",
+      "The example defines a function and prints its computed result; the referenced interpreter CI passed.",
+      "Applications to Indian knowledge systems and AI-assisted workflows are research directions, not features demonstrated by this snippet."
     ],
     "cta": "Explore the Architecture"
   },

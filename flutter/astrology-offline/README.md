@@ -54,10 +54,10 @@ tables, bhakoot, nadi, and Mangal dosha from Lagna, Moon and Venus.
 | | |
 |---|---|
 | Package | `com.nasven.astrology.offline` |
-| Version | `0.25.0+36` |
+| Version | [pubspec.yaml](pubspec.yaml) (app metadata in `lib/app_info.dart`) |
 | Stack | Flutter 3.50.1 / Dart 3.5+, sqflite |
 | Min Android | see `android/app/build.gradle.kts` |
-| Gates | `flutter analyze` clean · `flutter test` passing |
+| Gates | `flutter analyze` and `flutter test` in PR CI; check the candidate run for its result |
 
 Cloud sync is **not shipped** in this build: `lib/sync/sync_feature.dart` keeps
 the Rule 17 card hidden and the Android manifest carries no INTERNET

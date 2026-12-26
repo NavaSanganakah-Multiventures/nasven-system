@@ -12,6 +12,7 @@ import { db } from '../../core/db/pool';
 import { logger } from '../../core/observability/logger';
 import { CryptoEngine } from '../../core/security/crypto';
 import { integrations } from '../../core/config/env.integrations';
+import { CoworkError } from './cowork.types';
 
 export const AI_PROVIDERS = [
   'sarvam',
@@ -92,14 +93,18 @@ export function maskApiKey(key: string): string {
 export function providerHeaders(
   cfg: AiProviderConfig | null | undefined
 ): Record<string, string> {
-  if (!cfg) return {};
+  if (!cfg) throw new CoworkError(503, 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'AI प्रदाता का विन्यास उपलब्ध नहीं है');
   // local_ai runs keyless on our own server: send no key header when unset.
-  if (!cfg.apiKey && cfg.provider !== 'local_ai') return {};
+  if (!cfg.apiKey && cfg.provider !== 'local_ai') {
+    throw new CoworkError(400, 'AI_PROVIDER_KEY_REQUIRED', 'चुने हुए AI प्रदाता की कुंजी उपलब्ध नहीं है');
+  }
   const headers: Record<string, string> = {
     'x-cowork-ai-provider': cfg.provider,
   };
   if (cfg.apiKey) headers['x-cowork-ai-key'] = cfg.apiKey;
-  if (cfg.model) headers['x-cowork-ai-model'] = cfg.model;
+  const model = cfg.model.trim() || AI_PROVIDER_DEFAULTS[cfg.provider];
+  if (!model) throw new CoworkError(400, 'AI_PROVIDER_MODEL_REQUIRED', 'चुने हुए AI प्रदाता का मॉडल आवश्यक है');
+  headers['x-cowork-ai-model'] = model;
   if (cfg.project) headers['x-cowork-ai-project'] = cfg.project;
   if (cfg.location) headers['x-cowork-ai-location'] = cfg.location;
   if (cfg.region) headers['x-cowork-ai-region'] = cfg.region;
@@ -115,54 +120,65 @@ export function selectProviderRow(
     (r): r is AiProviderRow & { provider: AiProvider } => r.enabled && isAiProvider(r.provider)
   );
   if (!usable.length) return null;
-  if (override && isAiProvider(override)) {
-    const hit = usable.find((r) => r.provider === override);
-    if (hit) return hit;
-  }
+  if (override) return usable.find((r) => r.provider === override) ?? null;
   return usable.find((r) => r.is_default) ?? usable[0];
 }
 
-/** Enabled provider for a user (optional per-message override). When the
- *  user has no usable row, the self-hosted Vishtuti model is the default:
- *  it runs on our own server and needs no API key. */
+/** Resolve the requested choice without substituting another provider on failure. */
+export function resolveProviderChoice(
+  rows: AiProviderRow[],
+  providerOverride: string | null | undefined,
+  localToken: string,
+  readKey: (encrypted: string) => string
+): AiProviderConfig {
+  const row = selectProviderRow(rows, providerOverride);
+  if (!row) {
+    const implicitLocal = providerOverride === 'local_ai' && !rows.some(r => r.provider === 'local_ai');
+    if (providerOverride && !implicitLocal) {
+      throw new CoworkError(400, 'AI_PROVIDER_NOT_CONFIGURED', 'चुना हुआ AI प्रदाता सक्षम नहीं है');
+    }
+    return { provider: 'local_ai', apiKey: localToken, model: AI_PROVIDER_DEFAULTS.local_ai };
+  }
+  let apiKey: string;
+  try {
+    apiKey = row.provider === 'local_ai' ? localToken : readKey(row.api_key_encrypted);
+  } catch {
+    // The callback is only key decoding; never surface the raw crypto exception.
+    throw new CoworkError(400, 'AI_PROVIDER_KEY_UNREADABLE', 'चुने हुए AI प्रदाता की सहेजी गई कुंजी पढ़ी नहीं जा सकी');
+  }
+  if (!apiKey && row.provider !== 'local_ai') {
+    throw new CoworkError(400, 'AI_PROVIDER_KEY_REQUIRED', 'चुने हुए AI प्रदाता की कुंजी उपलब्ध नहीं है');
+  }
+  const model = row.model.trim() || AI_PROVIDER_DEFAULTS[row.provider];
+  if (!model) throw new CoworkError(400, 'AI_PROVIDER_MODEL_REQUIRED', 'चुने हुए AI प्रदाता का मॉडल आवश्यक है');
+  return {
+    provider: row.provider, apiKey, model,
+    project: row.project || undefined,
+    location: row.location || undefined,
+    region: row.region || undefined,
+  };
+}
+
+/** Resolve a persisted choice or the built-in local provider; DB failure is distinct. */
 export async function resolveUserAiProvider(
   userId: string,
   providerOverride?: string | null
-): Promise<AiProviderConfig | null> {
-  const localDefault: AiProviderConfig = {
-    provider: 'local_ai',
-    apiKey: integrations.localAiToken(),
-    model: AI_PROVIDER_DEFAULTS.local_ai,
-  };
+): Promise<AiProviderConfig> {
+  let rows: AiProviderRow[];
   try {
+    // Include only the requested disabled row, if any, to distinguish it
+    // from the built-in local provider. Selection still requires enabled.
     const result = await db.query<AiProviderRow>(
       `SELECT * FROM cowork_ai_providers
-       WHERE user_id = $1 AND enabled = TRUE
+       WHERE user_id = $1 AND (enabled = TRUE OR provider = $2)
        ORDER BY is_default DESC, updated_at DESC`,
-      [userId]
+      [userId, providerOverride ?? null]
     );
-    const row = selectProviderRow(result.rows, providerOverride);
-    if (!row) return localDefault;
-    const apiKey =
-      row.provider === 'local_ai'
-        ? // The Vishtuti server may require VISHTUTI_TOKEN (deployed env):
-          // send it when configured, never the per-user DB placeholder.
-          integrations.localAiToken()
-        : CryptoEngine.decryptAiKey(row.api_key_encrypted);
-    // local_ai needs no key at all (our own server); others need one.
-    if (!apiKey && row.provider !== 'local_ai') return localDefault;
-    return {
-      provider: row.provider,
-      apiKey,
-      model: row.model || '',
-      project: row.project || undefined,
-      location: row.location || undefined,
-      region: row.region || undefined,
-    };
-  } catch (err) {
-    logger.warn('cowork_ai_provider_resolve_failed', {
-      error: err instanceof Error ? err.message : 'unknown error',
-    });
-    return null;
+    rows = result.rows;
+  } catch {
+    logger.warn('cowork_ai_provider_resolve_failed', { code: 'AI_PROVIDER_CONFIG_UNAVAILABLE' });
+    throw new CoworkError(503, 'AI_PROVIDER_CONFIG_UNAVAILABLE', 'AI प्रदाता का विन्यास पढ़ा नहीं जा सका');
   }
+  return resolveProviderChoice(rows, providerOverride, integrations.localAiToken(),
+    encrypted => CryptoEngine.decryptAiKey(encrypted));
 }
