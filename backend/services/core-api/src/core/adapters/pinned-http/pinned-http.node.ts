@@ -28,7 +28,10 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
         port: url.port ? Number(url.port) : 443,
         path: `${url.pathname}${url.search}`,
         method: opts.method ?? 'GET',
-        headers: { ...opts.headers, Host: url.host },
+        headers: {
+          ...opts.headers, Host: url.host,
+          ...(opts.body !== undefined ? { 'Content-Length': Buffer.byteLength(opts.body) } : {}),
+        },
         ...(!isIP(host) ? { servername: host } : {}),
         timeout: opts.timeoutMs,
         ...(pinned
@@ -86,7 +89,7 @@ export class NodePinnedHttpAdapter implements PinnedHttpAdapter {
       done(() => reject(new PinnedHttpError('UNREACHABLE')));
     });
     req.on('error', () => done(() => reject(new PinnedHttpError('UNREACHABLE'))));
-    req.end();
+    req.end(opts.body);
   });
   }
 }

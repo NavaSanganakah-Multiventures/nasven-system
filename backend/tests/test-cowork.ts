@@ -43,7 +43,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
-import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
+import { discoveryUrls, pkceChallenge, refreshOAuthTokens } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
 import {
@@ -1094,6 +1094,19 @@ for (const bad of ssrfBad) {
   try { await fetchPinnedHttps(resolved.url, resolved.pinned, { headers: {}, maxBytes: 100, timeoutMs: 1000 }); }
   catch (error) { threw = error instanceof Error && !error.message.includes('UNSUPPORTED'); }
   assert(threw, 'retired Workers transport fails closed without leaking adapter details');
+  let oauthPinned = '';
+  let oauthBody = '';
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    fetch: async (_url, pinned, opts) => {
+      oauthPinned = pinned?.address ?? '';
+      oauthBody = opts.body ?? '';
+      return { status: 200, contentType: 'application/json', body: '{"access_token":"test-access","expires_in":3600}' };
+    },
+  });
+  const oauth = await refreshOAuthTokens('https://oauth.example.com/token', { refreshToken: 'test-refresh', clientId: 'test-client' });
+  assert(oauth.accessToken === 'test-access' && oauth.refreshToken === 'test-refresh', 'OAuth refresh parses pinned response');
+  assert(oauthPinned === '203.0.113.10' && oauthBody.includes('refresh_token=test-refresh'), 'OAuth POST uses pinned adapter with form body');
   setPinnedHttpAdapter(null);
 }
 

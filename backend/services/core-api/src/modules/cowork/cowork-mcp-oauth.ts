@@ -8,10 +8,7 @@
 import crypto from 'node:crypto';
 import { CoworkError } from './cowork.types';
 import { safeIntegrationUrl } from './cowork-integration-secrets';
-import { assertPublicFetchUrl } from './cowork-document-ssrf';
-
-const TIMEOUT_MS = 15000;
-const MAX_BODY_BYTES = 1_000_000;
+import { fetchJson } from './cowork-mcp-oauth-http';
 
 export interface McpOAuthDiscovery {
   authorizationEndpoint: string;
@@ -63,30 +60,6 @@ function asString(v: unknown): string | undefined {
 
 function asStringArray(v: unknown): string[] {
   return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as string[]) : [];
-}
-
-async function fetchJson(url: string, init: RequestInit): Promise<{ status: number; data: Record<string, unknown> | null }> {
-  // Discovered OAuth URLs come from the MCP server's own metadata: validate
-  // them like user URLs (HTTPS, no private/metadata hosts, DNS answers) so a
-  // malicious server cannot point our fetch at internal addresses (SSRF).
-  const safeUrl = await assertPublicFetchUrl(url);
-  let res: Response;
-  try {
-    res = await fetch(safeUrl, { ...init, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'OAuth server se sampark nahi ho paya');
-  }
-  const text = await res.text().catch(() => '');
-  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
-    throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'OAuth उत्तर बहुत बड़ा है');
-  }
-  let data: Record<string, unknown> | null = null;
-  try {
-    data = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    data = null;
-  }
-  return { status: res.status, data };
 }
 
 export async function discoverMcpOAuth(serverUrl: string): Promise<McpOAuthDiscovery> {

@@ -6,7 +6,7 @@ import { WorkersPinnedHttpAdapter } from './pinned-http.workers';
 export interface PinnedAddress { address: string; family: 4 | 6 }
 export interface PinnedFetchResult { status: number; contentType: string; body: string }
 export interface PinnedFetchOptions {
-  method?: 'GET' | 'POST'; headers: Record<string, string>; maxBytes: number; timeoutMs: number;
+  method?: 'GET' | 'POST'; headers: Record<string, string>; body?: string; maxBytes: number; timeoutMs: number;
 }
 export type PinnedHttpFailure = 'UNREACHABLE' | 'REDIRECT' | 'TOO_LARGE' | 'INVALID_LENGTH' | 'UNSUPPORTED';
 
