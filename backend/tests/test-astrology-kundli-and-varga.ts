@@ -4,6 +4,7 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { calculateAstro } from '../services/core-api/src/modules/astrology/astro.service';
 import { calculateVargas } from '../services/core-api/src/modules/astrology/varga.service';
 import { calculateAshtakvarga } from '../services/core-api/src/modules/astrology/ashtakvarga.service';
 import { calculateLalKitab } from '../services/core-api/src/modules/astrology/lalkitab.service';
@@ -52,6 +53,18 @@ async function main() {
       Boolean(vargaShort.D1 && vargaShort.D60),
     'Varga engine computes D1..D60 and normalizes lat/lon vs latitude/longitude equally'
   );
+
+  // Frame parity between calculateAstro and calculateVargas (Moon parallax check)
+  const parityBase = { year: 1994, month: 5, day: 12, hour: 8, minute: 30, timezoneOffset: 5.5, latitude: 23.2599, longitude: 77.4126 };
+  for (const frame of ['geocentric', 'topocentric'] as const) {
+    const astroMoon = calculateAstro({ ...parityBase, ayanamsa: 'LAHIRI', observerType: frame }).planets.moon.nirayana % 30;
+    const vargaMoon = calculateVargas({ ...parityBase, ayanamsa: 'LAHIRI', observerType: frame }).D1.planets.Moon.longitudeInVarga;
+    const diff = Math.abs(astroMoon - vargaMoon);
+    assert(diff < 0.001, `calculateVargas matches calculateAstro Moon longitude in ${frame} mode (diff=${diff.toFixed(6)}°)`);
+  }
+  const vargaDefaultMoon = calculateVargas(parityBase).D1.planets.Moon.longitudeInVarga;
+  const vargaTopoMoon = calculateVargas({ ...parityBase, observerType: 'topocentric' }).D1.planets.Moon.longitudeInVarga;
+  assert(Math.abs(vargaDefaultMoon - vargaTopoMoon) < 1e-9, 'calculateVargas preserves topocentric default when observerType is omitted');
 
   const av = calculateAshtakvarga({ year: 1994, month: 5, day: 12, hour: 8, minute: 30, timezoneOffset: 5.5, latitude: 23.2599, longitude: 77.4126 });
   assert(Object.keys(av.sarvashtakvarga).length === 12 && Object.keys(av.bhinnaAshtakvarga).length === 7, 'Ashtakvarga engine returns 12 rashis + 7 planet tables');

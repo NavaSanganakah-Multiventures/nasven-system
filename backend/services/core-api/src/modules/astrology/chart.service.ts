@@ -5,7 +5,17 @@
  */
 
 import { AstroTime, Observer, Body } from 'astronomy-engine';
-import { localToUTC, normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import {
+  localToUTC,
+  normalizeAngle,
+  normalizeAyanamsaKey,
+  normalizeCalculationFrame,
+  toNirayana,
+  getAyanamsaFromTime,
+  getEclipticOfDate,
+  getRahuSayana,
+  getLagnaNirayanaFromTime,
+} from './engine/astro-engine-core';
 import { getPlanetaryPositions } from './engine/astro-logic';
 import { calculateVarga } from './engine/varga-logic';
 import { drawNorthIndianChart, drawSouthIndianChart, BhavCell } from './engine/chart-svg';
@@ -22,6 +32,9 @@ export interface ChartInput {
   style?: 'north' | 'south';
   varga?: string;
   method?: string;
+  ayanamsa?: string;
+  observerType?: 'geocentric' | 'topocentric' | string;
+  calculationMode?: 'geocentric' | 'topocentric' | string;
 }
 
 const D1_PLANET_KEYS = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
@@ -53,8 +66,13 @@ function placePlanet(bhavs: BhavCell[], rashi: number, name: string): void {
   }
 }
 
-function buildD1Bhavs(dateObj: Date, latitude: number, longitude: number): BhavCell[] {
-  const planets = getPlanetaryPositions(dateObj, latitude, longitude);
+function buildD1Bhavs(
+  dateObj: Date,
+  latitude: number,
+  longitude: number,
+  options?: { ayanamsa?: string; observerFrame?: string }
+): BhavCell[] {
+  const planets = getPlanetaryPositions(dateObj, latitude, longitude, options);
   const bhavs = buildBhavs(planets['lagna'].rashi);
 
   for (const pKey of D1_PLANET_KEYS) {
@@ -69,19 +87,21 @@ function buildVargaBhavs(
   latitude: number,
   longitude: number,
   vargaNum: number,
-  method: string
+  method: string,
+  ayanamsaSystem: string,
+  calculationMode: 'geocentric' | 'topocentric'
 ): BhavCell[] {
   const astroTime = new AstroTime(dateObj);
   const observer = new Observer(latitude, longitude, 0);
 
   const T = astroTime.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(astroTime);
+  const ayanamsa = getAyanamsaFromTime(astroTime, ayanamsaSystem);
 
   const nirayanaLongitudes: Record<string, { name: string; lon: number }> = {};
-  nirayanaLongitudes['Ascendant'] = { name: 'लग्न', lon: getLagnaNirayanaFromTime(astroTime, observer) };
+  nirayanaLongitudes['Ascendant'] = { name: 'लग्न', lon: getLagnaNirayanaFromTime(astroTime, observer, ayanamsaSystem) };
 
   for (const body of V_BODIES) {
-    const ecl = getEclipticOfDate(body.id, astroTime, observer, 'topocentric');
+    const ecl = getEclipticOfDate(body.id, astroTime, observer, calculationMode);
     nirayanaLongitudes[body.key] = { name: body.name, lon: toNirayana(ecl.elon, ayanamsa) };
   }
 
@@ -128,14 +148,27 @@ export function calculateChartSvg(input: ChartInput): string {
   if (!year || !month || !day) throw new Error('Missing date parameters');
 
   const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
+  const ayanamsaSystem = normalizeAyanamsaKey(input.ayanamsa);
+  const explicitFrame = input.calculationMode || input.observerType;
 
   let bhavs: BhavCell[];
   if (varga.toUpperCase() === 'D1') {
-    bhavs = buildD1Bhavs(dateObj, latitude, longitude);
+    bhavs = buildD1Bhavs(dateObj, latitude, longitude, {
+      ayanamsa: ayanamsaSystem,
+      ...(explicitFrame ? { observerFrame: normalizeCalculationFrame(explicitFrame) } : {}),
+    });
   } else {
     const vargaNum = parseInt(varga.toUpperCase().replace('D', ''), 10);
     if (isNaN(vargaNum)) throw new Error(`Invalid Varga ${varga}`);
-    bhavs = buildVargaBhavs(dateObj, latitude, longitude, vargaNum, method);
+    bhavs = buildVargaBhavs(
+      dateObj,
+      latitude,
+      longitude,
+      vargaNum,
+      method,
+      ayanamsaSystem,
+      normalizeCalculationFrame(explicitFrame || 'topocentric')
+    );
   }
 
   return style === 'south' ? drawSouthIndianChart(bhavs) : drawNorthIndianChart(bhavs);
