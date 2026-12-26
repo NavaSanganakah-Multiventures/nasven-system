@@ -43,7 +43,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
-import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
+import { discoveryUrls, pkceChallenge, refreshOAuthTokens } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
 import {
@@ -107,6 +107,10 @@ import {
   documentsFromJson,
   resolvePath,
 } from '../services/core-api/src/modules/cowork/cowork-document-import';
+import { resolvePinnedPublicUrl, fetchPinnedHttps } from '../services/core-api/src/modules/cowork/cowork-document-ssrf';
+import { setPinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http';
+import type { PinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http';
+import { WorkersPinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http/pinned-http.workers';
 
 let passed = 0;
 let failed = 0;
@@ -1071,6 +1075,39 @@ for (const bad of ssrfBad) {
   threw = false;
   try { assertPublicHttpsUrl(bad); } catch { threw = true; }
   assert(threw, `private/insecure doc url rejected: ${bad}`);
+}
+{
+  let fetched = false;
+  const adapter: PinnedHttpAdapter = {
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }, { address: '127.0.0.1', family: 4 }],
+    fetch: async () => { fetched = true; return { status: 200, contentType: 'text/plain', body: 'ok' }; },
+  };
+  setPinnedHttpAdapter(adapter);
+  threw = false;
+  try { await resolvePinnedPublicUrl('https://example.com/document'); } catch { threw = true; }
+  assert(threw && !fetched, 'mixed public/private DNS answers fail closed before transport');
+  adapter.lookup = async () => [{ address: '203.0.113.10', family: 4 }];
+  const resolved = await resolvePinnedPublicUrl('https://example.com/document');
+  assert(resolved.pinned?.address === '203.0.113.10', 'validated DNS address is pinned');
+  setPinnedHttpAdapter(new WorkersPinnedHttpAdapter());
+  threw = false;
+  try { await fetchPinnedHttps(resolved.url, resolved.pinned, { headers: {}, maxBytes: 100, timeoutMs: 1000 }); }
+  catch (error) { threw = error instanceof Error && !error.message.includes('UNSUPPORTED'); }
+  assert(threw, 'retired Workers transport fails closed without leaking adapter details');
+  let oauthPinned = '';
+  let oauthBody = '';
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    fetch: async (_url, pinned, opts) => {
+      oauthPinned = pinned?.address ?? '';
+      oauthBody = opts.body ?? '';
+      return { status: 200, contentType: 'application/json', body: '{"access_token":"test-access","expires_in":3600}' };
+    },
+  });
+  const oauth = await refreshOAuthTokens('https://oauth.example.com/token', { refreshToken: 'test-refresh', clientId: 'test-client' });
+  assert(oauth.accessToken === 'test-access' && oauth.refreshToken === 'test-refresh', 'OAuth refresh parses pinned response');
+  assert(oauthPinned === '203.0.113.10' && oauthBody.includes('refresh_token=test-refresh'), 'OAuth POST uses pinned adapter with form body');
+  setPinnedHttpAdapter(null);
 }
 
 // 11. Custom API document extraction
