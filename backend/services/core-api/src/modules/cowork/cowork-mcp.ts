@@ -10,10 +10,9 @@ import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secr
 import { refreshOAuthTokens } from './cowork-mcp-oauth';
 import { saveMcpOAuthTokens } from './cowork-mcp-oauth-store';
 import { sseRpc } from './cowork-mcp-sse';
+import { postMcpHttp } from './cowork-mcp-http';
 
 const PROTOCOL_VERSION = '2025-03-26';
-const TIMEOUT_MS = 15000;
-const MAX_BODY_BYTES = 1_000_000;
 
 interface RpcError {
   code?: number;
@@ -126,42 +125,22 @@ async function rpc(
     }
     return { response: sseResponse, sessionId };
   }
-  const doFetch = (hdrs: Record<string, string>) =>
-    fetch(safeUrl, {
-      method: 'POST',
-      redirect: 'error',
-      headers: hdrs,
-      body: payload,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  let res: Response;
-  try {
-    res = await doFetch(headers);
-  } catch {
-    throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
-  }
+  const doFetch = (hdrs: Record<string, string>) => postMcpHttp(safeUrl, hdrs, payload);
+  let res = await doFetch(headers);
   if (res.status === 401 && method !== 'notifications/initialized') {
     const refreshed = await refreshServerOAuthToken(server).catch(() => null);
     if (refreshed) {
       const retryHeaders: Record<string, string> = { ...headers, Authorization: `Bearer ${refreshed}` };
       if (sessionId) retryHeaders['Mcp-Session-Id'] = sessionId;
-      try {
-        res = await doFetch(retryHeaders);
-      } catch {
-        throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
-      }
+      res = await doFetch(retryHeaders);
     }
   }
-  const nextSession = res.headers.get('mcp-session-id') ?? sessionId;
-  if (!res.ok) {
+  const nextSession = res.sessionId ?? sessionId;
+  if (res.status < 200 || res.status >= 300) {
     if (method === 'notifications/initialized') return { response: null, sessionId: nextSession };
     throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', `MCP सर्वर त्रुटि (HTTP ${res.status})`);
   }
-  const text = await res.text();
-  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
-    throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP उत्तर बहुत बड़ा है');
-  }
-  const response = parseRpcBody(text, res.headers.get('content-type') ?? '');
+  const response = parseRpcBody(res.body, res.contentType);
   if (response?.error) {
     throw new CoworkError(
       502,
