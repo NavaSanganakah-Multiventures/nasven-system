@@ -13,7 +13,7 @@ export interface SseConnection { stream: PinnedStream; pinned: PinnedAddress | n
 
 export async function openSse(raw: string, headers: Record<string, string>): Promise<SseConnection> {
   const url = new URL(safeIntegrationUrl(raw));
-  const remote = url.hostname !== 'localhost' && url.hostname !== '127.0.0.1' && url.hostname !== '[::1]';
+  const remote = url.hostname !== 'localhost' && url.hostname !== '127.0.0.1' && url.hostname !== '::1';
   if (remote) {
     const { pinned } = await resolvePinnedPublicUrl(url.toString());
     try {
