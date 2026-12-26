@@ -1,3 +1,6 @@
+> **RETIRED / HISTORICAL — Phase D3 Decommissioning (`Rule 20 §4`):**  
+> This document describes legacy `/api/v1/marketplace/plivo` and `/api/v1/crm/contacts` endpoints for retired CRM/LMS/Desk/Marketplace modules. No Plivo route handlers exist in `backend/services/core-api/src` at audited base `2db29cea` (2026-12-26). Do not treat this specification as an active API contract.
+
 # NASVEN Sovereign Plivo Telephony API Specification (voice only)
 
 **Designation:** Sovereign Extensible Telephony Engine  

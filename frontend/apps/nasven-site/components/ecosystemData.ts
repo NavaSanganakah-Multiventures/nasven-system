@@ -16,11 +16,11 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     badgeColor: 'border-amber-500/40 text-amber-400 bg-amber-500/10',
     claimStatus: 'LIVE',
     description:
-      'Complete 21-tool Vedic astronomy suite — seven ayanamsa systems, kundli/dasha/gocahr calculators, astrologer consultations, and async PDF Janma Patrika generation.',
+      'Complete 21-tool Vedic astronomy suite — seven ayanamsa systems, kundli/dasha/gochar calculators, astrologer consultations, and async PDF Janma Patrika generation.',
     longDescription:
       'Our flagship product. Classical calculations (Lahiri and six other ayanamsas, topocentric frames) run as pure TypeScript in the core API; paid deep-report PDFs are rendered asynchronously by the Python heavy worker. Consultations include slot booking, Razorpay-backed payments and callback scheduling. Every output is research computation, not prediction — see the research notice on every result.',
     features: [
-      'Kundli, dasha, gocahr, panchang and muhurta calculators (21+ tools)',
+      'Kundli, dasha, gochar, panchang and muhurta calculators (21+ tools)',
       'Consultations with verified astrologers — booking, payment and tracking',
       'Saved kundli dashboard with private, per-account storage'
     ],
@@ -36,19 +36,19 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
   {
     id: 'yagya',
     title: 'Yagya Ashram',
-    subtitle: 'Panchang, muhurta & sankalp for the Suthaliya ashram',
+    subtitle: 'Digital panchang, muhurta & Shodasha Samskara knowledge portal',
     category: 'yagya',
     tag: 'Yagya Ashram',
     badgeColor: 'border-orange-500/40 text-orange-400 bg-orange-500/10',
     claimStatus: 'LIVE',
     description:
-      'The digital home of Yagya Ashram, Suthaliya — daily panchang, homa muhurta and sankalp registration with token-based tracking for devotees.',
+      'Digital portal for Yagya Ashram — daily panchang, homa muhurta guidance, and token-based sankalp registration.',
     longDescription:
-      'A public-interest portal for the ashram: daily panchang, auspicious-time (muhurta) guidance for homa and ceremonies, and sankalp registration whose status devotees can look up with their token and phone number. Run by the same company, on the same sovereign stack as every other Nasven product.',
+      'A structured Vedic software portal offering daily panchang, computational muhurta guidance, educational Shodasha Samskara reference content, and online sankalp registration with a generated confirmation token. Operated under the same company and sovereign infrastructure as other Nasven products.',
     features: [
       'Daily panchang and homa muhurta published for the ashram calendar',
-      'Sankalp registration with token + phone status lookup',
-      'Bilingual Hindi/English pages for devotees'
+      'Online sankalp registration with confirmation token',
+      'Bilingual Hindi/English portal interface'
     ],
     specs: [
       { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },

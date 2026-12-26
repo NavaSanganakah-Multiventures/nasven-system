@@ -19,6 +19,7 @@
 | ----- | -------- | ------ |
 | `/[lang]/legal/terms` | Terms of Use | `lib/legal/terms.ts` |
 | `/[lang]/legal/privacy` | Privacy Policy | `lib/legal/privacy.ts` |
+| `/[lang]/legal/app-privacy` | App Privacy Policy | `lib/legal/app-privacy.ts` |
 | `/[lang]/legal/refund` | Refund & Cancellation Policy | `lib/legal/refund.ts` |
 | `/[lang]/legal/shipping` | Shipping & Delivery Policy | `lib/legal/shipping.ts` |
 | `/[lang]/legal/contact` | Contact Us | `lib/legal/contact.ts` |
