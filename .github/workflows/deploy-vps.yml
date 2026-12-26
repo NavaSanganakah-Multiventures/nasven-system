@@ -234,9 +234,12 @@ jobs:
           fi
 
           echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
-          # shellcheck disable=SC2086  # SSH_HOSTKEY_OPTS is an options list, not paths
-          ssh $SSH_HOSTKEY_OPTS -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "RELEASE_SHA='$GITHUB_SHA' APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
+          # Send secrets on stdin, not in the SSH remote command (visible in ps).
+          # %q quotes the app path and packed values for the remote Bash shell.
+          {
+            printf 'export RELEASE_SHA=%q APP_DIR=%q NASVEN_DATABASE_URL_B64=%q NASVEN_TUNNEL_TOKEN_B64=%q NASVEN_APP_SECRETS_B64=%q NASVEN_GITHUB_TOKEN_B64=%q\n' \
+              "$GITHUB_SHA" "$APP_DIR" "$DB_B64" "$TOKEN_B64" "$SECRETS_B64" "$GH_B64"
+            cat << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
             # Private-repo auth: the VPS stores no GitHub credential (no
@@ -300,3 +303,5 @@ jobs:
             # Cloudflare (see deploy-frontend.yml). This VPS runs the backend
             # Docker stack only.
           EOF
+          # shellcheck disable=SC2086  # SSH_HOSTKEY_OPTS is an options list, not paths
+          } | ssh $SSH_HOSTKEY_OPTS -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" 'bash -s'
