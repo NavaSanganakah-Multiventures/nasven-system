@@ -167,6 +167,15 @@ def _gemini_text(messages) -> str:
 
 _PROVIDER_NAMES = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini", "local_ai")
 _REGION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+
+
+def _log_provider_failure(cfg: dict[str, str] | None, exc: Exception) -> None:
+    """Log only provider, numeric HTTP status and exception class (never keys or prompts)."""
+    status = getattr(exc, "status_code", None)
+    status_label = str(status) if isinstance(status, int) and not isinstance(status, bool) else "-"
+    provider = (cfg or {}).get("provider") or "unknown"
+    print("AI_PROVIDER_CALL_FAILED", provider, status_label, type(exc).__name__)
 
 
 def _user_value(user, key: str) -> str:
@@ -205,6 +214,11 @@ def _provider_config() -> dict[str, str] | None:
         value = _user_value(user, key).strip()
         if value:
             out[key] = value
+    thread_id = configurable.get("thread_id")
+    if isinstance(thread_id, str):
+        cleaned = thread_id.strip()
+        if _SESSION_RE.match(cleaned):
+            out["session_id"] = cleaned
     return out
 
 
@@ -261,10 +275,20 @@ def build_provider_model(cfg: dict[str, str]):
             api_key=api_key,
         )
     if provider == "opencode":
+        headers = {}
+        session_id = cfg.get("session_id", "").strip()
+        if session_id and _SESSION_RE.match(session_id):
+            # OpenCode Console/Go expects one stable session header per conversation thread.
+            headers["x-opencode-session"] = (
+                session_id if session_id.startswith("ses_") else f"ses_{session_id}"
+            )
         return ChatOpenAI(streaming=True,
             model=model or "big-pickle",
             base_url="https://opencode.ai/inference/openai/v1",
             api_key=api_key,
+            default_headers=headers or None,
+            timeout=120,
+            max_retries=1,
         )
     if provider == "local_ai":
         # Our own small models (Vishtuti) behind an OpenAI-compatible server
@@ -334,10 +358,22 @@ class DynamicProviderMiddleware(AgentMiddleware):
         return request.override(model=model, messages=messages)
 
     def wrap_model_call(self, request, handler):
-        return handler(self._prepare(request))
+        cfg = _provider_config()
+        try:
+            prepared = self._prepare(request)
+            return handler(prepared)
+        except Exception as exc:
+            _log_provider_failure(cfg, exc)
+            raise
 
     async def awrap_model_call(self, request, handler):
-        return await handler(self._prepare(request))
+        cfg = _provider_config()
+        try:
+            prepared = self._prepare(request)
+            return await handler(prepared)
+        except Exception as exc:
+            _log_provider_failure(cfg, exc)
+            raise
 
 
 def _content_text(content) -> str:
@@ -515,7 +551,7 @@ def _chat_reply(state: MessagesState) -> dict:
         try:
             reply = model.invoke(msgs)
         except Exception as exc:
-            print("AI_PROVIDER_CALL_FAILED", cfg.get("provider"), type(exc).__name__)
+            _log_provider_failure(cfg, exc)
             raise
         text = getattr(reply, "text", None)
         if not isinstance(text, str) or not text:
