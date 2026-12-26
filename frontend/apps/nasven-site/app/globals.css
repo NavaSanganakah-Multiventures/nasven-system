@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@nasven/ui/tokens.css";
+@import "@nasven/ui/ui.css";
 
 /*
  * NASVEN — Sovereign Technology Portal (Shell A — Sovereign Portal).
@@ -105,6 +106,17 @@
     outline: 2px solid var(--info);
     outline-offset: 2px;
     border-radius: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }
 

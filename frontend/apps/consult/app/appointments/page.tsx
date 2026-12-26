@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, RefreshCw, Star, Video, Phone, User } from 'lucide-react';
+import { Calendar, RefreshCw, Star, Video, User } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { CallJoin } from '@/components/CallJoin';
 import { listMyAppointments, submitReview, trackAppointment } from '@/lib/astrologers';
@@ -62,11 +62,11 @@ export default function AppointmentsPage() {
 
   useEffect(() => {
     if (!isAuthReady) return;
-    if (!isLoggedIn) {
-      setLoading(false);
-      return;
-    }
-    void load();
+    const timer = window.setTimeout(() => {
+      if (isLoggedIn) void load();
+      else setLoading(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isAuthReady, isLoggedIn, load]);
 
   const track = async () => {
@@ -234,12 +234,12 @@ export default function AppointmentsPage() {
         <div className="trust-card p-8 text-center">
           <Calendar className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
           <p className="mt-3 text-sm text-[var(--text-muted)]">अभी कोई अपॉइंटमेंट नहीं है।</p>
-          <a href="/" className="btn-primary mt-4 inline-block">ज्योतिषी खोजें</a>
+          <Link href="/" className="btn-primary mt-4 inline-block">ज्योतिषी खोजें</Link>
         </div>
       )}
 
       {items.length > 0 && (
-        <div className="space-y-4">{items.map((a, i) => renderCard(a, `apt-${a.id}`))}</div>
+        <div className="space-y-4">{items.map((a) => renderCard(a, `apt-${a.id}`))}</div>
       )}
 
       {/* Token tracker for guests */}

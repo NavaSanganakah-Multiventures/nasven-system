@@ -1,3 +1,8 @@
+---
+title: "Archived: AI Staff — Phase 0 Foundation"
+description: "Historical Phase D3/D4 record. The legacy module was retired; this is not a current product or API contract."
+---
+
 > **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/ai-staff` proactive agent, copilot chat, approval inbox, and outbound dispatch module (`modules/ai-staff/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Core AI capabilities continue under `/api/v1/ai/*` (`backend/docs/ai-providers.md`). Retained strictly as historical API/schema reference after Phase D4 table retirement.
 > **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 

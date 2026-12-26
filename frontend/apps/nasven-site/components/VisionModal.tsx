@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { X, Sparkles, BookOpen, Compass, ShieldCheck, ArrowRight, Heart } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 
 interface VisionModalProps {
   isOpen: boolean;
@@ -10,22 +10,73 @@ interface VisionModalProps {
 }
 
 export function VisionModal({ isOpen, onClose }: VisionModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const topCloseRef = useRef<HTMLButtonElement>(null);
+  const bottomCloseRef = useRef<HTMLButtonElement>(null);
+  const closeCallback = useRef(onClose);
+
   useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+    closeCallback.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const first = topCloseRef.current;
+    const last = bottomCloseRef.current;
+    if (!isOpen || !dialog || !first || !last) return;
+
+    const opener = document.activeElement;
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeCallback.current();
+      } else if (event.key === 'Tab') {
+        // The document has two close controls. A click on static content can
+        // leave focus on body, so recover that case as well as wrapping.
+        const active = document.activeElement;
+        if (!dialog.contains(active) ||
+            (event.shiftKey && active === first) ||
+            (!event.shiftKey && active === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog.contains(event.target)) {
+        first.focus({ preventScroll: true });
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    first.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+      root.style.overflow = previousRootOverflow;
+      body.style.overflow = previousBodyOverflow;
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Vision Statement" className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label="Vision Statement" ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-surface to-background border border-line-strong p-6 sm:p-8 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-surface to-background border border-line-strong p-6 sm:p-8 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto overscroll-contain"
       >
         <div className="flex items-center justify-between pb-4 border-b border-line">
           <div className="flex items-center gap-2.5">
@@ -35,12 +86,14 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <div>
               <h3 className="text-xl font-bold text-foreground">Nasven Vision &amp; Founding Ethos</h3>
               <p className="text-xs text-muted">
-                A registered unit of <span className="sm:sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                A registered unit of <span className="sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </p>
             </div>
           </div>
           <button
             type="button"
+            ref={topCloseRef}
+            aria-label="Close vision statement"
             onClick={onClose}
             className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-line transition-colors"
           >
@@ -72,9 +125,9 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
           </div>
 
           <div>
-            <h4 className="text-base font-bold text-foreground mb-2">Our Grand Computing Objective</h4>
+            <h4 className="text-base font-bold text-foreground mb-2">Our Research & Product Objective</h4>
             <p>
-              Under the philosophy of <em>&ldquo;Building Digital Futures through Innovation, Intellect, and Timeless Insight,&rdquo;</em> Nasven synthesizes ancient Bharatiya computational knowledge—such as Paninian formal linguistics and Surya Siddhantic astronomical mathematics—with resilient, distributed serverless execution fabrics. We build self-reliant digital platforms independent of restrictive third-party monopolies.
+              Under the philosophy of <em>&ldquo;Building Digital Futures through Innovation, Intellect, and Timeless Insight,&rdquo;</em> NASVEN pursues original AI and deep technology research, engineering and product development. Vedic Science and Indian Knowledge Systems, including Paninian linguistics and classical astronomical mathematics, remain a continuing original research pillar. We aim to build portable, self-reliant platforms while evaluating research hypotheses and technological results on their own evidence.
             </p>
           </div>
 
@@ -85,18 +138,17 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
               <span className="sm:whitespace-nowrap font-bold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>.&quot;
             </p>
             <p className="text-xs text-text-soft mt-1.5">
-              Operating under sovereign technological standards and the ethical integrity framework of the Dushṭ Sanhār initiative, delivering trusted, anti-fraud digital solutions across education, communications, and cloud.
+              Our governance emphasises human oversight, responsible engineering, portable infrastructure, transparent evidence, and respect for the cultural and educational work of our initiatives.
             </p>
           </div>
 
           <div>
-            <h4 className="text-base font-bold text-foreground mb-2">Strategic Roadmap 2026-2030</h4>
+            <h4 className="text-base font-bold text-foreground mb-2">Research and Product Direction</h4>
             <ul className="space-y-2 text-xs sm:text-sm list-disc pl-5 text-text-soft">
-              <li>Expansion of Paninian AST computational engines and educational frameworks following the &ldquo;45 Days Sanskrit Grammar&rdquo; pedagogy.</li>
-              <li>Scaling the Nava-Astro mathematical AI SDK for high-precision astronomical coordinate calculations.</li>
-              <li>Unified communications: WebRTC calling, automated IVR, and WhatsApp Business integration.</li>
-              <li>Edge-delivered frontends with a sovereign backend on our own VPS, and privacy by design (least-data processing).</li>
-              <li>Universal Nasven SSO token federation across educational institutions and enterprise partners.</li>
+              <li>Research and evaluate AI methods, human-AI collaboration, and original software engineering.</li>
+              <li>Continue source-grounded research in Vedic Science, including classical astronomical computation and Paninian language systems.</li>
+              <li>Develop prototypes into practical products with reproducible tests, documented limits and responsible release gates.</li>
+              <li>Improve portability and privacy-aware infrastructure without claiming all future capabilities are shipped.</li>
             </ul>
           </div>
         </div>
@@ -104,6 +156,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
         <div className="pt-4 border-t border-line flex justify-end">
           <button
             type="button"
+            ref={bottomCloseRef}
             onClick={onClose}
             className="px-5 py-2.5 rounded-xl bg-line hover:bg-line-strong text-foreground text-xs font-semibold transition-colors"
           >

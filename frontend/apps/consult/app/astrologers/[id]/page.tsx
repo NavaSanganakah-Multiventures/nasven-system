@@ -53,13 +53,15 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
   }, [id, date, selectedService]);
 
   useEffect(() => {
-    void loadSlots();
+    const timer = window.setTimeout(() => void loadSlots(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadSlots]);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetchAstrologer(id).then((res) => {
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      void fetchAstrologer(id).then((res) => {
       if (!active) return;
       setLoading(false);
       if (res.success && res.data) {
@@ -75,9 +77,11 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       } else {
         setError(res.error?.message || 'प्रोफ़ाइल नहीं मिली।');
       }
-    });
+      });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [id]);
 
@@ -149,7 +153,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             </p>
           )}
           <div className="mt-4">
-            <a href="/appointments" className="btn-outline inline-block">मेरे अपॉइंटमेंट देखें</a>
+            <Link href="/appointments" className="btn-outline inline-block">मेरे अपॉइंटमेंट देखें</Link>
           </div>
         </div>
       </main>

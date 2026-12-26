@@ -17,6 +17,21 @@ interface CheckItem {
 }
 
 const REQUIRED_TABLES = [
+  // Cowork (0089–0105)
+  'cowork_agents',
+  'cowork_ai_providers',
+  'cowork_approvals',
+  'cowork_connections',
+  'cowork_conversations',
+  'cowork_custom_apis',
+  'cowork_kb_documents',
+  'cowork_knowledge_bases',
+  'cowork_mcp_servers',
+  'cowork_oauth_states',
+  'cowork_schedules',
+  'cowork_skill_preferences',
+  'cowork_skills',
+  'cowork_usage_events',
   // Core & Auth
   'organizations',
   'users',
@@ -135,6 +150,25 @@ const MULTI_TENANT_TABLES = [
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
 const EXPECTED_INDEXES = [
+  // Cowork (0089–0105)
+  'idx_cowork_agents_user',
+  'idx_cowork_ai_providers_user',
+  'idx_cowork_approvals_user_status',
+  'idx_cowork_connections_user',
+  'idx_cowork_conversations_user',
+  'idx_cowork_custom_api_user',
+  'idx_cowork_kb_docs_kb',
+  'idx_cowork_kb_user',
+  'idx_cowork_mcp_user',
+  'idx_cowork_oauth_states_expiry',
+  'idx_cowork_schedules_user',
+  'idx_cowork_skills_system',
+  'idx_cowork_skills_user',
+  'idx_cowork_usage_graph_time',
+  'idx_cowork_usage_type_time',
+  'idx_cowork_usage_user_time',
+  'uq_cowork_agents_system_name',
+  'uq_cowork_ai_providers_one_default',
   'idx_orgs_slug',
   'idx_users_email',
   'idx_org_members_lookup',

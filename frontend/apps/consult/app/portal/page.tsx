@@ -31,8 +31,9 @@ export default function AstrologerPortalPage() {
   useEffect(() => {
     if (!isAuthReady || !isLoggedIn) return;
     let active = true;
-    setLoading(true);
-    fetchMyAstrologerProfile().then((res) => {
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      void fetchMyAstrologerProfile().then((res) => {
       if (!active) return;
       setLoading(false);
       if (res.success) {
@@ -41,9 +42,11 @@ export default function AstrologerPortalPage() {
       } else {
         setError(res.error?.message || 'ज्योतिषी प्रोफ़ाइल लोड नहीं हो सकी।');
       }
-    });
+      });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [isAuthReady, isLoggedIn]);
 

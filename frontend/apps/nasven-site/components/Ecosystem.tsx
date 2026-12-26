@@ -50,6 +50,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
   return (
     <section 
       id="ecosystem" 
+      tabIndex={-1}
       className="py-24 sm:py-32 relative overflow-hidden border-t border-line/80 bg-background"
     >
       {/* Background ambient lighting */}

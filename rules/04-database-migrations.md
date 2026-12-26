@@ -19,6 +19,11 @@
    (BEGIN → work → COMMIT, ROLLBACK on error). `db.query('BEGIN')` is banned.
 3. Drift detection: an applied migration whose file checksum changed = hard
    failure. Re-baselining requires an explicit, documented decision.
+4. If a tracked file drifted, compare the recorded checksums across targets
+   with the last successful release. Restore only the exact applied bytes
+   through a reviewed correction PR. Put intended changes in a new migration.
+   Stop on incompatible histories and document reconciliation before rollout.
+   Never edit the migration ledger to make a check pass.
 
 ## 3. Roles & Ownership
 
@@ -34,7 +39,9 @@
 1. Every tenant-scoped table carries `org_id`; queries filter by it (CI
    verifies symmetry).
 2. Direct SQL in application code must be parameterized (no string-built
-   values). Migrations may be raw DDL only.
+   values). Migration SQL may include deterministic, idempotent reference
+   data required by the application. Preserve operator-configured catalogue
+   values and test retries. Never seed real credentials or customer data.
 
 ## 5. Local & CI Discipline
 
@@ -51,7 +58,11 @@
    written down in the next migration's header.
 3. Every new table or column added by a migration MUST be mirrored in
    `backend/shared/database/schema.sql` so the fresh-install chain stays identical to
-   the migration chain. `ci:verify-db` runs on both paths.
+   the migration chain. If pre-creating a final table makes an immutable
+   intermediate migration fail, document the owning migration range in the
+   bootstrap file. Verify both fresh paths against the final database catalog.
+   Run `ci:verify-db` on each, then replay and require zero pending changes.
+   Also exercise an upgrade from the previous released migration set.
 4. Every tenant-scoped table needs `org_id` plus a composite index
    (`(org_id, created_at DESC)` or a query-shaped equivalent). A table without both
    is not mergeable.

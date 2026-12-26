@@ -6,6 +6,8 @@
 **Working branch:** `docs-audit-phase0`  
 **Scope:** Read-only GitHub tree and selected governance, documentation, and CI configuration inspection.
 
+> **Dated follow-up (26 December 2026):** Finding P0-001 below records the 23 December inspection only. It is superseded by the dedicated Docs Portal Build, Typecheck & Lint job in the [current CI workflow](../../.github/workflows/ci.yml); the job reported success in [main run 51907005649](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51907005649) at commit `708eba6156c27a36e6d004a65b9c1a1bfcb6774c`. [Pass 3](phase-0-web-app-evidence.md) traces the later web build wiring. This closes the specific missing-job observation; semantic documentation coverage, operational evidence, and the original inventory counts remain separate, dated work.
+
 ## 1. Repository snapshot
 
 - Repository: `NavaSanganakah-Multiventures/nasven-system`

@@ -11,17 +11,17 @@ NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED की sovereign technology p
 
 ## मुख्य अनुभाग
 
-- **पहचान और सुरक्षा** — [Authentication](/docs/auth), [OAuth / OIDC](/docs/oauth),
-  [Subscriptions](/docs/subscriptions)
-- **Vedic / IKS scope** — [Astrology](/docs/astrology), [Vedic OS](/docs/vedic-os),
-  [Yagya](/docs/yagya)
-- **Platform** — [Architecture Roadmap](/docs/architecture-roadmap),
-  [Database Schema](/docs/database-schema), [Storage](/docs/storage),
-  [Observability](/docs/observability), [Worker](/docs/worker)
-- **AI** — [AI Providers](/docs/ai-providers), [AI contributor guidance](/docs/ai-system-prompt),
-  [AI Staff (ऐतिहासिक)](/docs/ai-staff)
-- **संचालन** — [Disaster Recovery](/docs/disaster-recovery),
-  [Integrations](/docs/integrations), [Public API](/docs/public)
+- **पहचान और सुरक्षा** — [Authentication](./auth.md), [OAuth / OIDC](./oauth.md),
+  [Subscriptions](./subscriptions.md)
+- **Vedic / IKS scope** — [Astrology](./astrology.md), [Vedic OS](./vedic-os.md),
+  [Yagya](./yagya.md)
+- **Platform** — [Architecture Roadmap](./architecture-roadmap.md),
+  [Database Schema](./database-schema.md), [Storage](./storage.md),
+  [Observability](./observability.md), [Worker](./worker.md)
+- **AI** — [AI Providers](./ai-providers.md), [AI contributor guidance](./ai-system-prompt.md),
+  [AI Staff (ऐतिहासिक)](./ai-staff.md)
+- **संचालन** — [Disaster Recovery](./disaster-recovery.md),
+  [Integrations](./integrations.md), [Public API](./public.md)
 
 खोज के लिए ऊपर search box (`Ctrl+K`) का उपयोग करें। हर पेज के URL
 `docs.nasven.com/docs/<module>` pattern पर हैं।

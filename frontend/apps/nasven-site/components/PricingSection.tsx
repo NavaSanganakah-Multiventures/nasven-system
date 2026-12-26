@@ -20,7 +20,7 @@ export function PricingSection() {
     },
     {
       name: 'Institutional & research collaboration',
-      detail: 'IKS computing, Sanskrit linguistics and knowledge-system projects',
+      detail: 'AI research, deep technology engineering, IKS computing and Sanskrit linguistics',
       price: 'Quoted per engagement after a discovery call — scope, timeline and deliverables recorded in writing before work begins.',
       cta: { label: 'Start a conversation', href: '#contact' },
     },
