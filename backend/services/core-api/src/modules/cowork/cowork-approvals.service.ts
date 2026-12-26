@@ -87,6 +87,11 @@ export function approvalDecideOutcome(
   return allow ? 'allowed' : 'denied';
 }
 
+/** Once a remote write is attempted, even a 4xx response cannot prove no side effect. */
+export function approvalFailureDisposition(externalSent: boolean): 'retryable' | 'locked' {
+  return externalSent ? 'locked' : 'retryable';
+}
+
 async function loadApproval(userId: string, id: string): Promise<ApprovalRow> {
   const rows = await q<ApprovalRow>(
     'SELECT * FROM cowork_approvals WHERE id = $1 AND user_id = $2',
@@ -205,21 +210,25 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
       throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
     }
   } catch (e) {
-    const detail = e instanceof Error ? e.message.slice(0, 220) : 'अज्ञात त्रुटि';
-    if (!externalSent || (e instanceof CoworkError && e.status < 500)) {
-      // Guaranteed pre-send failure (validation or token refresh): allow retry.
+    const retryable = approvalFailureDisposition(externalSent) === 'retryable';
+    const message = retryable
+      ? 'कार्रवाई शुरू नहीं हुई — फिर से प्रयास करें'
+      : 'स्थिति अस्पष्ट — पुनरावृत्ति रोकने हेतु लॉक';
+    if (retryable) {
+      // Only a pre-send failure can safely return to allowed.
       await q(
-        "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2",
-        [id, userId, `असफल: ${detail}`.slice(0, 300)]
+        "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2 AND status = 'executed'",
+        [id, userId, message]
       );
     } else {
-      // Remote outcome is unknown (5xx/timeout): keep locked to prevent duplicates.
+      // Any remote response may follow a completed side effect; keep it locked.
       await q(
-        'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2',
-        [id, userId, `स्थिति अस्पष्ट — पुनरावृत्ति रोकने हेतु लॉक: ${detail}`.slice(0, 300)]
+        "UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2 AND status = 'executed'",
+        [id, userId, message]
       );
     }
-    throw e;
+    if (retryable && e instanceof CoworkError && (e.code === 'INVALID_INPUT' || e.code === 'NOT_CONNECTED')) throw e;
+    throw new CoworkError(503, retryable ? 'CONNECTOR_NOT_READY' : 'EXECUTION_UNCERTAIN', message);
   }
   const rows = await q<ApprovalRow>(
     'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2 RETURNING *',

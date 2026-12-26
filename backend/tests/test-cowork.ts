@@ -22,6 +22,7 @@ import {
 import type { CoworkConversationRow } from '../services/core-api/src/modules/cowork/cowork.types';
 import {
   approvalDecideOutcome,
+  approvalFailureDisposition,
   validateApprovalPayload,
 } from '../services/core-api/src/modules/cowork/cowork-approvals.service';
 import { zohoScopesSatisfied } from '../services/core-api/src/modules/cowork/cowork-zoho-modules';
@@ -487,6 +488,8 @@ assert(isZohoBooksModule('taxes'), 'zoho taxes module registered for GST context
   assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, false) === 'denied', 'pending+deny -> denied');
   assert(approvalDecideOutcome({ status: 'pending', expires_at: past }, true) === 'expired', 'expired pending -> expired');
   assert(approvalDecideOutcome({ status: 'executed', expires_at: future }, true) === 'invalid', 'decided row cannot be re-decided');
+  assert(approvalFailureDisposition(false) === 'retryable', 'pre-send failure allows retry');
+  assert(approvalFailureDisposition(true) === 'locked', 'post-send failure stays locked even on 4xx');
 }
 assert(zohoScopesSatisfied(ZOHO_BOOKS_SCOPE) === true, 'full ALL grant satisfies zoho scopes');
 assert(zohoScopesSatisfied('ZohoBooks.invoices.READ ZohoBooks.settings.READ') === false, 'old READ grant does not satisfy ALL scopes');
