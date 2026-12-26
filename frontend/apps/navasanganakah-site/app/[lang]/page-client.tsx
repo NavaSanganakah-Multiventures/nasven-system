@@ -630,9 +630,11 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
                   href="https://github.com/NavaSanganakah-Multiventures/nava-sanskritam/blob/97662b4ccfbf589b0c3a86a6c1c03bfc99d6a419/nvc/tests/test_function.ns"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline hover:text-primary"
+                  className="inline-flex items-center gap-1 underline hover:text-primary"
                 >
                   {lang === 'hi' ? 'मूल इंटरप्रेटर परीक्षण' : 'Original interpreter test'}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <span className="sr-only">{lang === 'hi' ? ' (नए टैब में खुलता है)' : ' (opens in a new tab)'}</span>
                 </a>
               </div>
             </div>

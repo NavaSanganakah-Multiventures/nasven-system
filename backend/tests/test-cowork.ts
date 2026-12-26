@@ -773,6 +773,23 @@ assert(probeFailureForNetwork(new TypeError('fetch failed')).code === 'AI_PROVID
 }
 {
   const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    assert(url === 'https://opencode.ai/inference/openai/v1/chat/completions', 'OpenCode probe uses documented Console endpoint');
+    const body = JSON.parse(String(init.body));
+    assert(body.model === 'synthetic-model', 'OpenCode probe preserves selected model');
+    assert(init.redirect === 'error', 'OpenCode probe keeps redirect protection');
+    return { ok: false, status: 403, body: { cancel: async () => undefined } };
+  }) as unknown as typeof fetch;
+  try {
+    const failure = await probeProvider({ provider: 'opencode', apiKey: 'synthetic', model: 'synthetic-model' })
+      .then(() => undefined, (e: unknown) => (e as { code?: string }).code);
+    assert(failure === 'AI_PROVIDER_ACCESS_DENIED', 'OpenCode entitlement rejection is not hidden or retried');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+{
+  const originalFetch = globalThis.fetch;
   let cancelled = false;
   globalThis.fetch = (async () => ({
     ok: false,
