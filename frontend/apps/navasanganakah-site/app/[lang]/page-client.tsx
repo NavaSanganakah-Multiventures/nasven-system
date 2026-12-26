@@ -52,22 +52,12 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
   const [contactError, setContactError] = useState('');
   const [codeCopied, setCodeCopied] = useState(false);
 
-  const sampleNsCode = `// Nava Sanskritam (.ns) — Deterministic Ephemeris + Claude Reasoning Pipeline
-import { EphemerisEngine, PaninianParser } from "@nasven/vedic-core";
-import { SovereignAI } from "@nasven/ai-sdk";
-
-const chart = EphemerisEngine.compute({
-  ayanamsha: "LAHIRI",
-  frame: "GEOCENTRIC",
-  timestamp: "2026-12-13T14:30:00+05:30"
-});
-
-const structuredContext = PaninianParser.serialize(chart);
-const insight = await SovereignAI.synthesize({
-  provider: "anthropic",
-  model: "claude-sonnet-4-6",
-  deterministicContext: structuredContext
-});`;
+  // The program body is from the NVC interpreter regression test.
+  // Source: nava-sanskritam@97662b4ccfbf589b0c3a86a6c1c03bfc99d6a419:nvc/tests/test_function.ns
+  const sampleNsCode = `विधिः योग(क, ख) {
+    फलम् क + ख;
+}
+वद(योग(५, १०));`;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(sampleNsCode);
@@ -633,6 +623,20 @@ const insight = await SovereignAI.synthesize({
               <pre className="p-6 text-primary overflow-x-auto leading-relaxed bg-background/60">
                 <code>{sampleNsCode}</code>
               </pre>
+              <div className="px-6 py-3 border-t border-line text-xs text-muted-foreground">
+                <span>{lang === 'hi' ? 'अपेक्षित फल: 15' : 'Expected output: 15'}</span>
+                {' · '}
+                <a
+                  href="https://github.com/NavaSanganakah-Multiventures/nava-sanskritam/blob/97662b4ccfbf589b0c3a86a6c1c03bfc99d6a419/nvc/tests/test_function.ns"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline hover:text-primary"
+                >
+                  {lang === 'hi' ? 'मूल इंटरप्रेटर परीक्षण' : 'Original interpreter test'}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <span className="sr-only">{lang === 'hi' ? ' (नए टैब में खुलता है)' : ' (opens in a new tab)'}</span>
+                </a>
+              </div>
             </div>
           </motion.div>
         </div>

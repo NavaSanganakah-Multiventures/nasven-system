@@ -55,6 +55,7 @@ assert(ids.includes('vertex'), 'Vertex मौजूद है');
 assert(ids.includes('oracle'), 'Oracle मौजूद है');
 assert(ids.includes('groq'), 'Groq मौजूद है');
 assert(ids.includes('opencode'), 'OpenCode मौजूद है');
+assert(providerMeta('opencode').modelNote.includes('शुल्क'), 'OpenCode external API cost caveat is visible');
 assert(ids.includes('gemini'), 'Gemini मौजूद है');
 assert(ids.includes('local_ai'), 'local_ai (Vishtuti) मौजूद है');
 
