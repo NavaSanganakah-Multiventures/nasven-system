@@ -26,6 +26,9 @@ export class YagyaController {
     } catch {
       return c.json({ success: false, error: { code: 'INVALID_JSON', message: 'अनुरोध JSON प्रारूप में होना चाहिए।' } }, 400);
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return c.json({ success: false, error: { code: 'VALIDATION_FAILED', message: 'संकल्प विवरण आवश्यक है।' } }, 400);
+    }
     try {
       if (!body.fullName || !body.parentName || !body.gotra || !body.yagyaId || !body.sankalpDate || !body.phone) {
         return c.json(

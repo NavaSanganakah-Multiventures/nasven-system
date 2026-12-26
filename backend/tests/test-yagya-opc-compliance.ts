@@ -72,6 +72,13 @@ async function run() {
   });
   const invalidJsonBody = await invalidJsonRes.json();
   assert(invalidJsonRes.status === 400 && invalidJsonBody.error?.code === 'INVALID_JSON', 'Malformed sankalp JSON returns 400');
+  for (const invalidBody of ['null', '[]']) {
+    const res = await app.request('/api/v1/yagya/sankalp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: invalidBody,
+    });
+    const response = await res.json();
+    assert(res.status === 400 && response.error?.code === 'VALIDATION_FAILED', `Sankalp ${invalidBody} body returns 400`);
+  }
 
   const internalMarker = 'internal-db-detail-never-public';
   const originals = {
