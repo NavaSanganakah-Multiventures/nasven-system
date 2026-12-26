@@ -1,13 +1,13 @@
 ---
 title: NASVEN Docs — होम
-description: NASVEN sovereign platform के सभी module API docs एक ही जगह — backend/docs से स्वतः प्रकाशित।
+description: NASVEN के उपलब्ध module API और platform दस्तावेज़ — repository Markdown से build के समय प्रकाशित।
 ---
 
 # NASVEN Docs
 
 NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED की sovereign technology platform
 का आधिकारिक दस्तावेज़ पोर्टल। यह पेज और बाकी सभी पेज `backend/docs/*.md` से
-**स्वतः** बनते हैं — दस्तावेज़ बदलते ही पोर्टल बदल जाता है, कोई manual copy नहीं।
+dev/build config के समय स्वतः mirror होते हैं — प्रकाशित पोर्टल बदलने के लिए सफल build और deployment आवश्यक हैं, manual copy नहीं।
 
 ## मुख्य अनुभाग
 
