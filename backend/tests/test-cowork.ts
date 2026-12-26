@@ -113,6 +113,7 @@ import { resolvePinnedPublicUrl, fetchPinnedHttps } from '../services/core-api/s
 import { setPinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http';
 import type { PinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http';
 import { WorkersPinnedHttpAdapter } from '../services/core-api/src/core/adapters/pinned-http/pinned-http.workers';
+import { sseRpc } from '../services/core-api/src/modules/cowork/cowork-mcp-sse';
 
 let passed = 0;
 let failed = 0;
@@ -1172,6 +1173,58 @@ for (const bad of ssrfBad) {
   } finally {
     globalThis.fetch = originalFetch;
   }
+}
+
+// Legacy SSE must retain the validated address for both halves of its handshake.
+{
+  let postedTo = '';
+  let postedPin = '';
+  let closed = false;
+  const encoder = new TextEncoder();
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    openStream: async (_url, pinned) => {
+      assert(pinned?.address === '203.0.113.10', 'SSE GET uses validated DNS address');
+      return {
+        status: 200,
+        chunks: (async function* () {
+          yield encoder.encode('data: /messages\n\n');
+          yield encoder.encode('data: {"jsonrpc":"2.0","id":7,"result":{}}\n\n');
+        })(),
+        close: () => { closed = true; },
+      };
+    },
+    fetch: async (url, pinned) => {
+      postedTo = url.toString();
+      postedPin = pinned?.address ?? '';
+      return { status: 202, contentType: '', body: '' };
+    },
+  });
+  const result = await sseRpc('https://mcp.example.com/sse', {}, { jsonrpc: '2.0', id: 7, method: 'tools/list' });
+  assert((result as { id?: number }).id === 7 && postedTo === 'https://mcp.example.com/messages' && postedPin === '203.0.113.10' && closed,
+    'SSE POST retains GET pin and closes stream');
+  postedTo = '';
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '203.0.113.10', family: 4 }],
+    openStream: async () => ({ status: 200, chunks: (async function* () {
+      yield encoder.encode('data: https://other.example.com/messages\n\n');
+    })(), close: () => undefined }),
+    fetch: async (url) => { postedTo = url.toString(); return { status: 202, contentType: '', body: '' }; },
+  });
+  threw = false;
+  try { await sseRpc('https://mcp.example.com/sse', {}, { id: 8, method: 'tools/list' }); } catch { threw = true; }
+  assert(threw && !postedTo, 'SSE rejects cross-origin endpoint before POST');
+  let openedPrivate = false;
+  let postedPrivate = false;
+  setPinnedHttpAdapter({
+    lookup: async () => [{ address: '127.0.0.1', family: 4 }],
+    openStream: async () => { openedPrivate = true; throw new Error('must not open'); },
+    fetch: async () => { postedPrivate = true; throw new Error('must not post'); },
+  });
+  threw = false;
+  try { await sseRpc('https://mcp.example.com/sse', {}, { id: 8, method: 'tools/list' }); } catch { threw = true; }
+  assert(threw && !openedPrivate && !postedPrivate, 'SSE rejects private DNS before connecting');
+  setPinnedHttpAdapter(null);
 }
 
 // 11. Custom API document extraction
