@@ -22,8 +22,10 @@ import {
 import type { CoworkConversationRow } from '../services/core-api/src/modules/cowork/cowork.types';
 import {
   approvalDecideOutcome,
+  executeApproval,
   validateApprovalPayload,
 } from '../services/core-api/src/modules/cowork/cowork-approvals.service';
+import type { ApprovalRow } from '../services/core-api/src/modules/cowork/cowork-approvals.service';
 import { zohoScopesSatisfied } from '../services/core-api/src/modules/cowork/cowork-zoho-modules';
 import {
   mapGithubRuns,
@@ -487,6 +489,50 @@ assert(isZohoBooksModule('taxes'), 'zoho taxes module registered for GST context
   assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, false) === 'denied', 'pending+deny -> denied');
   assert(approvalDecideOutcome({ status: 'pending', expires_at: past }, true) === 'expired', 'expired pending -> expired');
   assert(approvalDecideOutcome({ status: 'executed', expires_at: future }, true) === 'invalid', 'decided row cannot be re-decided');
+  for (const failsBeforeSend of [false, true]) {
+    let status: ApprovalRow['status'] = 'allowed';
+    let resultMessage = '';
+    let writes = 0;
+    const row = {
+      id: 'approval-test', user_id: 'user-test', provider: 'github',
+      action: 'github_workflow_dispatch',
+      payload: { owner: 'owner', repo: 'repo', workflowId: 'ci.yml', ref: 'main' },
+      status: 'allowed', expires_at: new Date(Date.now() + 60_000),
+      result_message: null, created_at: new Date(), decided_at: new Date(), executed_at: null,
+    } satisfies ApprovalRow;
+    const query = async <T>(sql: string, params: unknown[] = []): Promise<T[]> => {
+      if (sql.includes("status = 'allowed'") && sql.includes('RETURNING')) {
+        if (status !== 'allowed') return [];
+        status = 'executed';
+        return [{ ...row, status } as T];
+      }
+      if (sql.startsWith('SELECT')) return [{ ...row, status } as T];
+      if (sql.includes("SET status = 'allowed'")) status = 'allowed';
+      if (typeof params[2] === 'string') resultMessage = params[2];
+      return [];
+    };
+    const deps = {
+      query,
+      getZohoAccessToken: async () => ({ token: 'unused', organizationId: null, connectionId: 'unused' }),
+      updateZohoInvoiceStatus: async () => ({ message: '' }),
+      getMoreAccessToken: async () => {
+        if (failsBeforeSend) throw new Error('private-token-in-upstream-error');
+        return 'test-token';
+      },
+      dispatchGithubWorkflow: async () => {
+        writes++;
+        throw new Error('private-token-in-upstream-error');
+      },
+    };
+    await executeApproval(row.user_id, row.id, deps).catch(() => undefined);
+    assert(status === (failsBeforeSend ? 'allowed' : 'executed'), 'approval failure preserves safe retry status');
+    assert(writes === (failsBeforeSend ? 0 : 1), 'approval remote dispatch reached only after token resolution');
+    assert(!resultMessage.includes('private-token'), 'approval failure redacts upstream error');
+    if (!failsBeforeSend) {
+      await executeApproval(row.user_id, row.id, deps).catch(() => undefined);
+      assert(writes === 1, 'uncertain approval cannot dispatch twice');
+    }
+  }
 }
 assert(zohoScopesSatisfied(ZOHO_BOOKS_SCOPE) === true, 'full ALL grant satisfies zoho scopes');
 assert(zohoScopesSatisfied('ZohoBooks.invoices.READ ZohoBooks.settings.READ') === false, 'old READ grant does not satisfy ALL scopes');

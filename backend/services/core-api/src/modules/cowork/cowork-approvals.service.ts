@@ -87,8 +87,9 @@ export function approvalDecideOutcome(
   return allow ? 'allowed' : 'denied';
 }
 
-async function loadApproval(userId: string, id: string): Promise<ApprovalRow> {
-  const rows = await q<ApprovalRow>(
+/** Once a remote write is attempted, even a 4xx response cannot prove no side effect. */
+async function loadApproval(userId: string, id: string, query = q): Promise<ApprovalRow> {
+  const rows = await query<ApprovalRow>(
     'SELECT * FROM cowork_approvals WHERE id = $1 AND user_id = $2',
     [id, userId]
   );
@@ -156,10 +157,12 @@ export async function decideApproval(userId: string, id: string, allow: boolean)
 }
 
 /** Runs the approved write exactly once (atomic claim before external I/O). */
-export async function executeApproval(userId: string, id: string): Promise<ApprovalRow> {
+export async function executeApproval(userId: string, id: string, deps = {
+  query: q, getZohoAccessToken, updateZohoInvoiceStatus, getMoreAccessToken, dispatchGithubWorkflow,
+}): Promise<ApprovalRow> {
   // Claim the row atomically BEFORE calling Zoho/GitHub so concurrent clicks
   // cannot execute the external side effect twice.
-  const claimed = await q<ApprovalRow>(
+  const claimed = await deps.query<ApprovalRow>(
     `UPDATE cowork_approvals
      SET status = 'executed', executed_at = CURRENT_TIMESTAMP, result_message = $3
      WHERE id = $1 AND user_id = $2 AND status = 'allowed'
@@ -169,10 +172,10 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
   );
   const row = claimed[0];
   if (!row) {
-    const existing = await loadApproval(userId, id);
+    const existing = await loadApproval(userId, id, deps.query);
     const expired = new Date(existing.expires_at).getTime() <= Date.now();
     if ((existing.status === 'pending' || existing.status === 'allowed') && expired) {
-      await q(
+      await deps.query(
         "UPDATE cowork_approvals SET status = 'expired' WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'allowed')",
         [id, userId]
       );
@@ -190,38 +193,42 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
       const payload = validateZohoInvoiceStatusPayload(row.payload);
       // Resolve/refresh OAuth token before marking write as in-flight so a
       // token-refresh 502 reverts cleanly to 'allowed' for retry.
-      await getZohoAccessToken(userId);
+      await deps.getZohoAccessToken(userId);
       externalSent = true;
-      const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
+      const data = await deps.updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
       const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
       resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
     } else if (row.action === APPROVAL_ACTION_GITHUB_DISPATCH) {
       const payload = validateGithubDispatchPayload(row.payload);
-      await getMoreAccessToken(userId, 'github');
+      await deps.getMoreAccessToken(userId, 'github');
       externalSent = true;
-      await dispatchGithubWorkflow(userId, payload);
+      await deps.dispatchGithubWorkflow(userId, payload);
       resultMessage = `workflow चलाया गया: ${payload.workflowId} @ ${payload.ref} (${payload.owner}/${payload.repo})`.slice(0, 300);
     } else {
       throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
     }
   } catch (e) {
-    const detail = e instanceof Error ? e.message.slice(0, 220) : 'अज्ञात त्रुटि';
-    if (!externalSent || (e instanceof CoworkError && e.status < 500)) {
-      // Guaranteed pre-send failure (validation or token refresh): allow retry.
-      await q(
-        "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2",
-        [id, userId, `असफल: ${detail}`.slice(0, 300)]
+    const retryable = !externalSent;
+    const message = retryable
+      ? 'कार्रवाई शुरू नहीं हुई — फिर से प्रयास करें'
+      : 'स्थिति अस्पष्ट — पुनरावृत्ति रोकने हेतु लॉक';
+    if (retryable) {
+      // Only a pre-send failure can safely return to allowed.
+      await deps.query(
+        "UPDATE cowork_approvals SET status = 'allowed', executed_at = NULL, result_message = $3 WHERE id = $1 AND user_id = $2 AND status = 'executed'",
+        [id, userId, message]
       );
     } else {
-      // Remote outcome is unknown (5xx/timeout): keep locked to prevent duplicates.
-      await q(
-        'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2',
-        [id, userId, `स्थिति अस्पष्ट — पुनरावृत्ति रोकने हेतु लॉक: ${detail}`.slice(0, 300)]
+      // Any remote response may follow a completed side effect; keep it locked.
+      await deps.query(
+        "UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2 AND status = 'executed'",
+        [id, userId, message]
       );
     }
-    throw e;
+    if (retryable && e instanceof CoworkError && (e.code === 'INVALID_INPUT' || e.code === 'NOT_CONNECTED')) throw e;
+    throw new CoworkError(503, retryable ? 'CONNECTOR_NOT_READY' : 'EXECUTION_UNCERTAIN', message);
   }
-  const rows = await q<ApprovalRow>(
+  const rows = await deps.query<ApprovalRow>(
     'UPDATE cowork_approvals SET result_message = $3 WHERE id = $1 AND user_id = $2 RETURNING *',
     [id, userId, resultMessage]
   );
