@@ -3,6 +3,8 @@
 **Audited baseline:** `746bd852e8d1bc87d0b830666e8e623ff53d067c`, 24 December 2026.
 **Scope:** 12 web app manifests under `frontend/apps/`; no Flutter, separate repositories, deployment, live data, or operational credentials. **PARTIAL:** web inventory and deployment/test wiring verified from code; feature, release, owner and operational validation remain distinct tasks. This is a dated audit, not proof of production availability or a readiness percentage.
 
+> **Dated follow-up (26 December 2026):** The corporate website documentation correction [#785](https://github.com/NavaSanganakah-Multiventures/nasven-system/pull/785) cited as open in the baseline table has since merged. Its [main frontend deployment run](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51886286522) succeeded. The dedicated Docs job also reported success in [main run 51907005649](https://github.com/NavaSanganakah-Multiventures/nasven-system/actions/runs/51907005649). Keep the original matrix and counts as the 24 December snapshot; guide coverage and live app behavior require separate current verification.
+
 ## 1. Manifest and documentation matrix
 
 Each linked manifest declares a build and lint script. Explicit typecheck scripts are noted where present; otherwise the affected frontend CI invokes TypeScript directly. Hostnames below are the repository configuration returned by [hostname-for.sh](../../scripts/frontend/hostname-for.sh), not an externally observed live host.
