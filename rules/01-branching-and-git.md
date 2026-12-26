@@ -75,6 +75,17 @@ names them. It does **not** extend to any other open PR, and no other row exists
 3. Check all configured AI and human review results. Trigger manual AI review where supported if automatic review does not run. Wait for in-progress reviews; resolve valid findings and document any justified dismissal for human review. Never treat silence as approval or blindly apply bot suggestions.
 4. The existing Director approval requirement (Rule 08 §2, item 3) and review-before-merge requirement (Rule 01 §2, item 3) remain binding. Do not self-merge, deploy, or bypass branch workflow.
 
+### 2.3 Proposed temporary AI-review scheduling exception (Director-approved window)
+
+For a temporary trial ending **2026-12-28 at 12:00 IST**, an optional AI review that has not yet started or completed need not delay an otherwise eligible, low-risk documentation-only PR. This exception applies only after this rule amendment has itself passed the existing review and CI process and has been merged by the authorized maintainer.
+
+- All required CI checks must pass on the exact current head; no required review, branch protection, explicit approval, human review, or the 15-minute minimum window may be bypassed.
+- AI review remains enabled. Review existing findings before merge; any known actionable finding blocks merge until resolved or justified and accepted. If later review reveals a genuine defect, log and correct it through a reviewed PR.
+- Exclude runtime changes, dependencies, workflows, release/deployment, database, authentication/authorization, credentials, privacy/security, and governance/rules changes from this exception. The existing review process remains mandatory for them.
+- Document the PR-specific decision, reviewer, checks, outstanding optional review, and rollback before merging. Continue to verify main CI and standard deployment after each merge.
+- This exception expires automatically at the stated time; §2.2 then applies in full. No extension without a separately reviewed amendment. The Director may end the trial earlier.
+
+
 ## 3. VPS & main
 
 1. The VPS deploys **only** from `main` (`git pull --ff-only origin main`).
