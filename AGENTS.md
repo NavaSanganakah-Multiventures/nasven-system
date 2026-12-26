@@ -28,7 +28,7 @@
 ### Mandatory Frontend Execution Protocol (Rule 25 §4)
 `frontend/` या user-facing `docs/` बदलने से **पहले** एजेंट अनिवार्य रूप से:
 1. `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`, `rules/25-ui-design-system.md`,
-   target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (`@nasven/ui`) के
+   target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (npm package @nasven/ui) के
    मौजूदा tokens/shells/primitives पढ़ें।
 2. `.opencode/skills/frontend-ui-engineering` load करें (visual polish/redesign पर
    `impeccable`/`oil-ui`, components/tokens पर `shadcn`/`oh-my-design`)।
