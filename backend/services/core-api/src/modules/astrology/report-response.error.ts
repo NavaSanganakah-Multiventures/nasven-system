@@ -10,3 +10,8 @@ export function reportInternalError(c: Context, err: unknown, code: string, mess
   });
   return c.json({ success: false, error: { code, message } }, 500);
 }
+
+/** Worker exception text is diagnostic data, never a public report-status field. */
+export function publicReportJobErrorMessage(status: unknown): string | null {
+  return status === 'FAILED' ? 'Report generation failed. Please retry.' : null;
+}

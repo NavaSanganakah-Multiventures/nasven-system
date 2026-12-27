@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { reportInternalError } from '../services/core-api/src/modules/astrology/report-response.error';
+import { publicReportJobErrorMessage, reportInternalError } from '../services/core-api/src/modules/astrology/report-response.error';
 
 async function main(): Promise<void> {
   const app = new Hono();
@@ -29,7 +29,10 @@ async function main(): Promise<void> {
   assert.equal(logs.length, 2);
   assert(logs.every((line) => JSON.parse(line).status === 500));
   assert(!logs.join('\n').includes('private'), 'logs must not expose exception details');
-  console.log('Astrology report 500 redaction: 2 passed, 0 failed');
+  assert.equal(publicReportJobErrorMessage('FAILED'), 'Report generation failed. Please retry.');
+  assert.equal(publicReportJobErrorMessage('PENDING'), null);
+  assert.equal(publicReportJobErrorMessage('COMPLETED'), null);
+  console.log('Astrology report error redaction: 5 passed, 0 failed');
 }
 
 main().catch((err) => {

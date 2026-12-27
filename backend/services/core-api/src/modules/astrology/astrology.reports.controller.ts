@@ -13,7 +13,7 @@ import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
-import { reportInternalError } from './report-response.error';
+import { publicReportJobErrorMessage, reportInternalError } from './report-response.error';
 
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
@@ -210,7 +210,7 @@ export class AstrologyReportsController {
         status: job.status,
         downloadUrl,
         result: resultObj,
-        errorMessage: job.error_message,
+        errorMessage: publicReportJobErrorMessage(job.status),
         createdAt: job.created_at,
         updatedAt: job.updated_at,
       });
