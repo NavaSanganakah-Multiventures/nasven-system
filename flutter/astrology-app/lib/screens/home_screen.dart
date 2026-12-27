@@ -352,7 +352,7 @@ class _TraditionCard extends StatelessWidget {
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
-                  'गणना पद्धति (Tradition)',
+                  'गणना पद्धति',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -365,7 +365,7 @@ class _TraditionCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isGraha ? 'सिंक जारी' : 'सक्रिय',
+                  isGraha ? 'शीघ्र उपलब्ध' : 'सक्रिय',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -410,8 +410,8 @@ class _TraditionCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             isGraha
-                ? 'आपकी प्राथमिकता सहेज ली गई है। शुद्ध ग्रहलाघव इंजन (16 अधिकार / 67 सूत्र) nasven-astrology में अलग सुरक्षित है; पूर्ण Gregorian API जुड़ते ही सभी स्क्रीन यहाँ ग्रहलाघव परिणाम दिखाएँगी (अभी गणनाएँ दृक से चल रही हैं)।'
-                : 'अभी सभी कुंडली, पंचांग व दशा गणनाएँ nasven-astrology के केंद्रीय दृक (Lahiri) डेटा पैक से चल रही हैं।',
+                ? 'आपकी प्राथमिकता सहेज ली गई है। पारंपरिक ग्रहलाघव गणना शीघ्र उपलब्ध होगी; तब तक परिणाम दृक पद्धति से दिखाए जा रहे हैं।'
+                : 'आधुनिक एवं प्रामाणिक दृक (लाहिड़ी) पद्धति से सभी कुंडली, पंचांग व दशा गणनाएँ सक्रिय हैं।',
             style: const TextStyle(fontSize: 11.5, height: 1.4, color: AppColors.textSecondary),
           ),
         ],
