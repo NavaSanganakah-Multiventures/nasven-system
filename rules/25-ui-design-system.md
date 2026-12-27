@@ -55,7 +55,7 @@ Before editing `frontend/` or user-facing `docs/`, the agent MUST:
    `rules/25-ui-design-system.md`, the target app's `MODULE_GUIDE.md`, and any
    existing `@nasven/ui` component it intends to reuse.
 2. Load `frontend-ui-engineering` (and `impeccable`/`oil-ui` for polish/redesign,
-   `shadcn`/`oh-my-design` for component/token work) from `.opencode/skills/`.
+   `shadcn`/`oh-my-design` for component/token work) from `skills/`.
 
 After editing, the agent MUST (work is not "done" until all pass):
 

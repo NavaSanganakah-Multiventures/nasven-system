@@ -12,7 +12,14 @@ storage_vault/
 panel_staging/
 .agents/
 .aistudio/
+.antigravity/
+.claude/
+.cursor/
 .gemini/
+.google/
+.kilo/
+.kilocode/
+.opencode/
 *.tsbuildinfo
 .backups/
 tmp_backups/

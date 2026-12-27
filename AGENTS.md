@@ -15,7 +15,7 @@
 - `frontend/` या user-facing `docs/` बदलने से **पहले** AI एजेंट को
   `frontend/DESIGN.md` पढ़ना और `frontend-ui-engineering` skill load करना अनिवार्य है।
 - Visual polish/redesign के लिए `impeccable`/`oil-ui`, component/tokens के लिए
-  `shadcn`/`oh-my-design` skills देखें (`.opencode/skills/`)।
+  `shadcn`/`oh-my-design` skills देखें (`skills/`)।
 - Marketing sites: clean grid/typography, interactive architecture cards, fast CTA
   (Cloudflare/AWS जैसी सफ़ाई)। Apps (`astrology`, `admin`, `account`, `cowork`):
   collapsible sidebar, top search/org switcher, data tables, status badges
@@ -30,7 +30,7 @@
 1. `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`, `rules/25-ui-design-system.md`,
    target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (npm package @nasven/ui) के
    मौजूदा tokens/shells/primitives पढ़ें।
-2. `.opencode/skills/frontend-ui-engineering` load करें (visual polish/redesign पर
+2. `skills/frontend-ui-engineering` load करें (visual polish/redesign पर
    `impeccable`/`oil-ui`, components/tokens पर `shadcn`/`oh-my-design`)।
 3. App की shell तय करें: marketing → Sovereign Portal (Cloudflare/AWS जैसी साफ़
    grid/typography, interactive architecture cards, fast CTA); dashboard/app →
