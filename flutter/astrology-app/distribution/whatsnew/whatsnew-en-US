@@ -1,3 +1,2 @@
-🌟 Polished Kundli, Astrologers, and Appointments screens with clearer status badges and Graha color accents.
-🔎 Added live astrologer search, specialty pills, and faster North/South chart switching.
-🛡️ Fixed a button layout edge case in the appointment review form and added retry cards.
+🛡️ Fixed a null-cast error on the Plans screen when profile data is empty.
+✨ Refined Panchang, Dasha, and Plans screens with tinted Choghadiya chips, clearer sunrise/sunset icons, and active Mahadasha highlights.
