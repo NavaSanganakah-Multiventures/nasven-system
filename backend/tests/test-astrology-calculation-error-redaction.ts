@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { Hono } from 'hono';
+import { runCalculation } from '../services/core-api/src/modules/astrology/controller-utils';
+
+async function main(): Promise<void> {
+  const app = new Hono();
+  for (const status of [400, 404, 500]) {
+    app.post(`/${status}`, (c) => runCalculation(c, {
+      endpoint: `/test/${status}`,
+      errorCode: 'CALCULATION_FAILED',
+      errorStatus: status,
+      compute: () => { throw new Error('DATABASE_URL=private'); },
+    }));
+  }
+
+  const expected = new Map<number, string>([
+    [400, 'Calculation failed. Check the input and try again.'],
+    [404, 'No matching result found.'],
+    [500, 'Calculation unavailable. Please try again.'],
+  ]);
+  const logs: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => { logs.push(args.map(String).join(' ')); };
+  try {
+    for (const [status, message] of expected) {
+      const response = await app.request(`/${status}`, { method: 'POST', body: '{}' });
+      assert.equal(response.status, status);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        error: { code: 'CALCULATION_FAILED', message },
+      });
+    }
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(logs.length, 3);
+  assert.deepEqual(logs.map((line) => JSON.parse(line).status), [400, 404, 500]);
+  assert(!logs.join('\n').includes('private'), 'logs must not expose exception text');
+  console.log('Astrology calculation exception redaction: 3 passed, 0 failed');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
