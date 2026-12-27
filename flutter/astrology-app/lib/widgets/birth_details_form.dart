@@ -63,45 +63,53 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
   Future<void> _pickCity() async {
     final selected = await showModalBottomSheet<City>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'जन्म स्थान चुनें',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'जन्म स्थान चुनें',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
-            ),
-            const Divider(),
-            Expanded(
-              child: ListView.builder(
-                itemCount: kPopularCities.length,
-                itemBuilder: (context, i) {
-                  final city = kPopularCities[i];
-                  return ListTile(
-                    title: Text(city.nameHindi),
-                    subtitle: Text(city.name,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary)),
-                    selected: city == _city,
-                    trailing: city == _city
-                        ? const Icon(Icons.check_circle,
-                            color: AppColors.amber, size: 20)
-                        : null,
-                    onTap: () => Navigator.pop(context, city),
-                  );
-                },
+              const Divider(),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: kPopularCities.length,
+                  itemBuilder: (context, i) {
+                    final city = kPopularCities[i];
+                    return ListTile(
+                      title: Text(city.nameHindi),
+                      subtitle: Text(city.name,
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                      selected: city == _city,
+                      trailing: city == _city
+                          ? const Icon(Icons.check_circle,
+                              color: AppColors.amber, size: 20)
+                          : null,
+                      onTap: () => Navigator.pop(context, city),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

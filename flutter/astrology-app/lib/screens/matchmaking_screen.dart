@@ -28,6 +28,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _result = null;
     });
     try {
       final res = await AstrologyApi.matchAshtakoot(_boy!, _girl!);
@@ -101,7 +102,12 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              _statusBanner(_error!, AppColors.danger, AppColors.dangerTint),
+              _statusBanner(
+                _error!,
+                AppColors.danger,
+                AppColors.dangerTint,
+                icon: Icons.error_outline_rounded,
+              ),
             ],
             if (_result != null && !_busy) ..._resultWidgets(_result!),
           ],
@@ -172,7 +178,12 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     );
   }
 
-  Widget _statusBanner(String text, Color color, Color bg) {
+  Widget _statusBanner(
+    String text,
+    Color color,
+    Color bg, {
+    IconData icon = Icons.info_outline_rounded,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -182,7 +193,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, color: color, size: 18),
+          Icon(icon, color: color, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(text, style: TextStyle(fontSize: 12.5, color: color)),

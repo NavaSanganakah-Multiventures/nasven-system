@@ -41,6 +41,9 @@ class _ReportScreenState extends State<ReportScreen> {
   ];
 
   Future<void> _start(BirthDetails birth) async {
+    if (_busy) return;
+    _poller?.cancel();
+    _poller = null;
     setState(() {
       _busy = true;
       _error = null;
@@ -60,7 +63,7 @@ class _ReportScreenState extends State<ReportScreen> {
         return;
       }
       setState(() => _jobId = jobId);
-      _startPolling();
+      _startPolling(jobId);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -72,14 +75,18 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  void _startPolling() {
+  void _startPolling(String activeJobId) {
     _poller?.cancel();
     var attempts = 0;
     _poller = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      if (!mounted || _jobId != activeJobId) {
+        timer.cancel();
+        return;
+      }
       attempts++;
       if (attempts > 60) {
         timer.cancel();
-        if (!mounted) return;
+        if (!mounted || _jobId != activeJobId) return;
         setState(() {
           _status = 'TIMEOUT';
           _error =
@@ -88,20 +95,35 @@ class _ReportScreenState extends State<ReportScreen> {
         return;
       }
       try {
-        final res = await AstrologyApi.fetchReportStatus(_jobId!);
-        if (!mounted) {
+        final res = await AstrologyApi.fetchReportStatus(activeJobId);
+        if (!mounted || _jobId != activeJobId) {
           timer.cancel();
           return;
         }
         final status = res['status'] as String? ?? 'PENDING';
-        setState(() => _status = status);
         if (status == 'COMPLETED') {
-          setState(() => _downloadUrl = res['downloadUrl'] as String?);
+          final rawUrl = (res['downloadUrl'] as String?)?.trim() ?? '';
           timer.cancel();
+          if (rawUrl.isEmpty) {
+            setState(() {
+              _status = 'FAILED';
+              _error =
+                  'रिपोर्ट तैयार हुई, लेकिन डाउनलोड लिंक उपलब्ध नहीं हुआ। कृपया पुनः प्रयास करें।';
+            });
+          } else {
+            setState(() {
+              _status = status;
+              _downloadUrl = rawUrl;
+            });
+          }
         } else if (status == 'FAILED') {
-          setState(() => _error =
-              (res['error'] as String?) ?? 'रिपोर्ट तैयार करते समय त्रुटि हुई।');
           timer.cancel();
+          setState(() {
+            _status = status;
+            _error = (res['error'] as String?) ?? 'रिपोर्ट तैयार करते समय त्रुटि हुई।';
+          });
+        } else {
+          setState(() => _status = status);
         }
       } catch (_) {
         // transient network blip - keep polling
