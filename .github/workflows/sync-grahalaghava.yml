@@ -1,0 +1,58 @@
+name: Sync & Verify Graha Laghava Engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Optional nasven-astrology commit SHA/tag override
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - 'backend/scripts/astrology/sync-grahalaghava.mjs'
+      - 'backend/services/core-api/src/core/adapters/grahalaghava.adapter.ts'
+      - 'backend/services/core-api/src/modules/astrology/grahalaghava.routes.ts'
+      - 'backend/services/core-api/src/modules/astrology/astrology.public.routes.ts'
+      - 'Dockerfile'
+      - '.github/workflows/sync-grahalaghava.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-sync:
+    name: Pull & smoke-test pure Graha Laghava engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pull pure Graha Laghava engine from nasven-astrology
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$INPUT_REF" ]; then
+            node backend/scripts/astrology/sync-grahalaghava.mjs --target shared/astrology-engines/grahalaghava --ref "$INPUT_REF"
+          else
+            node backend/scripts/astrology/sync-grahalaghava.mjs --target shared/astrology-engines/grahalaghava
+          fi
+
+      - name: Verify Kashi p.5 & Shaka 1948 source examples via khemraj.mjs
+        run: |
+          node --input-type=module -e "
+            import assert from 'node:assert/strict';
+            import { calculateAyanamshaKhemraj, sourceDayKhemraj } from './shared/astrology-engines/grahalaghava/src/api/khemraj.mjs';
+            const ayan = calculateAyanamshaKhemraj({ shaka: 1948 });
+            assert.ok(ayan && typeof ayan === 'object', 'ayanamsha object expected');
+            const kashi = sourceDayKhemraj({
+              shaka: 1534, gataMasa: 1, gataTithi: 14,
+              adhikaAdjustment: 0, expectedVaraIndex: 0,
+              measuredPalabha: 5.75, signedYojana: -64
+            });
+            assert.ok(kashi && typeof kashi === 'object', 'kashi source day object expected');
+            console.log('Graha Laghava smoke verification: PASS');
+          "

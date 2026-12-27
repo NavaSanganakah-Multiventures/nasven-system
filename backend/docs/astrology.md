@@ -777,3 +777,23 @@ The canonical **Drik** data pack (`core_drik.json`, `cities.tsv`) lives in the i
   - Only serves filenames explicitly listed in `manifest.files` (strict allowlist; rejects path traversal).
   - **200 OK** (`ETag: "<sha256>"`, `Cache-Control: public, max-age=86400, immutable`, `Content-Type: application/json | text/tab-separated-values`).
   - **400 Bad Request:** `INVALID_FILENAME` | **404 Not Found:** `FILE_NOT_FOUND` | **503 Service Unavailable:** `DATA_PACK_UNAVAILABLE`.
+
+---
+
+## 9. Pure Graha Laghava Source-Only API (`/api/v1/public/astrology/grahalaghava`)
+
+The pure **Graha Laghava** (Ganesha Daivajna, Khemraj 1925 edition) engine stays **100% inside `NavaSanganakah-Multiventures/nasven-astrology`** — zero engine code is duplicated in `nasven-system`. At VPS/Docker build time and in GitHub Actions (`.github/workflows/sync-grahalaghava.yml`), `sync-grahalaghava.mjs` pulls ONLY `src/` and `package.json` from the pinned immutable commit SHA into the gitignored `shared/astrology-engines/grahalaghava/` directory.
+
+- **Build-time pull command:**
+  ```bash
+  node backend/scripts/astrology/sync-grahalaghava.mjs --target shared/astrology-engines/grahalaghava
+  ```
+- **Strict Isolation:** Zero Drik constants or Gregorian calendar fallbacks are mixed in. Endpoints accept explicit source inputs (`shaka`, `gataMasa`, `gataTithi`, `ahargana`, `chakra`, `ishtaPala`, etc.) and return `503 GRAHALAGHAVA_UNAVAILABLE` if the engine has not been synced.
+- **Endpoints (public; `POST` endpoints share `astrologyPublicMiddleware` 50/day/IP limit):**
+  - **`GET /api/v1/public/astrology/grahalaghava/status`** — returns `{ success: boolean, data: { available, tradition: "grahalaghava", source_mode: "khemraj-1925-source-only", ref, functions[] } }` (`200 OK` with `success: true` when synced, `503` with `success: false` when absent).
+  - **`POST /api/v1/public/astrology/grahalaghava/ayanamsha`** — calls `calculateAyanamshaKhemraj` (e.g. `{ "shaka": 1948 }`).
+  - **`POST /api/v1/public/astrology/grahalaghava/source-day`** — calls `sourceDayKhemraj` (e.g. `{ "shaka": 1534, "gataMasa": 1, "gataTithi": 14, "adhikaAdjustment": 0, "expectedVaraIndex": 0, "measuredPalabha": 5.75, "signedYojana": -64 }`).
+  - **`POST /api/v1/public/astrology/grahalaghava/ishta-day`** — calls `ishtaDayKhemraj` (`source-day` fields + `"ishtaPala"`).
+  - **`POST /api/v1/public/astrology/grahalaghava/source-count-day`** — calls `sourceCountDayKhemraj` (explicit `shaka`, `ahargana`, `chakra`).
+- **Response (`200 OK`):** `{ "success": true, "tradition": "grahalaghava", "source_mode": "khemraj-1925-source-only", "data": { ... } }`
+- **Errors:** `400 INVALID_JSON | INVALID_INPUT`, `503 GRAHALAGHAVA_UNAVAILABLE`.
