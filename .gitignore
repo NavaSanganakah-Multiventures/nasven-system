@@ -55,3 +55,6 @@ backend/services/heavy-worker/venv/
 # Build-time synced canonical Drik data pack (from nasven-astrology)
 shared/astrology-data/drik/
 
+# Build-time pulled pure Graha Laghava engine (from nasven-astrology)
+shared/astrology-engines/
+

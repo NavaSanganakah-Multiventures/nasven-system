@@ -14,10 +14,17 @@ import { Hono } from 'hono';
 import { astrologyPublicMiddleware } from './astrology-public.middleware';
 import { registerCalculationRoutes } from './astrology.calculation-routes';
 import { dataPackRouter } from './data-pack.routes';
+import { createGrahaLaghavaRouter } from './grahalaghava.routes';
 
 export const astrologyPublicRouter = new Hono();
 
 // Read-only canonical Drik data pack (manifest + allowlisted verified files).
 astrologyPublicRouter.route('/data-pack', dataPackRouter);
+
+// Isolated pure Graha Laghava (Khemraj 1925) source-only routes (no Drik mixing).
+astrologyPublicRouter.route(
+  '/grahalaghava',
+  createGrahaLaghavaRouter(astrologyPublicMiddleware)
+);
 
 registerCalculationRoutes(astrologyPublicRouter, astrologyPublicMiddleware);
