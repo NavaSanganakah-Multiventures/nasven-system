@@ -224,7 +224,7 @@ class _PanchangScreenState extends State<PanchangScreen> {
 }
 
 class _ChoghadiyaChips extends StatelessWidget {
-  const _ChoghadiyaChips({required List<dynamic> slots}) : _slots = slots;
+  const _ChoghadiyaChips({required this._slots});
 
   final List<dynamic> _slots;
 
