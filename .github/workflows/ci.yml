@@ -580,6 +580,23 @@ jobs:
       - name: Execute Email Verification Suite
         run: npx tsx backend/tests/test-email-verification.ts
 
+      # Keep recently fixed controller error responses and tenant isolation
+      # covered by the blocking API suite, not only local PR evidence.
+      - name: Execute Auth Isolation and Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-auth-ssrf-and-idor-hardening.ts
+
+      - name: Execute API Key Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-api-key-error-redaction.ts
+
+      - name: Execute Yagya OPC and Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-yagya-opc-compliance.ts
+
       # OAuth 2.0 authorization code: superadmin client registry, exact
       # redirect matching, PKCE for public clients, single-use codes.
       - name: Execute OAuth Authorization Code Suite
