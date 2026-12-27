@@ -15,6 +15,8 @@ class AppColors {
   static const surface = Color(0xFF080d1a);
   static const surfaceRaised = Color(0xFF0f172a);
   static const border = Color(0xFF1e293b);
+  // Literal cream paper matching backend SVG chart background in both themes.
+  static const chartPaper = Color(0xFFFFFBEB);
 
   // Text
   static const textPrimary = Color(0xFFf1f5f9);
