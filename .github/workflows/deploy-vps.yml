@@ -171,6 +171,7 @@ jobs:
           ZOHO_PROJECTS_CLIENT_ID: ${{ secrets.ZOHO_PROJECTS_CLIENT_ID }}
           ZOHO_PROJECTS_CLIENT_SECRET: ${{ secrets.ZOHO_PROJECTS_CLIENT_SECRET }}
           COWORK_ZOHO_PROJECTS_REDIRECT_URI: ${{ secrets.COWORK_ZOHO_PROJECTS_REDIRECT_URI }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           # Short-lived Actions token: lets the VPS git-pull the private repo
           # without any stored credential on the VPS (see git_auth below).
           NASVEN_GITHUB_TOKEN: ${{ github.token }}

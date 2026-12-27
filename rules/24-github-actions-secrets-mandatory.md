@@ -147,6 +147,8 @@ may hold the same Google AI Studio key value.
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
 - `R2_BUCKET`
+- `FIREBASE_SERVICE_ACCOUNT_JSON`
+- `GOOGLE_SERVICES_JSON_BASE64`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement
@@ -178,3 +180,4 @@ may hold the same Google AI Studio key value.
 | `COWORK_LANGGRAPH_URL` / `COWORK_LANGGRAPH_SECRET` | AWS VPS `.env` → api container | `deploy-cowork.yml` link job + pack sync |
 | Zoho Mail/Projects OAuth (`ZOHO_MAIL_*`, `ZOHO_PROJECTS_*`, redirect URIs) | AWS VPS `.env` -> api container via pack | `deploy-vps.yml` / `vps-secrets-sync.yml` |
 | Cowork connector OAuth secrets (below) | AWS VPS `.env` -> api container | `deploy-vps.yml` / `vps-secrets-sync.yml` pack sync |
+| Firebase FCM (`FIREBASE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SERVICES_JSON_BASE64`) | AWS VPS `.env` (HTTP v1 sender) / Android CI `google-services.json` (cleaned up) | `deploy-vps.yml` / `vps-secrets-sync.yml` / `deploy-astrology-app-play.yml` |
