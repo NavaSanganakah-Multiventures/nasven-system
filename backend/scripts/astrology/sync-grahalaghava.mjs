@@ -22,6 +22,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const REPO = 'NavaSanganakah-Multiventures/nasven-astrology';
 const DEFAULT_REF = '94c57de9a0f3f800d48ffa67a7128a56a08a7919';
+const MAX_TARBALL_BYTES = 15 * 1024 * 1024;
+const REQUIRED_EXPORTS = [
+  'calculateAyanamshaKhemraj',
+  'sourceDayKhemraj',
+  'ishtaDayKhemraj',
+  'sourceCountDayKhemraj',
+];
 
 function parseArg(args, flag, fallback) {
   const idx = args.indexOf(flag);
@@ -61,7 +68,6 @@ async function main() {
   const workDir = `${targetDir}.work-${process.pid}`;
   const extractDir = join(workDir, 'extract');
   const stagingDir = join(workDir, 'stage');
-  const tarPath = join(workDir, 'source.tar.gz');
 
   rmSync(workDir, { recursive: true, force: true });
   mkdirSync(extractDir, { recursive: true });
@@ -71,10 +77,18 @@ async function main() {
     const url = `https://codeload.github.com/${REPO}/tar.gz/${ref}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${url}`);
-    writeFileSync(tarPath, Buffer.from(await res.arrayBuffer()));
+    const tarBuf = Buffer.from(await res.arrayBuffer());
+    if (tarBuf.length < 2 || tarBuf[0] !== 0x1f || tarBuf[1] !== 0x8b) {
+      throw new Error('Upstream response is not a valid gzip tarball');
+    }
+    if (tarBuf.length > MAX_TARBALL_BYTES) {
+      throw new Error(`Upstream tarball exceeds ${MAX_TARBALL_BYTES} bytes limit`);
+    }
 
-    execFileSync('tar', ['-xzf', tarPath, '-C', extractDir, '--strip-components=1'], {
-      stdio: 'pipe',
+    execFileSync('tar', ['-xzf', '-', '-C', extractDir, '--strip-components=1'], {
+      input: tarBuf,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: MAX_TARBALL_BYTES,
     });
 
     const srcFrom = join(extractDir, 'src');
@@ -88,8 +102,10 @@ async function main() {
 
     const entryUrl = pathToFileURL(join(stagingDir, 'src', 'api', 'khemraj.mjs')).href;
     const mod = await import(entryUrl);
-    if (typeof mod.calculateAyanamshaKhemraj !== 'function' || typeof mod.sourceDayKhemraj !== 'function') {
-      throw new Error('Expected exports missing from src/api/khemraj.mjs');
+    for (const exportName of REQUIRED_EXPORTS) {
+      if (typeof mod[exportName] !== 'function') {
+        throw new Error(`Expected export '${exportName}' missing from src/api/khemraj.mjs`);
+      }
     }
     const ayan = mod.calculateAyanamshaKhemraj({ shaka: 1948 });
     if (!ayan || typeof ayan !== 'object') {

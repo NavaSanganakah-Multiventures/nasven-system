@@ -17,6 +17,7 @@ import {
   invokeGrahaLaghava,
   type GrahaLaghavaFn,
 } from '../../core/adapters/grahalaghava.adapter';
+import { logCalculationHistory, resolveIpAddress } from './usage.service';
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,7 +45,7 @@ function unavailableJson(c: Context) {
   );
 }
 
-function createCalculationHandler(fn: GrahaLaghavaFn, engineDir: string) {
+function createCalculationHandler(path: string, fn: GrahaLaghavaFn, engineDir: string) {
   return async (c: Context) => {
     let body: unknown;
     try {
@@ -64,6 +65,13 @@ function createCalculationHandler(fn: GrahaLaghavaFn, engineDir: string) {
     try {
       const outcome = await invokeGrahaLaghava(fn, body, engineDir);
       if (!outcome.ok) return unavailableJson(c);
+      // Increment astrology_calculation_history so astrologyPublicMiddleware enforces 50/day/IP.
+      logCalculationHistory(
+        `/api/v1/public/astrology/grahalaghava${path}`,
+        body,
+        outcome.data,
+        resolveIpAddress(c)
+      );
       return c.json({
         success: true,
         tradition: 'grahalaghava',
@@ -99,9 +107,9 @@ export function createGrahaLaghavaRouter(
 
   for (const [path, fn] of postPaths) {
     if (rateLimitMiddleware) {
-      router.post(path, rateLimitMiddleware, createCalculationHandler(fn, engineDir));
+      router.post(path, rateLimitMiddleware, createCalculationHandler(path, fn, engineDir));
     } else {
-      router.post(path, createCalculationHandler(fn, engineDir));
+      router.post(path, createCalculationHandler(path, fn, engineDir));
     }
   }
 

@@ -58,7 +58,12 @@ async function loadModule(engineDir: string): Promise<KhemrajModule | null> {
   if (cachedMod && cachedDir === engineDir) return cachedMod;
   const entryPath = join(engineDir, 'src/api/khemraj.mjs');
   if (!existsSync(entryPath)) return null;
-  const loaded = (await import(pathToFileURL(entryPath).href)) as Partial<KhemrajModule>;
+  let loaded: Partial<KhemrajModule>;
+  try {
+    loaded = (await import(pathToFileURL(entryPath).href)) as Partial<KhemrajModule>;
+  } catch {
+    return null;
+  }
   for (const fn of EXPOSED_GRAHALAGHAVA_FUNCTIONS) {
     if (typeof loaded[fn] !== 'function') return null;
   }
