@@ -19,6 +19,8 @@ All calculation endpoints support:
 
 Errors use the NASVEN envelope:
 `{ "success": false, "error": { "code": "...", "message": "..." } }`.
+Reverse-search and chart-SVG calculation exceptions return generic 400 messages;
+internal exception text is not included in the public response.
 Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---
