@@ -13,6 +13,7 @@ import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
+import { reportInternalError } from './report-response.error';
 
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
@@ -157,8 +158,8 @@ export class AstrologyReportsController {
       }
 
       return ok(c, reportData);
-    } catch (err: any) {
-      return fail(c, 'DEEP_REPORT_CALCULATION_FAILED', err.message, 500);
+    } catch (err: unknown) {
+      return reportInternalError(c, err, 'DEEP_REPORT_CALCULATION_FAILED', 'Unable to generate deep report.');
     }
   }
 
@@ -213,8 +214,8 @@ export class AstrologyReportsController {
         createdAt: job.created_at,
         updatedAt: job.updated_at,
       });
-    } catch (err: any) {
-      return fail(c, 'STATUS_CHECK_FAILED', err.message, 500);
+    } catch (err: unknown) {
+      return reportInternalError(c, err, 'STATUS_CHECK_FAILED', 'Unable to check report status.');
     }
   }
 }
