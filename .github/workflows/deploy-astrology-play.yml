@@ -145,6 +145,10 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
+      - name: Sync canonical Drik data pack (nasven-astrology)
+        working-directory: .
+        run: node backend/scripts/astrology/sync-nasven-astrology.mjs --target flutter/astrology-offline/assets/data
+
       - name: Resolve dependencies
         run: flutter pub get
 

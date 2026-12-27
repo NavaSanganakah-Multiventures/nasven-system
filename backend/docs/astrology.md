@@ -739,3 +739,41 @@ All recurring astrology subscriptions (`pro` ₹999/mo or ₹9,990/yr, `acharya`
 - **`POST /api/v1/payments/webhook/zoho`** (`x-zoho-webhook-signature` `t=...,v=...`): Verifies HMAC-SHA256 over `${t}.${rawBody}`, enforces idempotency via `zoho_webhook_events`, and activates paid sessions (`payment.succeeded` / `payment_session.paid`).
 - **`GET /api/v1/payments/admin/overview`** & **`POST /api/v1/payments/admin/plans/sync`** (Superadmin JWT): Inspects Razorpay/Zoho configuration & syncs local `razorpay_plans` with Razorpay Dashboard.
 
+
+---
+
+## 8. Canonical Astrology Data Pack (`/api/v1/public/astrology/data-pack`)
+
+The canonical **Drik** data pack (`core_drik.json`, `cities.tsv`) lives in the isolated `traditions/drik/` directory of `NavaSanganakah-Multiventures/nasven-astrology` (strictly separated from Graha Laghava `src/` and `tests/`).
+
+- **Build-time sync command (pinned immutable commit SHA, SHA-256 verified):**
+  ```bash
+  # Backend runtime (also executed in Dockerfile during VPS build)
+  node backend/scripts/astrology/sync-nasven-astrology.mjs --target shared/astrology-data/drik
+
+  # Offline Android app bundle (also executed in deploy-astrology-play.yml)
+  node backend/scripts/astrology/sync-nasven-astrology.mjs --target flutter/astrology-offline/assets/data
+  ```
+- **`GET https://api.nasven.com/api/v1/public/astrology/data-pack/manifest`** (Public, no auth):
+  - **200 OK** (`ETag: "<pack_version>"`, `Cache-Control: public, max-age=300`):
+    ```json
+    {
+      "success": true,
+      "data": {
+        "schema_version": 1,
+        "repository": "NavaSanganakah-Multiventures/nasven-astrology",
+        "ref": "94c57de9a0f3f800d48ffa67a7128a56a08a7919",
+        "pack_version": "1.0.0+311c1867bca0",
+        "tradition": "drik",
+        "files": [
+          { "path": "cities.tsv", "bytes": 1797838, "sha256": "<hex>" },
+          { "path": "core_drik.json", "bytes": 5138, "sha256": "<hex>" }
+        ]
+      }
+    }
+    ```
+  - **503 Service Unavailable:** `{ "success": false, "error": { "code": "DATA_PACK_UNAVAILABLE", "message": "..." } }`
+- **`GET https://api.nasven.com/api/v1/public/astrology/data-pack/files/:filename`** (Public, no auth):
+  - Only serves filenames explicitly listed in `manifest.files` (strict allowlist; rejects path traversal).
+  - **200 OK** (`ETag: "<sha256>"`, `Cache-Control: public, max-age=86400, immutable`, `Content-Type: application/json | text/tab-separated-values`).
+  - **400 Bad Request:** `INVALID_FILENAME` | **404 Not Found:** `FILE_NOT_FOUND` | **503 Service Unavailable:** `DATA_PACK_UNAVAILABLE`.
