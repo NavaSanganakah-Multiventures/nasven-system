@@ -3,18 +3,20 @@
  * Syncs verified Drik data-pack files from the canonical public repository
  * NavaSanganakah-Multiventures/nasven-astrology into a local target directory.
  *
- * Security & integrity guarantees:
+ * Security & atomicity guarantees:
  *   - Default ref is pinned to an immutable commit SHA (never unpinned branch silently).
  *   - Every file path is validated against traversal (no "..", leading "/", or "\\").
- *   - Every downloaded file is verified for exact byte length and SHA-256 before moving into place.
+ *   - Every downloaded file is verified for exact byte length and SHA-256 inside an
+ *     isolated staging directory; targetDir is swapped ONLY after all files succeed
+ *     so a partial failure never leaves a mixed-version pack.
  *
  * Usage:
  *   node backend/scripts/astrology/sync-nasven-astrology.mjs --target shared/astrology-data/drik
  *   node backend/scripts/astrology/sync-nasven-astrology.mjs --target flutter/astrology-offline/assets/data --ref <sha>
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -46,11 +48,27 @@ async function fetchBuffer(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-function atomicWrite(dest, buf) {
-  mkdirSync(dirname(dest), { recursive: true });
-  const tmp = `${dest}.tmp-${process.pid}`;
-  writeFileSync(tmp, buf);
-  renameSync(tmp, dest);
+function replaceDirAtomically(stagingDir, targetDir) {
+  const backupDir = `${targetDir}.prev-${process.pid}`;
+  let movedOld = false;
+  rmSync(backupDir, { recursive: true, force: true });
+  try {
+    renameSync(targetDir, backupDir);
+    movedOld = true;
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') throw err;
+  }
+  try {
+    renameSync(stagingDir, targetDir);
+  } catch (err) {
+    if (movedOld) {
+      renameSync(backupDir, targetDir);
+    }
+    throw err;
+  }
+  if (movedOld) {
+    rmSync(backupDir, { recursive: true, force: true });
+  }
 }
 
 async function main() {
@@ -62,13 +80,12 @@ async function main() {
   if (!/^[a-zA-Z0-9._/-]+$/.test(ref) || ref.includes('..')) {
     throw new Error(`Invalid git ref: ${ref}`);
   }
-  if (!['drik'].includes(tradition)) {
+  if (tradition !== 'drik') {
     throw new Error(`Unsupported tradition pack: ${tradition}`);
   }
 
   const baseRaw = `https://raw.githubusercontent.com/${REPO}/${ref}`;
-  const manifestUrl = `${baseRaw}/manifest.json`;
-  const manifestBuf = await fetchBuffer(manifestUrl);
+  const manifestBuf = await fetchBuffer(`${baseRaw}/manifest.json`);
   const manifest = JSON.parse(manifestBuf.toString('utf8'));
   const entry = manifest?.traditions?.[tradition];
   if (!entry || !Array.isArray(entry.files) || entry.files.length === 0) {
@@ -77,44 +94,57 @@ async function main() {
 
   const dataPrefix = `${entry.data_dir}/`;
   const targetDir = resolve(target);
-  mkdirSync(targetDir, { recursive: true });
+  const stagingDir = `${targetDir}.staging-${process.pid}`;
+  mkdirSync(dirname(targetDir), { recursive: true });
+  rmSync(stagingDir, { recursive: true, force: true });
+  mkdirSync(stagingDir, { recursive: true });
 
-  const syncedFiles = [];
-  for (const f of entry.files) {
-    if (!isSafeRelativePath(f.path) || !f.path.startsWith(dataPrefix)) {
-      throw new Error(`Unsafe or unexpected pack path: ${f.path}`);
+  try {
+    const syncedFiles = [];
+    for (const f of entry.files) {
+      if (!isSafeRelativePath(f.path) || !f.path.startsWith(dataPrefix)) {
+        throw new Error(`Unsafe or unexpected pack path: ${f.path}`);
+      }
+      const relInside = f.path.slice(dataPrefix.length);
+      if (!isSafeRelativePath(relInside)) {
+        throw new Error(`Unsafe relative output path: ${relInside}`);
+      }
+      if (!/^[0-9a-f]{64}$/.test(f.sha256) || !Number.isInteger(f.bytes) || f.bytes < 0) {
+        throw new Error(`Invalid manifest metadata for ${f.path}`);
+      }
+      const fileBuf = await fetchBuffer(`${baseRaw}/${f.path}`);
+      if (fileBuf.length !== f.bytes) {
+        throw new Error(`Byte length mismatch for ${f.path}: got ${fileBuf.length}, expected ${f.bytes}`);
+      }
+      const digest = sha256(fileBuf);
+      if (digest !== f.sha256) {
+        throw new Error(`SHA-256 mismatch for ${f.path}: got ${digest}, expected ${f.sha256}`);
+      }
+      const stagedDest = resolve(stagingDir, relInside);
+      if (!stagedDest.startsWith(stagingDir + sep)) {
+        throw new Error(`Resolved staging path escapes staging directory: ${relInside}`);
+      }
+      mkdirSync(dirname(stagedDest), { recursive: true });
+      writeFileSync(stagedDest, fileBuf);
+      syncedFiles.push({ path: relInside, bytes: f.bytes, sha256: f.sha256 });
     }
-    const relInside = f.path.slice(dataPrefix.length);
-    if (!isSafeRelativePath(relInside)) {
-      throw new Error(`Unsafe relative output path: ${relInside}`);
-    }
-    const fileBuf = await fetchBuffer(`${baseRaw}/${f.path}`);
-    if (fileBuf.length !== f.bytes) {
-      throw new Error(`Byte length mismatch for ${f.path}: got ${fileBuf.length}, expected ${f.bytes}`);
-    }
-    const digest = sha256(fileBuf);
-    if (digest !== f.sha256) {
-      throw new Error(`SHA-256 mismatch for ${f.path}: got ${digest}, expected ${f.sha256}`);
-    }
-    atomicWrite(join(targetDir, relInside), fileBuf);
-    syncedFiles.push({ path: relInside, bytes: f.bytes, sha256: f.sha256 });
+
+    const localManifest = {
+      schema_version: manifest.schema_version,
+      repository: manifest.repository || REPO,
+      ref,
+      pack_version: manifest.pack_version,
+      tradition,
+      files: syncedFiles,
+    };
+    writeFileSync(join(stagingDir, 'manifest.json'), `${JSON.stringify(localManifest, null, 2)}\n`, 'utf8');
+    replaceDirAtomically(stagingDir, targetDir);
+
+    console.log(`[sync-nasven-astrology] Atomically synced ${syncedFiles.length} verified ${tradition} file(s) (${localManifest.pack_version}) from ${ref.slice(0, 12)} -> ${target}`);
+  } catch (err) {
+    rmSync(stagingDir, { recursive: true, force: true });
+    throw err;
   }
-
-  const localManifest = {
-    schema_version: manifest.schema_version,
-    repository: manifest.repository || REPO,
-    ref,
-    pack_version: manifest.pack_version,
-    tradition,
-    files: syncedFiles,
-  };
-  const outManifest = join(targetDir, 'manifest.json');
-  const tmpManifest = `${outManifest}.tmp-${process.pid}`;
-  if (existsSync(tmpManifest)) rmSync(tmpManifest, { force: true });
-  writeFileSync(tmpManifest, `${JSON.stringify(localManifest, null, 2)}\n`, 'utf8');
-  renameSync(tmpManifest, outManifest);
-
-  console.log(`[sync-nasven-astrology] Synced ${syncedFiles.length} verified ${tradition} file(s) (${localManifest.pack_version}) from ${ref.slice(0, 12)} -> ${target}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {

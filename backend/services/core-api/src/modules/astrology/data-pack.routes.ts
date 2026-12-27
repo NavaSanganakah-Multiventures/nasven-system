@@ -4,64 +4,18 @@
  * from NavaSanganakah-Multiventures/nasven-astrology.
  *
  * Mounted at /api/v1/public/astrology/data-pack
- * Rule 12 compliant (< 250 lines).
+ * Rule 12 (< 250 lines) & Rule 18 (runtime-pure; fs/crypto in core/adapters/).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
 import { Hono } from 'hono';
+import {
+  DEFAULT_DATA_PACK_DIR,
+  isSafePackFilename,
+  loadLocalManifest,
+  readVerifiedPackFile,
+} from '../../core/adapters/data-pack.adapter';
 
-export interface DataPackFileEntry {
-  path: string;
-  bytes: number;
-  sha256: string;
-}
-
-export interface DataPackManifest {
-  schema_version: number;
-  repository: string;
-  ref?: string;
-  pack_version: string;
-  tradition: string;
-  files: DataPackFileEntry[];
-}
-
-const DEFAULT_PACK_DIR = resolve(process.cwd(), 'shared/astrology-data/drik');
-
-export function isSafePackFilename(name: string): boolean {
-  if (!name || name.includes('/') || name.includes('\\') || name.includes('\0')) return false;
-  if (name === '.' || name === '..' || name.includes('..')) return false;
-  return /^[A-Za-z0-9._-]+$/.test(name);
-}
-
-export function loadLocalManifest(packDir: string = DEFAULT_PACK_DIR): DataPackManifest | null {
-  const manifestPath = join(packDir, 'manifest.json');
-  if (!existsSync(manifestPath)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as DataPackManifest;
-    if (!parsed || !Array.isArray(parsed.files) || typeof parsed.pack_version !== 'string') {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function resolvePackFile(
-  manifest: DataPackManifest,
-  filename: string,
-  packDir: string = DEFAULT_PACK_DIR
-): { entry: DataPackFileEntry; absolutePath: string } | null {
-  if (!isSafePackFilename(filename)) return null;
-  const entry = manifest.files.find((f) => f.path === filename);
-  if (!entry) return null;
-  const base = resolve(packDir);
-  const abs = resolve(base, entry.path);
-  if (!abs.startsWith(base + sep)) return null;
-  if (!existsSync(abs)) return null;
-  return { entry, absolutePath: abs };
-}
+export { isSafePackFilename, loadLocalManifest, readVerifiedPackFile };
 
 function contentTypeFor(filename: string): string {
   if (filename.endsWith('.json')) return 'application/json; charset=utf-8';
@@ -69,7 +23,7 @@ function contentTypeFor(filename: string): string {
   return 'application/octet-stream';
 }
 
-export function createDataPackRouter(packDir: string = DEFAULT_PACK_DIR): Hono {
+export function createDataPackRouter(packDir: string = DEFAULT_DATA_PACK_DIR): Hono {
   const router = new Hono();
 
   router.get('/manifest', (c) => {
@@ -120,8 +74,8 @@ export function createDataPackRouter(packDir: string = DEFAULT_PACK_DIR): Hono {
         503
       );
     }
-    const resolved = resolvePackFile(manifest, filename, packDir);
-    if (!resolved) {
+    const result = readVerifiedPackFile(manifest, filename, packDir);
+    if (result.status === 'missing') {
       return c.json(
         {
           success: false,
@@ -130,11 +84,22 @@ export function createDataPackRouter(packDir: string = DEFAULT_PACK_DIR): Hono {
         404
       );
     }
-    const data = readFileSync(resolved.absolutePath);
-    return c.body(data, 200, {
-      'Content-Type': contentTypeFor(resolved.entry.path),
-      'Content-Length': String(data.length),
-      ETag: `"${resolved.entry.sha256}"`,
+    if (result.status === 'corrupt') {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'DATA_PACK_CORRUPT',
+            message: 'Data pack checksum mismatch; refusing to serve mismatched bytes.',
+          },
+        },
+        503
+      );
+    }
+    return c.body(result.data, 200, {
+      'Content-Type': contentTypeFor(result.entry.path),
+      'Content-Length': String(result.data.length),
+      ETag: `"${result.entry.sha256}"`,
       'Cache-Control': 'public, max-age=86400, immutable',
     });
   });

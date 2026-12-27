@@ -1,7 +1,9 @@
 /**
- * Regression tests for the public astrology Drik data-pack routes & path-safety guards.
+ * Regression tests for the public astrology Drik data-pack routes, path-safety,
+ * and SHA-256 verification before serving strong-ETag immutable bytes.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +11,7 @@ import {
   createDataPackRouter,
   isSafePackFilename,
   loadLocalManifest,
-  resolvePackFile,
+  readVerifiedPackFile,
 } from '../services/core-api/src/modules/astrology/data-pack.routes';
 
 // Filename safety (reject traversal, separators, NUL bytes).
@@ -35,23 +37,30 @@ try {
   rmSync(emptyDir, { recursive: true, force: true });
 }
 
-// Allowlist enforcement + real file serving.
+// Allowlist enforcement, verified SHA-256 serving, and corrupt-byte rejection.
 const packDir = mkdtempSync(join(tmpdir(), 'nasven-datapack-ok-'));
 try {
-  writeFileSync(join(packDir, 'core_drik.json'), '{"ok":true}\n', 'utf8');
+  const validText = '{"ok":true}\n';
+  const validSha = createHash('sha256').update(validText).digest('hex');
+  writeFileSync(join(packDir, 'core_drik.json'), validText, 'utf8');
+  writeFileSync(join(packDir, 'tampered.json'), '{"bad":true}\n', 'utf8');
   writeFileSync(join(packDir, 'secret.json'), '{"nope":true}\n', 'utf8');
   const manifest = {
     schema_version: 1,
     repository: 'NavaSanganakah-Multiventures/nasven-astrology',
     pack_version: '1.0.0+test',
     tradition: 'drik',
-    files: [{ path: 'core_drik.json', bytes: 12, sha256: 'abc123' }],
+    files: [
+      { path: 'core_drik.json', bytes: Buffer.byteLength(validText), sha256: validSha },
+      { path: 'tampered.json', bytes: Buffer.byteLength(validText), sha256: validSha },
+    ],
   };
   writeFileSync(join(packDir, 'manifest.json'), JSON.stringify(manifest), 'utf8');
 
-  assert.ok(resolvePackFile(manifest, 'core_drik.json', packDir));
-  assert.equal(resolvePackFile(manifest, 'secret.json', packDir), null, 'unlisted file must be blocked');
-  assert.equal(resolvePackFile(manifest, '../secret.json', packDir), null, 'traversal must be blocked');
+  assert.equal(readVerifiedPackFile(manifest, 'core_drik.json', packDir).status, 'ok');
+  assert.equal(readVerifiedPackFile(manifest, 'tampered.json', packDir).status, 'corrupt');
+  assert.equal(readVerifiedPackFile(manifest, 'secret.json', packDir).status, 'missing');
+  assert.equal(readVerifiedPackFile(manifest, '../secret.json', packDir).status, 'missing');
 
   const app = createDataPackRouter(packDir);
   const mRes = await app.request('/manifest');
@@ -60,8 +69,13 @@ try {
 
   const fRes = await app.request('/files/core_drik.json');
   assert.equal(fRes.status, 200);
-  assert.equal(await fRes.text(), '{"ok":true}\n');
-  assert.equal(fRes.headers.get('etag'), '"abc123"');
+  assert.equal(await fRes.text(), validText);
+  assert.equal(fRes.headers.get('etag'), `"${validSha}"`);
+
+  const corruptRes = await app.request('/files/tampered.json');
+  assert.equal(corruptRes.status, 503);
+  const corruptBody = (await corruptRes.json()) as { error: { code: string } };
+  assert.equal(corruptBody.error.code, 'DATA_PACK_CORRUPT');
 
   const blockedRes = await app.request('/files/secret.json');
   assert.equal(blockedRes.status, 404);
