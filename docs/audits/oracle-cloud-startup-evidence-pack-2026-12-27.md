@@ -37,7 +37,7 @@
 
 ### Retained Production & Platform Components (Companion Evidence)
 - **Backend Core API + Heavy Worker:** Node.js/TypeScript Hono API + Python FastAPI async worker on Linux VPS (`Docker Compose`, Caddy, Cloudflare Tunnel) + single **Neon PostgreSQL** database (`DATABASE_URL`).
-- **Frontends:** 12 web apps under `frontend/apps/` deployed to Cloudflare Workers (`OpenNext`), with `ignoreDuringBuilds: false` enforced across Next.js apps (`#841`, `#850`, `#854`).
+- **Frontends:** 12 web apps under `frontend/apps/` deployed to Cloudflare Workers (`OpenNext`), with explicit `ignoreDuringBuilds: false` in `7` apps (`account`, `admin`, `astrology`, `client-portal`, `cowork`, `nasven-site`, `vartalekh` — `#841`, `#850`, `#854`), no explicit `eslint` block in `4` (`consult`, `docs`, `navasanganakah-site`, `yagya-ashram`), and root `next.config.ts` still setting `ignoreDuringBuilds: true`.
 - **Security & CI Hygiene:** Controller error redaction (`#848`, `#851`, `#852`, `#853`), blocking security regression tests in CI (`#855`), `CodeQL`, `gitleaks`, and `1` open moderate Dependabot alert (`#234` — `quill` in `vartalekh`; `0` critical, `0` high).
 - **Astrology & Publishing:** Portable inline-styled `600×600` UTF-8 Kundli SVG (`#856`) + Flutter online app companion `v0.7.1+8` (`#858`), `varga`/chart frame parity (`#845`), `VartaLekh`, and OPC-compliant `Yagya` portal (`410 Gone` on deprecated donations route).
 - **Canonical Docs:** `docs.nasven.com` from `backend/docs/` (`31` files, `0` unlabeled, `0` mojibake) + `docs/audits/aws-sisfs-evidence-pack-2026-12-26.md`.
