@@ -1,2 +1,3 @@
-🔔 Added Firebase Cloud Messaging (FCM) support for booking and consultation push notifications.
-🛡️ Falls back safely to in-app notifications if push permission is denied or unavailable.
+✨ Redesigned home and login screens with compact tool cards, category filters, and search.
+🧭 Added Drik / Graha Laghava tradition selector showing live sync status honestly.
+🎨 Fixed bottom navigation selected icon contrast and password visibility toggle.
