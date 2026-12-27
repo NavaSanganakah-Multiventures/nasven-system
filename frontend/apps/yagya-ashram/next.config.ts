@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   // Baseline security headers (audit 2026-12-13: this app previously sent
   // none). Matches the account/admin pattern.
   poweredByHeader: false,
+  eslint: {
+    // Kept explicitly false (Next.js 15 default) so lint errors always fail builds.
+    ignoreDuringBuilds: false,
+  },
+  typescript: {
+    ignoreBuildErrors: false,
+  },
   async headers() {
     return [
       {
