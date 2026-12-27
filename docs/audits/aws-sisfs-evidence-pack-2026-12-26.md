@@ -1,6 +1,6 @@
 # NASVEN — AWS Activate & SISFS Evidence Pack (`2026-12-26`)
 
-**Prepared from:** `main` at `2828cf6d` (2026-12-26 IST)  
+**Prepared from:** `main` at `935299d3` (refreshed `2026-12-27 IST`; original baseline `2828cf6d` on `2026-12-26 IST`)  
 **Legal Entity:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED`  
 **Brand:** `NASVEN` | **CIN:** `U62011MP2026OPC087708` | **NIC:** `62011` | **DPIIT:** `DIPP291795` *(verify active status on Startup India dashboard before applying)*  
 **Official Contact:** `info@navasanganakah.com` | **Legal Hub:** `https://www.navasanganakah.com/en/legal/`  
@@ -29,7 +29,7 @@
 | Area | Status | Code / Test Evidence | Scope Boundary |
 |---|---|---|---|
 | **Authentication & OIDC SSO** (`account`, `/api/v1/auth`, `/api/v1/oauth`) | `IMPLEMENTED` | `backend/docs/auth.md`, `backend/docs/oauth.md`, `test-auth-endpoints.ts`, `test-oidc-provider.ts` | Live uptime not certified by this file. |
-| **Astrology & Ephemeris Engine** (`astrology`, `/api/v1/astrology`, offline Flutter app in separate repo) | `IMPLEMENTED` | `backend/docs/astrology.md`, `test-astrology-*.ts` | Computational research software; `~0.23°` geocentric vs topocentric Moon difference noted for parity follow-up. |
+| **Astrology & Ephemeris Engine** (`astrology`, `/api/v1/astrology`, offline Flutter app in separate repo) | `IMPLEMENTED` | `backend/docs/astrology.md`, `test-astrology-*.ts`, `#845`, `#856`, `#858` | Computational research software; optional `ayanamsa`/`observerType`/`calculationMode` added (`#845`) and portable `600×600` inline UTF-8 SVG fixed across web/app (`#856`, `#858`). |
 | **VartaLekh Publishing Platform** (`vartalekh`, `/api/v1/vartalekh`) | `IMPLEMENTED` | `backend/docs/vartalekh.md`, `test-vartalekh-*.ts` | Active editorial platform. |
 | **Yagya Digital Portal** (`yagya-ashram`, `/api/v1/yagya`) | `IMPLEMENTED` | `backend/docs/yagya.md`, `test-yagya-opc-compliance.ts` | OPC-compliant digital portal; `POST /donations` is `DEPRECATED` (`410 Gone`). |
 | **Async Heavy Worker** (`/api/v1/jobs`, `heavy-worker`) | `IMPLEMENTED` | `backend/docs/worker.md`, `test-heavy-worker-pipeline.ts`, `test-job-dispatch.ts` | PDF/report/compute offloading. |
@@ -73,8 +73,9 @@ Repository evidence alone does **not** prove market traction, financial readines
    - Confirm active `DIPP291795` recognition certificate on Startup India portal.
    - Confirm canonical registered-office wording, Terms jurisdiction (`D1`), liability cap (`D2`), effective dates/retention (`D3`), Grievance Officer contact details (`D4`), and conditional physical-media wording in `navasanganakah-site/lib/legal/{refund,shipping}.ts`.
 3. **Financial & Use-of-Funds Pack:** Current budget, runway, milestone-linked fund allocation (PoC/R&D, security, infra, pilot onboarding), and CS/CA confirmation of companion NIC/SAC mappings (`Rule 20 §2.5`).
-4. **Engineering Follow-Ups Tracked Separately:**
-   - Remove `eslint: { ignoreDuringBuilds: true }` in `frontend/apps/nasven-site/next.config.ts` after verifying CI lint cleanliness.
-   - Resolve `CodeAnt` slow-drip elapsed-time deadline finding on open PR `#837` (`pinned-http.node.ts`).
-   - Transition `Content-Security-Policy-Report-Only` to enforcing CSP after collecting live violation reports.
-   - Execute and document a dated backup/restore drill to verify actual RTO/RPO.
+4. **Engineering Follow-Ups Status (Refreshed `2026-12-27`):**
+   - **Done (`#841`, `#850`, `#854`):** Explicit `eslint: { ignoreDuringBuilds: false }` enforced across Next.js apps (`admin` carries temporary `react-hooks/set-state-in-effect: "warn"` pending refactor).
+   - **Done (`#837`, `#843`, `#844`):** DNS-pinned HTTPS transport with wall-clock deadline and remote MCP Streamable HTTP/SSE pinning merged.
+   - **Done (`#846`, `#849`, `#855`):** Dependabot reduced to `1` moderate alert (`#234`, `quill` in `vartalekh`; `0` critical, `0` high); controller security regressions added to blocking CI.
+   - **Still Open:** Transition `Content-Security-Policy-Report-Only` to enforcing CSP after reviewing live violation reports; execute and document a dated backup/restore drill to measure actual RTO/RPO.
+   - **Companion Pack:** See `docs/audits/oracle-cloud-startup-evidence-pack-2026-12-27.md` for the non-duplicative Oracle Cloud (`OCI Always Free`) startup application plan and current cloud posture (`AWS Pay-As-You-Go` on existing credits).
