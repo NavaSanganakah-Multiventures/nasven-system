@@ -18,28 +18,30 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
   const [filter, setFilter] = useState<string>('ALL');
   const [error, setError] = useState<string | null>(null);
 
-  const fetchJobs = async () => {
+  const fetchJobs = async (isCancelled?: () => boolean) => {
     if (!token) return;
     try {
       setLoading(true);
       setError(null);
       const res = await systemTelemetryApi.listJobs(token);
+      if (isCancelled?.()) return;
       if (res.success && res.data) {
         setJobs(res.data);
       } else {
         setError(res.error?.message || 'जॉब्स लोड करने में विफल');
       }
     } catch (err: any) {
+      if (isCancelled?.()) return;
       setError(err.message || 'नेटवर्क त्रुटि');
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   };
 
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) void fetchJobs();
+      if (!cancelled) void fetchJobs(() => cancelled);
     });
     return () => {
       cancelled = true;
@@ -88,7 +90,7 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
         </div>
 
         <button
-          onClick={fetchJobs}
+          onClick={() => void fetchJobs()}
           disabled={loading}
           className="px-4 py-2 rounded-xl bg-surface border border-line text-text-soft hover:text-foreground hover:bg-line text-xs font-medium flex items-center gap-2 transition cursor-pointer self-start sm:self-auto"
         >

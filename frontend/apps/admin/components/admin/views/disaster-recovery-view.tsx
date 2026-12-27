@@ -29,7 +29,7 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
   const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([]);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = async (isCancelled?: () => boolean) => {
     if (!token) return;
     try {
       setLoading(true);
@@ -37,21 +37,23 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
         systemTelemetryApi.getBackupStatus(token),
         systemTelemetryApi.listBackupSnapshots(token),
       ]);
+      if (isCancelled?.()) return;
       if (statusRes.success && statusRes.data) setStatus(statusRes.data);
       if (snapshotsRes.success && snapshotsRes.data?.snapshots) {
         setSnapshots(snapshotsRes.data.snapshots);
       }
     } catch (err: any) {
+      if (isCancelled?.()) return;
       setMessage({ type: 'error', text: err.message || 'डेटा लोड करने में त्रुटि' });
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   };
 
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) void fetchData();
+      if (!cancelled) void fetchData(() => cancelled);
     });
     return () => {
       cancelled = true;
@@ -99,7 +101,7 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={fetchData}
+            onClick={() => void fetchData()}
             disabled={loading}
             className="p-2.5 rounded-xl bg-surface border border-line text-muted hover:text-foreground hover:bg-line transition cursor-pointer"
           >

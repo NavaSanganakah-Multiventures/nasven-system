@@ -43,30 +43,32 @@ export function ClientsView({ token }: { token: string | null }) {
 
   const latestDetailId = useRef<string | null>(null);
 
-  const loadProjects = useCallback(async () => {
+  const loadProjects = useCallback(async (isCancelled?: () => boolean) => {
     if (!token) return;
     setLoading(true);
     setError('');
     try {
       const res = await clientWorkAdminApi.listProjects(token);
+      if (isCancelled?.()) return;
       if (res.success && res.data) setProjects(res.data.projects);
       else setError(typeof res.error === 'object' ? (res.error?.message ?? 'Projects load failed') : 'Projects load failed');
     } catch {
+      if (isCancelled?.()) return;
       setError('Projects load failed (network)');
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   }, [token]);
 
   const loadDetail = useCallback(
-    async (id: string) => {
+    async (id: string, isCancelled?: () => boolean) => {
       if (!token) return;
       latestDetailId.current = id;
       try {
         const res = await clientWorkAdminApi.getProject(token, id);
-        // Ignore stale responses: the user may have switched projects while
-        // this request was in flight — never render another project's data.
-        if (latestDetailId.current !== id) return;
+        // Ignore stale responses: the user may have switched projects or unmounted
+        // while this request was in flight — never render another project's data.
+        if (isCancelled?.() || latestDetailId.current !== id) return;
         if (res.success && res.data) {
           setError('');
           setDetail(res.data);
@@ -82,7 +84,7 @@ export function ClientsView({ token }: { token: string | null }) {
           );
         }
       } catch {
-        if (latestDetailId.current === id) {
+        if (!isCancelled?.() && latestDetailId.current === id) {
           setDetail(null);
           setError('Project details load failed (network)');
         }
@@ -92,6 +94,7 @@ export function ClientsView({ token }: { token: string | null }) {
   );
 
   const selectProject = (id: string) => {
+    if (id === selectedId) return;
     // Clear the previous project immediately: while the new one loads, its
     // forms must not stay actionable and target the newly selected project.
     latestDetailId.current = null;
@@ -103,7 +106,7 @@ export function ClientsView({ token }: { token: string | null }) {
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) void loadProjects();
+      if (!cancelled) void loadProjects(() => cancelled);
     });
     return () => {
       cancelled = true;
@@ -114,7 +117,7 @@ export function ClientsView({ token }: { token: string | null }) {
     if (!selectedId) return;
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) void loadDetail(selectedId);
+      if (!cancelled) void loadDetail(selectedId, () => cancelled);
     });
     return () => {
       cancelled = true;
@@ -211,7 +214,7 @@ export function ClientsView({ token }: { token: string | null }) {
           </p>
         </div>
         <button
-          onClick={loadProjects}
+          onClick={() => void loadProjects()}
           disabled={loading}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition cursor-pointer"
         >
