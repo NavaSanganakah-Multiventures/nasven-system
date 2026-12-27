@@ -32,6 +32,11 @@ assert.equal(
 
 // Transient / config / payload / auth errors -> keep token active.
 assert.equal(
+  isPermanentFcmError(404, '{"error":{"status":"NOT_FOUND"}}'),
+  false,
+  'bare NOT_FOUND without message or UNREGISTERED detail keeps token'
+);
+assert.equal(
   isPermanentFcmError(
     404,
     JSON.stringify({ error: { status: 'NOT_FOUND', message: 'Project nasven-typo not found' } })
@@ -56,4 +61,4 @@ assert.equal(isPermanentFcmError(503, '{"error":{"status":"UNAVAILABLE"}}'), fal
 assert.equal(isPermanentFcmError(502, '<html>Bad Gateway</html>'), false, 'HTML 502 keeps token');
 assert.equal(isPermanentFcmError(0, ''), false, 'network error keeps token');
 
-console.log('FCM permanent-error classification: 13 passed, 0 failed');
+console.log('FCM permanent-error classification: 14 passed, 0 failed');

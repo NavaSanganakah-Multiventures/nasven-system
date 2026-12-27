@@ -89,7 +89,7 @@ export function isPermanentFcmError(status: number, bodyText: string): boolean {
     const msg = (parsed?.error?.message || '').toLowerCase();
     if (errStatus === 'UNREGISTERED') return true;
     if ((parsed?.error?.details || []).some((d) => d?.errorCode === 'UNREGISTERED')) return true;
-    if (errStatus === 'NOT_FOUND' && !msg.includes('project')) return true;
+    if (errStatus === 'NOT_FOUND' && msg.includes('requested entity was not found')) return true;
     if (status === 400 && errStatus === 'INVALID_ARGUMENT' && msg.includes('registration token')) {
       return true;
     }
