@@ -1,2 +1,2 @@
-🛡️ Fixed a null-cast error on the Plans screen when profile data is empty.
-✨ Refined Panchang, Dasha, and Plans screens with tinted Choghadiya chips, clearer sunrise/sunset icons, and active Mahadasha highlights.
+✨ Simplified calculation-method copy on the home screen for a cleaner, user-friendly experience.
+🔒 Removed internal technical references from user-visible text.
