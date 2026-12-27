@@ -183,6 +183,17 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
+      - name: Restore optional Firebase Android config
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > android/app/google-services.json
+            echo "Restored android/app/google-services.json for FCM."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 not set; building without FCM."
+          fi
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -249,7 +260,7 @@ jobs:
           status: ${{ env.STATUS }}
           whatsNewDirectory: flutter/astrology-app/distribution/whatsnew
 
-      - name: Remove the keystore
+      - name: Remove the keystore and Firebase config
         if: always()
         working-directory: .
-        run: rm -f flutter/astrology-app/android/upload-keystore.jks flutter/astrology-app/android/key.properties
+        run: rm -f flutter/astrology-app/android/upload-keystore.jks flutter/astrology-app/android/key.properties flutter/astrology-app/android/app/google-services.json

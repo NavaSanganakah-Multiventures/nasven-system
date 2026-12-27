@@ -113,6 +113,9 @@ KEYS = [
     # optional (server may run keyless behind the restricted port).
     "VISHTUTI_BASE_URL",
     "VISHTUTI_TOKEN",
+    # Firebase Cloud Messaging HTTP v1 service account (optional; in-app
+    # notifications still work without it). Minified onto one line below.
+    "FIREBASE_SERVICE_ACCOUNT_JSON",
 ]
 
 
@@ -123,6 +126,19 @@ def main() -> int:
     # value corrupts .env parsing on the VPS (audit 2026-12-13 incident).
     if "OIDC_PRIVATE_KEY" in payload:
         payload["OIDC_PRIVATE_KEY"] = payload["OIDC_PRIVATE_KEY"].replace("\n", "\\n")
+    # Compact multiline service-account JSON onto a single .env line.
+    if "FIREBASE_SERVICE_ACCOUNT_JSON" in payload:
+        try:
+            payload["FIREBASE_SERVICE_ACCOUNT_JSON"] = json.dumps(
+                json.loads(payload["FIREBASE_SERVICE_ACCOUNT_JSON"]),
+                separators=(",", ":"),
+            )
+        except json.JSONDecodeError:
+            print(
+                "::error::FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.",
+                file=sys.stderr,
+            )
+            return 1
     missing = [k for k in KEYS if not os.environ.get(k, "").strip()]
 
     if not payload:

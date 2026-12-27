@@ -36,6 +36,7 @@ frontend/apps/*/dist/
 key.properties
 *.pem
 id_rsa*
+flutter/astrology-app/android/app/google-services.json
 
 # Local env files of every app
 .env
