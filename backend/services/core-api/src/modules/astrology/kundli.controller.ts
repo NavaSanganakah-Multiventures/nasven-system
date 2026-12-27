@@ -7,6 +7,7 @@ import { Context } from 'hono';
 import { saveKundli, listKundlis, deleteKundli, validateKundliInput } from './kundli.service';
 import { AstrologyAuthContext } from './astrology-auth.middleware';
 import { parseJsonBody } from './controller-utils';
+import { handleProfileKundliError } from './profile-kundli.errors';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,11 +31,8 @@ export class AstrologyKundliController {
         },
         201
       );
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'KUNDLI_SAVE_FAILED', message: err.message } },
-        500
-      );
+    } catch (err: unknown) {
+      return handleProfileKundliError(c, err, 'KUNDLI_SAVE_FAILED', 'Unable to save kundli.');
     }
   }
 
@@ -43,11 +41,8 @@ export class AstrologyKundliController {
       const authCtx = c.get('astrologyAuth') as AstrologyAuthContext;
       const data = await listKundlis(authCtx.userId);
       return c.json({ success: true, data });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'KUNDLI_LIST_FAILED', message: err.message } },
-        500
-      );
+    } catch (err: unknown) {
+      return handleProfileKundliError(c, err, 'KUNDLI_LIST_FAILED', 'Unable to list kundlis.');
     }
   }
 
@@ -73,11 +68,8 @@ export class AstrologyKundliController {
         message: 'कुंडली हटाई गई (Kundli deleted successfully)',
         data: { id },
       });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'KUNDLI_DELETE_FAILED', message: err.message } },
-        500
-      );
+    } catch (err: unknown) {
+      return handleProfileKundliError(c, err, 'KUNDLI_DELETE_FAILED', 'Unable to delete kundli.');
     }
   }
 }
