@@ -27,7 +27,7 @@ enum AuthStatus { checking, signedOut, needsOtp, signedIn }
 class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier([this._ref]) : super(const AuthState()) {
     ApiClient.onSessionExpired = () {
-      unawaited(PushService.reset());
+      unawaited(PushService.reset(deleteToken: true));
       state = const AuthState(status: AuthStatus.signedOut);
       _ref?.invalidate(profileProvider);
     };
@@ -84,7 +84,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    await PushService.reset();
+    await PushService.reset(deleteToken: true);
     await ApiClient.clearTokens();
     _ref?.invalidate(profileProvider);
     state = const AuthState(status: AuthStatus.signedOut);

@@ -17,25 +17,30 @@ class PushService {
   static const String _appVersion = '0.7.2+9';
 
   static Future<bool>? _initFuture;
+  static bool _initialized = false;
   static StreamSubscription<String>? _refreshSub;
   static int _generation = 0;
 
   static Future<bool> _ensureInitialized() {
+    if (_initialized) return Future<bool>.value(true);
     return _initFuture ??= () async {
       try {
         if (Firebase.apps.isEmpty) {
           await Firebase.initializeApp();
         }
+        _initialized = true;
         return true;
       } catch (e) {
+        // Clear cached future so a transient init failure can retry later.
+        _initFuture = null;
         debugPrint('[push] Firebase unavailable: ${e.runtimeType}');
         return false;
       }
     }();
   }
 
-  /// Requests permission, registers the current FCM token, and listens for
-  /// token refreshes while the user remains signed in.
+  /// Requests permission, subscribes to token refreshes, and registers the
+  /// current FCM token while the user remains signed in.
   static Future<void> syncToken() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     final int gen = _generation;
@@ -49,13 +54,7 @@ class PushService {
       if (gen != _generation) return;
       if (settings.authorizationStatus == AuthorizationStatus.denied) return;
 
-      final String? token = await messaging.getToken();
-      if (gen != _generation) return;
-      if (token != null && token.isNotEmpty) {
-        await _register(token, gen);
-      }
-
-      if (gen != _generation) return;
+      // Subscribe before getToken()/register so refreshes in that window are not missed.
       await _refreshSub?.cancel();
       if (gen != _generation) return;
       _refreshSub = messaging.onTokenRefresh.listen(
@@ -67,6 +66,12 @@ class PushService {
           debugPrint('[push] token refresh error: ${e.runtimeType}');
         },
       );
+
+      final String? token = await messaging.getToken();
+      if (gen != _generation) return;
+      if (token != null && token.isNotEmpty) {
+        await _register(token, gen);
+      }
     } catch (e) {
       debugPrint('[push] sync skipped: ${e.runtimeType}');
     }
@@ -86,11 +91,20 @@ class PushService {
     }
   }
 
-  /// Cancels token-refresh listening and invalidates any in-flight sync.
-  static Future<void> reset() async {
+  /// Cancels token-refresh listening, invalidates any in-flight sync, and
+  /// optionally deletes the device FCM token so signed-out accounts stop
+  /// receiving pushes immediately.
+  static Future<void> reset({bool deleteToken = false}) async {
     _generation++;
     final StreamSubscription<String>? sub = _refreshSub;
     _refreshSub = null;
     await sub?.cancel();
+    if (deleteToken && _initialized) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (e) {
+        debugPrint('[push] token delete failed: ${e.runtimeType}');
+      }
+    }
   }
 }
