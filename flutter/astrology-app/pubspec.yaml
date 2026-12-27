@@ -1,7 +1,7 @@
 name: nasven_astrology
 description: NASVEN Jyotish - online Vedic astrology app powered by api.nasven.com.
 publish_to: none
-version: 0.7.6+13
+version: 0.7.7+14
 
 environment:
   sdk: ">=3.12.0 <4.0.0"

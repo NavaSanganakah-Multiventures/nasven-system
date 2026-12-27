@@ -5,11 +5,20 @@ import '../models/birth_details.dart';
 import '../theme/app_theme.dart';
 
 /// Reusable birth-details form: name, date, time and a city picker.
-/// Used by kundli (and later matchmaking) screens.
+/// Used by kundli, matchmaking, and deep report screens.
 class BirthDetailsForm extends StatefulWidget {
-  const BirthDetailsForm({super.key, required this.onSubmitted});
+  const BirthDetailsForm({
+    super.key,
+    required this.onSubmitted,
+    this.submitLabel = 'गणना करें',
+    this.nameLabel = 'नाम',
+    this.buttonIcon,
+  });
 
   final ValueChanged<BirthDetails> onSubmitted;
+  final String submitLabel;
+  final String nameLabel;
+  final IconData? buttonIcon;
 
   @override
   State<BirthDetailsForm> createState() => _BirthDetailsFormState();
@@ -20,6 +29,8 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
   final _name = TextEditingController();
   final _date = TextEditingController();
   final _time = TextEditingController();
+  late final TextEditingController _cityController =
+      TextEditingController(text: _city.nameHindi);
   City _city = kPopularCities.first;
 
   Future<void> _pickDate() async {
@@ -49,30 +60,61 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
     }
   }
 
-  void _pickCity() async {
+  Future<void> _pickCity() async {
     final selected = await showModalBottomSheet<City>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => SafeArea(
-        child: ListView.builder(
-          itemCount: kPopularCities.length,
-          itemBuilder: (context, i) {
-            final city = kPopularCities[i];
-            return ListTile(
-              title: Text(city.nameHindi),
-              subtitle: Text(city.name,
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              selected: city == _city,
-              onTap: () => Navigator.pop(context, city),
-            );
-          },
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.65,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'जन्म स्थान चुनें',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const Divider(),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: kPopularCities.length,
+                  itemBuilder: (context, i) {
+                    final city = kPopularCities[i];
+                    return ListTile(
+                      title: Text(city.nameHindi),
+                      subtitle: Text(city.name,
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                      selected: city == _city,
+                      trailing: city == _city
+                          ? const Icon(Icons.check_circle,
+                              color: AppColors.amber, size: 20)
+                          : null,
+                      onTap: () => Navigator.pop(context, city),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
-    if (selected != null) setState(() => _city = selected);
+    if (selected != null && mounted) {
+      setState(() {
+        _city = selected;
+        _cityController.text = selected.nameHindi;
+      });
+    }
   }
 
   void _submit() {
@@ -91,6 +133,7 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
     _name.dispose();
     _date.dispose();
     _time.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
@@ -103,7 +146,7 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
         children: [
           TextFormField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'नाम'),
+            decoration: InputDecoration(labelText: widget.nameLabel),
             validator: (v) =>
                 v != null && v.trim().isNotEmpty ? null : 'नाम दर्ज करें',
           ),
@@ -146,7 +189,7 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
             onTap: _pickCity,
             child: AbsorbPointer(
               child: TextFormField(
-                controller: TextEditingController(text: _city.nameHindi),
+                controller: _cityController,
                 decoration: const InputDecoration(
                   labelText: 'जन्म स्थान',
                   suffixIcon: Icon(Icons.location_on, size: 18),
@@ -155,10 +198,16 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
             ),
           ),
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _submit,
-            child: const Text('गणना करें'),
-          ),
+          widget.buttonIcon != null
+              ? FilledButton.icon(
+                  onPressed: _submit,
+                  icon: Icon(widget.buttonIcon, size: 18),
+                  label: Text(widget.submitLabel),
+                )
+              : FilledButton(
+                  onPressed: _submit,
+                  child: Text(widget.submitLabel),
+                ),
         ],
       ),
     );
