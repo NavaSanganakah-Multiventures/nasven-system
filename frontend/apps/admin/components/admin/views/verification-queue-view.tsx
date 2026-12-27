@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Clock3, CheckCircle2, XCircle, Loader2, Building2 } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 
@@ -31,15 +31,22 @@ export function VerificationQueueView({ token, onChanged }: VerificationQueueVie
   const [rejectReason, setRejectReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async (isCancelled?: () => boolean) => {
     const res = await adminApi.listPendingTenants(token);
+    if (isCancelled?.()) return;
     if (res.success && res.data?.tenants) setTenants(res.data.tenants);
     setLoading(false);
-  };
+  }, [token]);
 
   useEffect(() => {
-    load();
-  }, [token]);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void load(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   const handleVerify = async (orgId: string, name: string) => {
     setBusyId(orgId);

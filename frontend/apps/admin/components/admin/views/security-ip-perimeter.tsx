@@ -17,26 +17,34 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const fetchStatus = async () => {
+  const fetchStatus = async (isCancelled?: () => boolean) => {
     if (!token) return;
     setIsLoading(true);
     setErrorMessage(null);
     try {
       const res = await adminApi.getIpPerimeter(token);
+      if (isCancelled?.()) return;
       if (res.success && res.data) {
         setStatus(res.data);
       } else {
         setErrorMessage(res.error?.message || 'IP परिधि स्थिति प्राप्त करने में विफलता।');
       }
     } catch {
+      if (isCancelled?.()) return;
       setErrorMessage('सर्वर से संपर्क नहीं हो सका।');
     } finally {
-      setIsLoading(false);
+      if (!isCancelled?.()) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchStatus();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchStatus(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const handleCopyIp = () => {
@@ -134,7 +142,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground">सक्रिय IP नेटवर्क नियम (Active Allowlist)</h3>
             <button
-              onClick={fetchStatus}
+              onClick={() => void fetchStatus()}
               disabled={isLoading}
               className="px-2.5 py-1 rounded-lg bg-surface border border-line text-muted hover:text-foreground text-xs flex items-center gap-1"
             >

@@ -12,23 +12,30 @@ export function SecurityAuditTable({ token }: SecurityAuditTableProps) {
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchLogs = async () => {
+  const fetchLogs = async (isCancelled?: () => boolean) => {
     if (!token) return;
     setIsLoading(true);
     try {
       const res = await adminApi.getSecurityAuditLogs(token, 40);
+      if (isCancelled?.()) return;
       if (res.success && res.data?.logs) {
         setLogs(res.data.logs);
       }
     } catch {
       // Handled silently
     } finally {
-      setIsLoading(false);
+      if (!isCancelled?.()) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLogs();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchLogs(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const getEventBadge = (eventType: string, severity: string) => {
@@ -61,7 +68,7 @@ export function SecurityAuditTable({ token }: SecurityAuditTableProps) {
           <p className="text-[11px] text-muted">लॉगिन, 2FA चुनौतियाँ, ब्रूट-फोर्स सुरक्षा एवं सत्र इतिहास।</p>
         </div>
         <button
-          onClick={fetchLogs}
+          onClick={() => void fetchLogs()}
           disabled={isLoading}
           className="px-3 py-1.5 rounded-xl bg-surface border border-line text-text-soft hover:text-foreground text-xs flex items-center gap-1.5 transition cursor-pointer"
         >

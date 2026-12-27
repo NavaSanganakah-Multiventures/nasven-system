@@ -346,10 +346,11 @@ export function VartalekhManagementView({ token }: Props) {
     return () => clearTimeout(t);
   }, [notice]);
 
-  async function fetchStats() {
+  async function fetchStats(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('stats', true);
     const res = await vartalekhAdminApi.getStats(token);
+    if (isCancelled?.()) return;
     if (res.success && res.data) {
       setStats(res.data);
       setForbidden(false);
@@ -360,10 +361,15 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('stats', false);
   }
 
-  async function fetchPosts(status: string = postStatusFilter, q: string = appliedPostQuery) {
+  async function fetchPosts(
+    status: string = postStatusFilter,
+    q: string = appliedPostQuery,
+    isCancelled?: () => boolean,
+  ) {
     if (!token) return;
     setSectionLoading('posts', true);
     const res = await vartalekhAdminApi.listPosts(token, status, q || undefined);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setPosts(res.data);
       clearSectionError('posts');
@@ -376,10 +382,12 @@ export function VartalekhManagementView({ token }: Props) {
   async function fetchComments(
     status: VartalekhCommentStatusFilter = commentStatusFilter,
     page: number = commentsPage,
+    isCancelled?: () => boolean,
   ) {
     if (!token) return;
     setSectionLoading('comments', true);
     const res = await vartalekhAdminApi.listDashboardComments(token, status, page, COMMENTS_PAGE_SIZE);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setComments(res.data);
       // No total-count field: a full page means a next page may exist; a
@@ -393,10 +401,11 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('comments', false);
   }
 
-  async function fetchCategories() {
+  async function fetchCategories(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('categories', true);
     const res = await vartalekhAdminApi.listCategories(token);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setCategories(res.data);
       clearSectionError('categories');
@@ -406,12 +415,17 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('categories', false);
   }
 
-  async function fetchUsers(page: number = usersPage, size: number = usersPageSize) {
+  async function fetchUsers(
+    page: number = usersPage,
+    size: number = usersPageSize,
+    isCancelled?: () => boolean,
+  ) {
     if (!token) return;
     setSectionLoading('users', true);
     // Probe one extra row (limit+1) so "has next page" is exact without a
     // total-count field; the extra row is never displayed.
     const res = await vartalekhAdminApi.listUsers(token, page, size + 1);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setUsers(res.data.slice(0, size));
       setUsersHasNext(res.data.length > size);
@@ -423,10 +437,11 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('users', false);
   }
 
-  async function fetchArtists() {
+  async function fetchArtists(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('artists', true);
     const res = await vartalekhAdminApi.listArtistApplications(token);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setArtists(res.data);
       clearSectionError('artists');
@@ -436,10 +451,11 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('artists', false);
   }
 
-  async function fetchSettings() {
+  async function fetchSettings(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('settings', true);
     const res = await vartalekhAdminApi.getSettings(token);
+    if (isCancelled?.()) return;
     if (res.success && res.data) {
       setSettings(res.data);
       setSettingsForm({
@@ -456,10 +472,11 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('settings', false);
   }
 
-  async function fetchNavigation() {
+  async function fetchNavigation(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('navigation', true);
     const res = await vartalekhAdminApi.listNavigation(token);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setNavigation(res.data);
       clearSectionError('navigation');
@@ -469,10 +486,11 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('navigation', false);
   }
 
-  async function fetchLogs() {
+  async function fetchLogs(isCancelled?: () => boolean) {
     if (!token) return;
     setSectionLoading('logs', true);
     const res = await vartalekhAdminApi.listLogs(token);
+    if (isCancelled?.()) return;
     if (res.success && Array.isArray(res.data)) {
       setLogs(res.data);
       clearSectionError('logs');
@@ -482,25 +500,32 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('logs', false);
   }
 
-  async function loadAll() {
+  async function loadAll(isCancelled?: () => boolean) {
     if (!token) return;
     setLoading(true);
     await Promise.all([
-      fetchStats(),
-      fetchPosts(),
-      fetchComments(),
-      fetchCategories(),
-      fetchUsers(1, usersPageSize),
-      fetchArtists(),
-      fetchSettings(),
-      fetchNavigation(),
-      fetchLogs(),
+      fetchStats(isCancelled),
+      fetchPosts(postStatusFilter, appliedPostQuery, isCancelled),
+      fetchComments(commentStatusFilter, commentsPage, isCancelled),
+      fetchCategories(isCancelled),
+      fetchUsers(1, usersPageSize, isCancelled),
+      fetchArtists(isCancelled),
+      fetchSettings(isCancelled),
+      fetchNavigation(isCancelled),
+      fetchLogs(isCancelled),
     ]);
-    setLoading(false);
+    if (!isCancelled?.()) setLoading(false);
   }
 
   useEffect(() => {
-    if (token) void loadAll();
+    if (!token) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadAll(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
     // Initial load per token; per-section refetches happen in the handlers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
