@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { runCalculation } from '../services/core-api/src/modules/astrology/controller-utils';
+import { runCalculation, unexpectedCalculationFailure } from '../services/core-api/src/modules/astrology/controller-utils';
 
 async function main(): Promise<void> {
   const app = new Hono();
@@ -12,6 +12,9 @@ async function main(): Promise<void> {
       compute: () => { throw new Error('DATABASE_URL=private'); },
     }));
   }
+  app.get('/direct', (c) =>
+    unexpectedCalculationFailure(c, new Error('TOKEN=private'), 'PRASHNA_CALCULATION_FAILED', 500)
+  );
 
   const expected = new Map<number, string>([
     [400, 'Calculation failed. Check the input and try again.'],
@@ -30,13 +33,19 @@ async function main(): Promise<void> {
         error: { code: 'CALCULATION_FAILED', message },
       });
     }
+    const direct = await app.request('/direct');
+    assert.equal(direct.status, 500);
+    assert.deepEqual(await direct.json(), {
+      success: false,
+      error: { code: 'PRASHNA_CALCULATION_FAILED', message: 'Calculation unavailable. Please try again.' },
+    });
   } finally {
     console.error = originalError;
   }
-  assert.equal(logs.length, 3);
-  assert.deepEqual(logs.map((line) => JSON.parse(line).status), [400, 404, 500]);
+  assert.equal(logs.length, 4);
+  assert.deepEqual(logs.map((line) => JSON.parse(line).status), [400, 404, 500, 500]);
   assert(!logs.join('\n').includes('private'), 'logs must not expose exception text');
-  console.log('Astrology calculation exception redaction: 3 passed, 0 failed');
+  console.log('Astrology calculation exception redaction: 4 passed, 0 failed');
 }
 
 main().catch((err) => {

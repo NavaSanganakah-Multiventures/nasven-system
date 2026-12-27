@@ -16,6 +16,21 @@ export function fail(c: Context, code: string, message: string, status: number):
   return c.json({ success: false, error: { code, message } }, status as 400);
 }
 
+/** Preserve the public code/status without exposing an engine exception. */
+export function unexpectedCalculationFailure(c: Context, err: unknown, code: string, status: number): Response {
+  logger.error('astrology.calculation_failed', {
+    code,
+    status,
+    errorType: err instanceof Error ? err.name : typeof err,
+  });
+  const message = status === 404
+    ? 'No matching result found.'
+    : status === 400
+      ? 'Calculation failed. Check the input and try again.'
+      : 'Calculation unavailable. Please try again.';
+  return fail(c, code, message, status);
+}
+
 export function successWithMessage(c: Context, message: string, data: unknown, status = 200): Response {
   return c.json({ success: true, message, data }, status as 200);
 }
@@ -203,16 +218,6 @@ export async function runCalculation<B, R>(c: Context, opts: CalculationRunOptio
     return ok(c, result);
   } catch (err: unknown) {
     const status = opts.errorStatusFor ? opts.errorStatusFor(err) : (opts.errorStatus ?? 500);
-    logger.error('astrology.calculation_failed', {
-      code: opts.errorCode,
-      status,
-      errorType: err instanceof Error ? err.name : typeof err,
-    });
-    const message = status === 404
-      ? 'No matching result found.'
-      : status === 400
-        ? 'Calculation failed. Check the input and try again.'
-        : 'Calculation unavailable. Please try again.';
-    return fail(c, opts.errorCode, message, status);
+    return unexpectedCalculationFailure(c, err, opts.errorCode, status);
   }
 }
