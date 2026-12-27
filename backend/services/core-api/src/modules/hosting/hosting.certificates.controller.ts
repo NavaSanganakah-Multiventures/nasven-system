@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import fs from 'node:fs';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { HostingCaddyService, type HostingDomainRow } from './hosting.caddy.service';
 
 const CERT_ETC_DIR = '/etc/ssl/nasven';
@@ -41,9 +42,10 @@ export class HostingCertificatesController {
     try {
       const res = await db.query('SELECT id, domain FROM hosting_domains WHERE id = $1', [id]);
       row = res.rows[0];
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.certificate_lookup_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'LOOKUP_FAILED', message: err.message } },
+        { success: false, error: { code: 'LOOKUP_FAILED', message: 'Domain lookup failed.' } },
         500
       );
     }
@@ -73,9 +75,10 @@ export class HostingCertificatesController {
         message: `Certificate for ${row.domain} validated and staged. Press Apply to install into ${CERT_ETC_DIR}.`,
         data: { domain: row.domain, certPath, keyPath },
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.certificate_stage_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'STAGE_FAILED', message: err.message } },
+        { success: false, error: { code: 'STAGE_FAILED', message: 'Certificate could not be staged.' } },
         500
       );
     }
@@ -124,9 +127,10 @@ export class HostingCertificatesController {
         },
         caddyfile,
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.caddy_apply_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'APPLY_FAILED', message: err.message } },
+        { success: false, error: { code: 'APPLY_FAILED', message: 'Caddy configuration could not be applied.' } },
         500
       );
     }
@@ -154,9 +158,10 @@ export class HostingCertificatesController {
           lastStatus,
         },
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.panel_status_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'STATUS_FAILED', message: err.message } },
+        { success: false, error: { code: 'STATUS_FAILED', message: 'Panel status could not be read.' } },
         500
       );
     }

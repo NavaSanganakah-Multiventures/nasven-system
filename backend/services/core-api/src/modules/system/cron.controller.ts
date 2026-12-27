@@ -13,6 +13,7 @@
 import { Context } from 'hono';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { EventDispatcher } from '../../core/events/event.dispatcher';
 
 /** Shared-secret guard for scheduler calls. */
@@ -35,9 +36,10 @@ export class CronController {
     try {
       const result = await EventDispatcher.tick();
       return c.json({ success: true, data: result });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('cron.outbox_tick_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'OUTBOX_TICK_FAILED', message: err.message } },
+        { success: false, error: { code: 'OUTBOX_TICK_FAILED', message: 'Outbox tick failed.' } },
         500
       );
     }

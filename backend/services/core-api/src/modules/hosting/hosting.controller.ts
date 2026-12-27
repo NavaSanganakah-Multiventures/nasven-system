@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { HostingCaddyService, type HostingDomainRow } from './hosting.caddy.service';
 
 export class HostingController {
@@ -24,9 +25,10 @@ export class HostingController {
         hasCertificate: HostingCaddyService.hasStagedCertificate(row.domain),
       }));
       return c.json({ success: true, data: { total: domains.length, domains } });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.list_domains_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'LIST_DOMAINS_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_DOMAINS_FAILED', message: 'Domain list could not be loaded.' } },
         500
       );
     }
@@ -78,13 +80,16 @@ export class HostingController {
         201
       );
     } catch (err: any) {
-      const duplicate = err.code === '23505';
+      const duplicate = err?.code === '23505';
+      if (!duplicate) logger.error('hosting.add_domain_failed', { error: sanitizeLogError(err) });
       return c.json(
         {
           success: false,
           error: {
             code: duplicate ? 'DOMAIN_EXISTS' : 'ADD_DOMAIN_FAILED',
-            message: duplicate ? 'This domain is already registered.' : err.message,
+            message: duplicate
+              ? 'This domain is already registered.'
+              : 'Domain could not be registered.',
           },
         },
         duplicate ? 409 : 500
@@ -154,9 +159,10 @@ export class HostingController {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Domain not found' } }, 404);
       }
       return c.json({ success: true, message: 'Domain updated. Press Apply to sync Caddy.', data: res.rows[0] });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.update_domain_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'UPDATE_DOMAIN_FAILED', message: err.message } },
+        { success: false, error: { code: 'UPDATE_DOMAIN_FAILED', message: 'Domain could not be updated.' } },
         500
       );
     }
@@ -173,9 +179,10 @@ export class HostingController {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Domain not found' } }, 404);
       }
       return c.json({ success: true, message: `Domain ${res.rows[0].domain} removed. Press Apply to sync Caddy.` });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.delete_domain_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'DELETE_DOMAIN_FAILED', message: err.message } },
+        { success: false, error: { code: 'DELETE_DOMAIN_FAILED', message: 'Domain could not be removed.' } },
         500
       );
     }
@@ -189,9 +196,10 @@ export class HostingController {
       const res = await db.query<HostingDomainRow>('SELECT * FROM hosting_domains ORDER BY domain ASC');
       const caddyfile = HostingCaddyService.generateCaddyfile(res.rows);
       return c.json({ success: true, data: { caddyfile } });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('hosting.preview_caddyfile_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'PREVIEW_FAILED', message: err.message } },
+        { success: false, error: { code: 'PREVIEW_FAILED', message: 'Caddyfile preview could not be generated.' } },
         500
       );
     }

@@ -6,6 +6,7 @@
 
 import type { Context } from 'hono';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { normalizeAppName } from './mobile-sync.logic';
 import {
   getMobileSyncSummary,
@@ -27,7 +28,9 @@ function handleError(c: Context, err: unknown) {
   if (err instanceof MobileSyncError) {
     return fail(c, err.code, err.message, err.status);
   }
-  return fail(c, 'MOBILE_SYNC_ERROR', (err as Error)?.message || 'Internal sync failure', 500);
+  // Raw exception text (pg errors, stack hints) never reaches the client.
+  logger.error('mobile_sync.unhandled_error', { error: sanitizeLogError(err) });
+  return fail(c, 'MOBILE_SYNC_ERROR', 'Sync failed. Please try again.', 500);
 }
 
 export class MobileSyncController {

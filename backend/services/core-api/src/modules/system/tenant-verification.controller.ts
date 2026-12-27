@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 function isSuperadmin(c: Context): boolean {
   return Boolean(c.get('user')?.isSuperAdmin);
@@ -32,9 +33,10 @@ export class TenantVerificationController {
          ORDER BY o.created_at ASC`
       );
       return c.json({ success: true, data: { total: res.rows.length, tenants: res.rows } });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('tenant_verification.list_pending_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'LIST_PENDING_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_PENDING_FAILED', message: 'Pending tenants could not be loaded.' } },
         500
       );
     }
@@ -66,9 +68,10 @@ export class TenantVerificationController {
         message: `Organization "${res.rows[0].name}" verified successfully`,
         data: res.rows[0],
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('tenant_verification.verify_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'VERIFY_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'VERIFY_TENANT_FAILED', message: 'Organization could not be verified.' } },
         500
       );
     }
@@ -106,9 +109,10 @@ export class TenantVerificationController {
         message: `Organization "${res.rows[0].name}" rejected`,
         data: res.rows[0],
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('tenant_verification.reject_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'REJECT_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'REJECT_TENANT_FAILED', message: 'Organization could not be rejected.' } },
         500
       );
     }
@@ -138,9 +142,10 @@ export class TenantVerificationController {
         message: `Organization "${res.rows[0].name}" suspended`,
         data: res.rows[0],
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('tenant_verification.suspend_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'SUSPEND_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'SUSPEND_TENANT_FAILED', message: 'Organization could not be suspended.' } },
         500
       );
     }
@@ -170,9 +175,10 @@ export class TenantVerificationController {
         message: `Organization "${res.rows[0].name}" activated successfully`,
         data: res.rows[0],
       });
-    } catch (err: any) {
+    } catch (err) {
+      logger.error('tenant_verification.activate_failed', { error: sanitizeLogError(err) });
       return c.json(
-        { success: false, error: { code: 'ACTIVATE_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'ACTIVATE_TENANT_FAILED', message: 'Organization could not be activated.' } },
         500
       );
     }
