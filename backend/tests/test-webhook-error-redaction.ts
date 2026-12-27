@@ -45,13 +45,13 @@ async function run(): Promise<void> {
       assert.ok(!text.includes(marker));
     }
     for (const path of ['/hooks', '/hooks/id']) {
-      for (const body of ['{', 'null']) {
+      for (const body of ['{', 'null', '[]', '"x"']) {
         const res = await app.request(path, { method: path === '/hooks' ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body });
         assert.equal(res.status, 400);
         assert.equal((await res.json()).error.code, 'INVALID_INPUT');
       }
     }
-    console.log('Webhook error redaction: 10 passed, 0 failed');
+    console.log('Webhook error redaction: 14 passed, 0 failed');
   } finally {
     WebhooksService.listWebhooks = original.listWebhooks;
     WebhooksService.createWebhook = original.createWebhook;

@@ -6,7 +6,7 @@
  */
 
 import { Context } from 'hono';
-import { logger } from '../../core/observability/logger';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { clampLimit } from '../../core/http/pagination';
 import { WebhooksService } from './webhooks.service';
 
@@ -20,8 +20,8 @@ export class WebhooksController {
     try {
       const webhooks = await WebhooksService.listWebhooks(orgId);
       return c.json({ success: true, data: { total: webhooks.length, webhooks } });
-    } catch {
-      logger.error('integrations.webhooks_list_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_list_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'LIST_FAILED', message: 'Webhooks are unavailable.' } }, 500);
     }
   }
@@ -55,8 +55,8 @@ export class WebhooksController {
       });
 
       return c.json({ success: true, data: { webhook } }, 201);
-    } catch {
-      logger.error('integrations.webhooks_creation_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_creation_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'CREATION_FAILED', message: 'Webhook could not be created.' } }, 500);
     }
   }
@@ -81,8 +81,8 @@ export class WebhooksController {
       }
 
       return c.json({ success: true, data: { webhook } });
-    } catch {
-      logger.error('integrations.webhooks_update_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_update_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: 'Webhook could not be updated.' } }, 500);
     }
   }
@@ -101,8 +101,8 @@ export class WebhooksController {
       }
 
       return c.json({ success: true, data: { message: 'Webhook deleted successfully' } });
-    } catch {
-      logger.error('integrations.webhooks_delete_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_delete_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'DELETE_FAILED', message: 'Webhook could not be deleted.' } }, 500);
     }
   }
@@ -121,8 +121,8 @@ export class WebhooksController {
       }
 
       return c.json({ success: true, data: { message: 'Test ping dispatched', log } });
-    } catch {
-      logger.error('integrations.webhooks_test_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_test_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'TEST_FAILED', message: 'Webhook test could not be sent.' } }, 500);
     }
   }
@@ -141,8 +141,8 @@ export class WebhooksController {
     try {
       const logs = await WebhooksService.listWebhookLogs(orgId, webhookId, limit);
       return c.json({ success: true, data: { total: logs.length, logs } });
-    } catch {
-      logger.error('integrations.webhooks_logs_failed');
+    } catch (err) {
+      logger.error('integrations.webhooks_logs_failed', { org_id: orgId, error: sanitizeLogError(err) });
       return c.json({ success: false, error: { code: 'LOGS_FAILED', message: 'Webhook logs are unavailable.' } }, 500);
     }
   }
