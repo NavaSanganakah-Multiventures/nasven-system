@@ -482,7 +482,7 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('logs', false);
   }
 
-  async function loadAll() {
+  async function loadAll(isCancelled?: () => boolean) {
     if (!token) return;
     setLoading(true);
     await Promise.all([
@@ -496,11 +496,18 @@ export function VartalekhManagementView({ token }: Props) {
       fetchNavigation(),
       fetchLogs(),
     ]);
-    setLoading(false);
+    if (!isCancelled?.()) setLoading(false);
   }
 
   useEffect(() => {
-    if (token) void loadAll();
+    if (!token) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadAll(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
     // Initial load per token; per-section refetches happen in the handlers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);

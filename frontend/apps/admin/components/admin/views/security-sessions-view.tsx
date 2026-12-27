@@ -118,23 +118,31 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
     }
   };
 
-  const fetchSessions = async () => {
+  const fetchSessions = async (isCancelled?: () => boolean) => {
     if (!token) return;
     setIsLoading(true);
     try {
       const res = await adminApi.getActiveSessions(token);
+      if (isCancelled?.()) return;
       if (res.success && res.data?.sessions) {
         setSessions(res.data.sessions);
       }
     } catch {
+      if (isCancelled?.()) return;
       setActionMessage({ text: 'सत्र डेटा प्राप्त करने में त्रुटि आई।', isError: true });
     } finally {
-      setIsLoading(false);
+      if (!isCancelled?.()) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchSessions();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchSessions(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const handleRevokeSession = async (sessionId: string) => {
@@ -184,7 +192,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           {activeTab === 'sessions' && (
             <>
               <button
-                onClick={fetchSessions}
+                onClick={() => void fetchSessions()}
                 disabled={isLoading}
                 className="px-3 py-1.5 rounded-xl bg-surface border border-line text-text-soft hover:text-foreground text-xs flex items-center gap-1.5 transition cursor-pointer"
               >

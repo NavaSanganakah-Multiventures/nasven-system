@@ -15,20 +15,27 @@ export function VedicOsView({ token }: VedicOsViewProps) {
   const [vastuAnalytics, setVastuAnalytics] = useState<VastuCrossAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const loadVedicData = useCallback(async () => {
+  const loadVedicData = useCallback(async (isCancelled?: () => boolean) => {
     if (!token) return;
     setLoading(true);
     const [muhurtaRes, vastuRes] = await Promise.all([
       vedicApi.getCurrentMuhurta(token),
       vedicApi.getVastuCrossAnalytics(token),
     ]);
+    if (isCancelled?.()) return;
     if (muhurtaRes.success && muhurtaRes.data?.muhurta) setMuhurta(muhurtaRes.data.muhurta);
     if (vastuRes.success && vastuRes.data?.analytics) setVastuAnalytics(vastuRes.data.analytics);
     setLoading(false);
   }, [token]);
 
   useEffect(() => {
-    loadVedicData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadVedicData(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadVedicData]);
 
   return (
@@ -47,7 +54,7 @@ export function VedicOsView({ token }: VedicOsViewProps) {
           </p>
         </div>
         <button
-          onClick={loadVedicData}
+          onClick={() => void loadVedicData()}
           disabled={loading}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition cursor-pointer"
         >
