@@ -15,6 +15,7 @@ import { getMe, regenerateApiKey } from './profile.service';
 import { resolveIpAddress } from './usage.service';
 import { requireFreshSession } from '../../core/security/fresh-session';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
+import { handleProfileKundliError } from './profile-kundli.errors';
 
 export class AstrologyProfileController {
   public static async profile(c: Context) {
@@ -22,11 +23,8 @@ export class AstrologyProfileController {
       const authCtx = c.get('astrologyAuth') as AstrologyAuthContext;
       const result = await getMe(authCtx.userId);
       return c.json({ success: true, data: result });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'PROFILE_FAILED', message: err.message } },
-        err.message === 'User not found' ? 404 : 500
-      );
+    } catch (err: unknown) {
+      return handleProfileKundliError(c, err, 'PROFILE_FAILED', 'Unable to load profile.', true);
     }
   }
 
@@ -64,11 +62,8 @@ export class AstrologyProfileController {
           plan: result.planType,
         },
       });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'PROFILE_FAILED', message: err.message } },
-        err.message === 'User not found' ? 404 : 500
-      );
+    } catch (err: unknown) {
+      return handleProfileKundliError(c, err, 'PROFILE_FAILED', 'Unable to regenerate API key.', true);
     }
   }
 }
