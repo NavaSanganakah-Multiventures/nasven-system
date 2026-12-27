@@ -17,6 +17,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
   BirthDetails? _boy;
   BirthDetails? _girl;
   bool _busy = false;
+  int _matchReqId = 0;
   String? _error;
   Map<String, dynamic>? _result;
 
@@ -25,6 +26,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
       if (mounted) setState(() {});
       return;
     }
+    final reqId = ++_matchReqId;
     setState(() {
       _busy = true;
       _error = null;
@@ -32,14 +34,14 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     });
     try {
       final res = await AstrologyApi.matchAshtakoot(_boy!, _girl!);
-      if (!mounted) return;
+      if (!mounted || reqId != _matchReqId) return;
       setState(() => _result = res);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || reqId != _matchReqId) return;
       setState(() => _error =
           'कुंडली मिलान अभी पूरा नहीं हो सका। कृपया जन्म विवरण जाँचकर पुनः प्रयास करें।');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && reqId == _matchReqId) setState(() => _busy = false);
     }
   }
 

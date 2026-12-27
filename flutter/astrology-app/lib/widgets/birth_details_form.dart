@@ -69,12 +69,9 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-          ),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.65,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
@@ -87,9 +84,8 @@ class _BirthDetailsFormState extends State<BirthDetailsForm> {
                 ),
               ),
               const Divider(),
-              Flexible(
+              Expanded(
                 child: ListView.builder(
-                  shrinkWrap: true,
                   itemCount: kPopularCities.length,
                   itemBuilder: (context, i) {
                     final city = kPopularCities[i];
