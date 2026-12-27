@@ -17,7 +17,7 @@ export function IntegrationsView({ token }: IntegrationsViewProps) {
   const [logs, setLogs] = useState<WebhookLogItem[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isCancelled?: () => boolean) => {
     if (!token) return;
     setLoading(true);
     const [keysRes, hooksRes, logsRes] = await Promise.all([
@@ -25,6 +25,7 @@ export function IntegrationsView({ token }: IntegrationsViewProps) {
       integrationsApi.listWebhooks(token),
       integrationsApi.listWebhookLogs(token, 15),
     ]);
+    if (isCancelled?.()) return;
     if (keysRes.success && keysRes.data?.keys) setApiKeys(keysRes.data.keys);
     if (hooksRes.success && hooksRes.data?.webhooks) setWebhooks(hooksRes.data.webhooks);
     if (logsRes.success && logsRes.data?.logs) setLogs(logsRes.data.logs);
@@ -32,7 +33,13 @@ export function IntegrationsView({ token }: IntegrationsViewProps) {
   }, [token]);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadData(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   return (
@@ -51,7 +58,7 @@ export function IntegrationsView({ token }: IntegrationsViewProps) {
           </p>
         </div>
         <button
-          onClick={loadData}
+          onClick={() => void loadData()}
           disabled={loading}
           className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-surface hover:bg-line text-text-soft border border-line transition cursor-pointer"
         >

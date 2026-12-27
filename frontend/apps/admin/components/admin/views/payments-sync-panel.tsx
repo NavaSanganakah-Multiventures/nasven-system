@@ -10,19 +10,26 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
   const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (isCancelled?: () => boolean) => {
     if (!token) return;
     setLoading(true);
     try {
       const res = await adminApi.getPaymentsOverview(token);
+      if (isCancelled?.()) return;
       if (res.success && res.data) setOverview(res.data);
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    void loadOverview();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadOverview(() => cancelled);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadOverview]);
 
   const handleSync = async () => {

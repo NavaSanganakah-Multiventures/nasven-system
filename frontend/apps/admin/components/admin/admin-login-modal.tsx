@@ -14,15 +14,22 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem(ADMIN_AUTH_NOTICE_KEY);
-      if (stored) {
-        sessionStorage.removeItem(ADMIN_AUTH_NOTICE_KEY);
-        setNotice(stored);
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const stored = sessionStorage.getItem(ADMIN_AUTH_NOTICE_KEY);
+        if (stored) {
+          sessionStorage.removeItem(ADMIN_AUTH_NOTICE_KEY);
+          setNotice(stored);
+        }
+      } catch {
+        // Ignore storage restrictions; the modal is still usable.
       }
-    } catch {
-      // Ignore storage restrictions; the modal is still usable.
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleOidcLogin = async () => {
