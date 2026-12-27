@@ -18,14 +18,17 @@ export function VedicOsView({ token }: VedicOsViewProps) {
   const loadVedicData = useCallback(async (isCancelled?: () => boolean) => {
     if (!token) return;
     setLoading(true);
-    const [muhurtaRes, vastuRes] = await Promise.all([
-      vedicApi.getCurrentMuhurta(token),
-      vedicApi.getVastuCrossAnalytics(token),
-    ]);
-    if (isCancelled?.()) return;
-    if (muhurtaRes.success && muhurtaRes.data?.muhurta) setMuhurta(muhurtaRes.data.muhurta);
-    if (vastuRes.success && vastuRes.data?.analytics) setVastuAnalytics(vastuRes.data.analytics);
-    setLoading(false);
+    try {
+      const [muhurtaRes, vastuRes] = await Promise.all([
+        vedicApi.getCurrentMuhurta(token),
+        vedicApi.getVastuCrossAnalytics(token),
+      ]);
+      if (isCancelled?.()) return;
+      if (muhurtaRes.success && muhurtaRes.data?.muhurta) setMuhurta(muhurtaRes.data.muhurta);
+      if (vastuRes.success && vastuRes.data?.analytics) setVastuAnalytics(vastuRes.data.analytics);
+    } finally {
+      setLoading(false);
+    }
   }, [token]);
 
   useEffect(() => {
