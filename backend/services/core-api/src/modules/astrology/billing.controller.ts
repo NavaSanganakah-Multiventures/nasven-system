@@ -19,6 +19,7 @@ import {
 import { razorpayConfigured } from '../payments/razorpay.client';
 import { zohoConfigured } from '../payments/zoho.client';
 import { logger } from '../../core/observability/logger';
+import { publicBillingFailure } from './billing-error-response';
 
 interface AstrologyAuthContextLike {
   userId?: string;
@@ -76,8 +77,7 @@ export class AstrologyBillingController {
           gateways: { razorpay: razorpayConfigured('astrology'), zoho: zohoConfigured() },
         },
       });
-    } catch (error) {
-      logger.error('astrology.billing_products_failed', { message: (error as Error).message.slice(0, 300) });
+    } catch {
       return fail(c, 'PRODUCTS_UNAVAILABLE', 'Products are temporarily unavailable.', 500);
     }
   }
@@ -104,8 +104,7 @@ export class AstrologyBillingController {
       });
       return c.json({ success: true, data: order }, 201);
     } catch (error) {
-      const message = (error as Error).message;
-      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      const { message, status } = publicBillingFailure(error);
       return fail(c, 'CHECKOUT_FAILED', message, status);
     }
   }
@@ -133,8 +132,7 @@ export class AstrologyBillingController {
       });
       return c.json({ success: true, data: result });
     } catch (error) {
-      const message = (error as Error).message;
-      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      const { message, status } = publicBillingFailure(error);
       return fail(c, 'VERIFY_FAILED', message, status);
     }
   }
@@ -161,8 +159,7 @@ export class AstrologyBillingController {
       });
       return c.json({ success: true, data: subscription }, 201);
     } catch (error) {
-      const message = (error as Error).message;
-      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      const { message, status } = publicBillingFailure(error);
       return fail(c, 'SUBSCRIPTION_FAILED', message, status);
     }
   }
@@ -190,8 +187,7 @@ export class AstrologyBillingController {
       });
       return c.json({ success: true, data: result });
     } catch (error) {
-      const message = (error as Error).message;
-      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      const { message, status } = publicBillingFailure(error);
       return fail(c, 'VERIFY_FAILED', message, status);
     }
   }
@@ -205,8 +201,7 @@ export class AstrologyBillingController {
     try {
       const overview = await getUserBillingOverview(auth.userId);
       return c.json({ success: true, data: overview });
-    } catch (error) {
-      logger.error('astrology.billing_status_failed', { message: (error as Error).message.slice(0, 300) });
+    } catch {
       return fail(c, 'STATUS_FAILED', 'Billing status is temporarily unavailable.', 500);
     }
   }
@@ -224,7 +219,8 @@ export class AstrologyBillingController {
       const result = await cancelUserSubscription(auth.userId, id, 'astrology');
       return c.json({ success: true, data: result });
     } catch (error) {
-      return fail(c, 'CANCEL_FAILED', (error as Error).message, 400);
+      const { message, status } = publicBillingFailure(error);
+      return fail(c, 'CANCEL_FAILED', message, status);
     }
   }
 }
