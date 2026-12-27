@@ -70,11 +70,11 @@ function createCalculationHandler(path: string, fn: GrahaLaghavaFn, engineDir: s
         source_mode: 'khemraj-1925-source-only',
         data: outcome.data,
       });
-    } catch (err) {
+    } catch {
       logger.error('astrology.grahalaghava_calculation_failed', {
         path,
         status: 400,
-        errorType: err instanceof Error ? err.name : typeof err,
+        errorType: 'engine_failure',
       });
       return c.json(
         { success: false, error: { code: 'INVALID_INPUT', message: 'Invalid source input.' } },

@@ -10,7 +10,7 @@ async function main(): Promise<void> {
     const entryDir = join(engineDir, 'src/api');
     mkdirSync(entryDir, { recursive: true });
     writeFileSync(join(entryDir, 'khemraj.mjs'), [
-      'export const calculateAyanamshaKhemraj = () => { throw new Error("TOKEN=private") };',
+      'export const calculateAyanamshaKhemraj = () => { const error = new Error("TOKEN=private"); error.name = "SECRET=private-name"; throw error };',
       'export const sourceDayKhemraj = calculateAyanamshaKhemraj;',
       'export const ishtaDayKhemraj = calculateAyanamshaKhemraj;',
       'export const sourceCountDayKhemraj = calculateAyanamshaKhemraj;',
@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     });
     assert.equal(logs.length, 1);
     assert(!logs[0].includes('private'), 'server log must not expose the engine exception');
+    assert(logs[0].includes('engine_failure'), 'server log should retain a safe failure category');
     console.log('Graha Laghava public error redaction: passed');
   } finally {
     rmSync(engineDir, { recursive: true, force: true });
