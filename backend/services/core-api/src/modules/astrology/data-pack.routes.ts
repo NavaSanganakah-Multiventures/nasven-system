@@ -96,7 +96,7 @@ export function createDataPackRouter(packDir: string = DEFAULT_DATA_PACK_DIR): H
         503
       );
     }
-    return c.body(result.data, 200, {
+    return c.body(new Uint8Array(result.data), 200, {
       'Content-Type': contentTypeFor(result.entry.path),
       'Content-Length': String(result.data.length),
       ETag: `"${result.entry.sha256}"`,
