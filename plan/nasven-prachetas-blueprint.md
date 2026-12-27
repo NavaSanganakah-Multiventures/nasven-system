@@ -30,7 +30,7 @@
 | **एकल पहचान (SSO)** | **`account.nasven.com`** | मौजूदा `OIDC 1.0 + PKCE S256` | सभी सतहों पर एक ही लॉगिन और `org_id` आइसोलेशन |
 
 > [!NOTE]
-> प्रारंभिक लाइव जाँच (`2026-12-27`): `registry.npmjs.org` पर `prachetas` व `@nasven/prachetas` दोनों `404` थे और `NavaSanganakah-Multiventures/nasven-prachetas` repo अभी मौजूद नहीं है। DNS जाँच में `prachetas.ai` / `prachetas.dev` पर `NO_DNS` दिखा (पंजीकरण उपलब्धता की पुष्टि फिर भी रजिस्ट्रार पर करें), जबकि **`prachetas.com` और `prachetas.in` पर `HAS_DNS` (सक्रिय DNS रिकॉर्ड) मिला** — इन्हें उपलब्ध न मानें। पुरानी `Pracetas Information Solutions Pvt Ltd` (2000) Strike Off बताई गई है। अंतिम ट्रेडमार्क/लॉन्च से पहले **IP India (`tmrsearch.ipindia.gov.in`)**, **MCA** और डोमेन रजिस्ट्रार पर आधिकारिक जाँच अवश्य करें।
+> प्रारंभिक लाइव जाँच (`2026-12-27`): `registry.npmjs.org` पर `prachetas` व `@nasven/prachetas` दोनों `404` थे और अलग `NavaSanganakah-Multiventures/nasven-prachetas` repo अभी नहीं बनाया गया है (Stage 1 के लिए `nasven-system/prachetas/` तय)। DNS जाँच में `prachetas.ai` / `prachetas.dev` पर `NO_DNS` दिखा (पंजीकरण उपलब्धता की पुष्टि फिर भी रजिस्ट्रार पर करें), जबकि **`prachetas.com` और `prachetas.in` पर `HAS_DNS` (सक्रिय DNS रिकॉर्ड) मिला** — इन्हें उपलब्ध न मानें। पुरानी `Pracetas Information Solutions Pvt Ltd` (2000) Strike Off बताई गई है। अंतिम ट्रेडमार्क/लॉन्च से पहले **IP India (`tmrsearch.ipindia.gov.in`)**, **MCA** और डोमेन रजिस्ट्रार पर आधिकारिक जाँच अवश्य करें।
 
 ---
 
@@ -108,17 +108,18 @@ flowchart TD
 
 ---
 
-## 5. रिपॉज़िटरी संरचना (2 Repo नियम — प्रोडक्शन सुरक्षित)
+## 5. रिपॉज़िटरी संरचना (Stage 1: एक ही `nasven-system` Monorepo + Isolated `prachetas/` फ़ोल्डर)
 
-### Repo 1 (पहले से मौजूद): `NavaSanganakah-Multiventures/nasven-system`
+### Control Plane (मौजूदा `nasven-system` कोर)
 * **कोई भारी बदलाव नहीं।** केवल:
   1. `Bifrost` गेटवे एकीकरण (प्रदाता बार-बार hardcode करने की जगह एक एंडपॉइंट)।
   2. चरण 3 में `core-api` में पतला **outbound WSS Runner Relay** (short-lived session token के साथ)।
   3. `langgraph_cowork/security.py` ज्यों का त्यों **fail-closed / non-executing** रहेगा।
 
-### Repo 2 (एक ही नया मोनोरेपो): `NavaSanganakah-Multiventures/nasven-prachetas`
+### Isolated फ़ोल्डर: `nasven-system/prachetas/` *(One Auth व shared contracts के लिए; भविष्य में `git subtree split` से अलग repo संभव)*
+* **मुख्य प्रोडक्शन सुरक्षा नियम:** `prachetas/` को मुख्य प्रोडक्शन Docker Compose (`api`, `heavy-worker`, `caddy`, `cloudflared`) में mount/execute नहीं किया जाएगा। `prachetas/**` के लिए अलग **path-filtered CI workflow** रहेगा ताकि मुख्य उत्पादों के PR धीमे न हों।
 ```text
-nasven-prachetas/
+prachetas/
 ├── LICENSE                          # अपना लाइसेंस + MIT/Apache-2.0 notices
 ├── NOTICE                           # OpenCode (MIT), Bifrost (Apache-2.0), VSCodium (MIT) क्रेडिट
 ├── infra/
@@ -144,7 +145,7 @@ nasven-prachetas/
 ### Phase 0 — अनुबंध व कानूनी बुनियाद *(1–2 दिन)*
 - [ ] `account.nasven.com` (OIDC), `Bifrost`, `ACP v1`, `MCP` व `SKILL.md` अनुबंध लॉक करें।
 - [ ] IP India (`tmrsearch.ipindia.gov.in`), MCA, npm/GitHub व डोमेन पर `Prachetas` की आधिकारिक जाँच पूरी करें।
-- [ ] `nasven-prachetas` repo में `LICENSE`, `NOTICE` और `Rule 20` के अनुरूप डिजिटल उत्पाद दस्तावेज़ीकरण जोड़ें।
+- [ ] `nasven-system/prachetas/` फ़ोल्डर में `LICENSE`, `NOTICE`, path-filtered CI और `Rule 20` के अनुरूप डिजिटल उत्पाद दस्तावेज़ीकरण जोड़ें।
 - **Done कसौटी:** लिखित अनुबंध + साफ़ repo ढाँचा + नाम की आधिकारिक पुष्टि।
 
 ### Phase 1 — `Prachetas Core` (`Bifrost`) + `prachetas` CLI (`OpenCode`) *(सप्ताह 1)*
@@ -215,8 +216,8 @@ nasven-prachetas/
 
 ---
 
-## 10. तत्काल अगला निर्णय
+## 10. वर्तमान स्थिति व अगला निर्णय
 
-योजना पूरी तरह तैयार है। आगे बढ़ने के लिए कृपया एक विकल्प चुनें:
-1. **`Phase 0`:** पहले IP India / डोमेन जाँच चेकलिस्ट व `nasven-prachetas` repo संरचना तय करना।
-2. **`Phase 1` (लोकल प्रोटोटाइप):** अलग `nasven-prachetas` वर्कस्पेस/रिपो में (`nasven-system` को बिल्कुल बिना छुए) `infra/bifrost` + `packages/opencode-config` + छोटा `@opencode/plugin` तैयार करना।
+योजना (`PLANNED`) तैयार और दस्तावेज़ीकृत है। **Director निर्णय (2026-12-27):** अभी नया कोड या नया repo न बनाकर **पहले मौजूदा मुख्य उत्पादों पर ध्यान रहेगा**; जब `Prachetas` पर काम शुरू हो:
+1. **`Phase 0`:** IP India / MCA / डोमेन रजिस्ट्रार की अंतिम जाँच पूरी करें और `nasven-system/prachetas/` की `LICENSE`/`NOTICE`/path-filtered CI संरचना बनाएँ।
+2. **`Phase 1` (लोकल प्रोटोटाइप):** इसी `nasven-system/prachetas/` फ़ोल्डर में (प्रोडक्शन Compose को बिल्कुल बिना छुए) `infra/bifrost` + `packages/opencode-config` + छोटा `@opencode/plugin` तैयार करें। *(आगे वितरण बड़ा होने पर `git subtree split` से अलग repo निकाला जा सकता है।)*
