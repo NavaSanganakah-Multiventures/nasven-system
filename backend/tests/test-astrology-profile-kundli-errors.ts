@@ -38,6 +38,7 @@ async function main(): Promise<void> {
   }
   assert.equal(logs.length, 2);
   assert(!logs.join('\n').includes('password=private'), 'logs must not reveal error secrets');
+  assert(logs.every((line) => JSON.parse(line).status === 500), 'logs include HTTP status');
   console.log('Astrology profile/kundli error responses: 3 passed, 0 failed');
 }
 
