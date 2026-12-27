@@ -84,7 +84,9 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
             <img
               src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
               alt="कुंडली चक्र"
-              className="block max-w-full h-auto"
+              width={600}
+              height={600}
+              className="block h-auto w-full aspect-square"
             />
           </div>
         </div>

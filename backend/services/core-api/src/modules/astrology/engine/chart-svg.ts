@@ -9,36 +9,43 @@ export interface BhavCell {
   planets: string[];
 }
 
+const FONT_FAMILY = 'Nirmala, Noto Sans Devanagari, Nirmala UI, Arial, sans-serif';
+const BG_FILL = '#fffbeb';
+const LINE_ATTRS = 'stroke="#d97706" stroke-width="2" fill="none"';
+const BOX_ATTRS = 'fill="#ffffff" stroke="#d97706" stroke-width="1"';
+const PLANET_TEXT_ATTRS = `font-family="${FONT_FAMILY}" font-size="14" font-weight="bold" fill="#1e3a8a" text-anchor="middle"`;
+const NORTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="16" font-weight="bold" fill="#b91c1c" opacity="0.6" text-anchor="middle"`;
+const SOUTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="12" font-weight="bold" fill="#b91c1c" opacity="0.6" text-anchor="start"`;
+const SOUTH_ASC_ATTRS = `font-family="${FONT_FAMILY}" font-size="14" font-weight="bold" fill="#047857" text-anchor="end"`;
+// Numeric baseline shift (~0.35em for 14px text) avoids dominant-baseline, which
+// flutter_svg and older SVG renderers ignore.
+const PLANET_Y_SHIFT = 5;
+
 function escapeXml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function drawNorthIndianChart(bhavs: BhavCell[], size = 600): string {
-  const half = size / 2;
   const padding = 20;
   const w = size - padding * 2;
   const q = w / 2;
   const cx = size / 2;
   const cy = size / 2;
 
+  // Use explicit numeric width/height and inline presentation attributes (no <style>
+  // block) so both HTML <img> data URIs and Flutter's flutter_svg render identically.
   let svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">` +
-    `<style>` +
-    `.line { stroke: #d97706; stroke-width: 2; fill: none; }` +
-    `.bg { fill: #fffbeb; }` +
-    `.text-planet { font-family: 'Arial', sans-serif; font-size: 14px; font-weight: bold; fill: #1e3a8a; text-anchor: middle; dominant-baseline: middle; }` +
-    `.text-rashi { font-family: 'Arial', sans-serif; font-size: 16px; font-weight: bold; fill: #b91c1c; opacity: 0.6; text-anchor: middle; }` +
-    `</style>` +
-    `<rect width="${size}" height="${size}" class="bg" />`;
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet">` +
+    `<rect width="${size}" height="${size}" fill="${BG_FILL}" />`;
 
   svg +=
-    `<rect x="${padding}" y="${padding}" width="${w}" height="${w}" class="line" />` +
-    `<line x1="${padding}" y1="${padding}" x2="${size - padding}" y2="${size - padding}" class="line" />` +
-    `<line x1="${size - padding}" y1="${padding}" x2="${padding}" y2="${size - padding}" class="line" />` +
-    `<line x1="${cx}" y1="${padding}" x2="${size - padding}" y2="${cy}" class="line" />` +
-    `<line x1="${size - padding}" y1="${cy}" x2="${cx}" y2="${size - padding}" class="line" />` +
-    `<line x1="${cx}" y1="${size - padding}" x2="${padding}" y2="${cy}" class="line" />` +
-    `<line x1="${padding}" y1="${cy}" x2="${cx}" y2="${padding}" class="line" />`;
+    `<rect x="${padding}" y="${padding}" width="${w}" height="${w}" ${LINE_ATTRS} />` +
+    `<line x1="${padding}" y1="${padding}" x2="${size - padding}" y2="${size - padding}" ${LINE_ATTRS} />` +
+    `<line x1="${size - padding}" y1="${padding}" x2="${padding}" y2="${size - padding}" ${LINE_ATTRS} />` +
+    `<line x1="${cx}" y1="${padding}" x2="${size - padding}" y2="${cy}" ${LINE_ATTRS} />` +
+    `<line x1="${size - padding}" y1="${cy}" x2="${cx}" y2="${size - padding}" ${LINE_ATTRS} />` +
+    `<line x1="${cx}" y1="${size - padding}" x2="${padding}" y2="${cy}" ${LINE_ATTRS} />` +
+    `<line x1="${padding}" y1="${cy}" x2="${cx}" y2="${padding}" ${LINE_ATTRS} />`;
 
   const centers = [
     { x: cx, y: cy - q / 2 }, // 1st
@@ -74,12 +81,12 @@ export function drawNorthIndianChart(bhavs: BhavCell[], size = 600): string {
     const bhav = bhavs[i];
     if (!bhav) continue;
 
-    svg += `<text x="${numPositions[i].x}" y="${numPositions[i].y}" class="text-rashi">${bhav.rashi}</text>`;
+    svg += `<text x="${numPositions[i].x}" y="${numPositions[i].y}" ${NORTH_RASHI_ATTRS}>${bhav.rashi}</text>`;
 
     const planetCount = bhav.planets.length;
     bhav.planets.forEach((p, idx) => {
       const offset = (idx - (planetCount - 1) / 2) * 16;
-      svg += `<text x="${centers[i].x}" y="${centers[i].y + offset}" class="text-planet">${escapeXml(p)}</text>`;
+      svg += `<text x="${centers[i].x}" y="${centers[i].y + offset + PLANET_Y_SHIFT}" ${PLANET_TEXT_ATTRS}>${escapeXml(p)}</text>`;
     });
   }
 
@@ -102,23 +109,15 @@ export function drawSouthIndianChart(bhavs: BhavCell[], size = 600): string {
   const q = w / 4;
 
   let svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">` +
-    `<style>` +
-    `.line { stroke: #d97706; stroke-width: 2; fill: none; }` +
-    `.bg { fill: #fffbeb; }` +
-    `.box-bg { fill: #ffffff; stroke: #d97706; stroke-width: 1; }` +
-    `.text-planet { font-family: 'Arial', sans-serif; font-size: 14px; font-weight: bold; fill: #1e3a8a; text-anchor: middle; dominant-baseline: middle; }` +
-    `.text-rashi { font-family: 'Arial', sans-serif; font-size: 12px; font-weight: bold; fill: #b91c1c; opacity: 0.6; text-anchor: start; }` +
-    `.text-asc { font-family: 'Arial', sans-serif; font-size: 14px; font-weight: bold; fill: #047857; text-anchor: end; }` +
-    `</style>` +
-    `<rect width="${size}" height="${size}" class="bg" />`;
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet">` +
+    `<rect width="${size}" height="${size}" fill="${BG_FILL}" />`;
 
   for (let r = 1; r <= 12; r++) {
     const pos = RASHI_GRID[r];
     const bx = padding + pos.x * q;
     const by = padding + pos.y * q;
-    svg += `<rect x="${bx}" y="${by}" width="${q}" height="${q}" class="box-bg" />`;
-    svg += `<text x="${bx + 5}" y="${by + 15}" class="text-rashi">${RASHI_NAMES_HINDI[r]}</text>`;
+    svg += `<rect x="${bx}" y="${by}" width="${q}" height="${q}" ${BOX_ATTRS} />`;
+    svg += `<text x="${bx + 5}" y="${by + 15}" ${SOUTH_RASHI_ATTRS}>${RASHI_NAMES_HINDI[r]}</text>`;
   }
 
   const rashiData: Record<number, { planets: string[]; isLagna: boolean }> = {};
@@ -127,8 +126,9 @@ export function drawSouthIndianChart(bhavs: BhavCell[], size = 600): string {
   let lagnaRashi = 1;
   for (let i = 0; i < 12; i++) {
     const b = bhavs[i];
+    if (!b || !rashiData[b.rashi]) continue;
     if (i === 0) lagnaRashi = b.rashi;
-    if (b) rashiData[b.rashi].planets.push(...b.planets);
+    rashiData[b.rashi].planets.push(...b.planets);
   }
   rashiData[lagnaRashi].isLagna = true;
 
@@ -140,14 +140,14 @@ export function drawSouthIndianChart(bhavs: BhavCell[], size = 600): string {
     const cy = by + q / 2;
 
     if (rashiData[r].isLagna) {
-      svg += `<text x="${bx + q - 5}" y="${by + 15}" class="text-asc">ल.</text>`;
+      svg += `<text x="${bx + q - 5}" y="${by + 15}" ${SOUTH_ASC_ATTRS}>ल.</text>`;
     }
 
     const pList = rashiData[r].planets;
     const pCount = pList.length;
     pList.forEach((p, idx) => {
       const offset = (idx - (pCount - 1) / 2) * 16;
-      svg += `<text x="${cx}" y="${cy + offset}" class="text-planet">${escapeXml(p)}</text>`;
+      svg += `<text x="${cx}" y="${cy + offset + PLANET_Y_SHIFT}" ${PLANET_TEXT_ATTRS}>${escapeXml(p)}</text>`;
     });
   }
 

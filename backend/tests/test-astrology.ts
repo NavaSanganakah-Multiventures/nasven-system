@@ -205,14 +205,28 @@ async function runAstrologySuite() {
   const numerology = await req('/numerology', { method: 'POST', apiKey: apiKey, body: { year: 1990, month: 1, day: 1, name: 'Ramesh' } });
   assert(numerology.status === 200 && numerology.json.data.radicalNumber === 1, 'POST /numerology → 200 moolank 1');
 
-  // 12. Chart SVG
-  const svg = await fetch(`${BASE}/chart/svg`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
-    body: JSON.stringify(DOB),
-  });
-  const svgText = await svg.text();
-  assert(svg.status === 200 && svgText.startsWith('<svg'), 'POST /chart/svg → 200 SVG');
+  // 12. Chart SVG (explicit dimensions + inline attributes for web <img> & flutter_svg)
+  for (const style of ['north', 'south'] as const) {
+    const svg = await fetch(`${BASE}/chart/svg`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: JSON.stringify({ ...DOB, style }),
+    });
+    const svgText = await svg.text();
+    const contentType = svg.headers.get('content-type') || '';
+    assert(
+      svg.status === 200 &&
+        contentType.includes('image/svg+xml') &&
+        contentType.toLowerCase().includes('charset=utf-8') &&
+        svgText.startsWith('<svg') &&
+        svgText.includes('width="600"') &&
+        svgText.includes('height="600"') &&
+        !svgText.includes('<style>') &&
+        svgText.includes('fill="#fffbeb"') &&
+        svgText.includes('stroke="#d97706"'),
+      `POST /chart/svg (${style}) → 200 portable UTF-8 SVG`
+    );
+  }
 
   // 13. Matchmaking (Ashtakoot)
   const boyProfile = { dateIST: '01/01/1990, 10:30:00 AM', lat: 28.6139, lon: 77.209 };
