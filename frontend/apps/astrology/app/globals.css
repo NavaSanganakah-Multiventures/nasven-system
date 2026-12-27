@@ -179,13 +179,17 @@
   background: #fffbeb;
   border-radius: 12px;
   padding: 12px;
-  display: inline-block;
+  display: block;
+  width: 100%;
+  max-width: 480px;
   box-shadow: 0 0 40px color-mix(in srgb, var(--accent-strong) 20%, transparent);
 }
+.kundli-svg-box img,
 .kundli-svg-box svg {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
+  aspect-ratio: 1 / 1;
 }
 
 /* Vedic card & glow utilities now read from the theme tokens. */

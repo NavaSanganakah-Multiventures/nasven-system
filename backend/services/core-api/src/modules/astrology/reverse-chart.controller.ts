@@ -33,7 +33,7 @@ export class ChartController {
       logCalculation(c, '/api/v1/astrology/chart/svg', body);
       logHistory('/api/v1/astrology/chart/svg', body, { style: body.style || 'north' }, c);
       return c.body(svgContent, 200, {
-        'Content-Type': 'image/svg+xml',
+        'Content-Type': 'image/svg+xml; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
       });
     } catch (err: any) {
