@@ -87,17 +87,9 @@ class _KundliScreenState extends State<KundliScreen> {
               ),
               const SizedBox(height: 12),
               Card(
-                color: const Color(0xFFFFFBEB),
-                clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.all(8),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: SvgPicture.string(
-                      _svg!,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
+                  child: SvgPicture.string(_svg!),
                 ),
               ),
               const SizedBox(height: 12),

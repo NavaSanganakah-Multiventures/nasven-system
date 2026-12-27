@@ -222,6 +222,7 @@ async function runAstrologySuite() {
         svgText.includes('width="600"') &&
         svgText.includes('height="600"') &&
         !svgText.includes('<style>') &&
+        !svgText.includes('opacity="0.6"') &&
         svgText.includes('fill="#fffbeb"') &&
         svgText.includes('stroke="#d97706"'),
       `POST /chart/svg (${style}) → 200 portable UTF-8 SVG`

@@ -14,8 +14,8 @@ const BG_FILL = '#fffbeb';
 const LINE_ATTRS = 'stroke="#d97706" stroke-width="2" fill="none"';
 const BOX_ATTRS = 'fill="#ffffff" stroke="#d97706" stroke-width="1"';
 const PLANET_TEXT_ATTRS = `font-family="${FONT_FAMILY}" font-size="14" font-weight="bold" fill="#1e3a8a" text-anchor="middle"`;
-const NORTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="16" font-weight="bold" fill="#b91c1c" opacity="0.6" text-anchor="middle"`;
-const SOUTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="12" font-weight="bold" fill="#b91c1c" opacity="0.6" text-anchor="start"`;
+const NORTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="16" font-weight="bold" fill="#b91c1c" text-anchor="middle"`;
+const SOUTH_RASHI_ATTRS = `font-family="${FONT_FAMILY}" font-size="12" font-weight="bold" fill="#b91c1c" text-anchor="start"`;
 const SOUTH_ASC_ATTRS = `font-family="${FONT_FAMILY}" font-size="14" font-weight="bold" fill="#047857" text-anchor="end"`;
 // Numeric baseline shift (~0.35em for 14px text) avoids dominant-baseline, which
 // flutter_svg and older SVG renderers ignore.

@@ -86,7 +86,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
               alt="कुंडली चक्र"
               width={600}
               height={600}
-              className="block h-auto w-full aspect-square"
+              className="block h-auto w-full"
             />
           </div>
         </div>
