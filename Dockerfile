@@ -13,6 +13,10 @@ RUN npm ci --legacy-peer-deps
 COPY . .
 ENV NODE_ENV=production
 
+# Step 2b: Sync verified canonical Drik data pack from nasven-astrology (pinned SHA).
+ARG NASVEN_ASTROLOGY_REF=94c57de9a0f3f800d48ffa67a7128a56a08a7919
+RUN node backend/scripts/astrology/sync-nasven-astrology.mjs --target shared/astrology-data/drik --ref "$NASVEN_ASTROLOGY_REF"
+
 # Step 3: Production Runtime (TypeScript executed directly via tsx)
 EXPOSE 3000
 ENV PORT=3000

@@ -52,3 +52,6 @@ __pycache__/
 *.pyc
 backend/services/heavy-worker/venv/
 
+# Build-time synced canonical Drik data pack (from nasven-astrology)
+shared/astrology-data/drik/
+

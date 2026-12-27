@@ -13,7 +13,11 @@
 import { Hono } from 'hono';
 import { astrologyPublicMiddleware } from './astrology-public.middleware';
 import { registerCalculationRoutes } from './astrology.calculation-routes';
+import { dataPackRouter } from './data-pack.routes';
 
 export const astrologyPublicRouter = new Hono();
+
+// Read-only canonical Drik data pack (manifest + allowlisted verified files).
+astrologyPublicRouter.route('/data-pack', dataPackRouter);
 
 registerCalculationRoutes(astrologyPublicRouter, astrologyPublicMiddleware);

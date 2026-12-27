@@ -18,6 +18,7 @@ on:
       - 'flutter/astrology-offline/pubspec.yaml'
       - 'flutter/astrology-offline/pubspec.lock'
       - 'flutter/astrology-offline/distribution/**'
+      - 'backend/scripts/astrology/sync-nasven-astrology.mjs'
   workflow_dispatch:
     inputs:
       track:
@@ -144,6 +145,10 @@ jobs:
           keyAlias=$KEY_ALIAS
           storeFile=upload-keystore.jks
           EOF
+
+      - name: Sync canonical Drik data pack (nasven-astrology)
+        working-directory: .
+        run: node backend/scripts/astrology/sync-nasven-astrology.mjs --target flutter/astrology-offline/assets/data
 
       - name: Resolve dependencies
         run: flutter pub get
