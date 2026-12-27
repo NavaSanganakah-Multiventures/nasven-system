@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/birth_details_form.dart';
 import 'paya_rashi_screen.dart';
 
-/// Kundli: birth details -> North/South SVG chart + ग्रह स्पष्ट table.
+/// Kundli: birth details -> North/South SVG chart + color-coded ग्रह स्पष्ट table.
 /// Both tabs are the same data the website shows (same backend calls).
 class KundliScreen extends StatefulWidget {
   const KundliScreen({super.key});
@@ -18,6 +18,8 @@ class KundliScreen extends StatefulWidget {
 
 class _KundliScreenState extends State<KundliScreen> {
   bool _busy = false;
+  bool _switchingChart = false;
+  int _styleReqId = 0;
   String? _error;
   BirthDetails? _birth;
   String? _svg;
@@ -25,8 +27,10 @@ class _KundliScreenState extends State<KundliScreen> {
   String _style = 'north';
 
   Future<void> _calculate(BirthDetails birth) async {
+    _styleReqId++;
     setState(() {
       _busy = true;
+      _switchingChart = false;
       _error = null;
     });
     try {
@@ -34,21 +38,56 @@ class _KundliScreenState extends State<KundliScreen> {
         AstrologyApi.fetchChartSvg(birth, style: _style),
         AstrologyApi.calculateAstro(birth),
       ]);
+      if (!mounted) return;
       setState(() {
         _birth = birth;
         _svg = results[0] as String;
         _astro = results[1] as Map<String, dynamic>;
       });
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// Fetches only the SVG when switching North/South so astro data isn't recomputed.
+  /// Commits `_style` only alongside the returned SVG so failures never mislabel it.
+  Future<void> _switchStyle(String nextStyle) async {
+    if (nextStyle == _style && !_switchingChart) return;
+    final int reqId = ++_styleReqId;
+    final birth = _birth;
+    if (birth == null) {
+      setState(() {
+        _style = nextStyle;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _switchingChart = true;
+      _error = null;
+    });
+    try {
+      final svg = await AstrologyApi.fetchChartSvg(birth, style: nextStyle);
+      if (!mounted || reqId != _styleReqId) return;
+      setState(() {
+        _svg = svg;
+        _style = nextStyle;
+      });
+    } catch (e) {
+      if (!mounted || reqId != _styleReqId) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted && reqId == _styleReqId) {
+        setState(() => _switchingChart = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hasResult = _svg != null;
+    final hasResult = _svg != null && _astro != null;
     return Scaffold(
       appBar: AppBar(title: const Text('कुंडली')),
       body: SafeArea(
@@ -63,57 +102,98 @@ class _KundliScreenState extends State<KundliScreen> {
             ),
             if (_busy)
               const Padding(
-                padding: EdgeInsets.all(24),
+                padding: EdgeInsets.all(28),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
             if (_error != null)
-              Padding(
+              Container(
+                margin: const EdgeInsets.only(top: 12),
                 padding: const EdgeInsets.all(12),
-                child: Text(_error!,
-                    style: const TextStyle(color: AppColors.danger)),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerTint,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: AppColors.danger, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             if (hasResult && !_busy) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'north', label: Text('उत्तर भारतीय')),
-                  ButtonSegment(value: 'south', label: Text('दक्षिण भारतीय')),
+                  ButtonSegment(
+                    value: 'north',
+                    label: Text('उत्तर भारतीय'),
+                    icon: Icon(Icons.diamond_outlined, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: 'south',
+                    label: Text('दक्षिण भारतीय'),
+                    icon: Icon(Icons.grid_on_outlined, size: 16),
+                  ),
                 ],
                 selected: {_style},
-                onSelectionChanged: (sel) {
-                  setState(() => _style = sel.first);
-                  if (_birth != null) _calculate(_birth!);
-                },
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.selected)
+                          ? AppColors.amberTint
+                          : AppColors.surfaceRaised),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.selected)
+                          ? AppColors.amberSoft
+                          : AppColors.textSecondary),
+                  side: WidgetStateProperty.resolveWith((states) => BorderSide(
+                      color: states.contains(WidgetState.selected)
+                          ? AppColors.amber
+                          : AppColors.border)),
+                ),
+                onSelectionChanged: (sel) => _switchStyle(sel.first),
               ),
               const SizedBox(height: 12),
               Card(
                 color: AppColors.chartPaper,
                 clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: AppColors.amber.withValues(alpha: 0.45), width: 1.2),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   child: AspectRatio(
                     aspectRatio: 1,
-                    child: SvgPicture.string(
-                      _svg!,
-                      fit: BoxFit.contain,
-                    ),
+                    child: _switchingChart
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.amberDeep,
+                            ),
+                          )
+                        : SvgPicture.string(_svg!, fit: BoxFit.contain),
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               _PlanetsTable(astro: _astro!),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.fact_check_outlined, size: 18),
-                  label: const Text('पाया / राशि विवरण देखें'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PayaRashiScreen(
-                        initialBirth: _birth,
-                        initialAstro: _astro,
-                      ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('पाया / राशि विवरण देखें'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PayaRashiScreen(
+                      initialBirth: _birth,
+                      initialAstro: _astro,
                     ),
                   ),
                 ),
@@ -131,17 +211,33 @@ class _PlanetsTable extends StatelessWidget {
 
   final Map<String, dynamic> astro;
 
-  // Backend keys are lowercase ('lagna', 'sun', 'moon', ...); the previous
-  // capitalized keys never matched, so this table always rendered empty.
   static const _order = [
     'lagna', 'sun', 'moon', 'mars', 'mercury',
     'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
   ];
 
+  static const _grahaColors = <String, Color>{
+    'lagna': AppColors.amber,
+    'sun': AppColors.sun,
+    'moon': AppColors.moon,
+    'mars': AppColors.mars,
+    'mercury': AppColors.mercury,
+    'jupiter': AppColors.jupiter,
+    'venus': AppColors.venus,
+    'saturn': AppColors.saturn,
+    'rahu': AppColors.rahu,
+    'ketu': AppColors.ketu,
+  };
+
   @override
   Widget build(BuildContext context) {
     final planets = (astro['planets'] as Map<String, dynamic>?) ?? {};
     final ayanamsa = (astro['ayanamsa'] as Map<String, dynamic>?) ?? const {};
+    final rows = [
+      for (final key in _order)
+        if (planets[key] is Map<String, dynamic>)
+          (key, planets[key] as Map<String, dynamic>),
+    ];
 
     return Card(
       child: Padding(
@@ -149,14 +245,68 @@ class _PlanetsTable extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'ग्रह स्पष्ट  •  अयनांश ${((ayanamsa['value'] as num?) ?? 0).toStringAsFixed(2)}°',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            Row(
+              children: [
+                const Icon(Icons.table_chart_outlined, size: 18, color: AppColors.amber),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'ग्रह स्पष्ट',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.amberTint,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'अयनांश ${((ayanamsa['value'] as num?) ?? 0).toStringAsFixed(2)}°',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.amberSoft,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            for (final key in _order)
-              if (planets[key] is Map<String, dynamic>)
-                _PlanetRow(row: planets[key] as Map<String, dynamic>),
+            const SizedBox(height: 12),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Text('ग्रह', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text('राशि', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text('नक्षत्र', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      'भाव',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 8),
+            for (var i = 0; i < rows.length; i++)
+              _PlanetRow(
+                row: rows[i].$2,
+                accent: _grahaColors[rows[i].$1] ?? AppColors.amber,
+                striped: i.isOdd,
+              ),
           ],
         ),
       ),
@@ -165,34 +315,71 @@ class _PlanetsTable extends StatelessWidget {
 }
 
 class _PlanetRow extends StatelessWidget {
-  const _PlanetRow({required this.row});
+  const _PlanetRow({
+    required this.row,
+    required this.accent,
+    required this.striped,
+  });
 
   final Map<String, dynamic> row;
+  final Color accent;
+  final bool striped;
 
   @override
   Widget build(BuildContext context) {
     final retro = row['isRetrograde'] == true;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: striped ? AppColors.surfaceRaised.withValues(alpha: 0.55) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         children: [
           Expanded(
             flex: 3,
-            child: Text(
-              '${row['name'] ?? ''}${retro ? ' (व)' : ''}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '${row['name'] ?? ''}',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
+                if (retro) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerTint,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'व',
+                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.danger),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Expanded(
             flex: 2,
-            child: Text('${row['rashiName'] ?? ''}',
-                style: const TextStyle(fontSize: 13)),
+            child: Text('${row['rashiName'] ?? ''}', style: const TextStyle(fontSize: 12.5)),
           ),
           Expanded(
             flex: 3,
             child: Text(
               '${row['nakshatraName'] ?? ''}',
-              style: const TextStyle(fontSize: 13, color: AppColors.amberSoft),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.amberSoft),
             ),
           ),
           Expanded(
@@ -200,7 +387,7 @@ class _PlanetRow extends StatelessWidget {
             child: Text(
               'भाव ${row['bhav'] ?? '-'}',
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
           ),
         ],
