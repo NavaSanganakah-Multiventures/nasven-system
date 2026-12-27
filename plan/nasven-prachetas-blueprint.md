@@ -12,7 +12,7 @@
 `NASVEN Prachetas` का लक्ष्य **Google Antigravity 2.0** जैसा ही आधुनिक, अलग-अलग (decoupled), तेज़, सुरक्षित और **100% ओपन-सोर्स आधारित** अपना ब्रांडेड AI कोडिंग व एजेंट प्लेटफ़ॉर्म तैयार करना है — जिसे आज **8 GB RAM** पर आसानी से चलाया जा सके और भविष्य में **10 → 10,000+ यूज़र्स/कंपनियों** तक बिना रीराइट (zero rewrite) स्केल किया जा सके।
 
 ### 3 मूल वास्तुशिल्प सिद्धांत
-1. **Control Plane ≠ Execution Plane:** `nasven-system` का `core-api` और `langgraph_cowork` (`security.py`) हमेशा **read-only और सुरक्षित** रहेंगे। कोई भी मनमाना शेल या कोडिंग एजेंट मुख्य प्रोडक्शन सर्वर पर नहीं चलेगा।
+1. **Control Plane ≠ Execution Plane:** `nasven-system` का `core-api` और `langgraph_cowork` (`security.py`) हमेशा **non-executing / fail-closed** रहेंगे (मुख्य प्रोडक्शन सर्वर पर कोई भी मनमाना शेल या कोडिंग एजेंट नहीं चलेगा)। *नोट: Section 5 व Phase 3 में वर्णित पतले control-plane बदलाव (`Bifrost` एंडपॉइंट रूटिंग और outbound WSS Runner Relay) केवल सामान्य PR/CI और Director अनुमोदन से ही होंगे — यह सिद्धांत कोड में सुधार पर रोक नहीं, बल्कि निष्पादन (execution) सीमा लागू करता है।*
 2. **Thin Wrapper, Zero Fork-Hell:** `OpenCode` या `VSCodium` के अंदरूनी सोर्स कोड को भारी modify नहीं किया जाएगा। सारी ब्रांडिंग, लॉगिन, अप्रूवल, UI और एक्सटेंशन **अपने खुद के Adapter / Plugin / Extension / Config** लेयर में रहेंगे।
 3. **मानक प्रोटोकॉल, शून्य लॉक-इन:** पहचान के लिए `OIDC + PKCE`, प्रदाताओं के लिए `Bifrost`, एजेंट संवाद के लिए `ACP v1`, और टूल्स के लिए `MCP` + `SKILL.md`।
 
@@ -24,13 +24,13 @@
 |---|---|---|---|
 | **Agent App (Chat + Manager)** | **`Prachetas`** *(Web/PWA + Desktop)* | मौजूदा `cowork` + `Tauri v2` | सामान्य चैट, समानांतर एजेंट्स, अप्रूवल, आर्टिफैक्ट्स (`Antigravity 2.0 App` जैसा) |
 | **IDE (VS Code जैसा)** | **`Prachetas Studio`** | `VSCodium` (`MIT`) + कस्टम Extension | कोडिंग, Visual Diff, टर्मिनल, Extensions/Providers पैनल (`Rule 25`) |
-| **CLI** | **`prachetas`** | `OpenCode` (`MIT`, Rust) + Managed Config | टर्मिनल एजेंट, `ACP v1` (`opencode acp`), `@opencode/plugin` |
+| **CLI** | **`prachetas`** | `OpenCode` (`MIT`, TypeScript/Bun) + Managed Config | टर्मिनल एजेंट, `ACP v1` (`opencode acp`), `@opencode/plugin` |
 | **Mobile Companion** | **`Prachetas Mobile`** | `Flutter` (Android पहले) | Remote Control — चैट, लाइव प्रोग्रेस, `Approve/Reject`, नोटिफिकेशन |
 | **AI & MCP Gateway** | **`Prachetas Core`** | `Bifrost` (`Apache-2.0`, Go) | 1 एंडपॉइंट → 23+ प्रदाता, Virtual Keys, बजट सीमा, Auto-Failover |
 | **एकल पहचान (SSO)** | **`account.nasven.com`** | मौजूदा `OIDC 1.0 + PKCE S256` | सभी सतहों पर एक ही लॉगिन और `org_id` आइसोलेशन |
 
 > [!NOTE]
-> प्रारंभिक लाइव खोज में `nasven prachetas`, `prachetas.ai`, `prachetas.dev`, `prachetas.com` पर कोई सक्रिय AI/IDE/CLI उत्पाद नहीं मिला (पुरानी `Pracetas Information Solutions Pvt Ltd` (2000) पहले ही Strike Off है)। फिर भी अंतिम ट्रेडमार्क/लॉन्च से पहले **IP India (`tmrsearch.ipindia.gov.in`)**, **MCA**, **npm/GitHub** और डोमेन रजिस्ट्रार पर आधिकारिक जाँच अवश्य करें।
+> प्रारंभिक लाइव जाँच (`2026-12-27`): `registry.npmjs.org` पर `prachetas` व `@nasven/prachetas` दोनों `404` थे और `NavaSanganakah-Multiventures/nasven-prachetas` repo अभी मौजूद नहीं है। DNS जाँच में `prachetas.ai` / `prachetas.dev` पर `NO_DNS` दिखा (पंजीकरण उपलब्धता की पुष्टि फिर भी रजिस्ट्रार पर करें), जबकि **`prachetas.com` और `prachetas.in` पर `HAS_DNS` (सक्रिय DNS रिकॉर्ड) मिला** — इन्हें उपलब्ध न मानें। पुरानी `Pracetas Information Solutions Pvt Ltd` (2000) Strike Off बताई गई है। अंतिम ट्रेडमार्क/लॉन्च से पहले **IP India (`tmrsearch.ipindia.gov.in`)**, **MCA** और डोमेन रजिस्ट्रार पर आधिकारिक जाँच अवश्य करें।
 
 ---
 
@@ -38,7 +38,7 @@
 
 | लेयर | चुना गया ओपन-सोर्स | लाइसेंस | भाषा | अनुमानित लोकल RAM |
 |---|---|---|---|---|
-| **Core Agent Engine** | `OpenCode` (`anomalyco/opencode`) | `MIT` | Rust *(TS Plugins)* | ~150 – 350 MB |
+| **Core Agent Engine** | `OpenCode` (`anomalyco/opencode`) | `MIT` | TypeScript / Bun *(Rust desktop pkg; TS Plugins)* | ~150 – 350 MB |
 | **IDE Surface** | `VSCodium` + `Prachetas Studio` Extension | `MIT` | TypeScript | ~0.8 – 1.4 GB |
 | **AI & MCP Gateway** | `Bifrost` (`maximhq/bifrost`) | `Apache-2.0` | Go | ~50 – 150 MB |
 | **Desktop Agent App** | `Tauri v2` + मौजूदा `cowork` Web UI | `MIT`/`Apache-2.0` | Rust + Next.js | ~100 – 400 MB |
@@ -64,7 +64,7 @@ flowchart TD
         IDE["Prachetas Studio (VSCodium + Extension)"]
     end
 
-    subgraph L2["लेयर 2 — Control Plane (nasven-system — Read-Only, No Shell)"]
+    subgraph L2["लेयर 2 — Control Plane (nasven-system — Non-Executing, No Shell)"]
         API["core-api (Hono/Node + Approvals + Audit + /metrics)"]
         DB["Neon PostgreSQL (org_id Isolation)"]
         RELAY["Runner Relay (Outbound WSS + Short-Lived Token)"]
@@ -114,7 +114,7 @@ flowchart TD
 * **कोई भारी बदलाव नहीं।** केवल:
   1. `Bifrost` गेटवे एकीकरण (प्रदाता बार-बार hardcode करने की जगह एक एंडपॉइंट)।
   2. चरण 3 में `core-api` में पतला **outbound WSS Runner Relay** (short-lived session token के साथ)।
-  3. `langgraph_cowork/security.py` ज्यों का त्यों **fail-closed / read-only** रहेगा।
+  3. `langgraph_cowork/security.py` ज्यों का त्यों **fail-closed / non-executing** रहेगा।
 
 ### Repo 2 (एक ही नया मोनोरेपो): `NavaSanganakah-Multiventures/nasven-prachetas`
 ```text
@@ -219,4 +219,4 @@ nasven-prachetas/
 
 योजना पूरी तरह तैयार है। आगे बढ़ने के लिए कृपया एक विकल्प चुनें:
 1. **`Phase 0`:** पहले IP India / डोमेन जाँच चेकलिस्ट व `nasven-prachetas` repo संरचना तय करना।
-2. **`Phase 1` (लोकल प्रोटोटाइप):** यहीं `/home/antigravity` में (`nasven-system` को बिल्कुल बिना छुए) `infra/bifrost` + `packages/opencode-config` + छोटा `@opencode/plugin` तैयार करना।
+2. **`Phase 1` (लोकल प्रोटोटाइप):** अलग `nasven-prachetas` वर्कस्पेस/रिपो में (`nasven-system` को बिल्कुल बिना छुए) `infra/bifrost` + `packages/opencode-config` + छोटा `@opencode/plugin` तैयार करना।
