@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../api/auth_api.dart';
 import '../api/astrology_api.dart';
+import '../api/notifications_api.dart';
 import '../services/push_service.dart';
 
 /// Session state shared by every screen.
@@ -112,4 +114,52 @@ final authProvider =
 /// Home dashboard data (profile + quota), refreshed on demand.
 final profileProvider = FutureProvider<Map<String, dynamic>>(
   (ref) async => AstrologyApi.fetchProfile(),
+);
+
+/// Cached unread notification count so rebuilds never spam /notifications.
+/// Errors surface through AsyncValue instead of being cached as zero.
+final unreadNotificationsProvider = FutureProvider.autoDispose<int>(
+  (ref) async => NotificationsApi.fetchUnreadCount(),
+);
+
+/// Selected calculation tradition preference synced with nasven-astrology.
+/// `drik` runs live on api.nasven.com; `grahalaghava` stays transparently marked
+/// as syncing until the Gregorian civil-time solver endpoint is deployed.
+enum CalculationTradition { drik, grahalaghava }
+
+class CalculationTraditionNotifier extends StateNotifier<CalculationTradition> {
+  CalculationTraditionNotifier() : super(CalculationTradition.drik) {
+    _restore();
+  }
+
+  static const _prefKey = 'nasven_calc_tradition';
+  bool _userSelected = false;
+
+  Future<void> _restore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_prefKey);
+      if (!_userSelected && mounted && saved == CalculationTradition.grahalaghava.name) {
+        state = CalculationTradition.grahalaghava;
+      }
+    } catch (_) {
+      // Keep default Drik when storage is unavailable (e.g. unit tests).
+    }
+  }
+
+  Future<void> select(CalculationTradition next) async {
+    _userSelected = true;
+    state = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKey, next.name);
+    } catch (_) {
+      // Ignore storage persistence errors gracefully.
+    }
+  }
+}
+
+final calculationTraditionProvider =
+    StateNotifierProvider<CalculationTraditionNotifier, CalculationTradition>(
+  (ref) => CalculationTraditionNotifier(),
 );

@@ -14,7 +14,7 @@ import '../api/notifications_api.dart';
 class PushService {
   PushService._();
 
-  static const String _appVersion = '0.7.2+9';
+  static const String _appVersion = '0.7.3+10';
 
   static Future<bool>? _initFuture;
   static bool _initialized = false;

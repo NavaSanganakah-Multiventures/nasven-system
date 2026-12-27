@@ -12,9 +12,11 @@ class AppColors {
 
   // Backgrounds (deep indigo-space)
   static const background = Color(0xFF060913);
-  static const surface = Color(0xFF080d1a);
-  static const surfaceRaised = Color(0xFF0f172a);
-  static const border = Color(0xFF1e293b);
+  static const surface = Color(0xFF0B1120);
+  static const surfaceRaised = Color(0xFF111A2E);
+  static const border = Color(0xFF1E2B45);
+  static const amberTint = Color(0x2EF59E0B);
+  static const dangerTint = Color(0x1FEF4444);
   // Literal cream paper matching backend SVG chart background in both themes.
   static const chartPaper = Color(0xFFFFFBEB);
 
@@ -73,6 +75,8 @@ ThemeData buildNasvenTheme() {
       elevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
+        fontFamily: 'Nirmala',
+        fontFamilyFallback: ['Roboto', 'sans-serif'],
         color: AppColors.textPrimary,
         fontSize: 18,
         fontWeight: FontWeight.w700,
@@ -105,7 +109,12 @@ ThemeData buildNasvenTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.amber,
         foregroundColor: Colors.black,
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: const TextStyle(
+          fontFamily: 'Nirmala',
+          fontFamilyFallback: ['Roboto', 'sans-serif'],
+          fontWeight: FontWeight.w700,
+          fontSize: 15,
+        ),
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
@@ -129,18 +138,24 @@ ThemeData buildNasvenTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.amber,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: AppColors.amberTint,
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith((states) =>
         states.contains(WidgetState.selected)
           ? const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.amber)
-          : const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          : const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
       ),
       iconTheme: WidgetStateProperty.resolveWith((states) =>
         states.contains(WidgetState.selected)
           ? const IconThemeData(color: AppColors.amber)
-          : const IconThemeData(color: AppColors.textMuted),
+          : const IconThemeData(color: AppColors.textSecondary),
       ),
+    ),
+    dividerTheme: const DividerThemeData(
+      color: AppColors.border,
+      thickness: 1,
+      space: 1,
     ),
     listTileTheme: const ListTileThemeData(
       iconColor: AppColors.amber,
