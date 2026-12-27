@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
 import '../api/auth_api.dart';
 import '../api/astrology_api.dart';
+import '../services/push_service.dart';
 
 /// Session state shared by every screen.
 class AuthState {
@@ -24,6 +27,7 @@ enum AuthStatus { checking, signedOut, needsOtp, signedIn }
 class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier([this._ref]) : super(const AuthState()) {
     ApiClient.onSessionExpired = () {
+      unawaited(PushService.reset());
       state = const AuthState(status: AuthStatus.signedOut);
       _ref?.invalidate(profileProvider);
     };
@@ -37,6 +41,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState(
       status: token == null ? AuthStatus.signedOut : AuthStatus.signedIn,
     );
+    if (token != null) {
+      unawaited(PushService.syncToken());
+    }
   }
 
   Future<String?> login(String email, String password) async {
@@ -77,6 +84,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    await PushService.reset();
     await ApiClient.clearTokens();
     _ref?.invalidate(profileProvider);
     state = const AuthState(status: AuthStatus.signedOut);
@@ -94,6 +102,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       status: AuthStatus.signedIn,
       email: (data['user'] as Map<String, dynamic>?)?['email'] as String?,
     );
+    unawaited(PushService.syncToken());
   }
 }
 

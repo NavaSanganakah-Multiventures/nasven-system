@@ -1,1 +1,2 @@
-🛠️ Fixed kundli chart SVG sizing and rendering for both North and South Indian charts.
+🔔 Added Firebase Cloud Messaging (FCM) support for booking and consultation push notifications.
+🛡️ Falls back safely to in-app notifications if push permission is denied or unavailable.

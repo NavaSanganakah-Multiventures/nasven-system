@@ -18,6 +18,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Enable FCM only when android/app/google-services.json is present (restored
+// in CI from GOOGLE_SERVICES_JSON_BASE64; ignored locally in git).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.nasven.astrology"
     compileSdk = flutter.compileSdkVersion
