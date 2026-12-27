@@ -218,15 +218,24 @@ class _AppointmentCardState extends State<_AppointmentCard> {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
-                const SizedBox(width: 6),
-                Text(
-                  '${appointment['preferred_date'] ?? '—'} • ${appointment['preferred_slot'] ?? '—'}',
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textMuted),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '${appointment['preferred_date'] ?? '—'} • ${appointment['preferred_slot'] ?? '—'}',
+                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
@@ -300,6 +309,7 @@ class _AppointmentCardState extends State<_AppointmentCard> {
                         children: [
                           for (var i = 1; i <= 5; i++)
                             IconButton(
+                              tooltip: '$i स्टार',
                               icon: Icon(
                                 i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded,
                                 color: AppColors.amber,

@@ -80,6 +80,7 @@ class _AstrologersScreenState extends State<AstrologersScreen> {
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
+                  labelText: 'ज्योतिषी खोजें',
                   hintText: 'ज्योतिषी का नाम या विषय खोजें...',
                   prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                   suffixIcon: _query.isEmpty

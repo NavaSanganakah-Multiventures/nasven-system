@@ -19,6 +19,7 @@ class KundliScreen extends StatefulWidget {
 class _KundliScreenState extends State<KundliScreen> {
   bool _busy = false;
   bool _switchingChart = false;
+  int _styleReqId = 0;
   String? _error;
   BirthDetails? _birth;
   String? _svg;
@@ -26,8 +27,10 @@ class _KundliScreenState extends State<KundliScreen> {
   String _style = 'north';
 
   Future<void> _calculate(BirthDetails birth) async {
+    _styleReqId++;
     setState(() {
       _busy = true;
+      _switchingChart = false;
       _error = null;
     });
     try {
@@ -49,23 +52,36 @@ class _KundliScreenState extends State<KundliScreen> {
   }
 
   /// Fetches only the SVG when switching North/South so astro data isn't recomputed.
+  /// Commits `_style` only alongside the returned SVG so failures never mislabel it.
   Future<void> _switchStyle(String nextStyle) async {
-    if (nextStyle == _style) return;
+    if (nextStyle == _style && !_switchingChart) return;
+    final int reqId = ++_styleReqId;
+    final birth = _birth;
+    if (birth == null) {
+      setState(() {
+        _style = nextStyle;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
-      _style = nextStyle;
-      _switchingChart = _birth != null;
+      _switchingChart = true;
       _error = null;
     });
-    final birth = _birth;
-    if (birth == null) return;
     try {
       final svg = await AstrologyApi.fetchChartSvg(birth, style: nextStyle);
-      if (!mounted || _style != nextStyle) return;
-      setState(() => _svg = svg);
+      if (!mounted || reqId != _styleReqId) return;
+      setState(() {
+        _svg = svg;
+        _style = nextStyle;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (!mounted || reqId != _styleReqId) return;
+      setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _switchingChart = false);
+      if (mounted && reqId == _styleReqId) {
+        setState(() => _switchingChart = false);
+      }
     }
   }
 
@@ -263,22 +279,22 @@ class _PlanetsTable extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: Text('ग्रह', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                    child: Text('ग्रह', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
                   ),
                   Expanded(
                     flex: 2,
-                    child: Text('राशि', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                    child: Text('राशि', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text('नक्षत्र', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                    child: Text('नक्षत्र', style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
                   ),
                   Expanded(
                     flex: 2,
                     child: Text(
                       'भाव',
                       textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                     ),
                   ),
                 ],
