@@ -303,11 +303,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 280,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: 76,
+                  mainAxisExtent: 76 + (MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0) - 1.0) * 44,
                 ),
                 itemCount: filtered.length,
                 itemBuilder: (context, idx) {

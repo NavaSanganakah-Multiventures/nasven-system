@@ -144,12 +144,12 @@ ThemeData buildNasvenTheme() {
       labelTextStyle: WidgetStateProperty.resolveWith((states) =>
         states.contains(WidgetState.selected)
           ? const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.amber)
-          : const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textMuted),
+          : const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
       ),
       iconTheme: WidgetStateProperty.resolveWith((states) =>
         states.contains(WidgetState.selected)
           ? const IconThemeData(color: AppColors.amber)
-          : const IconThemeData(color: AppColors.textMuted),
+          : const IconThemeData(color: AppColors.textSecondary),
       ),
     ),
     dividerTheme: const DividerThemeData(

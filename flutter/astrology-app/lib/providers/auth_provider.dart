@@ -117,13 +117,10 @@ final profileProvider = FutureProvider<Map<String, dynamic>>(
 );
 
 /// Cached unread notification count so rebuilds never spam /notifications.
-final unreadNotificationsProvider = FutureProvider.autoDispose<int>((ref) async {
-  try {
-    return await NotificationsApi.fetchUnreadCount();
-  } catch (_) {
-    return 0;
-  }
-});
+/// Errors surface through AsyncValue instead of being cached as zero.
+final unreadNotificationsProvider = FutureProvider.autoDispose<int>(
+  (ref) async => NotificationsApi.fetchUnreadCount(),
+);
 
 /// Selected calculation tradition preference synced with nasven-astrology.
 /// `drik` runs live on api.nasven.com; `grahalaghava` stays transparently marked
@@ -136,12 +133,13 @@ class CalculationTraditionNotifier extends StateNotifier<CalculationTradition> {
   }
 
   static const _prefKey = 'nasven_calc_tradition';
+  bool _userSelected = false;
 
   Future<void> _restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_prefKey);
-      if (saved == CalculationTradition.grahalaghava.name) {
+      if (!_userSelected && mounted && saved == CalculationTradition.grahalaghava.name) {
         state = CalculationTradition.grahalaghava;
       }
     } catch (_) {
@@ -150,6 +148,7 @@ class CalculationTraditionNotifier extends StateNotifier<CalculationTradition> {
   }
 
   Future<void> select(CalculationTradition next) async {
+    _userSelected = true;
     state = next;
     try {
       final prefs = await SharedPreferences.getInstance();
