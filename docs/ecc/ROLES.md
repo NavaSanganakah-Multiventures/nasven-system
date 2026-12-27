@@ -1,7 +1,7 @@
 # ECC Roles — Nasven में role-based agents/skills
 
 Source: [affaan-m/ecc](https://github.com/affaan-m/ecc) v2.2.3 (commit `4adeee6`, MIT).
-पूरी जानकारी: `.opencode/ecc-archive/SOURCE.md`. Re-import: `node .opencode/tools/import-ecc.mjs <ecc-clone-path>`
+> Note: `.opencode/` (including `ecc-archive/`, `agents/`, `commands/`, `tools/`) has been removed; active skills now live directly in root `skills/`.
 
 > **पहले `AGENTS.md`**: ECC कोई भी agent/skill Nasven के project rules
 > (Hindi communication, scope `frontend/apps/astrology` + `backend/.../astrology`,
@@ -11,9 +11,8 @@ Source: [affaan-m/ecc](https://github.com/affaan-m/ecc) v2.2.3 (commit `4adeee6`
 
 | चीज़ | Count | जगह | Status |
 |---|---|---|---|
-| ECC skills (पूरी) | 328 | `.opencode/skills/` + `.opencode/ecc-archive/skills/` (verbatim ref) | **सभी active** |
-| ECC agents (पूरे) | 72 | `.opencode/agents/` + `.opencode/ecc-archive/agents/` (verbatim ref) | **सभी active** (`mode: subagent`) |
-| Commands | 27 | `.opencode/commands/` | `/plan`, `/tdd`, … |
+| ECC skills (पूरी) | 328 | `skills/` | **सभी active** |
+| ECC agents / commands | — | हटाया गया (`.opencode/` removed) | archived |
 
 ## Agents — कब किसको लगाएँ
 
@@ -54,8 +53,8 @@ Existing global agents (`build`, `plan`, `architect`, `vision`, `researcher`, `a
 
 ## Active skills (सभी 328)
 
-सभी ECC skills `.opencode/skills/<id>/SKILL.md` में active हैं — पूरी list
-`Get-ChildItem .opencode\skills -Directory` से मिलेगी। Nasven के लिए खास relevant:
+सभी ECC skills `skills/<id>/SKILL.md` में active हैं — पूरी list
+`Get-ChildItem skills -Directory` से मिलेगी। Nasven के लिए खास relevant:
 `frontend-patterns`, `react-patterns`, `react-performance`, `typescript-patterns`,
 `backend-patterns`, `api-design`, `postgres-patterns`, `database-migrations`,
 `dart-flutter-patterns`, `flutter-dart-code-review`, `tdd-workflow`, `security-review`,

@@ -164,7 +164,7 @@ Work is not complete until every step passes.
 1. Read `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`,
    `rules/25-ui-design-system.md`, the target app's `MODULE_GUIDE.md`, and the
    existing `@nasven/ui` tokens/shells/primitives in `frontend/packages/ui`.
-2. Load `.opencode/skills/frontend-ui-engineering` (plus `impeccable`/`oil-ui` for
+2. Load `skills/frontend-ui-engineering` (plus `impeccable`/`oil-ui` for
    visual polish or redesign, `shadcn`/`oh-my-design` for components/tokens).
 3. Pick the app's shell and reuse it: marketing sites → **Sovereign Portal Shell**
    (Cloudflare/AWS-clean grid, explicit typography, interactive architecture cards,

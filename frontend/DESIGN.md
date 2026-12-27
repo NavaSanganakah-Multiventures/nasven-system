@@ -6,7 +6,7 @@
 
 ## 1. कब कौन सी skill load करें
 
-| काम | ज़रूरी skills (`.opencode/skills/`) |
+| काम | ज़रूरी skills (`skills/`) |
 |---|---|
 | कोई भी UI/page/component बदलाव | `frontend-ui-engineering` + यह `DESIGN.md` |
 | Visual polish, layout critique, redesign | `impeccable`, `oil-ui` |
@@ -15,7 +15,7 @@
 | App shell (sidebar, tables, forms) | `oh-my-design` (references: Linear, Notion) + `frontend-ui-engineering` |
 | Accessibility review | `frontend-a11y`, `a11y-architect` |
 
-Reference files: `.opencode/skills/oh-my-design/references/{linear.app,stripe,vercel,cloudflare,notion,raycast}.md`.
+Reference files: `skills/oh-my-design/references/{linear.app,stripe,vercel,cloudflare,notion,raycast}.md`.
 Reference के tokens/patterns सीखें, brand/logo/copy copy न करें — NASVEN tokens हमेशा ऊपर हैं।
 
 ## 2. Brand foundation
@@ -177,7 +177,7 @@ Same semantic tokens, values `globals.css` के `.dark` block में overri
 
 `frontend/` या user-facing `docs/` बदलने से पहले:
 
-1. `frontend/DESIGN.md` पढ़ें और `.opencode/skills/frontend-ui-engineering/SKILL.md` load करें।
+1. `frontend/DESIGN.md` पढ़ें और `skills/frontend-ui-engineering/SKILL.md` load करें।
 2. Surface mode चुनें (marketing vs app) और ज़रूरत पर `impeccable`/`oil-ui`/`oh-my-design` references देखें।
 3. बदलाव के बाद चलाएँ (CI भी यही चलाता है):
    - `npm run ci:check-cowork-guards`

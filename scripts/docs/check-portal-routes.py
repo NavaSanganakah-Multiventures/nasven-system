@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PARSER = REPO / ".opencode/skills/docs-governance/scripts"
+PARSER = REPO / "skills/docs-governance/scripts"
 # Keep the read-only check from generating bytecode in the checkout.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(PARSER))
