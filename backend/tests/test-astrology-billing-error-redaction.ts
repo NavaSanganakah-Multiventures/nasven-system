@@ -17,4 +17,13 @@ for (const error of [
   });
 }
 
-console.log('Astrology billing exception redaction: 4 passed, 0 failed');
+assert.deepEqual(publicBillingFailure(new Error('Zoho Payments is not configured'), 'Zoho Payments'), {
+  status: 503,
+  message: 'Zoho Payments is not configured',
+});
+assert.deepEqual(publicBillingFailure(new Error('Zoho gateway token=private'), 'Zoho Payments'), {
+  status: 400,
+  message: 'Billing request could not be completed.',
+});
+
+console.log('Astrology billing exception redaction: 6 passed, 0 failed');

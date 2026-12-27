@@ -702,7 +702,7 @@ Migration `0069` adds `astrology_push_tokens` (FCM device registry, unique per `
 ## 7. Dual-Gateway Billing & Subscriptions (`Razorpay` + `Zoho Payments`)
 
 All recurring astrology subscriptions (`pro` ₹999/mo or ₹9,990/yr, `acharya` ₹1,999/mo or ₹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
-The Razorpay checkout, verification and cancellation handlers retain their endpoint error code and existing HTTP status: an unconfigured gateway returns 503, while other exceptions return a generic 400 message. These handlers do not send or log provider exception text.
+The Razorpay and Zoho checkout, verification and subscription handlers (plus Razorpay cancellation) retain their endpoint error code and existing HTTP status: an unconfigured gateway returns 503, while other exceptions return a generic 400 message. These handlers do not send or log provider exception text.
 
 ### `GET /plans`
 - **Auth:** Public
