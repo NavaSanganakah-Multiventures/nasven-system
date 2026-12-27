@@ -80,14 +80,33 @@ async function getFcmAccessToken(): Promise<string | null> {
 // FCM send
 // ---------------------------------------------------------------------------
 
+export function isPermanentFcmError(status: number, bodyText: string): boolean {
+  try {
+    const parsed = JSON.parse(bodyText) as {
+      error?: { status?: string; message?: string; details?: Array<{ errorCode?: string }> };
+    };
+    const errStatus = parsed?.error?.status;
+    const msg = (parsed?.error?.message || '').toLowerCase();
+    if (errStatus === 'UNREGISTERED') return true;
+    if ((parsed?.error?.details || []).some((d) => d?.errorCode === 'UNREGISTERED')) return true;
+    if (errStatus === 'NOT_FOUND' && !msg.includes('project')) return true;
+    if (status === 400 && errStatus === 'INVALID_ARGUMENT' && msg.includes('registration token')) {
+      return true;
+    }
+  } catch {
+    // Empty or non-JSON error bodies (proxy/5xx HTML) are transient.
+  }
+  return false;
+}
+
 async function sendFcm(
   projectId: string,
   fcmToken: string,
   payload: PushPayload
-): Promise<boolean> {
-  const accessToken = await getFcmAccessToken();
-  if (!accessToken) return false;
+): Promise<'ok' | 'deactivate' | 'retry'> {
   try {
+    const accessToken = await getFcmAccessToken();
+    if (!accessToken) return 'retry';
     const res = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
@@ -106,9 +125,11 @@ async function sendFcm(
         }),
       }
     );
-    return res.ok;
+    if (res.ok) return 'ok';
+    const errText = await res.text().catch(() => '');
+    return isPermanentFcmError(res.status, errText) ? 'deactivate' : 'retry';
   } catch {
-    return false;
+    return 'retry';
   }
 }
 
@@ -155,9 +176,9 @@ export async function notifyUser(
     [orgId, userId]
   );
   for (const row of tokens.rows) {
-    void sendFcm(sa.project_id, row.fcm_token, payload).then(async (ok) => {
-      if (ok) return;
-      // Deactivate dead tokens so we don't retry forever.
+    void sendFcm(sa.project_id, row.fcm_token, payload).then(async (outcome) => {
+      if (outcome !== 'deactivate') return;
+      // Deactivate only permanently invalid/unregistered tokens.
       await db.query(
         `UPDATE astrology_push_tokens SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
           WHERE org_id = $1 AND fcm_token = $2`,
