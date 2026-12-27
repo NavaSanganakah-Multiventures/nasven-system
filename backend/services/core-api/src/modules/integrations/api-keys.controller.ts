@@ -6,6 +6,7 @@
  */
 
 import { Context } from 'hono';
+import { logger } from '../../core/observability/logger';
 import { ApiKeysService } from './api-keys.service';
 
 export class ApiKeysController {
@@ -24,8 +25,9 @@ export class ApiKeysController {
           keys,
         },
       });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('integrations.api_keys_list_failed');
+      return c.json({ success: false, error: { code: 'LIST_FAILED', message: 'API keys are unavailable.' } }, 500);
     }
   }
 
@@ -38,8 +40,13 @@ export class ApiKeysController {
       return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Missing orgId' } }, 401);
     }
 
+    let body: Record<string, unknown>;
+    try { body = await c.req.json<Record<string, unknown>>(); }
+    catch { return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Request body must be JSON.' } }, 400); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Key details are required.' } }, 400);
+    }
     try {
-      const body = await c.req.json<Record<string, any>>();
       if (!body.name || typeof body.name !== 'string' || body.name.trim() === '') {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'Key name is required' } },
@@ -64,8 +71,9 @@ export class ApiKeysController {
         },
         201
       );
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('integrations.api_keys_creation_failed');
+      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: 'API key could not be created.' } }, 500);
     }
   }
 
@@ -83,8 +91,9 @@ export class ApiKeysController {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'API key not found' } }, 404);
       }
       return c.json({ success: true, data: { message: 'API key successfully revoked' } });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REVOCATION_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('integrations.api_keys_revocation_failed');
+      return c.json({ success: false, error: { code: 'REVOCATION_FAILED', message: 'API key could not be revoked.' } }, 500);
     }
   }
 
@@ -102,8 +111,9 @@ export class ApiKeysController {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'API key not found' } }, 404);
       }
       return c.json({ success: true, data: { message: 'API key permanently deleted' } });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+    } catch {
+      logger.error('integrations.api_keys_delete_failed');
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: 'API key could not be deleted.' } }, 500);
     }
   }
 }
