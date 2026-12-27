@@ -26,6 +26,11 @@ exception text is not returned to clients.
 Calculation validation errors use `INVALID_INPUT` with a specific safe message.
 Unexpected calculator exceptions preserve the endpoint error code and HTTP status
 but return a generic message (400/404/500); internal exception text is never public.
+Public Graha Laghava source-input failures return `400 INVALID_INPUT` with the
+stable message `Invalid source input.`; engine exception text is never exposed.
+Graha Laghava malformed JSON returns `400 INVALID_JSON` (`Request body must be
+valid JSON.`), while a non-object body returns `400 INVALID_INPUT`
+(`Request body must be a JSON object.`).
 Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---

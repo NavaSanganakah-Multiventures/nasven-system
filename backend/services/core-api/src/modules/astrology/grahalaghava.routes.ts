@@ -18,18 +18,10 @@ import {
   type GrahaLaghavaFn,
 } from '../../core/adapters/grahalaghava.adapter';
 import { logCalculationHistory, resolveIpAddress } from './usage.service';
+import { logger } from '../../core/observability/logger';
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-function sanitizeInputError(err: unknown): string {
-  if (!(err instanceof Error)) return 'Invalid source input.';
-  const raw = err.message.trim();
-  if (!raw || raw.length > 200 || raw.includes('\n') || raw.includes('/') || raw.includes('\\')) {
-    return 'Invalid source input.';
-  }
-  return raw;
 }
 
 function unavailableJson(c: Context) {
@@ -79,8 +71,13 @@ function createCalculationHandler(path: string, fn: GrahaLaghavaFn, engineDir: s
         data: outcome.data,
       });
     } catch (err) {
+      logger.error('astrology.grahalaghava_calculation_failed', {
+        path,
+        status: 400,
+        errorType: err instanceof Error ? err.name : typeof err,
+      });
       return c.json(
-        { success: false, error: { code: 'INVALID_INPUT', message: sanitizeInputError(err) } },
+        { success: false, error: { code: 'INVALID_INPUT', message: 'Invalid source input.' } },
         400
       );
     }
