@@ -37,7 +37,13 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
   };
 
   useEffect(() => {
-    fetchJobs();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchJobs();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const filteredJobs = jobs.filter((j) => {

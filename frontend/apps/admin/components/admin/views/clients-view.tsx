@@ -91,18 +91,34 @@ export function ClientsView({ token }: { token: string | null }) {
     [token]
   );
 
+  const selectProject = (id: string) => {
+    // Clear the previous project immediately: while the new one loads, its
+    // forms must not stay actionable and target the newly selected project.
+    latestDetailId.current = null;
+    setDetail(null);
+    setError('');
+    setSelectedId(id);
+  };
+
   useEffect(() => {
-    loadProjects();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadProjects();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadProjects]);
 
   useEffect(() => {
-    if (selectedId) {
-      // Clear the previous project immediately: while the new one loads, its
-      // forms must not stay actionable and target the newly selected project.
-      setDetail(null);
-      setError('');
-      loadDetail(selectedId);
-    }
+    if (!selectedId) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadDetail(selectedId);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId, loadDetail]);
 
   const createProject = async () => {
@@ -117,7 +133,7 @@ export function ClientsView({ token }: { token: string | null }) {
     if (res.success && res.data) {
       setOrgId(''); setClientName(''); setClientEmail(''); setWebsiteUrl(''); setGithubRepo('');
       await loadProjects();
-      setSelectedId(res.data.project.id);
+      selectProject(res.data.project.id);
     } else {
       setError(typeof res.error === 'object' ? (res.error?.message ?? 'Create failed') : 'Create failed');
     }
@@ -245,7 +261,7 @@ export function ClientsView({ token }: { token: string | null }) {
             <button
               key={p.id}
               type="button"
-              onClick={() => setSelectedId(p.id)}
+              onClick={() => selectProject(p.id)}
               aria-pressed={selectedId === p.id}
               className={`w-full rounded-xl border p-3 text-left transition ${selectedId === p.id ? 'border-amber-500/50 bg-amber-500/10' : 'border-line bg-background/40 hover:border-text-soft'}`}
             >

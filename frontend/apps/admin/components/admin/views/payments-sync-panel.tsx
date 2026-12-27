@@ -22,7 +22,13 @@ export function PaymentsSyncPanel({ token }: { token: string | null }) {
   }, [token]);
 
   useEffect(() => {
-    void loadOverview();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadOverview();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadOverview]);
 
   const handleSync = async () => {

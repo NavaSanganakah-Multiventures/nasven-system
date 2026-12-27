@@ -49,7 +49,13 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
   };
 
   useEffect(() => {
-    fetchData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const handleTriggerBackup = async () => {

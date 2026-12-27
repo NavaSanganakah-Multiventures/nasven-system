@@ -32,7 +32,13 @@ export function IntegrationsView({ token }: IntegrationsViewProps) {
   }, [token]);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadData();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadData]);
 
   return (
