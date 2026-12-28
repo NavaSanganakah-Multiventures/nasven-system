@@ -6,7 +6,7 @@ export function reportInternalError(c: Context, err: unknown, code: string, mess
   logger.error('astrology.report_operation_failed', {
     code,
     status: 500,
-    errorType: err instanceof Error ? err.name : typeof err,
+    errorType: 'operation_failure',
   });
   return c.json({ success: false, error: { code, message } }, 500);
 }
