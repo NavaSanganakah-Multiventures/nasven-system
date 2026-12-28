@@ -27,6 +27,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   List<dynamic> _slots = [];
   bool _slotsLoading = false;
+  bool _slotsFailed = false;
   String? _selectedSlot;
   String _mode = 'call';
   final _name = TextEditingController();
@@ -62,7 +63,10 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
 
   Future<void> _loadSlots() async {
     if (_service == null) return;
-    setState(() => _slotsLoading = true);
+    setState(() {
+      _slotsLoading = true;
+      _slotsFailed = false;
+    });
     String two(int n) => n.toString().padLeft(2, '0');
     final dateStr =
         '${_date.year}-${two(_date.month)}-${two(_date.day)}';
@@ -76,7 +80,10 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
         _selectedSlot = null;
       });
     } catch (_) {
-      setState(() => _slots = []);
+      setState(() {
+        _slots = [];
+        _slotsFailed = true;
+      });
     } finally {
       if (mounted) setState(() => _slotsLoading = false);
     }
@@ -366,12 +373,37 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                       _slotChip(raw),
                 ],
               ),
-              if (!_slotsLoading && _service != null && _slots.isEmpty)
+              if (!_slotsLoading && !_slotsFailed && _service != null && _slots.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
                     'इस तिथि पर उपलब्ध स्लॉट नहीं दिख रहे — दूसरी तिथि चुनकर देखें।',
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ),
+              if (_slotsFailed && !_slotsLoading)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerTint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'स्लॉट लोड नहीं हुए। नेटवर्क जाँचकर पुनः प्रयास करें।',
+                        style: TextStyle(color: AppColors.danger, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('पुनः प्रयास करें'),
+                        onPressed: _loadSlots,
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 14),
