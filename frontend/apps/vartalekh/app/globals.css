@@ -109,3 +109,131 @@
   background: var(--accent-soft);
   color: var(--accent-pressed);
 }
+
+/*
+ * Unlayered Quill snow theme overrides (scoped to .vartalekh-quill).
+ * Must remain outside @layer utilities so they override unlayered
+ * quill.snow.css borders and hard-coded dark icons/pickers in dark mode.
+ * Semantic tokens only — zero raw hex (Rule 25).
+ */
+.vartalekh-quill .ql-toolbar.ql-snow {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: inherit;
+}
+
+.vartalekh-quill .ql-container.ql-snow {
+  border: 0;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.vartalekh-quill .ql-editor {
+  min-height: 20rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.vartalekh-quill .ql-editor.ql-blank::before {
+  color: var(--muted);
+}
+
+.vartalekh-quill .ql-editor blockquote {
+  border-left-color: var(--line-strong);
+  color: var(--text-soft);
+}
+
+.vartalekh-quill .ql-snow .ql-stroke,
+.vartalekh-quill .ql-snow .ql-stroke-miter {
+  stroke: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-fill,
+.vartalekh-quill .ql-snow .ql-stroke.ql-fill {
+  fill: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-picker,
+.vartalekh-quill .ql-snow .ql-picker-label {
+  color: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-picker-options {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-picker.ql-expanded .ql-picker-label,
+.vartalekh-quill .ql-snow .ql-picker.ql-expanded .ql-picker-options {
+  border-color: var(--line-strong);
+  color: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-stroke {
+  stroke: var(--foreground);
+}
+
+.vartalekh-quill .ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-fill {
+  fill: var(--foreground);
+}
+
+.vartalekh-quill .ql-toolbar.ql-snow button:hover,
+.vartalekh-quill .ql-toolbar.ql-snow button:focus,
+.vartalekh-quill .ql-toolbar.ql-snow button.ql-active,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover:not(.ql-active),
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label:hover,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label.ql-active,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-item:hover,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-item.ql-selected,
+.vartalekh-quill .ql-snow a {
+  color: var(--accent);
+}
+
+.vartalekh-quill .ql-toolbar.ql-snow button:hover .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover .ql-stroke-miter,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-stroke-miter,
+.vartalekh-quill .ql-toolbar.ql-snow button:focus .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow button:focus .ql-stroke-miter,
+.vartalekh-quill .ql-toolbar.ql-snow button.ql-active .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow button.ql-active .ql-stroke-miter,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label:hover .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label.ql-active .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-item:hover .ql-stroke,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-item.ql-selected .ql-stroke {
+  stroke: var(--accent);
+}
+
+.vartalekh-quill .ql-toolbar.ql-snow button:hover .ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover .ql-stroke.ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-stroke.ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button:focus .ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button:focus .ql-stroke.ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button.ql-active .ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow button.ql-active .ql-stroke.ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label:hover .ql-fill,
+.vartalekh-quill .ql-toolbar.ql-snow .ql-picker-label.ql-active .ql-fill {
+  fill: var(--accent);
+}
+
+.vartalekh-quill .ql-snow .ql-tooltip {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.vartalekh-quill .ql-snow .ql-tooltip a.ql-action::after {
+  border-right-color: var(--line-strong);
+}
+
+.vartalekh-quill .ql-snow .ql-tooltip input[type="text"] {
+  background: var(--background);
+  border-color: var(--line-strong);
+  color: var(--foreground);
+}

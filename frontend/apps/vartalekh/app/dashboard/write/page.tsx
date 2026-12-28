@@ -739,7 +739,7 @@ function WriteDashboardClient() {
                     theme="snow" 
                     value={content} 
                     onChange={setContent} 
-                    className="font-medium [&_.ql-toolbar]:border-x-0 [&_.ql-toolbar]:border-t-0 [&_.ql-toolbar]:border-line [&_.ql-toolbar]:bg-background [&_.ql-container]:border-0 [&_.ql-editor]:min-h-80 [&_.ql-editor]:max-h-[60vh] [&_.ql-editor]:overflow-y-auto"
+                    className="vartalekh-quill font-medium"
                     modules={{
                       toolbar: [
                         [{ 'header': [1, 2, 3, false] }],
