@@ -7,7 +7,7 @@
 import crypto from 'node:crypto';
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { logger } from '../../core/observability/logger';
 import { CryptoEngine } from '../../core/security/crypto';
 import { extractClientIp } from '../../core/security/ip-guard';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
@@ -26,8 +26,8 @@ export function logApiUsage(
     `INSERT INTO astrology_api_usage (user_id, api_key_id, endpoint, source, year_month, request_params, ip_address)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [authCtx.userId, authCtx.apiKeyId, endpoint, authCtx.source, currentMonthKey(), requestParams, ipAddress]
-  ).catch((err: unknown) => {
-    logger.error('astrology.api_usage_log_failed', { error: sanitizeLogError(err) });
+  ).catch(() => {
+    logger.error('astrology.api_usage_log_failed', { failureType: 'storage_error' });
   });
 }
 
@@ -41,8 +41,8 @@ export function logCalculationHistory(
     `INSERT INTO astrology_calculation_history (endpoint, request_params, response_data, ip_address)
      VALUES ($1, $2, $3, $4)`,
     [endpoint, JSON.stringify(requestParams), JSON.stringify(responseData), ipAddress]
-  ).catch((err: unknown) => {
-    logger.error('astrology.calculation_history_log_failed', { error: sanitizeLogError(err) });
+  ).catch(() => {
+    logger.error('astrology.calculation_history_log_failed', { failureType: 'storage_error' });
   });
 }
 
