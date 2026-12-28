@@ -36,8 +36,8 @@ export class NotificationsController {
     try {
       await registerPushToken(orgId, userId, token, platform, appVersion);
       return ok(c, { registered: true });
-    } catch (err) {
-      return fail(c, 'TOKEN_REGISTER_FAILED', (err as Error).message, 500);
+    } catch {
+      return fail(c, 'TOKEN_REGISTER_FAILED', 'Unable to register push token.', 500);
     }
   }
 
@@ -49,8 +49,8 @@ export class NotificationsController {
       const notifications = await listNotifications(orgId, userId, limit);
       const unread = notifications.filter((n) => !n.read_at).length;
       return ok(c, { notifications, unread });
-    } catch (err) {
-      return fail(c, 'NOTIFICATIONS_FAILED', (err as Error).message, 500);
+    } catch {
+      return fail(c, 'NOTIFICATIONS_FAILED', 'Unable to load notifications.', 500);
     }
   }
 
@@ -64,8 +64,8 @@ export class NotificationsController {
     try {
       const updated = await markNotificationRead(orgId, userId, id);
       return ok(c, { updated });
-    } catch (err) {
-      return fail(c, 'MARK_READ_FAILED', (err as Error).message, 500);
+    } catch {
+      return fail(c, 'MARK_READ_FAILED', 'Unable to mark notification as read.', 500);
     }
   }
 
@@ -75,8 +75,8 @@ export class NotificationsController {
     try {
       const count = await markAllRead(orgId, userId);
       return ok(c, { marked: count });
-    } catch (err) {
-      return fail(c, 'MARK_ALL_FAILED', (err as Error).message, 500);
+    } catch {
+      return fail(c, 'MARK_ALL_FAILED', 'Unable to mark notifications as read.', 500);
     }
   }
 }
