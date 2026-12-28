@@ -54,14 +54,15 @@ void main() {
   /// any state set in a subclass constructor, so signed-in is re-applied
   /// explicitly once the first frame's microtasks have run.
   Future<void> pumpAuthScreen(WidgetTester tester, Widget home) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith((ref) => _SignedInAuth()),
+      ],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      ProviderScope(
-        parent: container,
-        overrides: [
-          authProvider.overrideWith((ref) => _SignedInAuth()),
-        ],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: buildNasvenTheme(),
           home: home,
