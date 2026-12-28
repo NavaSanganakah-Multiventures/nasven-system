@@ -66,8 +66,8 @@ export class SadesatiVarshphalController {
       logCalculation(c, '/api/v1/astrology/prashna', body);
       logHistory('/api/v1/astrology/prashna', body, result, c);
       return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'PRASHNA_CALCULATION_FAILED', err.message, 500);
+    } catch {
+      return fail(c, 'PRASHNA_CALCULATION_FAILED', 'Prashna calculation failed.', 500);
     }
   }
 }

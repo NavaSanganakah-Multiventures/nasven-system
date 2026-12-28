@@ -21,6 +21,8 @@ Errors use the NASVEN envelope:
 `{ "success": false, "error": { "code": "...", "message": "..." } }`.
 Reverse-search and chart-SVG calculation exceptions return generic 400 messages;
 internal exception text is not included in the public response.
+Synastry and Prashna calculation exceptions use generic 500 messages; internal
+exception text is not returned to clients.
 Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---
