@@ -1,2 +1,2 @@
-✨ Upgraded Kundli Matchmaking screen with saved-status badges, 36-guna score meter, and clearer Ashtakoot breakdown.
-✨ Simplified Deep PDF Report screen by removing the duplicate name field, adding a report preview checklist, and improving 3-step live progress with timeout handling.
+✨ Polished remaining screens — Numerology, Paya/Rashi details (summary badges), calculation tools, astrologer profiles, notifications and the register/OTP flow now share the same clean card layout and clearer error messages.
+✨ Numerology now uses the name from the birth-details form (no duplicate name field), and calculation errors offer one-tap retry.
