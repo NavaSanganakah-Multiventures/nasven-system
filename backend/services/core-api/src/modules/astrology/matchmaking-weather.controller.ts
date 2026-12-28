@@ -54,14 +54,6 @@ export class MatchmakingController {
       if (!isComputableSynastryProfile(boyProfile) || !isComputableSynastryProfile(girlProfile)) {
         return fail(c, 'INVALID_INPUT', 'Missing required parameters: boyProfile and girlProfile with dateIST, lat, lon.', 400);
       }
-      if (
-        boyProfile.lat < -90 || boyProfile.lat > 90 ||
-        girlProfile.lat < -90 || girlProfile.lat > 90 ||
-        boyProfile.lon < -180 || boyProfile.lon > 180 ||
-        girlProfile.lon < -180 || girlProfile.lon > 180
-      ) {
-        return fail(c, 'INVALID_INPUT', 'Latitude must be between -90 and 90, and longitude between -180 and 180.', 400);
-      }
       const result = calculateDeepSynastry(boyProfile, girlProfile);
       logCalculation(c, '/api/v1/astrology/matchmaking/synastry', body);
       logHistory('/api/v1/astrology/matchmaking/synastry', body, result, c);

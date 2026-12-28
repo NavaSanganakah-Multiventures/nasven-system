@@ -13,7 +13,6 @@ import {
   logCalculation,
   logHistory,
   hasFiniteOptionalNumericFields,
-  findNumericRangeViolation,
 } from './controller-utils';
 import { calculateSadeSatiService, SadeSatiInput } from './sadesati.service';
 import {
@@ -62,10 +61,6 @@ export class SadesatiVarshphalController {
         ])
       ) {
         return fail(c, 'INVALID_INPUT', 'Invalid numeric parameters: numeric fields must be numbers.', 400);
-      }
-      const rangeError = findNumericRangeViolation(body);
-      if (rangeError) {
-        return fail(c, 'INVALID_INPUT', rangeError, 400);
       }
       const result = calculatePrashnaService(body);
       logCalculation(c, '/api/v1/astrology/prashna', body);
