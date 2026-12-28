@@ -142,7 +142,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               'नई सूचना आते ही यहाँ दिखेगी।',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  fontSize: 12, color: AppColors.textMuted),
+                                  fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ),
                         ])

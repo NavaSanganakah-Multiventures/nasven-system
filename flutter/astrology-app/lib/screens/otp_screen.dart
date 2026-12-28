@@ -104,6 +104,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               controller: _otp,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.oneTimeCode],
               onSubmitted: (_) => _busy ? null : _submit(),
               maxLength: 6,
               textAlign: TextAlign.center,

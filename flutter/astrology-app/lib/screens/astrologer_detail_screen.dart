@@ -26,6 +26,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
   Map<String, dynamic>? _service;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   List<dynamic> _slots = [];
+  bool _slotsLoading = false;
   String? _selectedSlot;
   String _mode = 'call';
   final _name = TextEditingController();
@@ -61,6 +62,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
 
   Future<void> _loadSlots() async {
     if (_service == null) return;
+    setState(() => _slotsLoading = true);
     String two(int n) => n.toString().padLeft(2, '0');
     final dateStr =
         '${_date.year}-${two(_date.month)}-${two(_date.day)}';
@@ -75,6 +77,8 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
       });
     } catch (_) {
       setState(() => _slots = []);
+    } finally {
+      if (mounted) setState(() => _slotsLoading = false);
     }
   }
 
@@ -362,7 +366,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                       _slotChip(raw),
                 ],
               ),
-              if (_slots.isEmpty)
+              if (!_slotsLoading && _service != null && _slots.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
@@ -582,12 +586,7 @@ class _BookedCard extends StatelessWidget {
               if (token.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.black,
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: Colors.black),
                   icon: const Icon(Icons.content_copy_outlined, size: 16),
                   label: const Text('टोकन कॉपी करें'),
                   onPressed: () async {

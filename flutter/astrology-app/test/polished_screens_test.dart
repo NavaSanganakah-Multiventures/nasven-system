@@ -44,18 +44,33 @@ void main() {
     });
   }
 
-  Widget app(Widget home, {bool authScope = false}) {
-    final wrapped = MaterialApp(
-      theme: buildNasvenTheme(),
-      home: home,
+  Widget app(Widget home) => MaterialApp(
+        theme: buildNasvenTheme(),
+        home: home,
+      );
+
+  /// Auth screens need the signed-in double *after* `AuthNotifier._restore()`
+  /// settles: the base constructor starts an async restore that overwrites
+  /// any state set in a subclass constructor, so signed-in is re-applied
+  /// explicitly once the first frame's microtasks have run.
+  Future<void> pumpAuthScreen(WidgetTester tester, Widget home) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        parent: container,
+        overrides: [
+          authProvider.overrideWith((ref) => _SignedInAuth()),
+        ],
+        child: MaterialApp(
+          theme: buildNasvenTheme(),
+          home: home,
+        ),
+      ),
     );
-    if (!authScope) return wrapped;
-    return ProviderScope(
-      overrides: [
-        authProvider.overrideWith((ref) => _SignedInAuth()),
-      ],
-      child: wrapped,
-    );
+    await tester.pump();
+    (container.read(authProvider.notifier) as _SignedInAuth).markSignedIn();
+    await tester.pump();
   }
 
   testWidgets('Numerology hero renders with a single name field',
@@ -76,8 +91,7 @@ void main() {
   testWidgets('Register card matches login pattern with password toggle',
       (tester) async {
     await tallSurface(tester);
-    await tester.pumpWidget(app(const RegisterScreen(), authScope: true));
-    await tester.pump();
+    await pumpAuthScreen(tester, const RegisterScreen());
 
     expect(find.text('खाता बनाएं'), findsWidgets);
     expect(find.text('पूरा नाम'), findsOneWidget);
@@ -88,11 +102,10 @@ void main() {
 
   testWidgets('OTP email mode shows hint and code field', (tester) async {
     await tallSurface(tester);
-    await tester.pumpWidget(app(
+    await pumpAuthScreen(
+      tester,
       const OtpScreen(isTwoFactor: false, email: 'me@example.com'),
-      authScope: true,
-    ));
-    await tester.pump();
+    );
 
     expect(find.text('ईमेल सत्यापन'), findsOneWidget);
     expect(find.textContaining('me@example.com'), findsOneWidget);
@@ -103,11 +116,7 @@ void main() {
 
   testWidgets('OTP 2FA mode offers resend', (tester) async {
     await tallSurface(tester);
-    await tester.pumpWidget(app(
-      const OtpScreen(isTwoFactor: true),
-      authScope: true,
-    ));
-    await tester.pump();
+    await pumpAuthScreen(tester, const OtpScreen(isTwoFactor: true));
 
     expect(find.text('दो-सौतिय सत्यापन (2FA)'), findsOneWidget);
     expect(find.text('OTP दोबारा भेजें'), findsOneWidget);
@@ -215,6 +224,10 @@ void main() {
 
 class _SignedInAuth extends AuthNotifier {
   _SignedInAuth() {
+    state = const AuthState(status: AuthStatus.signedIn, email: 'jyotish@nasven.com');
+  }
+
+  void markSignedIn() {
     state = const AuthState(status: AuthStatus.signedIn, email: 'jyotish@nasven.com');
   }
 }
