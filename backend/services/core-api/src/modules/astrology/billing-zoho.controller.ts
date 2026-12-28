@@ -6,6 +6,7 @@
 
 import type { Context } from 'hono';
 import { logger } from '../../core/observability/logger';
+import { publicBillingFailure } from './billing-error-response';
 import {
   createZohoPlanSession,
   createZohoReportSession,
@@ -42,8 +43,8 @@ export class AstrologyZohoBillingController {
       });
       return c.json({ success: true, data: session }, 201);
     } catch (error) {
-      const message = (error as Error).message;
-      return fail(c, 'ZOHO_SESSION_FAILED', message, message === 'Zoho Payments is not configured' ? 503 : 400);
+      const { message, status } = publicBillingFailure(error, 'Zoho Payments');
+      return fail(c, 'ZOHO_SESSION_FAILED', message, status);
     }
   }
 
@@ -64,8 +65,8 @@ export class AstrologyZohoBillingController {
       });
       return c.json({ success: true, data: session }, 201);
     } catch (error) {
-      const message = (error as Error).message;
-      return fail(c, 'ZOHO_CHECKOUT_FAILED', message, message === 'Zoho Payments is not configured' ? 503 : 400);
+      const { message, status } = publicBillingFailure(error, 'Zoho Payments');
+      return fail(c, 'ZOHO_CHECKOUT_FAILED', message, status);
     }
   }
 
@@ -88,8 +89,8 @@ export class AstrologyZohoBillingController {
       });
       return c.json({ success: true, data: result });
     } catch (error) {
-      const message = (error as Error).message;
-      return fail(c, 'ZOHO_VERIFY_FAILED', message, message === 'Zoho Payments is not configured' ? 503 : 400);
+      const { message, status } = publicBillingFailure(error, 'Zoho Payments');
+      return fail(c, 'ZOHO_VERIFY_FAILED', message, status);
     }
   }
 }
