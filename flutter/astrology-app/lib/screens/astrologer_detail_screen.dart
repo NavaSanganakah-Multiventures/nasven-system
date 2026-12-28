@@ -75,15 +75,18 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
         widget.astrologerId,
         dateStr,
       );
+      if (!mounted) return;
       setState(() {
         _slots = (res['slots'] as List?) ?? [];
         _selectedSlot = null;
       });
     } catch (_) {
-      setState(() {
-        _slots = [];
-        _slotsFailed = true;
-      });
+      if (mounted) {
+        setState(() {
+          _slots = [];
+          _slotsFailed = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _slotsLoading = false);
     }
