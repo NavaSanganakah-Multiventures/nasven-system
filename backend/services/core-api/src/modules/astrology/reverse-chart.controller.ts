@@ -19,8 +19,8 @@ export class ReverseController {
       logCalculation(c, '/api/v1/astrology/reverse', body);
       logHistory('/api/v1/astrology/reverse', body, result, c);
       return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'REVERSE_SEARCH_FAILED', err.message, 400);
+    } catch {
+      return fail(c, 'REVERSE_SEARCH_FAILED', 'Invalid reverse search input.', 400);
     }
   }
 }
@@ -36,8 +36,8 @@ export class ChartController {
         'Content-Type': 'image/svg+xml; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
       });
-    } catch (err: any) {
-      return fail(c, 'CHART_GENERATION_FAILED', err.message, 400);
+    } catch {
+      return fail(c, 'CHART_GENERATION_FAILED', 'Invalid chart input.', 400);
     }
   }
 }
