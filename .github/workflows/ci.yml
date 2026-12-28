@@ -598,6 +598,40 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-api-key-error-redaction.ts
 
+      # Astrology exception redaction: internal engine/service text must never
+      # reach the public response or the structured log (shared calculator,
+      # billing gateways, Graha Laghava engine, reverse/chart, synastry/
+      # Prashna, and Sankranti endpoints).
+      - name: Execute Astrology Calculation Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-calculation-error-redaction.ts
+
+      - name: Execute Astrology Billing Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-billing-error-redaction.ts
+
+      - name: Execute Graha Laghava Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-grahalaghava-error-redaction.ts
+
+      - name: Execute Reverse and Chart Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-reverse-chart-error-redaction.ts
+
+      - name: Execute Synastry and Prashna Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-synastry-prashna-error-redaction.ts
+
+      - name: Execute Sankranti Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-sankranti-error-redaction.ts
+
       - name: Execute Yagya OPC and Error Redaction Suite
         env:
           NODE_ENV: test
