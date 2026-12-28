@@ -31,6 +31,8 @@ stable message `Invalid source input.`; engine exception text is never exposed.
 Graha Laghava malformed JSON returns `400 INVALID_JSON` (`Request body must be
 valid JSON.`), while a non-object body returns `400 INVALID_INPUT`
 (`Request body must be a JSON object.`).
+Sankranti calculation exceptions preserve `SANKRANTI_SEARCH_FAILED` with generic
+400/404 messages; internal exception text is not included in the public response.
 Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---
