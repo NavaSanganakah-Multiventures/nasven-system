@@ -15,7 +15,7 @@ export function handleProfileKundliError(
   logger.error('astrology.profile_kundli_failed', {
     code,
     status: 500,
-    errorType: err instanceof Error ? err.name : typeof err,
+    errorType: 'operation_failure',
   });
   return c.json({ success: false, error: { code, message: fallbackMessage } }, 500);
 }
