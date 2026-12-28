@@ -49,15 +49,15 @@ void main() {
         home: home,
       );
 
-  /// Auth screens pump under a container whose secure-storage stub returns
-  /// a fake access token, so `AuthNotifier._restore()` itself settles on
-  /// signed-in — no subclass state-setting that the async restore could
-  /// overwrite afterwards. (When restore finds a token it also kicks off
-  /// `PushService.syncToken()`, which fails silently without Firebase.)
+  /// Auth screens pump under a container with the [_SignedInAuth] double.
+  /// The base constructor starts async `_restore()` (stubbed storage reads
+  /// null, so it settles on signedOut) — any signed-in state set before
+  /// that settles would be overwritten, so this helper first pumps until
+  /// restore leaves `checking`, and only then marks signed-in.
   Future<void> pumpAuthScreen(WidgetTester tester, Widget home) async {
     final container = ProviderContainer(
       overrides: [
-        authProvider.overrideWith((ref) => AuthNotifier(ref)),
+        authProvider.overrideWith((ref) => _SignedInAuth()),
       ],
     );
     addTearDown(container.dispose);
@@ -70,7 +70,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    for (var i = 0;
+        i < 20 && container.read(authProvider).status == AuthStatus.checking;
+        i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    (container.read(authProvider.notifier) as _SignedInAuth).markSignedIn();
+    await tester.pump();
     expect(container.read(authProvider).status, AuthStatus.signedIn);
   }
 
@@ -223,27 +229,24 @@ void main() {
   });
 }
 
+class _SignedInAuth extends AuthNotifier {
+  /// Sets signed-in state. Callers must invoke this only after the base
+  /// constructor's async `_restore()` has settled (see pumpAuthScreen),
+  /// otherwise restore overwrites it with signedOut.
+  void markSignedIn() {
+    state = const AuthState(status: AuthStatus.signedIn, email: 'jyotish@nasven.com');
+  }
+}
+
 /// Screens that touch tokens hit flutter_secure_storage, which has no test
-/// implementation; stub the channel. Reads return a fake access token so
-/// `AuthNotifier._restore()` settles on signed-in (see pumpAuthScreen in
-/// main); writes/deletes are no-ops.
+/// implementation; stub the channel (same pattern as the screenshot suite).
+/// Reads return null, so auth restore settles on signedOut first.
 class _StorageStub {
   static void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
-      (call) async {
-        switch (call.method) {
-          case 'read':
-            return 'test-access-token';
-          case 'readAll':
-            return <String, String>{};
-          case 'containsKey':
-            return true;
-          default:
-            return null;
-        }
-      },
+      (call) async => null,
     );
   }
 }
