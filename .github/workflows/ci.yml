@@ -632,6 +632,21 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-sankranti-error-redaction.ts
 
+      - name: Execute Astrology Profile Kundli Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-profile-kundli-errors.ts
+
+      - name: Execute Astrology Report Error Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-report-error-redaction.ts
+
+      - name: Execute Astrology Profile Kundli Log Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-profile-kundli-log-redaction.ts
+
       - name: Execute Yagya OPC and Error Redaction Suite
         env:
           NODE_ENV: test
