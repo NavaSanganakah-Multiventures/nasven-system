@@ -90,7 +90,9 @@ export class AstrologyReportsController {
       if (body.exportPdf === true) {
         const user = c.get('user');
         const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-        const ownerUserId = astroAuth?.userId || user?.userId || null;
+        const rawUserId = astroAuth?.userId || user?.userId || null;
+        const ownerUserId =
+          rawUserId && rawUserId !== '00000000-0000-0000-0000-000000000000' ? rawUserId : null;
         // Entitlement gate for the paid PDF job (only active when an
         // `astro_deep_report` product exists in payment_products).
         if (!ownerUserId) {
@@ -165,9 +167,12 @@ export class AstrologyReportsController {
 
   public static async getReportStatus(c: Context) {
     try {
-      const jobId = c.req.param('job_id');
+      const jobId = (c.req.param('job_id') || '').trim();
       if (!jobId) {
         return fail(c, 'MISSING_PARAM', 'Job ID is required', 400);
+      }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) {
+        return fail(c, 'INVALID_PARAM', 'Invalid job ID format', 400);
       }
 
       const res = await db.query(
@@ -184,9 +189,13 @@ export class AstrologyReportsController {
       const job = res.rows[0];
       const user = c.get('user');
       const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-      const callerUserId = astroAuth?.userId || user?.userId || null;
+      const rawCallerId = astroAuth?.userId || user?.userId || null;
+      const callerUserId =
+        rawCallerId && rawCallerId !== '00000000-0000-0000-0000-000000000000' ? rawCallerId : null;
       const jobPayload = typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload || {};
-      const ownerUserId = jobPayload?.ownerUserId || null;
+      const rawOwnerId = jobPayload?.ownerUserId || null;
+      const ownerUserId =
+        rawOwnerId && rawOwnerId !== '00000000-0000-0000-0000-000000000000' ? rawOwnerId : null;
 
       if (!user?.isSuperAdmin) {
         // Public (guest-owned) jobs return the full result payload here —

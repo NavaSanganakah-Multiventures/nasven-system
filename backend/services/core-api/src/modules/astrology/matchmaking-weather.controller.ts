@@ -91,7 +91,9 @@ export class MuhuratController {
       // hidden behind a generic 500. Mirror its own checks as honest 400s.
       if (
         typeof latitude !== 'number' || !Number.isFinite(latitude) ||
-        typeof longitude !== 'number' || !Number.isFinite(longitude)
+        typeof longitude !== 'number' || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180
       ) {
         return fail(c, 'INVALID_INPUT', 'Invalid latitude/longitude parameters.', 400);
       }

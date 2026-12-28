@@ -132,7 +132,7 @@ export const NUMERIC_FIELD_RANGES: Record<string, { min: number; max: number }> 
  * skipped (endpoints decide which are required); non-finite values are
  * skipped here because the finite-number checks above own that error.
  */
-function findNumericRangeViolation(body: unknown): string | null {
+export function findNumericRangeViolation(body: unknown): string | null {
   if (!body || typeof body !== 'object') return null;
   const rec = body as Record<string, unknown>;
   for (const [field, range] of Object.entries(NUMERIC_FIELD_RANGES)) {

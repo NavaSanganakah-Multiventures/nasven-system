@@ -15,6 +15,7 @@ export default function AccountAuthRedirect({
   withReturnTo: boolean;
 }) {
   const [href, setHref] = useState('#');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -23,11 +24,16 @@ export default function AccountAuthRedirect({
       path,
       next: withReturnTo ? params.get('next') : null,
       defaultNext: path === '/forgot-password' ? undefined : '/dashboard',
-    }).then((url) => {
-      if (!active) return;
-      setHref(url);
-      window.location.replace(url);
-    });
+    })
+      .then((url) => {
+        if (!active) return;
+        setHref(url);
+        window.location.replace(url);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError('प्रमाणीकरण लिंक तैयार नहीं हो सका। कृपया पेज रीलोड करें।');
+      });
     return () => {
       active = false;
     };
@@ -44,7 +50,9 @@ export default function AccountAuthRedirect({
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-xl border border-line bg-surface/40 p-8 text-center">
         <h1 className="mb-2 text-base font-semibold text-foreground">{heading}</h1>
-        <p className="text-sm text-text-soft">NASVEN OpenID सेवा पर भेजा जा रहा है…</p>
+        <p className="text-sm text-text-soft">
+          {error ?? 'NASVEN OpenID सेवा पर भेजा जा रहा है…'}
+        </p>
         <a
           href={href}
           className="mt-4 inline-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast"
