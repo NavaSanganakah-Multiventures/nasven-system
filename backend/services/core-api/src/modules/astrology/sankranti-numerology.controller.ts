@@ -16,6 +16,7 @@ import {
   parseJsonBody,
   hasFiniteOptionalNumericFields,
   runCalculation,
+  unexpectedCalculationFailure,
 } from './controller-utils';
 
 export class SankrantiController {
@@ -36,7 +37,7 @@ export class SankrantiController {
       return ok(c, result);
     } catch (err: any) {
       const isNotFound = typeof err?.message === 'string' && err.message.includes('Could not find');
-      return fail(c, 'SANKRANTI_SEARCH_FAILED', err?.message, isNotFound ? 404 : 400);
+      return unexpectedCalculationFailure(c, err, 'SANKRANTI_SEARCH_FAILED', isNotFound ? 404 : 400);
     }
   }
 }
