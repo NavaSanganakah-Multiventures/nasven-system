@@ -12,9 +12,11 @@ async function main(): Promise<void> {
       compute: () => { throw new Error('DATABASE_URL=private'); },
     }));
   }
-  app.get('/direct', (c) =>
-    unexpectedCalculationFailure(c, new Error('TOKEN=private'), 'PRASHNA_CALCULATION_FAILED', 500)
-  );
+  app.get('/direct', (c) => {
+    const error = new Error('TOKEN=private');
+    error.name = 'SECRET_NAME=private';
+    return unexpectedCalculationFailure(c, error, 'PRASHNA_CALCULATION_FAILED', 500);
+  });
 
   const expected = new Map<number, string>([
     [400, 'Calculation failed. Check the input and try again.'],
@@ -45,6 +47,7 @@ async function main(): Promise<void> {
   assert.equal(logs.length, 4);
   assert.deepEqual(logs.map((line) => JSON.parse(line).status), [400, 404, 500, 500]);
   assert(!logs.join('\n').includes('private'), 'logs must not expose exception text');
+  assert(logs.join('\n').includes('calculation_failure'), 'logs should retain a safe failure category');
   console.log('Astrology calculation exception redaction: 4 passed, 0 failed');
 }
 

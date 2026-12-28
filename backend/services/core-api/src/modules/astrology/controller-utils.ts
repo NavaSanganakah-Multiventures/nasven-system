@@ -17,11 +17,11 @@ export function fail(c: Context, code: string, message: string, status: number):
 }
 
 /** Preserve the public code/status without exposing an engine exception. */
-export function unexpectedCalculationFailure(c: Context, err: unknown, code: string, status: number): Response {
+export function unexpectedCalculationFailure(c: Context, _err: unknown, code: string, status: number): Response {
   logger.error('astrology.calculation_failed', {
     code,
     status,
-    errorType: err instanceof Error ? err.name : typeof err,
+    errorType: 'calculation_failure',
   });
   const message = status === 404
     ? 'No matching result found.'
