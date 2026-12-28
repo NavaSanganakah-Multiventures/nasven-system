@@ -58,8 +58,8 @@ export class MatchmakingController {
       logCalculation(c, '/api/v1/astrology/matchmaking/synastry', body);
       logHistory('/api/v1/astrology/matchmaking/synastry', body, result, c);
       return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'SYNASTRY_CALCULATION_FAILED', err.message, 500);
+    } catch {
+      return fail(c, 'SYNASTRY_CALCULATION_FAILED', 'Synastry calculation failed.', 500);
     }
   }
 }
