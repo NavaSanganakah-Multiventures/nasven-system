@@ -169,7 +169,8 @@ void main() {
     expect(find.text('कर्क'), findsWidgets);
 
     expect(find.text('पाया / मूल (गांडमूल)'), findsOneWidget);
-    expect(find.text('लौह'), findsOneWidget);
+    // 'लौह' appears twice: the summary chip up top and the paya row below.
+    expect(find.text('लौह'), findsWidgets);
 
     expect(find.text('मंगल दोष'), findsOneWidget);
     expect(find.text('काल सर्प दोष'), findsOneWidget);
