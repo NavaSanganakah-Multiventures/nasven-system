@@ -72,6 +72,7 @@ void main() {
     await tester.pump();
     (container.read(authProvider.notifier) as _SignedInAuth).markSignedIn();
     await tester.pump();
+    expect(container.read(authProvider).status, AuthStatus.signedIn);
   }
 
   testWidgets('Numerology hero renders with a single name field',
@@ -224,10 +225,10 @@ void main() {
 }
 
 class _SignedInAuth extends AuthNotifier {
-  _SignedInAuth() {
-    state = const AuthState(status: AuthStatus.signedIn, email: 'jyotish@nasven.com');
-  }
-
+  /// The base constructor starts async `_restore()`, which assigns
+  /// `signedOut` when the stubbed token read returns null — any state set
+  /// in this subclass's constructor would be overwritten. Tests therefore
+  /// call [markSignedIn] after the first frame, once restore has settled.
   void markSignedIn() {
     state = const AuthState(status: AuthStatus.signedIn, email: 'jyotish@nasven.com');
   }
