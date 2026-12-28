@@ -9,15 +9,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Sparkles, Send, FileText, Loader2, Upload, Wand2, X as CloseIcon } from 'lucide-react';
-import 'react-quill/dist/quill.snow.css';
+import 'react-quill-new/dist/quill.snow.css';
 
-const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
 import DashboardSidebar from '@/components/DashboardSidebar';
 import { slugify } from '@/lib/utils';
-// React 19 polyfill for react-quill's findDOMNode — loaded ONLY here (the
-// sole quill route), not on every public page via the root layout.
-import ClientPolyfill from '../../client-polyfill';
 
 
 // Honest AI failure mapping (backend contract in ai.controller.ts):
@@ -555,7 +552,6 @@ function WriteDashboardClient() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-background text-foreground font-sans selection:bg-purple-200">
-      <ClientPolyfill />
       <DashboardSidebar user={user} />
 
       {/* Main Content */}
@@ -743,7 +739,7 @@ function WriteDashboardClient() {
                     theme="snow" 
                     value={content} 
                     onChange={setContent} 
-                    className="h-96 font-medium"
+                    className="vartalekh-quill font-medium"
                     modules={{
                       toolbar: [
                         [{ 'header': [1, 2, 3, false] }],
