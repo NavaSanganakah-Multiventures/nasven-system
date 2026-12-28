@@ -109,8 +109,67 @@ class _PayaRashiScreenState extends State<PayaRashiScreen> {
       appBar: AppBar(title: const Text('पाया / राशि विवरण')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF131D33), Color(0xFF0B1120)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.amber.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.amberTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.diamond_outlined,
+                      color: AppColors.amber,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'जन्म राशि (चन्द्र)',
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          moon == null ? 'पाया / राशि' : '${_nameOf(moon)} राशि',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.amber,
+                          ),
+                        ),
+                        if (moon != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '${moon['nakshatraName'] ?? '—'} नक्षत्र • पाया: $paya',
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -123,12 +182,55 @@ class _PayaRashiScreenState extends State<PayaRashiScreen> {
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
             if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_error!,
-                    style: const TextStyle(color: AppColors.danger)),
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerTint,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: AppColors.danger, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             if (_astro != null && !_busy) ...[
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _summaryChip('पाया', paya),
+                  _summaryChip(
+                    'गांडमूल',
+                    gandmool == null ? '—' : (gandmool ? 'हाँ' : 'नहीं'),
+                    alert: gandmool == true,
+                  ),
+                  _summaryChip(
+                    'मंगल दोष',
+                    mangal == null
+                        ? 'अधूरा'
+                        : (mangal.isDosha ? 'संभावित' : 'नहीं'),
+                    alert: mangal?.isDosha == true,
+                  ),
+                  _summaryChip(
+                    'काल सर्प',
+                    !kaalSarp.isDataComplete
+                        ? 'अधूरा'
+                        : (kaalSarp.isPossible ? 'संभावित' : 'नहीं'),
+                    alert: kaalSarp.isDataComplete && kaalSarp.isPossible,
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               _sectionTitle('मूल जन्म विवरण'),
               _infoCard([
@@ -232,9 +334,53 @@ class _PayaRashiScreenState extends State<PayaRashiScreen> {
 
   Widget _sectionTitle(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          text,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        child: Row(
+          children: [
+            Container(
+              width: 4,
+              height: 16,
+              decoration: BoxDecoration(
+                color: AppColors.amber,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              text,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ],
+        ),
+      );
+
+  Widget _summaryChip(String label, String value, {bool alert = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: alert ? AppColors.dangerTint : AppColors.surfaceRaised,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: alert
+                ? AppColors.danger.withValues(alpha: 0.5)
+                : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$label: ',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: alert ? AppColors.danger : AppColors.amberSoft,
+              ),
+            ),
+          ],
         ),
       );
 

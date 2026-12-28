@@ -7,6 +7,8 @@ import '../widgets/birth_details_form.dart';
 import '../widgets/result_view.dart';
 
 /// अंक ज्योतिष (numerology) needs the person's name alongside birth data.
+/// The name entered in the birth-details form is the same name sent for the
+/// numerology calculation — there is intentionally no second name field.
 class NumerologyScreen extends StatefulWidget {
   const NumerologyScreen({super.key});
 
@@ -18,10 +20,10 @@ class _NumerologyScreenState extends State<NumerologyScreen> {
   bool _busy = false;
   String? _error;
   Map<String, dynamic>? _result;
-  String _name = '';
 
   Future<void> _calculate(BirthDetails birth) async {
-    if (_name.trim().isEmpty) {
+    final name = birth.name.trim();
+    if (name.isEmpty) {
       setState(() => _error = 'नाम दर्ज करें');
       return;
     }
@@ -30,7 +32,7 @@ class _NumerologyScreenState extends State<NumerologyScreen> {
       _error = null;
     });
     try {
-      final res = await AstrologyApi.calculateNumerology(birth, _name.trim());
+      final res = await AstrologyApi.calculateNumerology(birth, name);
       setState(() => _result = res);
     } catch (e) {
       setState(() => _error = e.toString());
@@ -45,21 +47,80 @@ class _NumerologyScreenState extends State<NumerologyScreen> {
       appBar: AppBar(title: const Text('अंक ज्योतिष')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF131D33), Color(0xFF0B1120)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.amber.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.amberTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.pin_outlined,
+                      color: AppColors.amber,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'नामांक व जन्मांक',
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'अंक ज्योतिष',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.amber,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextFormField(
-                      decoration: const InputDecoration(labelText: 'पूरा नाम'),
-                      onChanged: (v) => _name = v,
-                    ),
-                    const SizedBox(height: 14),
-                    BirthDetailsForm(onSubmitted: _calculate),
-                  ],
+                child: BirthDetailsForm(
+                  onSubmitted: _calculate,
+                  submitLabel: 'अंक गणना करें',
+                  buttonIcon: Icons.pin_outlined,
                 ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceRaised,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Text(
+                'ऊपर दर्ज किया गया नाम ही अंक गणना में प्रयोग होता है — नाम बदलने से नामांक बदल सकता है।',
+                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textSecondary),
               ),
             ),
             if (_busy)
@@ -68,11 +129,33 @@ class _NumerologyScreenState extends State<NumerologyScreen> {
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
             if (_error != null)
-              Padding(
+              Container(
+                margin: const EdgeInsets.only(top: 12),
                 padding: const EdgeInsets.all(12),
-                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerTint,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: AppColors.danger, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             if (_result != null && !_busy) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'परिणाम',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               ResultView(data: _result!),
             ],

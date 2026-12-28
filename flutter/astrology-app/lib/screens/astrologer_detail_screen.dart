@@ -26,6 +26,8 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
   Map<String, dynamic>? _service;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   List<dynamic> _slots = [];
+  bool _slotsLoading = false;
+  bool _slotsFailed = false;
   String? _selectedSlot;
   String _mode = 'call';
   final _name = TextEditingController();
@@ -61,6 +63,10 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
 
   Future<void> _loadSlots() async {
     if (_service == null) return;
+    setState(() {
+      _slotsLoading = true;
+      _slotsFailed = false;
+    });
     String two(int n) => n.toString().padLeft(2, '0');
     final dateStr =
         '${_date.year}-${two(_date.month)}-${two(_date.day)}';
@@ -69,12 +75,20 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
         widget.astrologerId,
         dateStr,
       );
+      if (!mounted) return;
       setState(() {
         _slots = (res['slots'] as List?) ?? [];
         _selectedSlot = null;
       });
     } catch (_) {
-      setState(() => _slots = []);
+      if (mounted) {
+        setState(() {
+          _slots = [];
+          _slotsFailed = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _slotsLoading = false);
     }
   }
 
@@ -139,48 +153,181 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
             if (_error != null && _data == null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerTint,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_error!,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('पुनः प्रयास करें'),
+                      onPressed: _busy ? null : _load,
+                    ),
+                  ],
+                ),
               ),
             if (_data != null) ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${astrologer['experience_years'] ?? 0} वर्ष अनुभव • '
-                              '${((astrologer['languages'] as List?) ?? []).join(', ')}',
-                              style: const TextStyle(
-                                  fontSize: 12, color: AppColors.textSecondary),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF131D33), Color(0xFF0B1120)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.amber.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: AppColors.amberTint,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.amber.withValues(alpha: 0.55),
+                              width: 1.5,
                             ),
                           ),
-                          if (astrologer['avg_rating'] != null)
-                            Row(
+                          child: Center(
+                            child: Text(
+                              ((astrologer['display_name'] as String?) ?? 'ज').isEmpty
+                                  ? 'ज'
+                                  : (astrologer['display_name'] as String? ?? 'ज')
+                                      .substring(0, 1),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.amber,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                astrologer['display_name'] as String? ?? 'ज्योतिषी',
+                                style: const TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${astrologer['experience_years'] ?? 0} वर्ष अनुभव • '
+                                '${((astrologer['languages'] as List?) ?? []).join(', ')}',
+                                style: const TextStyle(
+                                    fontSize: 12, color: AppColors.textSecondary),
+                              ),
+                              if (astrologer['kyc_status'] == 'VERIFIED') ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.success.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                        color: AppColors.success.withValues(alpha: 0.55)),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.verified_outlined,
+                                          size: 12, color: AppColors.success),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'सत्यापित ज्योतिषी',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.success,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (astrologer['avg_rating'] != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.amberTint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(Icons.star,
-                                    color: AppColors.amber, size: 15),
-                                Text(((astrologer['avg_rating'] as num)).toStringAsFixed(1),
+                                    color: AppColors.amber, size: 14),
+                                const SizedBox(width: 4),
+                                Text(
+                                  ((astrologer['avg_rating'] as num)).toStringAsFixed(1),
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                if (astrologer['review_count'] != null)
+                                  Text(
+                                    ' (${astrologer['review_count']})',
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.w800)),
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary),
+                                  ),
                               ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (((astrologer['specialties'] as List?) ?? []).isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final s in (astrologer['specialties'] as List))
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceRaised,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Text(
+                                '$s',
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppColors.textSecondary),
+                              ),
                             ),
                         ],
                       ),
-                      if ((astrologer['bio'] as String?)?.isNotEmpty == true)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(astrologer['bio'] as String,
-                              style:
-                                  const TextStyle(fontSize: 13, height: 1.4)),
-                        ),
                     ],
-                  ),
+                    if ((astrologer['bio'] as String?)?.isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(astrologer['bio'] as String,
+                            style: const TextStyle(fontSize: 13, height: 1.4)),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
@@ -188,7 +335,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
               // Service chooser
               if (services.isNotEmpty) ...[
                 const Text('सेवा चुनें',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 8),
                 for (final raw in services)
                   if (raw is Map<String, dynamic>)
@@ -229,10 +376,43 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                       _slotChip(raw),
                 ],
               ),
+              if (!_slotsLoading && !_slotsFailed && _service != null && _slots.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'इस तिथि पर उपलब्ध स्लॉट नहीं दिख रहे — दूसरी तिथि चुनकर देखें।',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ),
+              if (_slotsFailed && !_slotsLoading)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerTint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'स्लॉट लोड नहीं हुए। नेटवर्क जाँचकर पुनः प्रयास करें।',
+                        style: TextStyle(color: AppColors.danger, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('पुनः प्रयास करें'),
+                        onPressed: _loadSlots,
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 14),
 
               // Mode
-              const Text('माध्यम', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('माध्यम', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 8),
               SegmentedButton<String>(
                 segments: const [
@@ -248,20 +428,42 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
               // Contact
               TextFormField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'आपका नाम'),
+                decoration: const InputDecoration(
+                  labelText: 'आपका नाम',
+                  prefixIcon: Icon(Icons.person_outline, color: AppColors.textMuted),
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'फ़ोन / WhatsApp'),
+                decoration: const InputDecoration(
+                  labelText: 'फ़ोन / WhatsApp',
+                  prefixIcon: Icon(Icons.phone_outlined, color: AppColors.textMuted),
+                ),
               ),
               const SizedBox(height: 16),
               if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(_error!,
-                      style: const TextStyle(color: AppColors.danger)),
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerTint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline, color: AppColors.danger, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               FilledButton(
                 onPressed: (_booking || _selectedSlot == null) ? null : _book,
@@ -278,7 +480,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
               if (reviews.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 const Text('यजमानों के अनुभव',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 8),
                 for (final raw in reviews)
                   if (raw is Map<String, dynamic>)
@@ -416,6 +618,22 @@ class _BookedCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('टोकन: $token',
                   style: const TextStyle(fontSize: 12, color: Colors.black87)),
+              if (token.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Colors.black),
+                  icon: const Icon(Icons.content_copy_outlined, size: 16),
+                  label: const Text('टोकन कॉपी करें'),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: token));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('टोकन कॉपी हो गया।')),
+                      );
+                    }
+                  },
+                ),
+              ],
               if (token.isNotEmpty && feePaise > 0 && !paid) ...[
                 const SizedBox(height: 10),
                 FilledButton.icon(

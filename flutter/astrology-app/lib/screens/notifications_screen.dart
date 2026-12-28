@@ -135,17 +135,60 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 style: TextStyle(
                                     color: AppColors.textSecondary)),
                           ),
+                          SizedBox(height: 6),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 32),
+                            child: Text(
+                              'नई सूचना आते ही यहाँ दिखेगी।',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ),
                         ])
-                      : ListView.separated(
+                      : ListView.builder(
                           padding: const EdgeInsets.all(14),
-                          itemCount: _items.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemCount: _items.length + (_unread > 0 ? 1 : 0),
                           itemBuilder: (context, i) {
-                            final n = _items[i];
-                            return _NotificationCard(
-                              notification: n,
-                              onTap: () => _openItem(n),
-                              timeLabel: _formatAgo(n.createdAt),
+                            if (i == 0 && _unread > 0) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.amberTint,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppColors.amber.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.notifications_outlined,
+                                        size: 18, color: AppColors.amber),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '$_unread अपठित सूचनाएँ — पढ़ने के लिए सूचना पर स्पर्श करें।',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                            final n = _items[_unread > 0 ? i - 1 : i];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _NotificationCard(
+                                notification: n,
+                                onTap: () => _openItem(n),
+                                timeLabel: _formatAgo(n.createdAt),
+                              ),
                             );
                           },
                         ),
@@ -172,7 +215,7 @@ class _NotificationCard extends StatelessWidget {
     return Material(
       color: unread ? AppColors.surfaceRaised : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: unread ? AppColors.amberDeep : AppColors.border,
           width: unread ? 1.2 : 1,
@@ -180,7 +223,7 @@ class _NotificationCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
