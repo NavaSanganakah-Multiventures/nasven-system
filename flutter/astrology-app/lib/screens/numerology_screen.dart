@@ -82,12 +82,12 @@ class _NumerologyScreenState extends State<NumerologyScreen> {
                       children: [
                         const Text(
                           'नामांक व जन्मांक',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         ),
                         const SizedBox(height: 2),
                         const Text(
                           'अंक ज्योतिष',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: AppColors.amber,
