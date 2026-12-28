@@ -70,8 +70,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(container.read(authProvider).status, AuthStatus.signedIn);
   }
 
