@@ -148,6 +148,12 @@ export class AstrologyBillingController {
     if (!body || typeof body.planCode !== 'string') {
       return fail(c, 'INVALID_BODY', 'planCode is required', 400);
     }
+    if (body.totalCount !== undefined) {
+      const parsedCount = Number(body.totalCount);
+      if (!Number.isInteger(parsedCount) || parsedCount <= 0) {
+        return fail(c, 'INVALID_BODY', 'totalCount must be a positive integer', 400);
+      }
+    }
 
     try {
       const subscription = await createSubscription({

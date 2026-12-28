@@ -12,6 +12,8 @@ import {
 } from './consultations.types';
 import { isValidIsoDate } from './consultations.controller';
 import { failConsult, handleConsultError } from './consultations.errors';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { resolveConsultOrgId } from './consultations.service';
 import {
   createAppointmentCheckout,
@@ -26,6 +28,7 @@ export class AstrologyConsultationsAdminController {
     const body = await c.req.json<Record<string, any>>().catch(() => null);
     const token = typeof body?.token === 'string' ? body.token.trim() : '';
     if (!id || !token) return failConsult(c, 400, 'INVALID_BODY', 'Appointment id and token are required.');
+    if (!UUID_RE.test(id)) return failConsult(c, 400, 'INVALID_ID', 'Invalid appointment id.');
 
     try {
       const orgId = await resolveConsultOrgId();
@@ -48,6 +51,7 @@ export class AstrologyConsultationsAdminController {
         'token, razorpayOrderId, razorpayPaymentId and razorpaySignature are required.'
       );
     }
+    if (!UUID_RE.test(id)) return failConsult(c, 400, 'INVALID_ID', 'Invalid appointment id.');
 
     try {
       const orgId = await resolveConsultOrgId();
@@ -82,6 +86,7 @@ export class AstrologyConsultationsAdminController {
     if (!id || !body || typeof body !== 'object') {
       return failConsult(c, 400, 'INVALID_JSON', 'Valid JSON body is required.');
     }
+    if (!UUID_RE.test(id)) return failConsult(c, 400, 'INVALID_ID', 'Invalid appointment id.');
     if (body.status && !VALID_APPOINTMENT_STATUSES.includes(body.status)) {
       return failConsult(c, 400, 'INVALID_STATUS', 'status must be PENDING, CONFIRMED, COMPLETED, or CANCELLED.');
     }

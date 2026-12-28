@@ -7,6 +7,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { isValidIsoDate } from './consultations.controller';
 import type { AstrologerTimeOffRow } from './astrologers.types';
 import type { ParseResult } from './astrologers.validation';
 
@@ -28,8 +29,8 @@ export function parseTimeOffInput(body: unknown): ParseResult<TimeOffInput[]> {
   for (const entry of raw) {
     const e = (entry || {}) as Record<string, unknown>;
     const offDate = typeof e.offDate === 'string' ? e.offDate.trim() : '';
-    if (!DATE_RE.test(offDate)) {
-      return { ok: false, code: 'INVALID_DATE', message: 'offDate must use YYYY-MM-DD format.' };
+    if (!DATE_RE.test(offDate) || !isValidIsoDate(offDate)) {
+      return { ok: false, code: 'INVALID_DATE', message: 'offDate must be a valid YYYY-MM-DD date.' };
     }
     if (seen.has(offDate)) {
       return { ok: false, code: 'DUPLICATE_DATE', message: 'Duplicate offDate entries are not allowed.' };
