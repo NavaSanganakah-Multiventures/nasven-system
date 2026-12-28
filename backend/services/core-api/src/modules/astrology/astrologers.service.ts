@@ -76,8 +76,8 @@ export async function listPublicAstrologers(
               SELECT 1 FROM astrologer_services s
                WHERE s.astrologer_id = a.id AND s.is_active = TRUE AND s.fee_paise <= $4
             ))
-        AND ($5 = '' OR a.display_name ILIKE '%' || $5 || '%'
-             OR COALESCE(a.bio, '') ILIKE '%' || $5 || '%')
+        AND ($5 = '' OR a.display_name ILIKE '%' || $5 || '%' ESCAPE '\'
+             OR COALESCE(a.bio, '') ILIKE '%' || $5 || '%' ESCAPE '\')
       ORDER BY a.experience_years DESC, a.created_at DESC
       LIMIT $6 OFFSET $7`,
     [
@@ -85,7 +85,7 @@ export async function listPublicAstrologers(
       specialtyTerms,
       filters.language || '',
       filters.maxFeePaise || 0,
-      filters.query || '',
+      (filters.query || '').replace(/[\\%_]/g, '\\$&'),
       filters.limit,
       filters.offset,
     ]

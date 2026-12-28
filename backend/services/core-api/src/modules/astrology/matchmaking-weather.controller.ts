@@ -54,6 +54,14 @@ export class MatchmakingController {
       if (!isComputableSynastryProfile(boyProfile) || !isComputableSynastryProfile(girlProfile)) {
         return fail(c, 'INVALID_INPUT', 'Missing required parameters: boyProfile and girlProfile with dateIST, lat, lon.', 400);
       }
+      if (
+        boyProfile.lat < -90 || boyProfile.lat > 90 ||
+        girlProfile.lat < -90 || girlProfile.lat > 90 ||
+        boyProfile.lon < -180 || boyProfile.lon > 180 ||
+        girlProfile.lon < -180 || girlProfile.lon > 180
+      ) {
+        return fail(c, 'INVALID_INPUT', 'Latitude must be between -90 and 90, and longitude between -180 and 180.', 400);
+      }
       const result = calculateDeepSynastry(boyProfile, girlProfile);
       logCalculation(c, '/api/v1/astrology/matchmaking/synastry', body);
       logHistory('/api/v1/astrology/matchmaking/synastry', body, result, c);
@@ -91,7 +99,9 @@ export class MuhuratController {
       // hidden behind a generic 500. Mirror its own checks as honest 400s.
       if (
         typeof latitude !== 'number' || !Number.isFinite(latitude) ||
-        typeof longitude !== 'number' || !Number.isFinite(longitude)
+        typeof longitude !== 'number' || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180
       ) {
         return fail(c, 'INVALID_INPUT', 'Invalid latitude/longitude parameters.', 400);
       }

@@ -1,7 +1,14 @@
 // Astrology NASA — dual-gateway billing client (Razorpay + Zoho Payments).
 // No price is computed here: the server sends every amount and signature from PostgreSQL.
 
-import { fetchWithTimeout, getAstroApiBaseUrl, getAccessToken, refreshAuthSession } from './api-client';
+import {
+  clearAuthState,
+  fetchWithTimeout,
+  getAstroApiBaseUrl,
+  getAccessToken,
+  notifySessionExpired,
+  refreshAuthSession,
+} from './api-client';
 import type { ZohoCreatedSession } from './zoho-billing';
 
 export interface GatewayAvailability {
@@ -109,6 +116,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const renewed = await refreshAuthSession();
     if (renewed) {
       response = await send();
+    }
+    if (response.status === 401) {
+      clearAuthState();
+      notifySessionExpired();
     }
   }
   const body = (await response.json().catch(() => null)) as Envelope<T> | null;
