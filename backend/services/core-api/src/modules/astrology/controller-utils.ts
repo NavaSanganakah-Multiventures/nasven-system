@@ -6,6 +6,7 @@
 import { Context } from 'hono';
 import { AstrologyAuthContext, GUEST_USER_ID } from './astrology-auth.middleware';
 import { logApiUsage, logCalculationHistory, resolveIpAddress } from './usage.service';
+import { logger } from '../../core/observability/logger';
 
 export function ok(c: Context, data: unknown, status = 200): Response {
   return c.json({ success: true, data }, status as 200);
@@ -13,6 +14,21 @@ export function ok(c: Context, data: unknown, status = 200): Response {
 
 export function fail(c: Context, code: string, message: string, status: number): Response {
   return c.json({ success: false, error: { code, message } }, status as 400);
+}
+
+/** Preserve the public code/status without exposing an engine exception. */
+export function unexpectedCalculationFailure(c: Context, _err: unknown, code: string, status: number): Response {
+  logger.error('astrology.calculation_failed', {
+    code,
+    status,
+    errorType: 'calculation_failure',
+  });
+  const message = status === 404
+    ? 'No matching result found.'
+    : status === 400
+      ? 'Calculation failed. Check the input and try again.'
+      : 'Calculation unavailable. Please try again.';
+  return fail(c, code, message, status);
 }
 
 export function successWithMessage(c: Context, message: string, data: unknown, status = 200): Response {
@@ -151,7 +167,7 @@ export interface CalculationRunOptions<B, R> {
 /**
  * Shared shape of every calculation handler: parse body → validate → compute
  * (unchanged service call) → usage/history logging → `{ success, data }`.
- * On failure the endpoint's historical error code/status/message pass through.
+ * On failure the endpoint's error code/status pass through; exception text stays private.
  * Bad-input validation failures return 400 INVALID_INPUT before the service
  * is called; inputs the service previously accepted keep flowing through
  * untouched because numeric validation accepts anything coercible to a
@@ -200,8 +216,8 @@ export async function runCalculation<B, R>(c: Context, opts: CalculationRunOptio
     logCalculation(c, opts.endpoint, body);
     logHistory(opts.endpoint, body, result, c);
     return ok(c, result);
-  } catch (err: any) {
+  } catch (err: unknown) {
     const status = opts.errorStatusFor ? opts.errorStatusFor(err) : (opts.errorStatus ?? 500);
-    return fail(c, opts.errorCode, err?.message, status);
+    return unexpectedCalculationFailure(c, err, opts.errorCode, status);
   }
 }

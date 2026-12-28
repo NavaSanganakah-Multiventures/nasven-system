@@ -23,6 +23,9 @@ Reverse-search and chart-SVG calculation exceptions return generic 400 messages;
 internal exception text is not included in the public response.
 Synastry and Prashna calculation exceptions use generic 500 messages; internal
 exception text is not returned to clients.
+Calculation validation errors use `INVALID_INPUT` with a specific safe message.
+Unexpected calculator exceptions preserve the endpoint error code and HTTP status
+but return a generic message (400/404/500); internal exception text is never public.
 Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---
