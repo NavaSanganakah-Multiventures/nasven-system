@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Card, DataTable, Field, Input, StatusBadge } from '@nasven/ui';
 import {
-  oauthClientsApi, parseOAuthClient, type OAuthClient, type CreatedOAuthClient,
+  oauthClientsApi, parseOAuthClient, OAuthClientValidationError, type OAuthClient, type CreatedOAuthClient,
 } from '@/lib/oauth-clients-api';
 
 export function OAuthClientsView({ token }: { token: string }) {
@@ -16,6 +16,10 @@ export function OAuthClientsView({ token }: { token: string }) {
   const [listError, setListError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [fieldError, setFieldError] = useState<OAuthClientValidationError | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useRef(false);
   const [name, setName] = useState('');
   const [redirects, setRedirects] = useState('');
   const [publicClient, setPublicClient] = useState(false);
@@ -45,6 +49,18 @@ export function OAuthClientsView({ token }: { token: string }) {
     return () => { cancelled = true; invalidate(); };
   }, [invalidate, reload, token]);
 
+  useEffect(() => {
+    if (created) resultHeading.current?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      formHeading.current?.focus();
+    }
+  }, [created]);
+
+  useEffect(() => {
+    if (fieldError) document.getElementById(fieldError.field === 'name' ? 'oauth-name' : 'oauth-redirects')?.focus();
+  }, [fieldError]);
+
   function startAction() {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -62,16 +78,19 @@ export function OAuthClientsView({ token }: { token: string }) {
   async function createClient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (created || !startAction()) return;
+    setFieldError(null);
     try {
       const input = parseOAuthClient(name, redirects, publicClient);
       const result = await oauthClientsApi.create(token, input);
       setCreated(result);
+      setNotice('नया OAuth client तैयार है। परिणाम नीचे है।');
       setName('');
       setRedirects('');
       setPublicClient(false);
       await reload(currentToken.current);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'अनुरोध विफल हुआ।');
+      if (err instanceof OAuthClientValidationError) setFieldError(err);
+      else setError(err instanceof Error && err.message ? err.message : 'अनुरोध विफल हुआ।');
     } finally {
       endAction();
     }
@@ -102,6 +121,7 @@ export function OAuthClientsView({ token }: { token: string }) {
   }
 
   function dismissCreated() {
+    returnFocus.current = true;
     setCreated(null);
     setNotice('');
   }
@@ -115,7 +135,9 @@ export function OAuthClientsView({ token }: { token: string }) {
       </Card>
 
       {created ? (
-        <Card title="नया OAuth client तैयार है" description={created.name}>
+        <Card>
+          <h3 className="ns-card-title" ref={resultHeading} tabIndex={-1}>नया OAuth client तैयार है</h3>
+          <p className="ns-card-desc">{created.name}</p>
           <div className="space-y-4 mt-3">
             <p className="text-sm text-foreground">
               {created.clientSecret
@@ -138,10 +160,12 @@ export function OAuthClientsView({ token }: { token: string }) {
           </div>
         </Card>
       ) : (
-        <Card title="नया OAuth client बनाएँ" description="Confidential client का secret केवल निर्माण के बाद इसी पृष्ठ पर एक बार दिखेगा। निर्माण के दौरान पृष्ठ न छोड़ें।">
-          <form onSubmit={createClient} className="space-y-4 mt-3">
-            <Field htmlFor="oauth-name" label="Application name">
-              <Input id="oauth-name" value={name} onChange={e => setName(e.target.value)} required minLength={2} maxLength={120} disabled={busy} autoComplete="off" />
+        <Card>
+          <h3 className="ns-card-title" ref={formHeading} tabIndex={-1}>नया OAuth client बनाएँ</h3>
+          <p className="ns-card-desc">Confidential client का secret केवल निर्माण के बाद इसी पृष्ठ पर एक बार दिखेगा। निर्माण के दौरान पृष्ठ न छोड़ें।</p>
+          <form onSubmit={createClient} noValidate className="space-y-4 mt-3">
+            <Field htmlFor="oauth-name" label="Application name" error={fieldError?.field === 'name' ? fieldError.message : undefined}>
+              <Input id="oauth-name" value={name} onChange={e => { setName(e.target.value); if (fieldError?.field === 'name') setFieldError(null); }} required minLength={2} maxLength={120} disabled={busy} autoComplete="off" />
             </Field>
             <Field htmlFor="oauth-type" label="Client type" hint="Server/backend: Confidential (secret). Browser/mobile: Public (PKCE, no secret).">
               <select id="oauth-type" className="ns-input" value={publicClient ? 'public' : 'confidential'}
@@ -150,9 +174,9 @@ export function OAuthClientsView({ token }: { token: string }) {
                 <option value="public">Public (PKCE)</option>
               </select>
             </Field>
-            <Field htmlFor="oauth-redirects" label="Redirect URIs" hint="हर URI अलग पंक्ति में, अधिकतम 10। HTTPS; localhost/loopback पर HTTP भी।">
+            <Field htmlFor="oauth-redirects" label="Redirect URIs" error={fieldError?.field === 'redirects' ? fieldError.message : undefined} hint="हर URI अलग पंक्ति में, अधिकतम 10। HTTPS; localhost/loopback पर HTTP भी।">
               <textarea id="oauth-redirects" className="ns-input" rows={3} value={redirects} required
-                onChange={e => setRedirects(e.target.value)} disabled={busy} autoComplete="off" />
+                onChange={e => { setRedirects(e.target.value); if (fieldError?.field === 'redirects') setFieldError(null); }} disabled={busy} autoComplete="off" />
             </Field>
             <Button type="submit" disabled={busy}>{busy ? 'प्रक्रिया जारी…' : 'Create OAuth Client'}</Button>
           </form>
@@ -172,7 +196,7 @@ export function OAuthClientsView({ token }: { token: string }) {
                   <div className="space-y-1">
                     <p>{row.name}</p>
                     <code className="block break-all select-all">{row.client_id}</code>
-                    <Button variant="ghost" onClick={() => void copy(row.client_id, 'Client ID')}>Copy ID</Button>
+                    <Button variant="ghost" aria-label={`Copy ID for ${row.name} (${row.client_id})`} onClick={() => void copy(row.client_id, 'Client ID')}>Copy ID</Button>
                   </div>
                 ) },
                 { key: 'redirects', label: 'Redirect URIs', render: row => (
@@ -182,7 +206,7 @@ export function OAuthClientsView({ token }: { token: string }) {
                 { key: 'status', label: 'Status', render: row =>
                   <StatusBadge tone={row.is_active ? 'ok' : 'neutral'}>{row.is_active ? 'Active' : 'Inactive'}</StatusBadge> },
                 { key: 'action', label: 'Action', render: row => row.is_active
-                  ? <Button variant="ghost-danger" disabled={busy || Boolean(created)} onClick={() => void deactivate(row)}>Deactivate</Button>
+                  ? <Button variant="ghost-danger" aria-label={`Deactivate ${row.name} (${row.client_id})`} disabled={busy || Boolean(created)} onClick={() => void deactivate(row)}>Deactivate</Button>
                   : '—' },
               ]} />
           )}

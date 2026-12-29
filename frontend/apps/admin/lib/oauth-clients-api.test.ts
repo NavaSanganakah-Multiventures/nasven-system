@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { oauthClientsApi, parseOAuthClient } from './oauth-clients-api';
+import { oauthClientsApi, parseOAuthClient, OAuthClientValidationError } from './oauth-clients-api';
 
 const input = { name: 'Fixture app', redirectUris: ['https://example.test/callback'], isPublic: false };
 const fixtureId = 'fixture-client';
@@ -12,9 +12,9 @@ test('validation matches existing registration constraints', () => {
     { name: 'Dev', redirectUris: ['http://localhost:3100/callback', 'http://[::1]:3100/callback'], isPublic: true });
   for (const uri of ['', 'relative', 'http://example.test/callback', 'https://example.test/callback#hash',
     'https://example.test/' + 'x'.repeat(512), Array(11).fill('https://example.test/callback').join('\n')]) {
-    assert.throws(() => parseOAuthClient('Fixture', uri, false));
+    assert.throws(() => parseOAuthClient('Fixture', uri, false), err => err instanceof OAuthClientValidationError && err.field === 'redirects');
   }
-  assert.throws(() => parseOAuthClient('a', input.redirectUris[0], false));
+  assert.throws(() => parseOAuthClient('a', input.redirectUris[0], false), err => err instanceof OAuthClientValidationError && err.field === 'name');
 });
 
 test('actual API client uses admin bearer requests, no-store, and only returns one-time secret on create', async () => {
@@ -60,6 +60,11 @@ test('rejected and incomplete create responses cannot expose arbitrary error con
     await assert.rejects(oauthClientsApi.create('fixture-bearer', input), err =>
       err instanceof Error && err.message.includes('सुपरएडमिन') && !err.message.includes(fixtureValue));
     assert.equal(requests, 1);
+    for (const [code, field] of [['invalid_request', 'name'], ['invalid_redirect_uri', 'redirects']]) {
+      globalThis.fetch = async () => Response.json({ success: false, error: { code, message: fixtureValue } }, { status: 400 });
+      await assert.rejects(oauthClientsApi.create('fixture-bearer', input), err =>
+        err instanceof OAuthClientValidationError && err.field === field && !err.message.includes(fixtureValue));
+    }
     globalThis.fetch = async () => Response.json({ success: true, data: { ...input, clientId: fixtureId, clientSecret: null } });
     await assert.rejects(oauthClientsApi.create('fixture-bearer', input), /अधूरा/);
     globalThis.fetch = async () => { throw new Error(fixtureValue); };

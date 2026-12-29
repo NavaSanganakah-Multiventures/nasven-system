@@ -22,18 +22,22 @@ export interface CreatedOAuthClient extends CreateOAuthClient {
   clientSecret: string | null;
 }
 
+export class OAuthClientValidationError extends Error {
+  constructor(readonly field: 'name' | 'redirects', message: string) { super(message); }
+}
+
 /** Match registration validation; the API remains the authoritative validator. */
 export function parseOAuthClient(name: string, redirects: string, isPublic: boolean): CreateOAuthClient {
   name = name.trim();
-  if (name.length < 2 || name.length > 120) throw new Error('नाम 2 से 120 अक्षरों का होना चाहिए।');
+  if (name.length < 2 || name.length > 120) throw new OAuthClientValidationError('name', 'नाम 2 से 120 अक्षरों का होना चाहिए।');
   const redirectUris = redirects.split(/\r?\n/).map(uri => uri.trim()).filter(Boolean);
-  if (!redirectUris.length || redirectUris.length > 10) throw new Error('1 से 10 redirect URI दर्ज करें।');
+  if (!redirectUris.length || redirectUris.length > 10) throw new OAuthClientValidationError('redirects', '1 से 10 redirect URI दर्ज करें।');
   for (const uri of redirectUris) {
     let url: URL;
-    try { url = new URL(uri); } catch { throw new Error('हर redirect URI एक पूर्ण URL होना चाहिए।'); }
+    try { url = new URL(uri); } catch { throw new OAuthClientValidationError('redirects', 'हर redirect URI एक पूर्ण URL होना चाहिए।'); }
     if (uri.length > 512 || url.hash || (url.protocol !== 'https:' &&
         !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)))) {
-      throw new Error('Redirect URI: HTTPS आवश्यक है; केवल loopback पर HTTP अनुमत है। Fragment न दें (अधिकतम 512 अक्षर)।');
+      throw new OAuthClientValidationError('redirects', 'Redirect URI: HTTPS आवश्यक है; केवल loopback पर HTTP अनुमत है। Fragment न दें (अधिकतम 512 अक्षर)।');
     }
   }
   return { name, redirectUris, isPublic };
@@ -49,8 +53,8 @@ async function request<T>(token: string, path = '', init: RequestInit = {}): Pro
   if (!res.ok || body?.success !== true || !body.data) {
     // Do not render arbitrary server response text or potentially sensitive payloads.
     if (res.status === 401 || res.status === 403) throw new Error('सुपरएडमिन अनुमति आवश्यक है।');
-    if (body?.error?.code === 'invalid_redirect_uri') throw new Error('Redirect URI अमान्य है।');
-    if (body?.error?.code === 'invalid_request') throw new Error('क्लाइंट विवरण अमान्य हैं।');
+    if (body?.error?.code === 'invalid_redirect_uri') throw new OAuthClientValidationError('redirects', 'Redirect URI अमान्य है।');
+    if (body?.error?.code === 'invalid_request') throw new OAuthClientValidationError('name', 'क्लाइंट विवरण अमान्य हैं।');
     throw new Error('OAuth client अनुरोध विफल हुआ। सूची रिफ्रेश करके स्थिति जाँचें।');
   }
   return body.data as T;
