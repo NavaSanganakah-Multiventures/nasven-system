@@ -1,5 +1,7 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+
 import { ShieldCheck, LogOut, Cpu, Database, KeyRound } from 'lucide-react';
 import { VedicMuhurtaBar } from './vedic-muhurta-bar';
 
@@ -23,7 +25,17 @@ const TAB_TITLES: Record<string, string> = {
   migrations: 'PostgreSQL DDL Migration Auditing & Schemas',
 };
 
+const WIDE_VIEWPORT = '(min-width: 80rem)';
+function subscribeWideViewport(onChange: () => void) {
+  const media = window.matchMedia(WIDE_VIEWPORT);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+const getWideViewport = () => window.matchMedia(WIDE_VIEWPORT).matches;
+const getServerViewport = () => false;
+
 export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout }: AdminTopbarProps) {
+  const wideViewport = useSyncExternalStore(subscribeWideViewport, getWideViewport, getServerViewport);
   return (
     <header className="h-16 px-3 lg:px-6 bg-surface border-b border-line/80 flex items-center justify-between gap-2 lg:gap-8 shrink-0 select-none">
       <div className="flex items-center min-w-0 gap-3">
@@ -36,7 +48,7 @@ export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout 
 
       <div className="flex shrink-0 items-center gap-2 lg:gap-4">
         {/* Live Kaal-Jnana Auspicious Aura Bar */}
-        <div className="hidden xl:block"><VedicMuhurtaBar token={token || null} /></div>
+        {wideViewport && <VedicMuhurtaBar token={token || null} />}
 
         <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
           <Database className="w-3.5 h-3.5 text-emerald-400" />

@@ -22,6 +22,7 @@ export function OAuthClientsView({ token }: { token: string }) {
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
   const returnFocus = useRef(false);
+  const lastFocusedError = useRef<OAuthClientValidationError | null>(null);
   const [name, setName] = useState('');
   const [redirects, setRedirects] = useState([{ id: 0, value: '' }]);
   const nextRedirectId = useRef(1);
@@ -62,6 +63,8 @@ export function OAuthClientsView({ token }: { token: string }) {
   }, [created]);
 
   useEffect(() => {
+    if (fieldError === lastFocusedError.current) return;
+    lastFocusedError.current = fieldError;
     if (fieldError) {
       const row = redirects[fieldError.rowIndex ?? 0];
       document.getElementById(fieldError.field === 'name' ? 'oauth-name' : `oauth-uri-${row?.id}`)?.focus();
