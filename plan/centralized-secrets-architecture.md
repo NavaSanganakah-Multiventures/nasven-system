@@ -42,10 +42,13 @@ without editing multiple repositories, and retain a predictable small budget.
 | `docs/secrets.md`, `docs/secrets-backup.md` | Legacy/partial notes on old Worker/host secret placement and encrypted disaster archive; some descriptions predate current topology. Rules 19/24 and present workflows govern. Reconcile documentation only after approved source change. |
 
 Existing GitHub Actions secret values cannot be retrieved via the management
-API. Do not attempt to extract or print them from workflows. For an approved
-migration, obtain a value from its original provider through an authorized
-operator, or issue a replacement under an approved rotation plan. Distinguish
-provider replacement, vault storage, target deployment and revocation.
+API. A separately authorized trusted Actions job can consume explicitly
+selected values through its ordinary secrets context and copy them to approved
+Google targets without revealing them (see initial bootstrap below). Never dump,
+print, enumerate or export the entire context. If a value is unavailable to that
+approved job, stop; an authorized operator can obtain it from its original
+provider or perform a separately approved rotation. Distinguish initial copy,
+provider replacement, authority transition, target deployment and revocation.
 
 ## 3. Proposed authority and distribution
 
@@ -64,10 +67,11 @@ Google Secret Manager: versioned secret per access boundary
              +--> exceptional scoped GitHub App mirror --> approved legacy target
 ```
 
-One authority **per logical credential at a time**. During gradual migration,
-record whether each credential is still GitHub-authoritative or GCP-authoritative;
-a legacy mirror is a derivative, never a second editable source. No bidirectional
-sync. Retain the existing source/runtime until an approved cutover is validated.
+One authority **per logical credential at a time**. During initial
+GitHub-to-Google bootstrap, all copied credentials remain GitHub-authoritative.
+Only after an approved per-credential transition may GCP become authoritative;
+a legacy mirror is a derivative, never a second editable source. No recurring
+reverse or bidirectional sync. Retain the existing source/runtime until an approved cutover is validated.
 Prefer direct fetch at deploy/startup and cache only within authorized process
 memory; no Secret Manager request per user/API operation.
 
@@ -96,6 +100,83 @@ variables carry them, not secret payloads. Internal hosts, IP allowlists,
 payment identifiers and user data stay restricted until classification proves
 otherwise. Do not rename/remove currently registered Rule 24 secrets or change
 runtime env names without explicit compatibility review.
+
+### 3A. Initial GitHub → Google bootstrap (PLANNED, before authority transition)
+
+The Director requested a one-time GitHub Actions migration workflow first:
+copy approved existing GitHub secrets and classified variables into Google
+Cloud **without changing or deleting any GitHub secret/variable**. GitHub
+remains authoritative throughout this bootstrap. Google versions are staged
+copies, not deployed inputs. This proposal is not runnable workflow code or
+permission to copy values today; no scheduled, automatic or reverse sync.
+
+- An independently approved metadata-only manifest enumerates each source
+  repository ID, environment and existing logical name; immutable destination
+  project/secret name, required or optional status, owner, source revision and
+  authorized copy batch. No arbitrary name/target arguments, wildcard or
+  cross-repository enumeration. Freeze relevant source rotations while the
+  batch is approved/queued; if source metadata changed, hold for new approval.
+  GitHub repository/org secrets are resolved on queue and environment secrets
+  on job start, so do not claim an atomic multi-source snapshot.
+- Each source repo runs its own protected, manually dispatched trusted job
+  using a fixed explicit environment mapping such as the literal reference
+  `${{ secrets.APPROVED_NAME }}` (placeholder, not a real secret). Only the
+  allowlisted step receives the selected value. Never call `toJSON(secrets)`,
+  export the whole context, use a job's `GITHUB_TOKEN` as payload, or copy repo
+  credentials to a central runner. A management API can supply names/timestamps
+  but cannot return existing secret contents; don't try to recover them.
+- A Google administrator separately approves and pre-creates dedicated staging
+  secret resources with no live consumer, exact immutable project allowlist,
+  replication/retention and access isolation. Use per-repo/job protected WIF
+  (section 4), and bind `roles/secretmanager.secretVersionAdder` ONLY on each
+  approved existing secret. The official
+  [IAM role](https://docs.cloud.google.com/secret-manager/docs/access-control)
+  allows appending versions, not reading secret payloads, creating arbitrary
+  secrets, changing IAM/aliases, disabling/destroying versions or deleting
+  resources. No Secret Accessor permission merely to compare values.
+- Separate read-only metadata preflight (authorized operator or independently
+  constrained metadata identity, not a broad accessor) verifies destination
+  existence, ownership/boundary and approved version state; missing, unexpected
+  pre-existing contents, live-consumer target, wrong project or insufficient
+  authorization fail closed. Default target is newly pre-created and empty.
+  Adding a version to a nonempty target requires explicit separate approval
+  confirming the prior versions and consumers are preserved.
+- Dry-run uses only manifest validation and authorized metadata, no actual
+  secret expressions resolved, no Google addVersion calls, no GitHub writes
+  and no deploy. Synthetic tests must cover exact source/target identity,
+  required missing/empty values, optional absent values, multiline/binary-safe
+  transport constraints, wrong project/name/environment, changed source,
+  duplicate receipt, nonempty target, deny/403, 429, timeout and partial group
+  success. Never simulate dry-run by writing and then deleting.
+- After separate copy authorization, required mappings must validate before
+  mutation. Resolve only the approved values within the trusted job and append
+  to agreed existing Google secrets over authenticated TLS without stdout,
+  argv, debug traces, artifacts, caches or cross-job outputs. Do not modify any
+  existing version, update aliases, rotate provider keys, dispatch workflows,
+  deploy applications, delete resources or write back to GitHub. Existing
+  deployments continue to use GitHub values; staged copies have no app access.
+- Persist restricted metadata-only receipts per manifest revision/source and
+  target/version response (run, result, timestamp; no value or value hash).
+  Serialize by target and skip any previously acknowledged identical migration
+  entry; changed values require a new approved source revision, not a blind
+  comparison. Google addVersion is not an idempotent overwrite: on a timeout
+  or ambiguous response, stop that target and reconcile version metadata and
+  audit events before retrying. Do not blindly retry and create duplicates.
+  Distinguish known-not-written from uncertain and already-acknowledged.
+  Partial batch failures halt follow-on activity, preserve successful receipts
+  and report only remaining targets. Never infer data equality from metadata.
+- Treat genuinely nonsecret GitHub variables separately via an explicit
+  `${{ vars.APPROVED_NAME }}` mapping or metadata-safe configuration export.
+  Public values can remain in GitHub Variables or an approved Google config
+  store (e.g. Parameter Manager) under a distinct config writer, not the
+  secret-version-adder identity; do not bulk copy or reclassify restricted
+  internal values. Parameter resources/version costs and access policies need
+  their own approval. No production values appear in this design.
+- Before apply, estimate active-version delta, billing-account remaining free
+  allowance, approved max batch size and per-target version cap (section 5).
+  Copies add billable active versions and do not equal provider rotation. If
+  estimated budget/limits exceeded, hold instead of deleting prior versions.
+  Retention/cleanup and authority transition remain distinct Director decisions.
 
 ## 4. Least privilege, environment separation and threat model
 
@@ -265,14 +346,15 @@ Algorithm (planned):
 
 | Phase | Deliverable / evidence required before progressing |
 | --- | --- |
-| A. Policy decision | Director approves GitHub organization-only vs GCP authority, explicitly revises Rules 19/24 in dedicated rules PR, source transition and audit inventory; confirm plan, billing, project/data residency and recovery ownership. |
+| A. Policy decision | Director approves one-time staged GitHub → Google bootstrap while GitHub remains authority, explicitly reviews Rules 19/24 implications in dedicated rules PR, exact target/source allowlist and audit inventory; confirm plan, billing, project/data residency and recovery ownership. Future GCP authority requires a separate decision. |
 | B. Design contract and isolated fixtures | Metadata-only manifest/schema and validation; dependency/action pinning; synthetic WIF claim fixtures reject wrong IDs, fork/branch/tag/event/env/workflow/audience and missing claims. Dry-run test has no value access/write/deploy. Secret-scan, fail-closed required/optional checks, no values in logs/args/artifacts (including transformed/multiline). |
-| C. Approved disposable pilot | One low-risk synthetic credential, isolated nonproduction project/repo, direct WIF only; negative permission tests and audit evidence. Check current free usage/cost and cleanup. No live customer/payment/signing/DB secrets. |
+| C. Approved disposable bootstrap pilot | One low-risk synthetic GitHub fixture, pre-created nonproduction Google target, scoped WIF Secret Version Adder only; exercise dry-run/apply, negative permissions, duplicate/timeout/partial receipts and cost limits. No real secret copy or deployment. A limited live one-time copy requires separate approval; GitHub remains authoritative. |
 | D. Legacy adapter or mirror (if needed) | Separate PRs/test fixtures: exact version pin, scoped App per-target validation, sealed-box fixture, 403/429/5xx/timeout, partial multi-target write, retry/replay, mismatch/shadowing, permission-denied and no-op dry-run, no actual sync until explicit approval. |
-| E. Approved single-consumer production migration | Backward-compatible tested target serializer, known-good prior credential/version and rollback rehearsal; health plus service-specific validation; separate written Director rollout approval. No broad rollout. |
+| E. Approved single-consumer authority transition | Review exact staged copy and dedicated source-of-truth rule change; backward-compatible tested target serializer, known-good prior credential/version and rollback rehearsal; health plus service-specific validation; separate written Director rollout approval. No broad rollout, no unapproved reverse sync. |
 | F. Controlled expansion | One credential group/repo at a time with owner approval, audit receipts, verified access/rotation/rollback and cost monitoring. Decommission old paths only when no consumers remain and Rule24 audit updated. |
 
-**Decisions still reserved for Director:** source-of-truth/rule amendment;
+**Decisions still reserved for Director:** exact initial copy batch and pre-created
+Google destination permission/cost; future source-of-truth/rule amendment;
 approved GCP project/billing and budget; allowed repository/job identities and
 cross-repository owners; whether GitHub plan supports necessary gates; which
 specific credential groups and provider rotations; whether a mirror/App
@@ -289,6 +371,9 @@ by this plan.
 - [GitHub Actions secret API permissions/encryption](https://docs.github.com/en/rest/actions/secrets)
 - [GitHub App installation token scope](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)
 - [Google Workload Identity Federation for deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
+- [Google Secret Version Adder and IAM roles](https://docs.cloud.google.com/secret-manager/docs/access-control)
+- [Google Secret Manager add version](https://docs.cloud.google.com/secret-manager/docs/add-secret-version)
+- [Google Parameter Manager overview](https://docs.cloud.google.com/secret-manager/parameter-manager/docs/overview)
 - [Google Secret Manager best practices](https://docs.cloud.google.com/secret-manager/docs/best-practices)
 - [Google Secret Manager audit logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
 - [Google Secret Manager pricing](https://cloud.google.com/secret-manager/pricing)
