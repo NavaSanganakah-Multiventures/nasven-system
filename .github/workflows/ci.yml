@@ -19,35 +19,6 @@ permissions:
   contents: read
 
 jobs:
-  runtime-container-smoke:
-    name: Isolated Core API Docker Runtime Smoke
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout PR merge candidate
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-
-      - name: Verify Dockerfile changes on an isolated container
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- Dockerfile; then
-            echo "No core Dockerfile change; runtime image smoke not required."
-            exit 0
-          fi
-          image="nasven/core-api-ci:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          trap 'docker image rm "$image" >/dev/null 2>&1 || true' EXIT
-          docker build --tag "$image" .
-          docker run --rm --network none --entrypoint node "$image" -e '
-            require("node:assert/strict").equal(process.version, "v22.24.0");
-            for (const pkg of ["hono", "@hono/node-server", "nodemailer", "sanitize-html", "sharp"]) require(pkg);
-            console.log("Pinned Node runtime and dependency imports: PASS");
-          '
-
   code-quality:
     name: Code Quality & Modularity Guard
     runs-on: ubuntu-latest

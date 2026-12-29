@@ -25,7 +25,7 @@ The entire digital ecosystem is consolidated within this single sovereign monore
 nasven-system/
 ├── backend/                       [Pure Central Backend Gateway & Compute Engine]
 │   ├── services/
-│   │   ├── core-api/              (Node.js 22.24.0 in Docker and core CI + TypeScript + Hono.js on Port 3000)
+│   │   ├── core-api/              (Node.js 20 in Docker and CI + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
 │   ├── shared/database/           (PostgreSQL schemas and numbered migrations; Neon is the production DB)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
@@ -266,15 +266,3 @@ warranty** — the software is provided "as is".
   redistribute it.
 - A derivative published on an app store must use its own application id, its own
   signing key and its own name.
-
-
-### Core runtime migration (PARTIAL until verified rollout)
-
-Node 22.24.0 is the pinned core CI and Docker runtime; the root package requires
-Node 22.24.0 or newer in the 22.x line. This does not upgrade application
-dependencies. Merge/deployment is blocked until the separate image-rollback
-safeguards are reviewed, approved and verified in an isolated Docker exercise,
-the bootstrap/restore companion is ready, and the Director authorizes rollout.
-Do not merge the grouped Hono/node-server dependency upgrade ahead of runtime
-migration. Node 22 reaches end of support in April 2027; plan its successor
-before then. No actual VPS migration has been performed by this change.
