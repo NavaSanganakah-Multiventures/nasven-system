@@ -5,10 +5,13 @@ ROLLBACK_SERVICES=(api heavy-worker caddy cloudflared)
 declare -A PREVIOUS_IMAGES PREVIOUS_TAGS
 
 running_image_id() {
-    local service="$1" container image
-    container=$("${COMPOSE[@]}" ps -q "$service") || return 1
+    local service="$1" container inspected image
+    container=$("${COMPOSE[@]}" ps -q --filter status=running "$service") || return 1
     [[ "$container" =~ ^[0-9a-f]{12,64}$ ]] || return 1
-    image=$(sudo docker inspect --format '{{.Image}}' "$container") || return 1
+    # Recheck status with image identity: it may stop after the list call.
+    inspected=$(sudo docker inspect --format '{{.State.Status}} {{.Image}}' "$container") || return 1
+    [[ "$inspected" == running\ * ]] || return 1
+    image="${inspected#running }"
     [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
     printf '%s\n' "$image"
 }

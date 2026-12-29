@@ -38,8 +38,12 @@ if [[ "$1" == compose ]]; then
         version) exit 0;;
         ps)
             if [[ "${2:-}" == -q ]]; then
-                [[ "$SCENARIO" == missing && "$3" == api ]] && exit 0
-                printf '%012s\n' '' | tr ' ' "$(service_char "$3")"
+                # Simulate a stale stopped replica appearing without a status filter.
+                [[ "$SCENARIO" == stale-stopped && "${3:-}" != --filter ]] && printf '%012s\n' '' | tr ' ' e
+                [[ "$3 $4" == "--filter status=running" ]]
+                [[ "$SCENARIO" == missing && "$5" == api ]] && exit 0
+                [[ "$SCENARIO" == ambiguous && "$5" == api ]] && printf '%012s\n' '' | tr ' ' e
+                printf '%012s\n' '' | tr ' ' "$(service_char "$5")"
             fi;;
         build) [[ "$SCENARIO" != build-fail ]];;
         run) [[ "$SCENARIO" != migration-fail ]];;
@@ -60,6 +64,8 @@ elif [[ "$1" == inspect ]]; then
     if [[ "$(cat "$PHASE")" == new || ( "$(cat "$PHASE")" == rollback && "$SCENARIO" == wrong-image ) ]]; then
         character=e
     fi
+    [[ "$3" == '{{.State.Status}} {{.Image}}' ]]
+    if [[ "$SCENARIO" == stopped-race ]]; then printf 'exited '; else printf 'running '; fi
     image_id "$character"
 elif [[ "$1" == image ]]; then
     case "$2" in
@@ -110,7 +116,7 @@ run_case() {
     bash "$TEMP/repo/infrastructure/scripts/docker-deploy.sh" > "$STATE/output" 2>&1 || status=$?
     if [[ "$status" != "$expected" ]]; then cat "$STATE/output"; cat "$TRACE"; return 1; fi
     case "$scenario" in
-        success)
+        success|stale-stopped)
             grep -q 'Deployment finished successfully' "$STATE/output"
             ! grep -q 'Restoring previous' "$STATE/output"
             [[ "$(grep -c 'docker image tag' "$TRACE")" == 4 ]]
@@ -119,7 +125,7 @@ run_case() {
             grep -q 'Cutover complete' "$STATE/output"
             [[ -f "$NASVEN_DOCKER_LOCK_FILE" ]]
             ! grep -q 'docker image tag' "$TRACE";;
-        missing|unhealthy|retain-fail)
+        missing|ambiguous|stopped-race|unhealthy|retain-fail)
             grep -q 'refusing rollout' "$STATE/output"
             ! grep -q ' build api' "$TRACE";;
         build-fail|migration-fail)
@@ -141,8 +147,9 @@ run_case() {
     echo "PASS $scenario"
 }
 run_case success 0
+run_case stale-stopped 0
 run_case first-success 0
-for case_name in api-fail worker-fail public-fail startup-fail missing unhealthy retain-fail build-fail migration-fail rollback-fail wrong-image wrong-tag rollback-health first-fail; do
+for case_name in api-fail worker-fail public-fail startup-fail missing ambiguous stopped-race unhealthy retain-fail build-fail migration-fail rollback-fail wrong-image wrong-tag rollback-health first-fail; do
     run_case "$case_name" 1
 done
-echo "Docker deployment rollback: 16 scenarios passed"
+echo "Docker deployment rollback: 19 scenarios passed"

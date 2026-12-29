@@ -12,6 +12,7 @@ TMP="$(mktemp -d)"
 PROJECT="nasven-rollback-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 COMPOSE=(sudo docker compose -p "$PROJECT" -f "$TMP/compose.yml")
 log() { echo "[rollback-fixture] $*"; }
+sudo docker compose version
 cleanup() {
     "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
     for service in "${ROLLBACK_SERVICES[@]}"; do
@@ -52,7 +53,16 @@ wait_worker() { wait_healthy heavy-worker; }
 wait_public() { wait_healthy caddy && wait_healthy cloudflared; }
 "${COMPOSE[@]}" up -d --no-build --pull never
 wait_api && wait_worker && wait_public || { echo "Initial fixture not healthy"; exit 1; }
+# Real Compose semantics: do not select arbitrary replicas or exited containers.
+"${COMPOSE[@]}" up -d --no-deps --scale api=2 --no-build --pull never api
+mapfile -t replicas < <("${COMPOSE[@]}" ps -q --filter status=running api)
+[[ "${#replicas[@]}" == 2 ]]
+! running_image_id api || { echo "Ambiguous running replicas accepted"; exit 1; }
+sudo docker stop --time 1 "${replicas[1]}"
+"${COMPOSE[@]}" ps --all -q --filter status=exited api | grep -Fxq "${replicas[1]}"
 capture_running_images
+sudo docker rm "${replicas[1]}"
+echo "Real Compose stopped replica ignored; multiple running replicas rejected: PASS"
 for service in "${ROLLBACK_SERVICES[@]}"; do
     sudo docker image tag "$PROJECT/candidate:latest" "$PROJECT/$service:latest"
 done
