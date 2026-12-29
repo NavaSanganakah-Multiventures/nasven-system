@@ -7,68 +7,16 @@
  * in cowork-zoho-reads.ts. Re-exports keep older import paths working.
  */
 
-import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
-import {
-  ZOHO_BOOKS_PROVIDER,
-  clearTokenCache,
-  getCachedToken,
-  getZohoConnection,
-  refreshZohoToken,
-  setCachedToken,
-  upsertZohoConnection,
-} from './cowork-connectors';
-import type { ZohoTokenBundle } from './cowork-connectors';
+import { ZOHO_BOOKS_PROVIDER, getZohoConnection } from './cowork-connectors';
+import { getZohoAccessToken, type ZohoAccess } from './cowork-zoho-token';
+export { getZohoAccessToken } from './cowork-zoho-token';
 
 export { ZOHO_BOOKS_MODULES, isZohoBooksModule } from './cowork-zoho-modules';
 export type { ZohoBooksModule, ZohoBooksModuleConfig } from './cowork-zoho-modules';
 
 export const ZOHO_API_BASE = 'https://www.zohoapis.in/books/v3';
-
-/** Per-user refresh lock: concurrent callers share one refresh round-trip. */
-const refreshInflight = new Map<string, Promise<ZohoTokenBundle>>();
-
-export async function getZohoAccessToken(
-  userId: string,
-  forceRefresh = false
-): Promise<{ token: string; organizationId: string | null; connectionId: string }> {
-  const conn = await getZohoConnection(userId);
-  if (!conn || conn.status !== 'connected' || !conn.access_token_encrypted) {
-    throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
-  }
-  if (!forceRefresh) {
-    const cached = getCachedToken(userId);
-    if (cached) return { token: cached, organizationId: conn.external_org_id, connectionId: conn.id };
-    const expiresAtMs = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
-    if (expiresAtMs > Date.now() + 60_000) {
-      const token = CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted);
-      setCachedToken(userId, token, expiresAtMs);
-      return { token, organizationId: conn.external_org_id, connectionId: conn.id };
-    }
-  }
-  if (!conn.refresh_token_encrypted) {
-    throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स का सत्र समाप्त हो गया है — फिर से कनेक्ट करें');
-  }
-  let inflight = refreshInflight.get(userId);
-  if (!inflight) {
-    inflight = (async () => {
-      const refreshed = await refreshZohoToken(
-        CryptoEngine.decryptAes256Gcm(conn.refresh_token_encrypted as string)
-      );
-      await upsertZohoConnection(userId, refreshed);
-      setCachedToken(userId, refreshed.accessToken, refreshed.expiresAt.getTime());
-      return refreshed;
-    })();
-    refreshInflight.set(userId, inflight);
-    const cleanup = () => {
-      if (refreshInflight.get(userId) === inflight) refreshInflight.delete(userId);
-    };
-    inflight.then(cleanup, cleanup);
-  }
-  const refreshed = await inflight;
-  return { token: refreshed.accessToken, organizationId: conn.external_org_id, connectionId: conn.id };
-}
 
 export function assertZohoOrgId(organizationId: string): string {
   const orgId = (organizationId || '').trim();
@@ -107,8 +55,10 @@ export async function zohoBooksGetJson(
   userId: string,
   path: string
 ): Promise<Record<string, unknown>> {
+  let retry: ZohoAccess | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { token, connectionId } = await getZohoAccessToken(userId, attempt === 1);
+    const access = await getZohoAccessToken(userId, retry);
+    const { token, connectionId } = access;
     let res: Response;
     try {
       res = await fetch(`${ZOHO_API_BASE}/${path}`, {
@@ -119,9 +69,9 @@ export async function zohoBooksGetJson(
     } catch {
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
     }
-    if (res.status === 401 && attempt === 0) {
-      clearTokenCache(userId);
-      continue;
+    if (res.status === 401) {
+      if (attempt === 0) { retry = access; continue; }
+      throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो बुक्स ने नया टोकन अस्वीकार किया — Connectors से रीकनेक्ट करें');
     }
     if (!res.ok) {
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', `ज़ोहो बुक्स से डेटा नहीं मिला (HTTP ${res.status})`);

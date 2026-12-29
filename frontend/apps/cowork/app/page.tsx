@@ -158,7 +158,7 @@ interface ConnectorInfo {
   id: string;
   name: string;
   configured: boolean;
-  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean } | null;
+  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean; reauthorization_required?: boolean } | null;
   comingSoon?: boolean;
 }
 interface ZohoInvoice {
@@ -381,12 +381,14 @@ export default function CoworkPage() {
     connected: boolean;
     external_org_id?: string | null;
     scopes_current?: boolean;
+    reauthorization_required?: boolean;
   } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const zohoConnectLock = useRef(false);
   const [approvalUi, setApprovalUi] = useState<ApprovalUi | null>(null);
   const [approvalStatus, setApprovalStatus] = useState('sent');
   const [approvalRef, setApprovalRef] = useState('main');
@@ -617,6 +619,7 @@ export default function CoworkPage() {
               connected: Boolean(zohoInfo.connection),
               external_org_id: zohoInfo.connection?.external_org_id ?? null,
               scopes_current: zohoInfo.connection?.scopes_current ?? true,
+              reauthorization_required: zohoInfo.connection?.reauthorization_required ?? false,
             }
           : null
       );
@@ -1590,6 +1593,8 @@ export default function CoworkPage() {
   }
 
   async function handleZohoConnect() {
+    if (zohoBusy || zohoConnectLock.current) return;
+    zohoConnectLock.current = true; setZohoBusy(true);
     try {
       const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
       if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
@@ -1599,7 +1604,7 @@ export default function CoworkPage() {
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
-    }
+    } finally { zohoConnectLock.current = false; setZohoBusy(false); }
   }
 
   async function handleSaveZohoOrg(orgOverride?: string) {
@@ -1796,18 +1801,8 @@ export default function CoworkPage() {
   }
 
   async function handleZohoReconnect() {
-    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नया consent screen खुलेगा और सभी modules के पूरे permissions मिलेंगे।')) return;
-    try {
-      await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
-      const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
-      if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
-        showError(new Error('अमान्य संयोजन पता मिला — कनेक्ट नहीं किया गया'));
-        return;
-      }
-      window.location.href = res.authorizeUrl;
-    } catch (e) {
-      showError(e);
-    }
+    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नई अनुमति मिलने तक पुराना कनेक्शन सुरक्षित रहेगा।')) return;
+    await handleZohoConnect();
   }
 
   async function handleGithubReconnect() {
@@ -2624,21 +2619,19 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" disabled={zohoBusy} onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>
               ) : (
                 <>
+                  {zohoConn.reauthorization_required ? (
+                    <p className="cw-note" role="status">पुराने कनेक्शन में स्थायी अनुमति नहीं है — सत्र बनाए रखने के लिए रीकनेक्ट करें।</p>
+                  ) : null}
                   {zohoConn.scopes_current === false ? (
                     <div className="cw-note" role="status">
                       <strong>नए permissions बाकी हैं।</strong> यह कनेक्शन पुराने scopes से बना है — रीकनेक्ट करने पर
                       सभी modules की पूरी पहुँच (ALL) मिलेगी, जिससे edits भी अनुमति के साथ हो सकेंगे।
-                      <div className="cw-actions">
-                        <button type="button" className="cw-accent" onClick={() => void handleZohoReconnect()}>
-                          रीकनेक्ट करें
-                        </button>
-                      </div>
                     </div>
                   ) : null}
                   <label className="cw-field">
@@ -2679,12 +2672,13 @@ export default function CoworkPage() {
                     संगठन चुनते/डालते ही save हो जाएगा — chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
                     भी वही संगठन उपयोग होगा। सभी modules के पूरे permissions (ALL) कनेक्ट करते समय माँगे जाएँगे; कोई भी
                     बदलाव (edit) आपकी Allow/Deny अनुमति के बाद ही होगा। पुराने कनेक्शन पर नए permissions न दिखें तो
-                    &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
+                    &ldquo;रीकनेक्ट करें&rdquo; चुनिए।
                   </p>
                   <div className="cw-actions">
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
                     </button>
+                    <button type="button" className="cw-ghost" onClick={() => void handleZohoReconnect()} disabled={zohoBusy}>रीकनेक्ट करें</button>
                     <button type="button" className="cw-ghost cw-ghost-danger" aria-label="कनेक्शन हटाइए: ज़ोहो बुक्स" onClick={() => void handleZohoDisconnect()}>
                       कनेक्शन हटाइए
                     </button>
