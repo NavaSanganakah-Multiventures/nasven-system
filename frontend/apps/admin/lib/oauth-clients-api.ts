@@ -23,21 +23,21 @@ export interface CreatedOAuthClient extends CreateOAuthClient {
 }
 
 export class OAuthClientValidationError extends Error {
-  constructor(readonly field: 'name' | 'redirects', message: string) { super(message); }
+  constructor(readonly field: 'name' | 'redirects', message: string, readonly rowIndex?: number) { super(message); }
 }
 
 /** Match registration validation; the API remains the authoritative validator. */
-export function parseOAuthClient(name: string, redirects: string, isPublic: boolean): CreateOAuthClient {
+export function parseOAuthClient(name: string, redirects: string | string[], isPublic: boolean): CreateOAuthClient {
   name = name.trim();
   if (name.length < 2 || name.length > 120) throw new OAuthClientValidationError('name', 'नाम 2 से 120 अक्षरों का होना चाहिए।');
-  const redirectUris = redirects.split(/\r?\n/).map(uri => uri.trim()).filter(Boolean);
+  const redirectUris = Array.isArray(redirects) ? redirects.map(uri => uri.trim()) : redirects.split(/\r?\n/).map(uri => uri.trim()).filter(Boolean);
   if (!redirectUris.length || redirectUris.length > 10) throw new OAuthClientValidationError('redirects', '1 से 10 redirect URI दर्ज करें।');
-  for (const uri of redirectUris) {
+  for (const [index, uri] of redirectUris.entries()) {
     let url: URL;
-    try { url = new URL(uri); } catch { throw new OAuthClientValidationError('redirects', 'हर redirect URI एक पूर्ण URL होना चाहिए।'); }
+    try { url = new URL(uri); } catch { throw new OAuthClientValidationError('redirects', 'हर redirect URI एक पूर्ण URL होना चाहिए।', index); }
     if (uri.length > 512 || url.hash || (url.protocol !== 'https:' &&
         !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)))) {
-      throw new OAuthClientValidationError('redirects', 'Redirect URI: HTTPS आवश्यक है; केवल loopback पर HTTP अनुमत है। Fragment न दें (अधिकतम 512 अक्षर)।');
+      throw new OAuthClientValidationError('redirects', 'Redirect URI: HTTPS आवश्यक है; केवल loopback पर HTTP अनुमत है। Fragment न दें (अधिकतम 512 अक्षर)।', index);
     }
   }
   return { name, redirectUris, isPublic };

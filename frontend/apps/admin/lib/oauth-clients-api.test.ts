@@ -14,6 +14,11 @@ test('validation matches existing registration constraints', () => {
     'https://example.test/' + 'x'.repeat(512), Array(11).fill('https://example.test/callback').join('\n')]) {
     assert.throws(() => parseOAuthClient('Fixture', uri, false), err => err instanceof OAuthClientValidationError && err.field === 'redirects');
   }
+  assert.deepEqual(parseOAuthClient('Fixture app', [' https://example.test/callback '], false), input);
+  assert.throws(() => parseOAuthClient('Fixture', ['https://example.test/callback', ''], false),
+    err => err instanceof OAuthClientValidationError && err.field === 'redirects' && err.rowIndex === 1);
+  assert.throws(() => parseOAuthClient('Fixture', ['https://example.test/callback', 'http://bad.test'], false),
+    err => err instanceof OAuthClientValidationError && err.rowIndex === 1);
   assert.throws(() => parseOAuthClient('a', input.redirectUris[0], false), err => err instanceof OAuthClientValidationError && err.field === 'name');
 });
 
