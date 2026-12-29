@@ -5,7 +5,7 @@
  */
 
 import { AstroTime, Observer, SiderealTime, Body } from 'astronomy-engine';
-import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, normalizeAngle, getObliquityDegrees } from './engine/astro-engine-core';
+import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, normalizeAngle, getObliquityDegrees, normalizeCalculationFrame } from './engine/astro-engine-core';
 
 export interface BhavachalitInput {
   year: number;
@@ -16,6 +16,9 @@ export interface BhavachalitInput {
   timezoneOffset?: number;
   latitude?: number;
   longitude?: number;
+  ayanamsa?: string;
+  observerType?: string;
+  calculationMode?: string;
 }
 
 export interface BhavaBoundary {
@@ -60,7 +63,9 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
   const obs = new Observer(latitude, longitude, 0);
 
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const ayanamsa = getAyanamsaFromTime(time, input.ayanamsa || 'LAHIRI');
+  // This endpoint historically used topocentric longitudes without a selector.
+  const calculationMode = normalizeCalculationFrame(input.calculationMode || input.observerType || 'topocentric');
 
   // 1. Lagna (1st house cusp)
   const gmst = SiderealTime(time);
@@ -137,7 +142,7 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
   ];
 
   for (const p of PLANETS) {
-    const ecl = getEclipticOfDate(BODY_MAP[p], time, obs, 'topocentric');
+    const ecl = getEclipticOfDate(BODY_MAP[p], time, obs, calculationMode);
     const nirayana = normalizeAngle(ecl.elon - ayanamsa);
     planetPositions.push({ name: P_NAMES[p], lon: nirayana });
   }

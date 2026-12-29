@@ -159,6 +159,8 @@ export interface CalculationRunOptions<B, R> {
   requiredTruthyOnly?: boolean;
   optionalNumericFields?: readonly string[];
   invalidNumericMessage?: string;
+  /** Optional context selectors: null/absent values keep historical defaults. */
+  optionalStringFields?: readonly string[];
   /** Date-valued fields that must parse via `new Date(value)` when present and truthy. */
   optionalDateFields?: readonly string[];
   compute: (body: B) => R;
@@ -197,6 +199,11 @@ export async function runCalculation<B, R>(c: Context, opts: CalculationRunOptio
         opts.invalidNumericMessage ?? 'Invalid numeric parameters: numeric fields must be numbers.',
         400
       );
+    }
+    if (opts.optionalStringFields) {
+      const rec = body as Record<string, unknown>;
+      const invalid = opts.optionalStringFields.some(field => rec[field] != null && typeof rec[field] !== 'string');
+      if (invalid) return fail(c, 'INVALID_INPUT', 'Invalid context parameters: selectors must be strings.', 400);
     }
     const rangeViolation = findNumericRangeViolation(body);
     if (rangeViolation) {

@@ -10,6 +10,8 @@ import { calculateShadbala, ShadbalaInput } from './shadbala.service';
 import { calculateBhavachalit, BhavachalitInput } from './bhavachalit.service';
 import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 
+const OPTIONAL_CHART_CONTEXT_FIELDS = ['ayanamsa', 'observerType', 'calculationMode'] as const;
+
 export class PanchangController {
   public static async calculate(c: Context) {
     return runCalculation<PanchangInput, ReturnType<typeof calculatePanchang>>(c, {
@@ -30,6 +32,7 @@ export class AshtakvargaController {
       requiredFields: ['year', 'month', 'day'],
       missingMessage: 'Missing date parameters',
       optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      optionalStringFields: OPTIONAL_CHART_CONTEXT_FIELDS,
       compute: (body) => calculateAshtakvarga(body),
     });
   }
@@ -56,6 +59,7 @@ export class BhavachalitController {
       requiredFields: ['year', 'month', 'day'],
       missingMessage: 'Missing date parameters',
       optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      optionalStringFields: OPTIONAL_CHART_CONTEXT_FIELDS,
       compute: (body) => calculateBhavachalit(body),
     });
   }
