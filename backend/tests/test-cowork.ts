@@ -8,9 +8,8 @@
  */
 
 import { app } from '../services/core-api/src/index';
-import { createCoworkSseBody } from '../services/core-api/src/modules/cowork/cowork-stream-response';
 import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
-import { aiProviderOverride } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
+import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
   graphForSkills,
@@ -1243,7 +1242,7 @@ threw = false;
 try { documentsFromJson({ documents: [{ title: 'empty' }] }, 'documents', 'r'); } catch { threw = true; }
 assert(threw, 'documentsFromJson rejects body-less items');
 
-// Terminal SSE must not reach the browser before upstream and metadata settle.
+// Terminal SSE follows upstream completion and bounded best-effort metadata.
 {
   const watchdog = setTimeout(() => { console.error('FAIL: SSE finalization did not settle'); process.exit(1); }, 5000);
   const order: string[] = [];
@@ -1256,7 +1255,7 @@ assert(threw, 'documentsFromJson rejects body-less items');
     yield { type: 'done', reply: 'sample complete' };
     order.push('upstream finished');
   }
-  const response = createCoworkSseBody(events(), async () => {
+  const response = CoworkConversationsController.createCoworkSseBody(events(), async () => {
     order.push('metadata started');
     startedTouch();
     await metadataGate;
@@ -1275,12 +1274,40 @@ assert(threw, 'documentsFromJson rejects body-less items');
   assert(decoder.decode(reply.value).includes('"type":"done"') && order[2] === 'metadata finished', 'SSE emits done after metadata settles');
   await reader.cancel();
   assert(order.join('|') === 'upstream finished|metadata started|metadata finished', 'post-done client cancellation cannot skip or repeat finalization');
-  const fallback = createCoworkSseBody(events(), async () => { throw new Error('synthetic metadata failure'); });
+  const fallback = CoworkConversationsController.createCoworkSseBody(events(), async () => { throw new Error('synthetic metadata failure'); });
   const fallbackReader = fallback.getReader();
   await fallbackReader.read();
   const fallbackDone = await fallbackReader.read();
   assert(decoder.decode(fallbackDone.value).includes('"type":"done"'), 'best-effort metadata failure does not discard completed reply');
   await fallbackReader.cancel();
+
+  const stuck = CoworkConversationsController.createCoworkSseBody(
+    events(), () => new Promise<void>(() => {}), 10
+  ).getReader();
+  await stuck.read();
+  const stuckReply = await stuck.read();
+  assert(decoder.decode(stuckReply.value).includes('"type":"done"'), 'stuck optional metadata cannot block terminal done');
+  await stuck.cancel();
+
+  async function* lateFailure(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'done', reply: 'completed despite late cleanup' };
+    throw new Error('synthetic private cleanup detail');
+  }
+  let lateTouches = 0;
+  const late = CoworkConversationsController.createCoworkSseBody(lateFailure(), async () => { lateTouches++; }).getReader();
+  const lateReply = decoder.decode((await late.read()).value);
+  assert(lateReply.includes('"type":"done"') && lateReply.includes('completed despite late cleanup'), 'late iterator rejection preserves completed reply');
+  assert((await late.read()).done && lateTouches === 1, 'late failure yields no additional error frame or duplicate metadata');
+
+  async function* earlyFailure(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'delta', text: 'partial' };
+    throw new Error('synthetic private upstream detail');
+  }
+  const early = CoworkConversationsController.createCoworkSseBody(earlyFailure(), async () => {}).getReader();
+  await early.read();
+  const earlyError = decoder.decode((await early.read()).value);
+  assert(earlyError.includes('"type":"error"') && !earlyError.includes('private upstream detail'), 'pre-terminal failure remains a sanitized error');
+  await early.cancel();
   clearTimeout(watchdog);
 }
 
