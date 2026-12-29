@@ -66,6 +66,9 @@ jobs:
       - name: Execute Cowork Regression Suite
         run: npm run test:cowork
 
+      - name: Admin OAuth Clients API Regression
+        run: npx tsx --test frontend/apps/admin/lib/oauth-clients-api.test.ts
+
       - name: Execute SMTP Mailbox Validation Suite
         env:
           NODE_ENV: test

@@ -36,6 +36,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
     { id: 'disaster-recovery', label: 'Disaster Recovery', icon: HardDriveDownload },
     { id: 'jobs-telemetry', label: 'Heavy-Worker Queue', icon: Cpu },
     { id: 'integrations', label: 'Custom Integrations', icon: Key },
+    { id: 'oauth-clients', label: 'OAuth Clients', icon: Key },
     { id: 'verification', label: 'Verification Queue', icon: Clock3 },
     { id: 'plans', label: 'Subscription Plans', icon: CreditCard },
     { id: 'smtp', label: 'Dual-Zone SMTP', icon: Mail },
