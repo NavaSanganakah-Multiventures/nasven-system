@@ -2,6 +2,9 @@
   "name": "nasven-system",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.24.0 <23"
+  },
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:backend": "tsx --env-file=.env.development backend/services/core-api/src/server.ts",

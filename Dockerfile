@@ -2,12 +2,12 @@
 # 100% Zero Vendor Lock-In - Runs identically on VPS, Docker, or Bare-Metal Linux
 # Runtime: Hono.js Core API (backend/services/core-api) via tsx on Port 3000
 
-FROM node:20-slim AS base
+FROM node:22.24.0-bookworm-slim AS base
 WORKDIR /app
 
 # Step 1: Install Dependencies
 COPY package.json package-lock.json* ./
-RUN npm ci --legacy-peer-deps
+RUN npm ci --legacy-peer-deps --engine-strict
 
 # Step 2: Copy Source Code
 COPY . .
