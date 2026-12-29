@@ -27,10 +27,11 @@ import { db } from '../../db/pool';
 import { CryptoEngine } from '../../security/crypto';
 import { logger, sanitizeLogError } from '../../observability/logger';
 import type { MailAdapter, MailMessage, MailResult } from './index';
+import { requireMailboxAddress, type MailboxAddress } from './mailbox';
 
 interface ResolvedTransport {
   transporter: Transporter;
-  from: string;
+  from: MailboxAddress;
 }
 
 interface TransportConfig {
@@ -116,7 +117,7 @@ export class WorkersMailAdapter implements MailAdapter {
           user: authUser,
           pass,
         });
-        const from = s.from_name ? `"${s.from_name}" <${s.from_email}>` : s.from_email;
+        const from = { address: s.from_email, name: s.from_name || undefined };
         return { transporter, from };
       }
     } catch (err) {
@@ -126,7 +127,7 @@ export class WorkersMailAdapter implements MailAdapter {
       });
     }
 
-    const from = `"${env.SMTP_FROM_NAME}" <${env.SMTP_FROM_EMAIL}>`;
+    const from = { address: env.SMTP_FROM_EMAIL, name: env.SMTP_FROM_NAME };
     return { transporter: this.getMasterTransporter(), from };
   }
 
@@ -134,8 +135,8 @@ export class WorkersMailAdapter implements MailAdapter {
     const { transporter, from } = await this.resolveTransport(message.orgId);
     const info = await transporter.sendMail({
       from: message.fromEmail
-        ? `"${message.fromName || 'NASVEN'}" <${message.fromEmail}>`
-        : from,
+        ? requireMailboxAddress(message.fromEmail, message.fromName || 'NASVEN')
+        : requireMailboxAddress(from.address, from.name),
       to: message.to,
       subject: message.subject,
       html: message.html,
