@@ -8,6 +8,9 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { Hono } from 'hono';
+import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
+import { CoworkConnectorsController } from '../services/core-api/src/modules/cowork/cowork-connectors.controller';
 import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
 import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
@@ -69,6 +72,10 @@ import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
+  exchangeZohoCode,
+  deleteZohoConnection,
+  publicConnectionView,
+  type ConnectionRow,
   getZohoConnection,
   upsertZohoConnection,
   zohoBooksConfigured,
@@ -76,6 +83,8 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
 import {
   ZOHO_BOOKS_MODULES,
+  getZohoAccessToken,
+  zohoBooksGetJson,
   isZohoBooksModule,
   saveZohoOrgId,
 } from '../services/core-api/src/modules/cowork/cowork-zoho';
@@ -606,6 +615,8 @@ assert(await saveZohoOrgId('zoho-org-user', '222222'), 'zoho org B saved');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '222222', 'zoho org B persisted');
 assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A re-saved after B');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted after switch back');
+await upsertZohoConnection('zoho-org-user', { accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: new Date(Date.now() + 3600_000) });
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 're-consent preserves selected organization');
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '60093469161' }] }) === '60093469161', 'single zoho org auto-detected');
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '222222' }] }) === null, 'multiple zoho orgs are not auto-picked');
 assert(pickSingleZohoOrgId({ organizations: [] }) === null, 'zero zoho orgs -> null');
@@ -624,7 +635,115 @@ assert(!zohoBooksConfigured(), 'zoho not configured without env');
 process.env.ZOHO_BOOKS_CLIENT_ID = 'cid';
 process.env.ZOHO_BOOKS_CLIENT_SECRET = 'csecret';
 assert(zohoBooksConfigured(), 'zoho configured with both env vars');
-assert(buildZohoAuthorizeUrl('state123').includes('prompt=consent'), 'zoho authorize asks for consent so a refresh token is issued');
+const zohoAuth = new URL(buildZohoAuthorizeUrl('state123'));
+assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParams.get('access_type') === 'offline', 'zoho requests consent and offline grant');
+{
+  const watchdog = setTimeout(() => { console.error('FAIL: Zoho session tests did not settle'); process.exit(1); }, 10000);
+  const originalFetch = globalThis.fetch, originalQuery = db.query;
+  const userId = 'synthetic-zoho-session';
+  const fixture = (access = 'old-token', refresh: string | null = 'durable-grant', expiry = -1000): ConnectionRow => ({
+    id: 'synthetic-connection', user_id: userId, provider: 'zoho_books', status: 'connected',
+    access_token_encrypted: CryptoEngine.encryptAes256Gcm(access),
+    refresh_token_encrypted: refresh ? CryptoEngine.encryptAes256Gcm(refresh) : null,
+    token_expires_at: new Date(Date.now() + expiry), scopes: ZOHO_BOOKS_SCOPE, external_org_id: '123456',
+    created_at: new Date(), updated_at: new Date(),
+  });
+  let stored: ConnectionRow | null = fixture(), grants = 0, booksCalls = 0;
+  let tokenResponse: Record<string, unknown> = { access_token: 'new-token', expires_in: 3600 };
+  let onRefresh: (() => Promise<void>) | undefined, onOldRead: (() => Promise<void>) | undefined;
+  let oldReads = 0;
+  const codeFor = async (call: () => Promise<unknown>) => {
+    try { await call(); return ''; } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
+  };
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    if (!sql.includes('cowork_connections') || params[0] !== userId) throw new Error('unexpected synthetic query');
+    if (sql.startsWith('SELECT')) return { rows: stored ? [{...stored}] : [], rowCount: stored ? 1 : 0, command: 'SELECT' };
+    if (sql.startsWith('DELETE')) { stored = null; return { rows: [], rowCount: 1, command: 'DELETE' }; }
+    if (sql.startsWith('UPDATE') && sql.includes('access_token_encrypted = $8 AND refresh_token_encrypted = $9 RETURNING *')) {
+      if (!stored || stored.id !== params[2] || stored.access_token_encrypted !== params[7] || stored.refresh_token_encrypted !== params[8]) return { rows: [], rowCount: 0, command: 'UPDATE' };
+      stored = { ...stored, access_token_encrypted: params[3] as string,
+        refresh_token_encrypted: params[4] as string, token_expires_at: params[5] as string,
+        scopes: (params[6] as string | null) ?? stored.scopes };
+      return { rows: [{...stored}], rowCount: 1, command: 'UPDATE' };
+    }
+    throw new Error('unexpected synthetic operation');
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (input === 'https://accounts.zoho.in/oauth/v2/token') {
+      if ((init?.body as URLSearchParams).get('grant_type') === 'refresh_token') {
+        if (!stored?.refresh_token_encrypted || (init?.body as URLSearchParams).get('refresh_token') !== CryptoEngine.decryptAes256Gcm(stored.refresh_token_encrypted)) throw new Error('refresh did not use persisted synthetic grant');
+        grants++;
+        await onRefresh?.();
+      }
+      return new Response(JSON.stringify(tokenResponse));
+    }
+    if (input === 'https://www.zohoapis.in/books/v3/organizations') {
+      booksCalls++;
+      if (new Headers(init?.headers).get('Authorization') === 'Zoho-oauthtoken old-token') {
+        oldReads++;
+        if (oldReads === 2) await onOldRead?.();
+        return new Response('{}', { status: 401 });
+      }
+      return new Response(JSON.stringify({ organizations: [{ organization_id: '123456' }] }));
+    }
+    throw new Error('unexpected synthetic Zoho endpoint');
+  }) as typeof fetch;
+  try {
+    assert(await codeFor(() => exchangeZohoCode('synthetic-code')) === 'ZOHO_RECONNECT_REQUIRED', 'access-only OAuth grant cannot appear durably connected');
+    tokenResponse = { access_token: 'grant-token', refresh_token: 'new-refresh', expires_in: 3600, api_domain: 'https://www.zohoapis.in' };
+    const bundle = await exchangeZohoCode('synthetic-code');
+    assert(bundle.refreshToken === 'new-refresh' && bundle.scopes === ZOHO_BOOKS_SCOPE, 'offline consent receives durable grant and requested scope when omitted');
+    tokenResponse = { access_token: 'foreign-token', refresh_token: 'foreign-grant', api_domain: 'https://www.zohoapis.com' };
+    assert(await codeFor(() => exchangeZohoCode('synthetic-code')) === 'ZOHO_REGION_MISMATCH', 'foreign datacenter grant is not stored or followed');
+    stored = fixture('legacy', null);
+    assert(publicConnectionView(stored)?.reauthorization_required === true && await codeFor(() => getZohoAccessToken(userId)) === 'ZOHO_RECONNECT_REQUIRED', 'expired access-only connection requires actual re-consent');
+
+    stored = fixture();
+    tokenResponse = { access_token: 'new-token', refresh_token: 'rotated-grant', expires_in: 120 };
+    const route = new Hono<{ Variables: { user: { userId: string } } }>();
+    route.use('*', async (c, next) => { c.set('user', { userId }); await next(); });
+    route.get('/organizations', CoworkConnectorsController.listZohoOrganizations);
+    const [a, b] = await Promise.all([route.request('/organizations'), route.request('/organizations')]);
+    assert(a.status === 200 && b.status === 200 && grants === 1, 'real organizations controller shares one expired-token refresh');
+    assert(CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'rotated-grant' && new Date(stored!.token_expires_at!).getTime() <= Date.now() + 120_000, 'refresh rotation encrypted, actual short expiry respected');
+
+    stored = fixture('old-token', 'durable-grant', 3600_000); oldReads = 0; grants = 0;
+    tokenResponse = { access_token: 'new-token', expires_in: 3600 };
+    let releaseOld!: () => void;
+    const oldGate = new Promise<void>((resolve) => { releaseOld = resolve; });
+    onOldRead = () => oldGate;
+    const first = zohoBooksGetJson(userId, 'organizations'), second = zohoBooksGetJson(userId, 'organizations');
+    await first; releaseOld(); await second;
+    assert(grants === 1 && oldReads === 2 && CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'durable-grant', 'late 401 reuses persisted fresh access; omitted refresh retains grant');
+
+    stored = fixture(); tokenResponse = { error: 'invalid_code', error_description: 'synthetic private error' };
+    const revoked = await route.request('/organizations');
+    const rejected = await revoked.text();
+    assert(revoked.status === 409 && rejected.includes('ZOHO_RECONNECT_REQUIRED') && !rejected.includes('private error'), 'revoked provider grant asks re-consent, not NASVEN logout');
+    tokenResponse = { error: 'invalid_client' };
+    assert(await codeFor(() => getZohoAccessToken(userId)) === 'ZOHO_CLIENT_CONFIG', 'wrong client or datacenter gets admin configuration guidance');
+
+    tokenResponse = { error: 'temporarily_unavailable' };
+    assert(await codeFor(() => getZohoAccessToken(userId)) === 'CONNECTOR_UPSTREAM_ERROR', 'temporary token failure does not demand re-consent');
+    async function changeDuringRefresh(change: () => Promise<void>) {
+      let releaseRefresh!: () => void, startRefresh!: () => void;
+      const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+      const refreshing = new Promise<void>((resolve) => { startRefresh = resolve; });
+      onRefresh = async () => { startRefresh(); await refreshGate; };
+      stored = fixture(); tokenResponse = { access_token: 'late-token', expires_in: 3600 };
+      const pending = codeFor(() => getZohoAccessToken(userId));
+      await refreshing; await change(); releaseRefresh();
+      return pending;
+    }
+    assert(await changeDuringRefresh(() => deleteZohoConnection(userId)) === 'ZOHO_CONNECTION_CHANGED' && stored === null, 'in-flight refresh cannot resurrect prior disconnected connection');
+    const replaced = fixture('replacement-access', 'replacement-grant', 3600_000);
+    assert(await changeDuringRefresh(async () => { stored = replaced; }) === 'ZOHO_CONNECTION_CHANGED' && stored === replaced, 'in-flight refresh cannot overwrite a newer consent grant');
+    const priorAccess = await getZohoAccessToken(userId);
+    stored = fixture('different-account-token', 'different-account-grant', 3600_000);
+    assert(await codeFor(() => getZohoAccessToken(userId, priorAccess)) === 'ZOHO_CONNECTION_CHANGED', 'auth retry cannot cross into a newer consent grant');
+    assert(booksCalls === 6, 'synthetic Books requests only for deliberate authorized reads and one 401 retry each');
+  } finally { clearTimeout(watchdog); globalThis.fetch = originalFetch; db.query = originalQuery; }
+}
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;
 

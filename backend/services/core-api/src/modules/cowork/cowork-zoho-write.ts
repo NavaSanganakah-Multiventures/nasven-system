@@ -8,7 +8,7 @@
  */
 
 import { CoworkError } from './cowork.types';
-import { clearTokenCache } from './cowork-connectors';
+import type { ZohoAccess } from './cowork-zoho-token';
 import {
   assertZohoOrgId,
   getZohoAccessToken,
@@ -40,8 +40,10 @@ export async function zohoBooksWriteJson(
   path: string,
   body?: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
+  let retry: ZohoAccess | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { token, connectionId } = await getZohoAccessToken(userId, attempt === 1);
+    const access = await getZohoAccessToken(userId, retry);
+    const { token, connectionId } = access;
     let res: Response;
     try {
       res = await fetch(`${ZOHO_API_BASE}/${path}`, {
@@ -58,7 +60,7 @@ export async function zohoBooksWriteJson(
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
     }
     if (res.status === 401 && attempt === 0) {
-      clearTokenCache(userId);
+      retry = access;
       continue;
     }
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -77,8 +79,10 @@ export async function zohoBooksGetBinary(
   userId: string,
   path: string
 ): Promise<{ bytes: Uint8Array; contentType: string }> {
+  let retry: ZohoAccess | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { token, connectionId } = await getZohoAccessToken(userId, attempt === 1);
+    const access = await getZohoAccessToken(userId, retry);
+    const { token, connectionId } = access;
     let res: Response;
     try {
       res = await fetch(`${ZOHO_API_BASE}/${path}`, {
@@ -90,7 +94,7 @@ export async function zohoBooksGetBinary(
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
     }
     if (res.status === 401 && attempt === 0) {
-      clearTokenCache(userId);
+      retry = access;
       continue;
     }
     if (!res.ok) {
