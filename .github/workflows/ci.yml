@@ -652,6 +652,11 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-profile-kundli-log-redaction.ts
 
+      - name: Execute Astrology Exception Message Log Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-log-message-redaction.ts
+
       - name: Execute Yagya OPC and Error Redaction Suite
         env:
           NODE_ENV: test

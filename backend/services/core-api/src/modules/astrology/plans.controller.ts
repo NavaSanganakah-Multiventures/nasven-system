@@ -9,7 +9,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { logger } from '../../core/observability/logger';
 import { razorpayConfigured } from '../payments/razorpay.client';
 import { zohoConfigured } from '../payments/zoho.client';
 
@@ -67,8 +67,8 @@ export class AstrologyPlansController {
           gateways: { razorpay: razorpayReady, zoho: zohoReady },
         },
       });
-    } catch (err) {
-      logger.error('astrology.plans_list_failed', { error: sanitizeLogError(err) });
+    } catch {
+      logger.error('astrology.plans_list_failed', { failureType: 'unexpected_error' });
       return c.json(
         { success: false, error: { code: 'PLANS_FAILED', message: 'Plans are temporarily unavailable.' } },
         500
