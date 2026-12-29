@@ -11,7 +11,8 @@ import { app } from '../services/core-api/src/index';
 import { Hono } from 'hono';
 import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 import { CoworkConnectorsController } from '../services/core-api/src/modules/cowork/cowork-connectors.controller';
-import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
+import { streamConversationMessage, type CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
+import { invalidateAssistant, sendConversationMessage, type ChatContent } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
@@ -19,7 +20,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork.service';
 import {
   fetchThreadMessagesDetailed,
-  lastConversationalIsHumanText,
+  lastConversationalMatchesUserContent,
   messageContentText,
   threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork-thread';
@@ -398,10 +399,107 @@ assert(
   'threadMessagesForClient collapses consecutive duplicate user turns only'
 );
 assert(messageContentText([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]) === 'ab', 'messageContentText joins text blocks');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
-assert(lastConversationalIsHumanText([], 'hi') === false && lastConversationalIsHumanText(null, 'hi') === false, 'dedupe: empty/non-array -> false');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
+assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversationalMatchesUserContent(null, 'hi') === false, 'dedupe: empty/non-array -> false');
+
+// Attachment identity + recovery use real wait/stream paths with synthetic IO.
+{
+  const prompt = 'इस छवि में क्या है, बताओ।';
+  const image = (data: string) => [{ type: 'text', text: prompt }, { type: 'image', mimeType: 'image/jpeg', data }];
+  const a = image('/9j/abc='), b = image('/9j/def=');
+  const normalizedA = [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/abc=' } }];
+  const remote = [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'https://synthetic.invalid/image' } }];
+  const human = (content: unknown) => ({ type: 'human', content });
+  assert(!lastConversationalMatchesUserContent([human(a)], b), 'same caption with distinct attachments is a new turn');
+  assert(lastConversationalMatchesUserContent([human(normalizedA)], a), 'same image and text across known block forms matches retry');
+  assert(lastConversationalMatchesUserContent([human(a.slice(1))], a.slice(1)), 'attachment-only same image matches retry');
+  assert(!lastConversationalMatchesUserContent([human(a)], prompt), 'text-only retry is not identical to an image turn');
+  assert(!lastConversationalMatchesUserContent([human(remote)], remote), 'unverified external image reference cannot prove duplicate');
+  const mapped = threadMessagesForClient([human(a), human(normalizedA), human(b), human(b.slice(1))]);
+  assert(JSON.stringify(mapped) === JSON.stringify([{ role: 'user', text: prompt }, { role: 'user', text: prompt }, { role: 'user', text: '[छवि]' }]), 'history keeps distinct attachments, collapses exact retry and exposes no image data');
+
+  const originalFetch = globalThis.fetch, originalQuery = db.query;
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const uid = 'synthetic-turn-user', cid = 'synthetic-turn-chat';
+  let currentThread: string | null = 'old-thread';
+  let history: unknown = normalizedA;
+  let oldStatus: number | 'network' = 200, newStatus = 200;
+  let requests: Array<{ thread: string; provider: string | null; messages: Array<{ role: string; content: unknown }> }> = [];
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    if (!params.includes(uid)) throw new Error('unexpected fixture user');
+    let rows: unknown[] = [];
+    if (sql.includes('FROM cowork_knowledge_bases')) rows = [{ id: 'kb-fixture', name: 'Test' }];
+    else if (sql.includes('FROM cowork_kb_documents')) rows = [{ kb_id: 'kb-fixture', title: 'Test', body: 'Synthetic context' }];
+    else if (sql.includes('FROM cowork_ai_providers') || sql.includes('INSERT INTO cowork_usage_events')) { /* no provider secrets or writes */ }
+    else if (sql.includes('UPDATE cowork_conversations SET langgraph_thread_id')) {
+      if (sql.includes('IS NULL') && currentThread !== null) return { rows: [], rowCount: 0, command: 'UPDATE' };
+      currentThread = params[2] as string | null;
+      if (sql.includes('RETURNING')) rows = [{ langgraph_thread_id: currentThread }];
+    } else throw new Error('unexpected fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/threads/old-thread/state') return Response.json({ values: { messages: [human(history)] } });
+    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'synthetic-assistant' }]);
+    if (url.pathname === '/threads') return Response.json({ thread_id: 'new-thread' });
+    const path = /^\/threads\/(old-thread|new-thread)\/runs\/(wait|stream)$/.exec(url.pathname);
+    if (!path) throw new Error('unexpected fixture path');
+    const body = JSON.parse(String(init?.body)) as { input: { messages: typeof requests[number]['messages'] } };
+    requests.push({ thread: path[1], messages: body.input.messages, provider: new Headers(init?.headers).get('x-cowork-ai-provider') });
+    if (path[1] === 'old-thread') {
+      if (oldStatus === 'network') throw new TypeError('synthetic network failure');
+      if (oldStatus !== 200) return new Response('', { status: oldStatus });
+    }
+    if (path[1] === 'new-thread' && newStatus !== 200) return new Response('', { status: newStatus });
+    const reply = [{ type: 'ai', id: 'synthetic-reply', content: 'ok' }];
+    return path[2] === 'wait' ? Response.json({ messages: reply }) : new Response('event: messages\ndata: ' + JSON.stringify(reply) + '\n\n');
+  }) as typeof fetch;
+  const run = async (mode: 'wait' | 'stream', input: ChatContent): Promise<string> => {
+    currentThread = 'old-thread'; requests = []; invalidateAssistant('chat_agent');
+    const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: 'chat_agent', langgraph_thread_id: currentThread, title: 'Fixture', created_at: new Date(), updated_at: new Date() };
+    try {
+      if (mode === 'wait') return await sendConversationMessage(conversation, input, 'local_ai');
+      for await (const event of streamConversationMessage(conversation, input, undefined, 'local_ai')) if (event.type === 'done') return event.reply;
+      return 'no-done';
+    } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
+  };
+  const users = (i: number) => requests[i].messages.filter(m => m.role === 'user');
+  try {
+    for (const mode of ['wait', 'stream'] as const) {
+      history = normalizedA; oldStatus = 200;
+      assert(await run(mode, b) === 'ok' && requests.length === 1 && JSON.stringify(users(0)[0]?.content) === JSON.stringify(b), mode + ': distinct image is sent once');
+      assert(await run(mode, a) === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': identical image retry preserved');
+      history = 'same';
+      assert(await run(mode, 'same') === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': ordinary text retry preserved');
+      history = normalizedA; oldStatus = 404;
+      assert(await run(mode, a) === 'ok' && requests.length === 2 && requests[0].thread === 'old-thread' &&
+        users(0).length === 0 && requests[1].thread === 'new-thread' && users(1).length === 1 &&
+        JSON.stringify(users(1)[0].content) === JSON.stringify(a) &&
+        requests[0].messages[0]?.content === requests[1].messages[0]?.content &&
+        requests.every(r => r.provider === 'local_ai') && currentThread === 'new-thread', mode + ': confirmed 404 replacement receives full user + same context and provider once');
+      newStatus = 404;
+      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 2 && users(1).length === 1, mode + ': replacement 404 cannot trigger a third run');
+      newStatus = 200;
+      for (const status of [500, 429]) {
+        oldStatus = status;
+        assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 1 && currentThread === 'old-thread', mode + ': non-404 never replays or switches provider');
+      }
+      oldStatus = 'network';
+      assert(await run(mode, a) === 'AGENT_UNAVAILABLE' && requests.length === 1 && currentThread === 'old-thread', mode + ': ambiguous network failure never replays');
+    }
+  } finally {
+    invalidateAssistant('chat_agent'); globalThis.fetch = originalFetch; db.query = originalQuery;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 
 // 4. Content validation
 assert(validateContent('  hello  ').firstText === 'hello', 'validateContent trims text');
