@@ -245,7 +245,7 @@ export default function AdminPage() {
         onTabChange={setActiveTab}
       />
 
-      <div className="flex flex-col flex-1 h-screen overflow-hidden">
+      <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
         <AdminTopbar
           activeTab={activeTab}
           adminName={adminUser?.fullName || 'Acharya Pandit Dheerendra Tripathi'}
@@ -254,7 +254,7 @@ export default function AdminPage() {
           onLogout={handleLogout}
         />
 
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-3 lg:p-6">
           <div className="max-w-7xl mx-auto pb-12">
             <AdminViewsRouter
               activeTab={activeTab}
