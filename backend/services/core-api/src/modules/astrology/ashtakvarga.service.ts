@@ -17,6 +17,9 @@ export interface AshtakvargaInput {
   timezoneOffset?: number;
   latitude?: number;
   longitude?: number;
+  ayanamsa?: string;
+  observerType?: string;
+  calculationMode?: string;
 }
 
 export interface AshtakvargaResult {
@@ -38,7 +41,11 @@ export function calculateAshtakvarga(input: AshtakvargaInput): AshtakvargaResult
   } = input;
 
   const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
-  const planets = getPlanetaryPositions(dateObj, latitude, longitude);
+  // Preserve the engine's no-selector Lahiri/geocentric defaults.
+  const planets = getPlanetaryPositions(dateObj, latitude, longitude, {
+    ayanamsa: input.ayanamsa,
+    observerFrame: input.calculationMode || input.observerType,
+  });
 
   const positions: Record<string, number> = {
     sun: planets.sun.rashi,

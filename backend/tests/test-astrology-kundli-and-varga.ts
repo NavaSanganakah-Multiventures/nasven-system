@@ -7,6 +7,7 @@ import { app } from '../services/core-api/src/index';
 import { calculateAstro } from '../services/core-api/src/modules/astrology/astro.service';
 import { calculateVargas } from '../services/core-api/src/modules/astrology/varga.service';
 import { calculateAshtakvarga } from '../services/core-api/src/modules/astrology/ashtakvarga.service';
+import { calculateBhavachalit } from '../services/core-api/src/modules/astrology/bhavachalit.service';
 import { calculateLalKitab } from '../services/core-api/src/modules/astrology/lalkitab.service';
 import { calculateEphemeris } from '../services/core-api/src/modules/astrology/ephemeris.service';
 import {
@@ -77,6 +78,65 @@ async function main() {
 
   const av = calculateAshtakvarga({ year: 1994, month: 5, day: 12, hour: 8, minute: 30, timezoneOffset: 5.5, latitude: 23.2599, longitude: 77.4126 });
   assert(Object.keys(av.sarvashtakvarga).length === 12 && Object.keys(av.bhinnaAshtakvarga).length === 7, 'Ashtakvarga engine returns 12 rashis + 7 planet tables');
+
+  // Synthetic local fixture: Moon crosses the sidereal sign boundary between
+  // geocentric and topocentric coordinates, so a silently ignored frame fails.
+  const contextBirth = { year: 2000, month: 1, day: 12, hour: 12, minute: 0, timezoneOffset: 5.5, latitude: 28.6139, longitude: 77.209 };
+  const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+  const geo = { ...contextBirth, ayanamsa: 'LAHIRI', observerType: 'geocentric' };
+  const topo = { ...contextBirth, ayanamsa: 'LAHIRI', observerType: 'topocentric' };
+  const geoMoon = calculateVargas(geo).D1.planets.Moon.rashiNum;
+  const topoMoon = calculateVargas(topo).D1.planets.Moon.rashiNum;
+  assert(geoMoon === 11 && topoMoon === 12, 'Context fixture crosses the Moon sign boundary in the existing Varga engine');
+  const avGeo = calculateAshtakvarga(geo);
+  const avTopo = calculateAshtakvarga(topo);
+  const raman = { ...geo, ayanamsa: 'RAMAN' };
+  const avRaman = calculateAshtakvarga(raman);
+  assert(same(calculateAshtakvarga(contextBirth), avGeo), 'Ashtakvarga omitted selectors preserve Lahiri/geocentric default');
+  assert(!same(avGeo, avTopo) && !same(avGeo, avRaman), 'Ashtakvarga uses requested frame and ayanamsha for planetary signs');
+  assert(same(calculateAshtakvarga({ ...geo, calculationMode: 'TOPOCENTRIC' }), avTopo), 'Ashtakvarga calculationMode takes precedence over observerType');
+  assert(same(calculateAshtakvarga({ ...contextBirth, ayanamsa: 'unknown', observerType: 'unknown' }), avGeo), 'Ashtakvarga follows shared unknown-string normalization');
+  for (const result of [avGeo, avTopo, avRaman]) {
+    assert(Object.values(result.sarvashtakvarga).reduce((sum, value) => sum + value.points, 0) === 337,
+      'Context selection preserves traditional Sarvashtakavarga total (337)');
+  }
+
+  const bhavaGeo = calculateBhavachalit(raman);
+  const bhavaTopo = calculateBhavachalit({ ...raman, observerType: 'topocentric' });
+  assert(same(calculateBhavachalit(contextBirth), calculateBhavachalit(topo)), 'Bhav Chalit omitted selectors preserve Lahiri/topocentric default');
+  assert(same(calculateBhavachalit({ ...raman, calculationMode: 'TOPocentric' }), bhavaTopo), 'Bhav Chalit calculationMode takes precedence');
+  assert(same(calculateBhavachalit({ ...contextBirth, ayanamsa: 'unknown', observerType: 'unknown' }), calculateBhavachalit(geo)), 'Bhav Chalit follows shared unknown-string normalization');
+  for (const frame of ['geocentric', 'topocentric'] as const) {
+    const input = { ...raman, observerType: frame };
+    const astro = calculateAstro(input);
+    const bhavas = calculateBhavachalit(input);
+    const moon = bhavas.flatMap(house => house.planets).find(planet => planet.name === 'चंद्र');
+    assert(bhavas.length === 12 && bhavas.flatMap(house => house.planets).length === 9 &&
+      Math.abs(bhavas[0].cusp - astro.planets.lagna.nirayana) < 0.011 &&
+      moon !== undefined && Math.abs(moon.degree - astro.planets.moon.nirayana) < 0.011,
+      `Bhav Chalit uses matching Raman lagna and Moon longitude for ${frame} (existing 2-decimal output)`);
+  }
+  assert(!same(bhavaGeo, bhavaTopo), 'Bhav Chalit honors frame rather than the previously fixed topocentric basis');
+
+  // The web submits the same full birth/context object through these public
+  // calculation routes; assert the actual controller response, not just types.
+  for (const [endpoint, expected, omitted] of [
+    ['ashtakvarga', calculateAshtakvarga({ ...raman, calculationMode: 'topocentric' }), avGeo],
+    ['bhavachalit', bhavaTopo, calculateBhavachalit(topo)],
+  ] as const) {
+    const path = `/api/v1/public/astrology/${endpoint}`;
+    const response = await req(path, { method: 'POST', body: { ...raman, calculationMode: 'topocentric' } });
+    assert(response.status === 200 && response.json?.success === true && same(response.json.data, expected),
+      `${endpoint} public API preserves selected context and existing response shape`);
+    const nullSelectors = await req(path, { method: 'POST', body: { ...contextBirth, ayanamsa: null, calculationMode: null, observerType: null } });
+    assert(nullSelectors.status === 200 && same(nullSelectors.json?.data, omitted), `${endpoint} null selectors keep defaults`);
+    for (const [field, value] of [['ayanamsa', {}], ['observerType', false], ['calculationMode', 123]] as const) {
+      const rejected = await req(path, { method: 'POST', body: { ...geo, [field]: value } });
+      assert(rejected.status === 400 && rejected.json?.error?.code === 'INVALID_INPUT',
+        `${endpoint} rejects malformed ${field} before calculation`);
+    }
+  }
+
 
   const lk = calculateLalKitab({ year: 1994, month: 5, day: 12, hour: 8, minute: 30, timezoneOffset: 5.5, latitude: 23.2599, longitude: 77.4126 });
   assert(lk.lagna.house === 1 && Object.keys(lk.planets).length === 9, 'Lal Kitab engine returns Lagna house 1 and 9 planets');
