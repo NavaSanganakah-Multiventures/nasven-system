@@ -28,6 +28,9 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      - name: Verify Docker deployment image rollback (mocked)
+        run: bash backend/tests/test-docker-image-rollback.sh
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v7
         with:

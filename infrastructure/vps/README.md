@@ -278,6 +278,27 @@ The first Docker deploy also stops the legacy PM2 apps and host
 fail. See `infrastructure/docker/README.md` for the stack, commands and manual
 rollback.
 
+**IMPLEMENTED — subsequent Docker rollouts:** Before building, the deployment
+entrypoint requires healthy local API/worker and public VPS health and captures
+all four running services' immutable image IDs. It keeps each image under a
+local `nasven/rollback-<service>:<image-id>` tag. Missing/unhealthy previous
+services or a failed retention step stop the deployment before migrations.
+If container startup or health verification fails, the entrypoint recreates
+the four services using those retained images, without building/pulling or
+removing volumes, then verifies actual image identity and health. The failed
+deployment remains a failure even if restoration succeeds. Failed restoration
+requires operator recovery. The first PM2 cutover behavior is unchanged.
+
+**PARTIAL — rollback boundary:** This restores images, not the prior Compose
+configuration, environment/secrets, vault contents, or database schema.
+Migrations run once and must be compatible with the previous release; no
+automatic database rollback is attempted. Incompatible migrations require a
+separate approved recovery plan. Retained image tags are local and must not be
+pruned until an operator has verified the replacement and approved retention
+cleanup. Only mocked entrypoint tests are verified; an isolated Docker smoke
+and an approved rollback rehearsal are required before a runtime migration.
+
+
 Manual deploy:
 
 ```bash
