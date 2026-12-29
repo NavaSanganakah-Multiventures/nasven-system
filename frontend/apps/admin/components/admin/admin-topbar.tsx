@@ -39,30 +39,35 @@ export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout 
   return (
     <header className="h-16 px-3 lg:px-6 bg-surface border-b border-line/80 flex items-center justify-between gap-2 lg:gap-8 shrink-0 select-none">
       <div className="flex items-center min-w-0 gap-3">
-        <span className="hidden xl:inline text-xs text-amber-500/80 font-mono tracking-wider">
+        <span className="hidden 2xl:inline text-xs text-amber-500/80 font-mono tracking-wider">
           NASVEN COMMAND
         </span>
-        <span className="hidden xl:inline text-text-soft">/</span>
+        <span className="hidden 2xl:inline text-text-soft">/</span>
         <h2 className="text-sm font-semibold text-foreground truncate">{TAB_TITLES[activeTab] || 'Master Administration'}</h2>
       </div>
 
       <div className="flex shrink-0 items-center gap-2 lg:gap-4">
-        {/* Live Kaal-Jnana Auspicious Aura Bar */}
-        {wideViewport && <VedicMuhurtaBar token={token || null} />}
+        <div className="hidden xl:grid gap-0.5 min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
+              <Database className="w-3.5 h-3.5 text-emerald-400" />
+              <span>PostgreSQL Active</span>
+            </div>
 
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-          <Database className="w-3.5 h-3.5 text-emerald-400" />
-          <span>PostgreSQL Active</span>
-        </div>
+            <div className="flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
+              <Cpu className="w-3.5 h-3.5 text-amber-400" />
+              <span>Sovereign Core VPS</span>
+            </div>
 
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
-          <Cpu className="w-3.5 h-3.5 text-amber-400" />
-          <span>Sovereign Core VPS</span>
-        </div>
-
-        <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
-          <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-          <span>2FA OTP Active ✓</span>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
+              <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+              <span>2FA OTP Active ✓</span>
+            </div>
+          </div>
+          {/* The permanent, height-constrained slot uses the badge row's width so delayed telemetry cannot move the title or logout. */}
+          <div role="group" aria-label="Vedic Muhurta" className="w-0 min-w-full h-7 flex items-center overflow-x-auto">
+            {wideViewport && <VedicMuhurtaBar token={token || null} />}
+          </div>
         </div>
 
         <div className="flex items-center gap-3 pl-2 border-l border-line">
