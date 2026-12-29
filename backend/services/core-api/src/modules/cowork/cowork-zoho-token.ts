@@ -9,8 +9,6 @@ export interface ZohoAccess {
   token: string;
   organizationId: string | null;
   connectionId: string;
-  /** Internal opaque fingerprint; never part of a public connector view. */
-  generation?: string | null;
 }
 
 const refreshInflight = new Map<string, Promise<ConnectionRow>>();
@@ -20,7 +18,6 @@ function accessFor(conn: ConnectionRow): ZohoAccess {
     token: CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted as string),
     organizationId: conn.external_org_id,
     connectionId: conn.id,
-    generation: conn.refresh_token_encrypted ? CryptoEngine.sha256(conn.refresh_token_encrypted) : null,
   };
 }
 
@@ -47,7 +44,7 @@ export async function getZohoAccessToken(userId: string, rejected?: ZohoAccess):
     throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
   }
   const current = accessFor(conn);
-  if (rejected && (rejected.connectionId !== current.connectionId || rejected.generation !== current.generation)) {
+  if (rejected && rejected.connectionId !== current.connectionId) {
     throw new CoworkError(409, 'ZOHO_CONNECTION_CHANGED', 'ज़ोहो कनेक्शन बदल गया — फिर प्रयास करें');
   }
   const expiry = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;

@@ -126,7 +126,7 @@ async function zohoTokenRequest(form: URLSearchParams): Promise<ZohoTokenRespons
     throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो से टोकन नहीं मिला — थोड़ी देर में फिर प्रयास करें');
   }
   // This connector is explicitly India-only; never follow a token-returned URL.
-  if (data.api_domain && !['https://www.zohoapis.in', 'https://api.zoho.in'].includes(data.api_domain)) {
+  if (data.api_domain && !/^(?:https:\/\/)?(?:www\.zohoapis\.in|api\.zoho\.in)(?:\/books\/v3)?\/?$/i.test(data.api_domain)) {
     throw new CoworkError(409, 'ZOHO_REGION_MISMATCH', 'यह संयोजन केवल Zoho India खाते के लिए है');
   }
   return data;
@@ -192,11 +192,12 @@ export async function upsertZohoConnection(
        (user_id, provider, status, access_token_encrypted, refresh_token_encrypted, token_expires_at, scopes)
      VALUES ($1, $2, 'connected', $3, $4, $5, $6)
      ON CONFLICT (user_id, provider) DO UPDATE SET
+       id = EXCLUDED.id, -- New consent changes grant identity; refresh never changes id.
        status = 'connected',
        access_token_encrypted = EXCLUDED.access_token_encrypted,
        refresh_token_encrypted = EXCLUDED.refresh_token_encrypted,
        token_expires_at = EXCLUDED.token_expires_at,
-       scopes = EXCLUDED.scopes,
+       scopes = COALESCE(EXCLUDED.scopes, cowork_connections.scopes),
        updated_at = CURRENT_TIMESTAMP`,
     [
       userId,

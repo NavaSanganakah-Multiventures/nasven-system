@@ -388,6 +388,7 @@ export default function CoworkPage() {
   const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const zohoConnectLock = useRef(false);
   const [approvalUi, setApprovalUi] = useState<ApprovalUi | null>(null);
   const [approvalStatus, setApprovalStatus] = useState('sent');
   const [approvalRef, setApprovalRef] = useState('main');
@@ -1592,6 +1593,8 @@ export default function CoworkPage() {
   }
 
   async function handleZohoConnect() {
+    if (zohoBusy || zohoConnectLock.current) return;
+    zohoConnectLock.current = true; setZohoBusy(true);
     try {
       const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
       if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
@@ -1601,7 +1604,7 @@ export default function CoworkPage() {
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
-    }
+    } finally { zohoConnectLock.current = false; setZohoBusy(false); }
   }
 
   async function handleSaveZohoOrg(orgOverride?: string) {
@@ -2616,7 +2619,7 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" disabled={zohoBusy} onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>

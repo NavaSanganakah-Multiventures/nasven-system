@@ -59,9 +59,9 @@ export async function zohoBooksWriteJson(
     } catch {
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
     }
-    if (res.status === 401 && attempt === 0) {
-      retry = access;
-      continue;
+    if (res.status === 401) {
+      if (attempt === 0) { retry = access; continue; }
+      throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो बुक्स ने नया टोकन अस्वीकार किया — Connectors से रीकनेक्ट करें');
     }
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!res.ok) {
@@ -93,9 +93,9 @@ export async function zohoBooksGetBinary(
     } catch {
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
     }
-    if (res.status === 401 && attempt === 0) {
-      retry = access;
-      continue;
+    if (res.status === 401) {
+      if (attempt === 0) { retry = access; continue; }
+      throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो बुक्स ने नया टोकन अस्वीकार किया — Connectors से रीकनेक्ट करें');
     }
     if (!res.ok) {
       const data = await res.json().catch(() => null);
