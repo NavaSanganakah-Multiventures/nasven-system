@@ -31,7 +31,7 @@ test('actual API client uses admin bearer requests, no-store, and only returns o
         clientSecret: body.isPublic ? null : fixtureValue } }, { status: 201 });
     }
     if (init?.method === 'DELETE') return Response.json({ success: true, data: { clientId: fixtureId, deactivated: true } });
-    return Response.json({ success: true, data: { clients: [{ ...row, clientSecret: fixtureValue, client_secret_hash: 'fixture-digest' }] } });
+    return Response.json({ success: true, data: { clients: [{ ...row, redirect_uris: [...row.redirect_uris, ...row.redirect_uris], clientSecret: fixtureValue, client_secret_hash: 'fixture-digest' }] } });
   };
   try {
     assert.deepEqual(await oauthClientsApi.list('fixture-bearer'), [row]);

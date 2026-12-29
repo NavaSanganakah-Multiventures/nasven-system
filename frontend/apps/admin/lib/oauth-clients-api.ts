@@ -60,7 +60,7 @@ export const oauthClientsApi = {
   async list(token: string): Promise<OAuthClient[]> {
     const { clients } = await request<{ clients: OAuthClient[] }>(token);
     return clients.map(({ client_id, name, redirect_uris, is_public, is_active, created_at }) =>
-      ({ client_id, name, redirect_uris, is_public, is_active, created_at }));
+      ({ client_id, name, redirect_uris: [...new Set(redirect_uris)], is_public, is_active, created_at }));
   },
   async create(token: string, data: CreateOAuthClient): Promise<CreatedOAuthClient> {
     const result = await request<CreatedOAuthClient>(token, '', { method: 'POST', body: JSON.stringify(data) });

@@ -15,7 +15,6 @@ const TAB_TITLES: Record<string, string> = {
   overview: 'Executive Dashboard & Platform Telemetry',
   'vedic-os': 'नवसंगणकः वैदिक V-OS Telemetry & Control Cockpit',
   integrations: 'Custom Integrations, Scoped API Keys & Webhooks Engine',
-  'oauth-clients': 'NASVEN Account OAuth / OIDC Clients',
   plans: 'Dynamic Subscription Plans & Quota Engine',
   tenants: 'Tenant Institutions & Organization Governance',
   smtp: 'Dual-Zone Enterprise SMTP Mailer Control',
