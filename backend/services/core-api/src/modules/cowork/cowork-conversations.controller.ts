@@ -13,6 +13,7 @@ import {
 } from './cowork-stream';
 import { deleteLangGraphThread, fetchThreadMessagesDetailed, threadMessagesForClient } from './cowork-thread';
 import { CoworkError, type ChatMention } from './cowork.types';
+import { createCoworkSseBody } from './cowork-stream-response';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
 import { isAiProvider } from './cowork-ai';
@@ -110,7 +111,6 @@ export class CoworkConversationsController {
     } catch (e) {
       return fail(c, e);
     }
-    const encoder = new TextEncoder();
     const iterator = streamConversationMessage(
       conversation,
       content,
@@ -118,69 +118,9 @@ export class CoworkConversationsController {
       aiOverride,
       mentions
     )[Symbol.asyncIterator]();
-    const stream = new ReadableStream<Uint8Array>({
-      start: async (controller) => {
-        const enqueue = (chunk: string): boolean => {
-          try {
-            controller.enqueue(encoder.encode(chunk));
-            return true;
-          } catch {
-            return false;
-          }
-        };
-        try {
-          // One pending next() at a time; idle 15s windows emit a keep-alive
-          // comment frame so proxies/browsers never time the stream out
-          // during long skill runs. The ping timer is cleared as soon as
-          // either side wins, so cancelled streams leave no timers behind.
-          let pending = iterator.next();
-          for (;;) {
-            let pingTimer: ReturnType<typeof setTimeout> | undefined;
-            const ping = new Promise<{ kind: 'ping' }>((resolve) => {
-              pingTimer = setTimeout(() => resolve({ kind: 'ping' }), 15000);
-            });
-            const raced = await Promise.race([
-              pending.then((v) => ({ kind: 'next' as const, v })),
-              ping,
-            ]);
-            clearTimeout(pingTimer);
-            if (raced.kind === 'ping') {
-              if (!enqueue(': ping\n\n')) break;
-              continue;
-            }
-            if (raced.v.done) break;
-            if (!enqueue(`data: ${JSON.stringify(raced.v.value)}\n\n`)) break;
-            pending = iterator.next();
-          }
-          await svc
-            .touchConversation(conversation.user_id, conversation.id, firstText)
-            .catch(() => undefined);
-        } catch (e) {
-          const message =
-            e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
-          const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
-          enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
-        } finally {
-          try {
-            await iterator.return?.(undefined as never);
-          } catch {
-            /* already finished */
-          }
-          try {
-            controller.close();
-          } catch {
-            /* already closed */
-          }
-        }
-      },
-      cancel: async () => {
-        try {
-          await iterator.return?.(undefined as never);
-        } catch {
-          /* already finished */
-        }
-      },
-    });
+    const stream = createCoworkSseBody(iterator, () =>
+      svc.touchConversation(conversation.user_id, conversation.id, firstText)
+    );
     return new Response(stream, {
       headers: {
         'Content-Type': 'text/event-stream',

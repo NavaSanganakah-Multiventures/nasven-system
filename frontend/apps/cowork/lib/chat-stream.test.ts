@@ -117,15 +117,31 @@ async function streamTests(): Promise<void> {
   assert(await readClosed({ type: 'done', reply: ' ' }) === 'AGENT_EMPTY_REPLY', 'empty done remains an error');
   assert(await readClosed({ type: 'done', reply: 42 }) === 'AGENT_EMPTY_REPLY', 'malformed done remains an error');
   assert(await readClosed({ type: 'error', code: 'AGENT_MODEL_LIMIT', message: 'quota' }) === 'AGENT_MODEL_LIMIT', 'provider error code stays visible');
+  let expired = 0;
+  const auth = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(frame({ type: 'error', code: 'SESSION_EXPIRED', message: 'Authorization required' })));
+      controller.close();
+    },
+  });
+  let authCode: string | undefined;
+  try {
+    await readCompletedStream(auth, { onDelta: () => {}, onSessionExpired: () => { expired++; } });
+  } catch (e) {
+    if (!(e instanceof CoworkStreamError)) throw e;
+    authCode = e.code;
+  }
+  assert(authCode === 'SESSION_EXPIRED' && expired === 1, 'session-expired event notifies exactly once and keeps stable error code');
+
   let resets = 0;
   const ping = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode(': ping\n\ndata: invalid\n\n' + frame({ type: 'delta', text: 'ok' }) + frame({ type: 'done', reply: 'ok' })));
+      controller.enqueue(encoder.encode(': ping\n\ndata: invalid\n\ndata: null\n\n' + frame({ type: 'heartbeat' }) + frame({ type: 'delta', text: 'ok' }) + frame({ type: 'done', reply: 'ok' })));
       controller.close();
     },
   });
   await readCompletedStream(ping, { onDelta: () => {}, onData: () => { resets++; } });
-  assert(resets === 1, 'ping and invalid payload do not reset idle timer');
+  assert(resets === 3, 'valid heartbeat, delta and done reset idle timer; ping and invalid payload do not');
 }
 
 streamTests().then(() => console.log('\nसभी chat-stream टेस्ट पास हुए।')).catch((error) => {

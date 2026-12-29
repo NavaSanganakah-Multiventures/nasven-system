@@ -108,11 +108,12 @@ export async function readCompletedStream(
       } catch {
         continue;
       }
-      if (!ev || typeof ev !== 'object') continue;
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) continue;
+      // A valid structured relay event is activity even without text.
+      callbacks.onData?.();
       if (ev.type === 'delta' && typeof ev.text === 'string' && ev.text) {
         reply += ev.text;
         callbacks.onDelta(ev.text);
-        callbacks.onData?.();
       } else if (ev.type === 'done') {
         reply = requireCompletedReply(true, typeof ev.reply === 'string' ? ev.reply : '');
         completed = true;

@@ -8,6 +8,8 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { createCoworkSseBody } from '../services/core-api/src/modules/cowork/cowork-stream-response';
+import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
 import { aiProviderOverride } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
@@ -1240,6 +1242,47 @@ assert(extracted[1].title === 'Only body', 'documentsFromJson accepts name/text'
 threw = false;
 try { documentsFromJson({ documents: [{ title: 'empty' }] }, 'documents', 'r'); } catch { threw = true; }
 assert(threw, 'documentsFromJson rejects body-less items');
+
+// Terminal SSE must not reach the browser before upstream and metadata settle.
+{
+  const watchdog = setTimeout(() => { console.error('FAIL: SSE finalization did not settle'); process.exit(1); }, 5000);
+  const order: string[] = [];
+  let releaseTouch!: () => void;
+  let startedTouch!: () => void;
+  const metadataGate = new Promise<void>((resolve) => { releaseTouch = resolve; });
+  const metadataStarted = new Promise<void>((resolve) => { startedTouch = resolve; });
+  async function* events(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'delta', text: 'sample' };
+    yield { type: 'done', reply: 'sample complete' };
+    order.push('upstream finished');
+  }
+  const response = createCoworkSseBody(events(), async () => {
+    order.push('metadata started');
+    startedTouch();
+    await metadataGate;
+    order.push('metadata finished');
+  });
+  const reader = response.getReader();
+  const decoder = new TextDecoder();
+  const first = await reader.read();
+  assert(decoder.decode(first.value).includes('"type":"delta"'), 'SSE relays deltas before terminal work');
+  let terminalDelivered = false;
+  const terminal = reader.read().then((value) => { terminalDelivered = true; return value; });
+  await metadataStarted;
+  assert(!terminalDelivered && order.join('|') === 'upstream finished|metadata started', 'upstream finalized and metadata still pending before done');
+  releaseTouch();
+  const reply = await terminal;
+  assert(decoder.decode(reply.value).includes('"type":"done"') && order[2] === 'metadata finished', 'SSE emits done after metadata settles');
+  await reader.cancel();
+  assert(order.join('|') === 'upstream finished|metadata started|metadata finished', 'post-done client cancellation cannot skip or repeat finalization');
+  const fallback = createCoworkSseBody(events(), async () => { throw new Error('synthetic metadata failure'); });
+  const fallbackReader = fallback.getReader();
+  await fallbackReader.read();
+  const fallbackDone = await fallbackReader.read();
+  assert(decoder.decode(fallbackDone.value).includes('"type":"done"'), 'best-effort metadata failure does not discard completed reply');
+  await fallbackReader.cancel();
+  clearTimeout(watchdog);
+}
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
