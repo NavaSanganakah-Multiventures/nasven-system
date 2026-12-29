@@ -7,6 +7,7 @@
 
 import { db } from '../../core/db/pool';
 import { logger } from '../../core/observability/logger';
+import { isAssistantMessage } from './cowork-reply-text';
 
 export const USAGE_EVENT_TYPES = [
   'conversation_created',
@@ -75,26 +76,26 @@ export async function recordUsage(entry: UsageEntry): Promise<void> {
   }
 }
 
-/**
- * Token totals from LangGraph messages: usage_metadata is cumulative per
- * message, so the last value seen per field wins.
- */
-export function extractUsageFromMessages(messages: unknown[]): {
-  tokensIn: number;
-  tokensOut: number;
-} {
-  let tokensIn = 0;
-  let tokensOut = 0;
-  if (!Array.isArray(messages)) return { tokensIn, tokensOut };
-  for (const m of messages) {
-    const u = (m as { usage_metadata?: Record<string, unknown> })?.usage_metadata;
-    if (!u || typeof u !== 'object') continue;
-    const input = u.input_tokens ?? u.prompt_tokens;
-    const output = u.output_tokens ?? u.completion_tokens;
-    if (typeof input === 'number' && Number.isFinite(input)) tokensIn = input;
-    if (typeof output === 'number' && Number.isFinite(output)) tokensOut = output;
+// Only the final single-call chat graph reply is attributed, not raw model
+// callbacks, prior history, or partial/multi-call skill-agent totals.
+export const CHAT_REPLY_USAGE_SCOPE = 'chat_reply_model';
+
+export function extractUsageFromMessages(messages: unknown[], runRef?: string): { tokensIn: number | null; tokensOut: number | null } {
+  const unknown = { tokensIn: null, tokensOut: null };
+  if (!runRef || !Array.isArray(messages)) return unknown;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as { type?: string; role?: string; response_metadata?: Record<string, unknown>; usage_metadata?: Record<string, unknown> } | null;
+    if (!m || typeof m !== 'object') continue;
+    const kind = m.type ?? m.role;
+    if (kind === 'human' || kind === 'user') return unknown;
+    if (!isAssistantMessage(m)) continue;
+    if (m.response_metadata?.nasven_usage_scope !== CHAT_REPLY_USAGE_SCOPE || m.response_metadata?.nasven_usage_run !== runRef) return unknown;
+    const input = m.usage_metadata?.input_tokens, output = m.usage_metadata?.output_tokens;
+    const valid = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 2_147_483_647;
+    return valid(input) && valid(output) && valid(m.usage_metadata?.total_tokens)
+      ? { tokensIn: input, tokensOut: output } : unknown;
   }
-  return { tokensIn, tokensOut };
+  return unknown;
 }
 
 export interface UsageTotals {
@@ -115,6 +116,7 @@ export interface UsageTotals {
   aiProvidersTested: number;
   tokensIn: number;
   tokensOut: number;
+  unknownUsageRuns: number;
 }
 
 export interface UsageDay {
@@ -122,6 +124,9 @@ export interface UsageDay {
   messages: number;
   tokensOut: number;
 }
+
+const REPORTED_USAGE = `event_type IN ('message_sent', 'message_streamed') AND
+    metadata->>'usageScope' = '${CHAT_REPLY_USAGE_SCOPE}' AND tokens_in IS NOT NULL AND tokens_out IS NOT NULL`;
 
 const TOTALS_SELECT = `
   SELECT
@@ -140,8 +145,10 @@ const TOTALS_SELECT = `
     COUNT(*) FILTER (WHERE event_type = 'ai_provider_saved')::int AS ai_providers_saved,
     COUNT(*) FILTER (WHERE event_type = 'ai_provider_deleted')::int AS ai_providers_deleted,
     COUNT(*) FILTER (WHERE event_type = 'ai_provider_tested')::int AS ai_providers_tested,
-    COALESCE(SUM(tokens_in), 0)::int AS tokens_in,
-    COALESCE(SUM(tokens_out), 0)::int AS tokens_out
+    COALESCE(SUM(tokens_in) FILTER (WHERE ${REPORTED_USAGE}), 0)::double precision AS tokens_in,
+    COALESCE(SUM(tokens_out) FILTER (WHERE ${REPORTED_USAGE}), 0)::double precision AS tokens_out,
+    COUNT(*) FILTER (WHERE event_type IN ('message_sent', 'message_streamed') AND
+      NOT COALESCE((${REPORTED_USAGE}), FALSE))::int AS unknown_usage_runs
   FROM cowork_usage_events
   WHERE created_at >= CURRENT_TIMESTAMP - ($1 || ' days')::interval`;
 
@@ -169,13 +176,14 @@ function mapTotals(row: Record<string, unknown> | undefined): UsageTotals {
     aiProvidersTested: n(row?.ai_providers_tested),
     tokensIn: n(row?.tokens_in),
     tokensOut: n(row?.tokens_out),
+    unknownUsageRuns: n(row?.unknown_usage_runs),
   };
 }
 
 const DAILY_SELECT = `
   SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS date,
          COUNT(*) FILTER (WHERE event_type IN ('message_sent', 'message_streamed'))::int AS messages,
-         COALESCE(SUM(tokens_out) FILTER (WHERE event_type IN ('message_sent', 'message_streamed')), 0)::int AS tokens_out
+         COALESCE(SUM(tokens_out) FILTER (WHERE ${REPORTED_USAGE}), 0)::double precision AS tokens_out
   FROM cowork_usage_events
   WHERE created_at >= CURRENT_TIMESTAMP - ($1 || ' days')::interval`;
 
@@ -215,7 +223,7 @@ export async function getAdminOverview(days: number): Promise<{
     `SELECT user_id,
             COUNT(*)::int AS events,
             COUNT(*) FILTER (WHERE event_type IN ('message_sent', 'message_streamed'))::int AS messages,
-            COALESCE(SUM(tokens_out), 0)::int AS tokens_out
+            COALESCE(SUM(tokens_out) FILTER (WHERE ${REPORTED_USAGE}), 0)::double precision AS tokens_out
      FROM cowork_usage_events
      WHERE created_at >= CURRENT_TIMESTAMP - ($1 || ' days')::interval
      GROUP BY user_id ORDER BY events DESC LIMIT 20`,

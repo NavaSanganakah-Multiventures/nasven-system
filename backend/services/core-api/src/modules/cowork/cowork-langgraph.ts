@@ -17,7 +17,7 @@ import {
 } from './cowork.service';
 import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
-import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 import { classifyLanggraphRunError, hasLanggraphWaitError } from './cowork-reply-text';
 
@@ -180,11 +180,13 @@ export async function sendConversationMessage(
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     if (!threadId) threadId = await ensureThreadId(conversation);
+    const usageRunRef = conversation.graph_id === 'chat_agent' ? crypto.randomUUID() : undefined;
     const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
         assistant_id: assistantId,
+        ...(usageRunRef ? { config: { configurable: { nasven_usage_run: usageRunRef } } } : {}),
         input: { messages: payloadMessages },
       }),
     });
@@ -212,7 +214,7 @@ export async function sendConversationMessage(
     if (!text) {
       throw new CoworkError(502, 'AGENT_EMPTY_REPLY', 'एजेंट का उत्तर खाली आया');
     }
-    const usage = extractUsageFromMessages(result?.messages ?? []);
+    const usage = extractUsageFromMessages(result?.messages ?? [], usageRunRef);
     await recordUsage({
       userId: conversation.user_id,
       eventType: 'message_sent',
@@ -221,6 +223,7 @@ export async function sendConversationMessage(
       graphId: conversation.graph_id,
       tokensIn: usage.tokensIn,
       tokensOut: usage.tokensOut,
+      metadata: { usageScope: usage.tokensIn === null ? 'unreported' : CHAT_REPLY_USAGE_SCOPE },
       latencyMs: Date.now() - startedAt,
     });
     return text;
