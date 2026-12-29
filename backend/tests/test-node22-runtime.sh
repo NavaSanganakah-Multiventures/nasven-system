@@ -1,0 +1,38 @@
+#!/bin/bash
+# Pure version contract + mock runtime checks (never installs or restores).
+set -euo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$REPO/infrastructure/scripts/node22-runtime.sh"
+for version in v22.24.0 v22.24.1 v22.25.0; do
+    node22_version_allowed "$version"
+done
+for version in v20.20.2 v22.12.0 v22.23.99 v23.1.0 v24.0.0 v22.24.0-rc.1 invalid; do
+    ! node22_version_allowed "$version" || exit 1
+done
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+cat > "$TMP/node" <<'MOCK'
+#!/bin/bash
+printf '%s\n' "$FIXTURE_NODE"
+MOCK
+cat > "$TMP/npm" <<'MOCK'
+#!/bin/bash
+[[ "$FIXTURE_NPM" == yes ]]
+MOCK
+chmod +x "$TMP/"*
+export PATH="$TMP:$PATH"
+export FIXTURE_NODE=v22.24.0 FIXTURE_NPM=yes
+node22_runtime_ready
+node22_install_allowed
+FIXTURE_NPM=no
+! node22_runtime_ready || exit 1
+FIXTURE_NPM=yes
+FIXTURE_NODE=v20.20.2
+! node22_runtime_ready || exit 1
+node22_install_allowed
+FIXTURE_NODE=v24.0.0
+! node22_runtime_ready || exit 1
+! node22_install_allowed || exit 1
+FIXTURE_NODE=unknown
+! node22_runtime_ready || exit 1
+! node22_install_allowed || exit 1
+echo "Node22 host runtime version guard: PASS"

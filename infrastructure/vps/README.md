@@ -84,7 +84,7 @@ bash infrastructure/scripts/setup-vps.sh
 
 The script performs, in order:
 
-1. `apt` health check, Node.js 20, PM2.
+1. `apt` health check, Node.js 22.24.0+ (22.x), PM2.
 2. PostgreSQL + least-privilege `nasven_user` / `nasven_db`.
 3. Schema, migrations and composite indexes.
 4. `npm install --legacy-peer-deps`.
@@ -409,3 +409,14 @@ files created on R2 before the switch are still readable through the R2
 credentials, so roll back only after copying them to the disk vault if you
 need them locally.
 
+
+
+**PARTIAL — Node22 bootstrap/restore alignment:** Fresh bootstrap and full
+restore use the NodeSource 22.x line and verify Node >=22.24.0 within 22.x plus
+working npm; unknown/newer installed major versions are not downgraded
+automatically. Restore rechecks after applying the system layer, before DB
+and storage operations. DB-only recovery does not install or check Node.
+This is a companion to the pinned core Docker/CI runtime migration, not a
+production rollout. Both changes remain blocked on reviewed and verified
+image rollback safeguards and explicit Director rollout approval. Full VPS
+bootstrap and restore were not executed by the regression suite.
