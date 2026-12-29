@@ -295,8 +295,10 @@ Migrations run once and must be compatible with the previous release; no
 automatic database rollback is attempted. Incompatible migrations require a
 separate approved recovery plan. Retained image tags are local and must not be
 pruned until an operator has verified the replacement and approved retention
-cleanup. Only mocked entrypoint tests are verified; an isolated Docker smoke
-and an approved rollback rehearsal are required before a runtime migration.
+cleanup. The hosted Linux CI also rehearses image restore with disposable
+real Docker containers, synthetic healthchecks and no published ports. It is
+not a live VPS rollback or schema test. A successful rehearsal and Director
+rollout approval are required before a runtime migration.
 
 
 Manual deploy:

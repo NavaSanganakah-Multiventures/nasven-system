@@ -31,6 +31,9 @@ jobs:
       - name: Verify Docker deployment image rollback (mocked)
         run: bash backend/tests/test-docker-image-rollback.sh
 
+      - name: Rehearse isolated Docker Compose image rollback
+        run: bash backend/tests/test-docker-image-rollback-real.sh
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v7
         with:
