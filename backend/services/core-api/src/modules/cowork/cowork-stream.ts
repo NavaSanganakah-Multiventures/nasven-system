@@ -17,7 +17,7 @@ import {
 } from './cowork-langgraph';
 import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
-import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, recordUsage } from './cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, isCurrentChatUsageMessage, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 import { classifyLanggraphRunError, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
 import { createCoworkRunDeadline } from './cowork-run-deadline';
@@ -118,6 +118,9 @@ export async function* streamConversationMessage(
       if (!Array.isArray(parsed)) return [];
       const events: CoworkStreamEvent[] = [];
       for (const item of parsed) {
+        // The ordinary chat wrapper is the only attributable final message;
+        // never aggregate repeated provider callback/chunk metadata.
+        if (isCurrentChatUsageMessage(item, usageRunRef)) lastUsage = extractUsageFromMessages([item], usageRunRef);
         const text = readAssistantStreamText(item);
         if (!text) continue;
         const msg = item as { id?: string };
@@ -125,9 +128,6 @@ export async function* streamConversationMessage(
         const prev = lastById.get(id) ?? '';
         const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
         lastById.set(id, text);
-        // The ordinary chat wrapper is the only attributable final message;
-        // never aggregate repeated provider callback/chunk metadata.
-        lastUsage = extractUsageFromMessages([item], usageRunRef);
         if (text.length > 200_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
         }

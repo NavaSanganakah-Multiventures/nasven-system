@@ -804,7 +804,9 @@ assert(
   const parse = (messages: unknown[]) => extractUsageFromMessages(messages, runRef);
   const parsed = parse([earlier, raw, final, final]);
   assert(parsed.tokensIn === 41 && parsed.tokensOut === 17, 'only final attributed chat message counts, not repeated callbacks or history');
-  assert(parse([earlier, raw, unknown]).tokensIn === null &&
+  assert(parse([final, raw, earlier, { type: 'human', content: 'concurrent' }]).tokensIn === 41,
+    'exact dispatch marker survives unrelated later callbacks, replies and pending user');
+  assert(parse([final, unknown, raw]).tokensIn === null && parse([earlier, raw, unknown]).tokensIn === null &&
     parse([earlier, { type: 'human', content: 'new' }]).tokensOut === null &&
     parse([earlier, raw]).tokensIn === null,
     'unknown latest reply or new pending human cannot inherit previous reported usage');
@@ -825,7 +827,7 @@ assert(
   process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
   process.env.LOCAL_AI_TOKEN = '';
   const uid = 'synthetic-usage-user', cid = 'synthetic-usage-conv';
-  let last = final as typeof final | typeof unknown, runCalls = 0, useCurrentRun = true;
+  let last = final as typeof final | typeof unknown, runCalls = 0, useCurrentRun = true, reviseUnknown = false;
   let writes: Array<{ event: unknown; input: unknown; output: unknown; scope: unknown }> = [];
   const aggregateQueries: string[] = [];
   db.query = (async (sql: string, params: unknown[] = []) => {
@@ -849,11 +851,11 @@ assert(
     const reply = { ...last, response_metadata: { ...marker, nasven_usage_run: useCurrentRun ? sentRef : runRef } };
     if (url.pathname === '/threads/usage-thread/runs/wait') {
       runCalls++;
-      return Response.json({ messages: [earlier, { type: 'human', content: 'fixture' }, raw, reply] });
+      return Response.json({ messages: [earlier, raw, reply, ...(reviseUnknown ? [{ ...reply, usage_metadata: undefined }] : []), { type: 'human', content: 'concurrent' }] });
     }
     if (url.pathname === '/threads/usage-thread/runs/stream') {
       runCalls++;
-      return new Response([raw, reply, reply].map(m => 'event: messages\ndata: ' + JSON.stringify([m]) + '\n\n').join(''));
+      return new Response([raw, reply, reply, ...(reviseUnknown ? [{ ...reply, content: '', usage_metadata: undefined }] : []), raw, { ...earlier, content: 'ok' }].map(m => 'event: messages\ndata: ' + JSON.stringify([m]) + '\n\n').join(''));
     }
     throw new Error('unexpected fixture endpoint');
   }) as typeof fetch;
@@ -874,7 +876,10 @@ assert(
       assert(await run(mode, 'chat_agent') === 'ok' && runCalls === 1 && writes.length === 1 &&
         writes[0].input === null && writes[0].output === null && writes[0].scope === 'unreported',
         mode + ': absent final provider report persists null, not earlier/raw or zero');
-      last = final; useCurrentRun = false;
+      last = final; reviseUnknown = true;
+      assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null,
+        mode + ': later matching marker without counts becomes unknown, unrelated callbacks cannot restore old counts');
+      reviseUnknown = false; useCurrentRun = false;
       assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null, mode + ': prior-run final marker is not counted again');
       useCurrentRun = true;
       assert(await run(mode, 'skill_agent') === 'ok' && writes.length === 1 && writes[0].input === null,

@@ -80,16 +80,20 @@ export async function recordUsage(entry: UsageEntry): Promise<void> {
 // callbacks, prior history, or partial/multi-call skill-agent totals.
 export const CHAT_REPLY_USAGE_SCOPE = 'chat_reply_model';
 
+// Match the dispatch before reading counters; unrelated callbacks or history
+// cannot erase or supply usage for this run.
+export function isCurrentChatUsageMessage(message: unknown, runRef?: string): boolean {
+  if (!runRef || !isAssistantMessage(message)) return false;
+  const metadata = (message as { response_metadata?: Record<string, unknown> }).response_metadata;
+  return metadata?.nasven_usage_scope === CHAT_REPLY_USAGE_SCOPE && metadata?.nasven_usage_run === runRef;
+}
+
 export function extractUsageFromMessages(messages: unknown[], runRef?: string): { tokensIn: number | null; tokensOut: number | null } {
   const unknown = { tokensIn: null, tokensOut: null };
   if (!runRef || !Array.isArray(messages)) return unknown;
   for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i] as { type?: string; role?: string; response_metadata?: Record<string, unknown>; usage_metadata?: Record<string, unknown> } | null;
-    if (!m || typeof m !== 'object') continue;
-    const kind = m.type ?? m.role;
-    if (kind === 'human' || kind === 'user') return unknown;
-    if (!isAssistantMessage(m)) continue;
-    if (m.response_metadata?.nasven_usage_scope !== CHAT_REPLY_USAGE_SCOPE || m.response_metadata?.nasven_usage_run !== runRef) return unknown;
+    if (!isCurrentChatUsageMessage(messages[i], runRef)) continue;
+    const m = messages[i] as { usage_metadata?: Record<string, unknown> };
     const input = m.usage_metadata?.input_tokens, output = m.usage_metadata?.output_tokens;
     const valid = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 2_147_483_647;
     return valid(input) && valid(output) && valid(m.usage_metadata?.total_tokens)
