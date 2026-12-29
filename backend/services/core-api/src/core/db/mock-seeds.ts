@@ -122,6 +122,11 @@ export function seedMockDatabase(getTable: (tableName: string) => Map<string, an
       redirect_uris: ['https://cowork.nasven.com/auth/callback', 'http://localhost:3105/auth/callback'],
     },
     {
+      client_id: 'nasven_pururupa_web',
+      name: 'Pururupa Web',
+      redirect_uris: ['https://pururupa.nasven.com/auth/callback'],
+    },
+    {
       client_id: 'nasven_yagya_web',
       name: 'Yagya Ashram Portal',
       redirect_uris: ['https://yagyaashram.com/auth/callback', 'http://localhost:3105/auth/callback'],

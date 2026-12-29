@@ -226,6 +226,9 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
+      - name: Verify Pururupa OIDC migration and collision safety
+        run: npx tsx backend/tests/test-pururupa-oidc-migration.ts
+
       - name: Run Schema Drift & Symmetry Verifier
         env:
           USE_REAL_DB: 'true'
@@ -358,6 +361,14 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-oidc-provider.ts
+
+      - name: Execute Pururupa Public OIDC Regression
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'false'
+        run: |
+          npx tsx backend/tests/test-pururupa-oidc.ts
+          npx tsx backend/tests/test-oidc-provider.ts --pururupa
 
       - name: Execute Mobile Offline Sync Suite
         env:
