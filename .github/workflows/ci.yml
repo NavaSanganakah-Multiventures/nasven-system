@@ -66,6 +66,11 @@ jobs:
       - name: Execute Cowork Regression Suite
         run: npm run test:cowork
 
+      - name: Execute SMTP Mailbox Validation Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-smtp-mailbox.ts
+
       - name: Validate scraper compose file
         env:
           CRAWL4AI_API_TOKEN: ci-compose-check

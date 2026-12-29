@@ -338,6 +338,13 @@ On limit the API returns HTTP **402 Payment Required**:
 }
 ```
 
+**Mailbox validation (IMPLEMENTED):** `fromEmail` and optional `replyTo` are single
+bare mailbox addresses. Keep the display name in the optional `fromName` field
+(maximum 150 characters); quotes and backslashes in names are preserved. Invalid
+mailboxes or control characters in these fields return HTTP 400
+`INVALID_INPUT`, without writing the settings. An omitted, null or empty
+`replyTo` stores no override. Syntax validation does not verify deliverability.
+
 ### 5.2 Test SMTP Connection (`POST /api/v1/settings/smtp/test`)
 * **URL:** `POST https://api.nasven.com/api/v1/settings/smtp/test`
 * **Method:** `POST`
@@ -356,6 +363,12 @@ On limit the API returns HTTP **402 Payment Required**:
   "message": "SMTP test email sent successfully to admin@myschool.edu"
 }
 ```
+
+The diagnostic validates the sender and target addresses before connecting or
+reporting mock success. When using the saved settings, the saved display name
+and optional reply-to are used unless supplied for the diagnostic. Failed
+transport tests retain the existing `SMTP_TEST_FAILED` response and record a
+safe error code instead of raw server-provided error text.
 
 ### 5.3 Error Handling Specification
 * **Plan Restriction Error (HTTP 403 Forbidden):**

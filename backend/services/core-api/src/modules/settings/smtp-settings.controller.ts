@@ -11,6 +11,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
 import { assertSafeExternalHostResolved } from '../../core/security/url-guard';
+import { normalizeMailbox, smtpDiagnosticCode, smtpMailboxIdentity } from '../../core/adapters/mail/mailbox';
 
 export class SmtpSettingsController {
   public static async getSmtpSettings(c: Context) {
@@ -58,22 +59,22 @@ export class SmtpSettingsController {
     }
 
     const host = (b.host || b.smtpHost || '').trim();
+    let authUser = (b.authUser || b.smtpUser || '').trim();
+    if (host.includes('zeptomail') && authUser !== 'emailapikey') authUser = 'emailapikey';
+    const identity = smtpMailboxIdentity(b.fromEmail, b.fromName, b.replyTo);
+    const authPassword = b.authPassword || b.smtpPass;
+    const port = Number(b.port || b.smtpPort || 587);
+    const secure = b.secure !== undefined ? Boolean(b.secure) : (b.smtpSecure !== undefined ? Boolean(b.smtpSecure) : false);
+
+    if (!host || !authUser || !identity) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'host/smtpHost, authUser/smtpUser and valid sender mailbox required; verify display name and optional reply-to' } }, 400);
+    }
     if (env.NODE_ENV !== 'test' && host) {
       try {
         await assertSafeExternalHostResolved(host);
       } catch {
         return c.json({ success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } }, 400);
       }
-    }
-    let authUser = (b.authUser || b.smtpUser || '').trim();
-    if (host.includes('zeptomail') && authUser !== 'emailapikey') authUser = 'emailapikey';
-    const fromEmail = (b.fromEmail || '').trim();
-    const authPassword = b.authPassword || b.smtpPass;
-    const port = Number(b.port || b.smtpPort || 587);
-    const secure = b.secure !== undefined ? Boolean(b.secure) : (b.smtpSecure !== undefined ? Boolean(b.smtpSecure) : false);
-
-    if (!host || !authUser || !fromEmail) {
-      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'host/smtpHost, authUser/smtpUser, fromEmail required' } }, 400);
     }
 
     try {
@@ -107,8 +108,8 @@ export class SmtpSettingsController {
          RETURNING id, org_id, host, port, secure, auth_user, from_email, from_name, reply_to, is_active, updated_at`,
         [
           orgId, host, port, secure,
-          authUser, encPassword, fromEmail, b.fromName || null,
-          b.replyTo || null, b.isActive !== undefined ? Boolean(b.isActive) : true,
+          authUser, encPassword, identity.from.address, identity.from.name ?? null,
+          identity.replyTo, b.isActive !== undefined ? Boolean(b.isActive) : true,
         ]
       );
       const row = res.rows[0];
@@ -144,6 +145,8 @@ export class SmtpSettingsController {
       let authUser = b.authUser || b.smtpUser;
       let pass = b.authPassword || b.smtpPass;
       let fromEmail = b.fromEmail;
+      let fromName = b.fromName;
+      let replyTo = b.replyTo;
 
       if (!host) {
         const existRes = await db.query('SELECT * FROM organization_smtp_settings WHERE org_id = $1', [orgId]);
@@ -157,16 +160,22 @@ export class SmtpSettingsController {
         authUser = s.auth_user;
         pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
         fromEmail = s.from_email;
+        fromName = b.fromName ?? s.from_name;
+        replyTo = b.replyTo ?? s.reply_to;
       }
 
       if (host && host.includes('zeptomail') && authUser !== 'emailapikey') {
         authUser = 'emailapikey';
       }
 
-      const targetEmail = b.targetEmail || user?.email || fromEmail;
+      const identity = smtpMailboxIdentity(fromEmail, fromName ?? 'NASVEN Test', replyTo);
+      const targetEmail = normalizeMailbox(b.targetEmail ?? user?.email ?? fromEmail);
+      if (!identity || !targetEmail) {
+        return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Valid sender and target mailboxes required; verify display name and optional reply-to' } }, 400);
+      }
 
       if (env.NODE_ENV !== 'production' && (host.includes('example.com') || host.includes('institution.edu') || host.includes('freemail.org'))) {
-        console.log(`[SMTP-TEST-DEV] Mocking SMTP handshake for dev mock host: ${host}`);
+        console.log('[SMTP-TEST-DEV] Mocking SMTP handshake');
         await db.query(
           `UPDATE organization_smtp_settings SET
              last_tested_at = CURRENT_TIMESTAMP, last_test_status = 'SUCCESS', last_error_message = NULL
@@ -190,8 +199,9 @@ export class SmtpSettingsController {
       const transporter = nodemailer.createTransport({ host, port, secure, auth: { user: authUser, pass } });
       await transporter.verify();
       await transporter.sendMail({
-        from: `"${b.fromName || 'NASVEN Test'}" <${fromEmail}>`,
-        to: targetEmail,
+        from: identity.from,
+        to: { address: targetEmail },
+        replyTo: identity.replyTo ? { address: identity.replyTo } : undefined,
         subject: 'NASVEN: Custom SMTP Connection Test Successful',
         html: `<p>Your custom SMTP server configuration on the NASVEN platform is working perfectly!</p>`,
       });
@@ -204,14 +214,15 @@ export class SmtpSettingsController {
       );
 
       return c.json({ success: true, message: `SMTP connection verified and test email sent to ${targetEmail}` });
-    } catch (err: any) {
+    } catch (error) {
+      const diagnostic = smtpDiagnosticCode(error);
       await db.query(
         `UPDATE organization_smtp_settings SET
            last_tested_at = CURRENT_TIMESTAMP, last_test_status = 'FAILED', last_error_message = $1
          WHERE org_id = $2`,
-        [err.message, orgId]
+        [diagnostic, orgId]
       );
-      console.error('[SMTP] test failed:', err?.message);
+      console.error('[SMTP] test failed:', diagnostic);
       return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: 'SMTP test failed — verify host, port and credentials (details in server logs)' } }, 400);
     }
   }

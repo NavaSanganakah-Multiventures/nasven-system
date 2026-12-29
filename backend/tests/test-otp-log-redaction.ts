@@ -63,7 +63,7 @@ async function testNodeMailerErrorRedaction() {
   console.log('\n--- 3. NodeMailAdapter SMTP failure log redaction ---');
   const adapter = new NodeMailAdapter();
   adapter.resolveTransport = async () => ({
-    from: '"NASVEN" <noreply@nasven.com>',
+    from: { name: 'NASVEN', address: 'noreply@nasven.com' },
     transporter: {
       sendMail: async () => {
         throw new Error('550 5.1.1 <dheetantra@nasven.com>: User unknown');
