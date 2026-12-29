@@ -8,7 +8,8 @@
  */
 
 import { app } from '../services/core-api/src/index';
-import { aiProviderOverride } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
+import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
+import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
   graphForSkills,
@@ -1240,6 +1241,75 @@ assert(extracted[1].title === 'Only body', 'documentsFromJson accepts name/text'
 threw = false;
 try { documentsFromJson({ documents: [{ title: 'empty' }] }, 'documents', 'r'); } catch { threw = true; }
 assert(threw, 'documentsFromJson rejects body-less items');
+
+// Terminal SSE follows upstream completion and bounded best-effort metadata.
+{
+  const watchdog = setTimeout(() => { console.error('FAIL: SSE finalization did not settle'); process.exit(1); }, 5000);
+  const order: string[] = [];
+  let releaseTouch!: () => void;
+  let startedTouch!: () => void;
+  const metadataGate = new Promise<void>((resolve) => { releaseTouch = resolve; });
+  const metadataStarted = new Promise<void>((resolve) => { startedTouch = resolve; });
+  async function* events(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'delta', text: 'sample' };
+    yield { type: 'done', reply: 'sample complete' };
+    order.push('upstream finished');
+  }
+  const response = CoworkConversationsController.createCoworkSseBody(events(), async () => {
+    order.push('metadata started');
+    startedTouch();
+    await metadataGate;
+    order.push('metadata finished');
+  });
+  const reader = response.getReader();
+  const decoder = new TextDecoder();
+  const first = await reader.read();
+  assert(decoder.decode(first.value).includes('"type":"delta"'), 'SSE relays deltas before terminal work');
+  let terminalDelivered = false;
+  const terminal = reader.read().then((value) => { terminalDelivered = true; return value; });
+  await metadataStarted;
+  assert(!terminalDelivered && order.join('|') === 'upstream finished|metadata started', 'upstream finalized and metadata still pending before done');
+  releaseTouch();
+  const reply = await terminal;
+  assert(decoder.decode(reply.value).includes('"type":"done"') && order[2] === 'metadata finished', 'SSE emits done after metadata settles');
+  await reader.cancel();
+  assert(order.join('|') === 'upstream finished|metadata started|metadata finished', 'post-done client cancellation cannot skip or repeat finalization');
+  const fallback = CoworkConversationsController.createCoworkSseBody(events(), async () => { throw new Error('synthetic metadata failure'); });
+  const fallbackReader = fallback.getReader();
+  await fallbackReader.read();
+  const fallbackDone = await fallbackReader.read();
+  assert(decoder.decode(fallbackDone.value).includes('"type":"done"'), 'best-effort metadata failure does not discard completed reply');
+  await fallbackReader.cancel();
+
+  const stuck = CoworkConversationsController.createCoworkSseBody(
+    events(), () => new Promise<void>(() => {}), 10
+  ).getReader();
+  await stuck.read();
+  const stuckReply = await stuck.read();
+  assert(decoder.decode(stuckReply.value).includes('"type":"done"'), 'stuck optional metadata cannot block terminal done');
+  await stuck.cancel();
+
+  async function* lateFailure(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'done', reply: 'completed despite late cleanup' };
+    throw new Error('synthetic private cleanup detail');
+  }
+  let lateTouches = 0;
+  const late = CoworkConversationsController.createCoworkSseBody(lateFailure(), async () => { lateTouches++; }).getReader();
+  const lateReply = decoder.decode((await late.read()).value);
+  assert(lateReply.includes('"type":"done"') && lateReply.includes('completed despite late cleanup'), 'late iterator rejection preserves completed reply');
+  assert((await late.read()).done && lateTouches === 1, 'late failure yields no additional error frame or duplicate metadata');
+
+  async function* earlyFailure(): AsyncGenerator<CoworkStreamEvent> {
+    yield { type: 'delta', text: 'partial' };
+    throw new Error('synthetic private upstream detail');
+  }
+  const early = CoworkConversationsController.createCoworkSseBody(earlyFailure(), async () => {}).getReader();
+  await early.read();
+  const earlyError = decoder.decode((await early.read()).value);
+  assert(earlyError.includes('"type":"error"') && !earlyError.includes('private upstream detail'), 'pre-terminal failure remains a sanitized error');
+  await early.cancel();
+  clearTimeout(watchdog);
+}
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

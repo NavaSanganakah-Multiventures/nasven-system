@@ -32,10 +32,7 @@ import {
 } from '@/lib/integrations';
 import {
   CoworkStreamError,
-  drainSseFrames,
-  requireCompletedReply,
-  type CoworkStreamEventPayload,
-  sseFramePayload,
+  readCompletedStream,
 } from '@/lib/chat-stream';
 import {
   canApplyConversationOpen,
@@ -307,55 +304,11 @@ async function streamSend(
         { code: detail?.error?.code }
       );
     }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let reply = '';
-    let doneReceived = false;
-    const handle = (payload: string) => {
-      let ev: CoworkStreamEventPayload;
-      try {
-        ev = JSON.parse(payload) as typeof ev;
-      } catch {
-        return;
-      }
-      if (ev.type === 'delta' && ev.text) {
-        reply += ev.text;
-        onDelta(ev.text);
-      } else if (ev.type === 'done' && typeof ev.reply === 'string') {
-        reply = ev.reply;
-        doneReceived = true;
-      } else if (ev.type === 'error') {
-        if ((ev.message || '').includes('Authorization')) {
-          notifySessionExpired();
-          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: ev.code || 'SESSION_EXPIRED' });
-        }
-        throw new CoworkStreamError(ev.message || 'स्ट्रीम त्रुटि', { code: ev.code });
-      }
-    };
-    const drainFrames = (flushTail: boolean) => {
-      const { frames, rest } = drainSseFrames(buffer, flushTail);
-      buffer = rest;
-      const all = flushTail && buffer.trim() ? [...frames, buffer] : frames;
-      if (flushTail) buffer = '';
-      let sawData = false;
-      for (const frame of all) {
-        const payload = sseFramePayload(frame);
-        if (payload === null) continue;
-        sawData = true;
-        handle(payload);
-      }
-      return sawData;
-    };
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      if (drainFrames(false)) resetIdleTimer();
-    }
-    buffer += decoder.decode();
-    drainFrames(true);
-    return requireCompletedReply(doneReceived, reply);
+    return await readCompletedStream(res.body, {
+      onDelta,
+      onData: resetIdleTimer,
+      onSessionExpired: notifySessionExpired,
+    });
   } catch (err) {
     controller.abort();
     throw err;

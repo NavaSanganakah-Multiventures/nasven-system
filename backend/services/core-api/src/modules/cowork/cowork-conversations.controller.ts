@@ -10,9 +10,11 @@ import * as svc from './cowork.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import {
   streamConversationMessage,
+  type CoworkStreamEvent,
 } from './cowork-stream';
 import { deleteLangGraphThread, fetchThreadMessagesDetailed, threadMessagesForClient } from './cowork-thread';
 import { CoworkError, type ChatMention } from './cowork.types';
+import { logger } from '../../core/observability/logger';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
 import { isAiProvider } from './cowork-ai';
@@ -110,7 +112,6 @@ export class CoworkConversationsController {
     } catch (e) {
       return fail(c, e);
     }
-    const encoder = new TextEncoder();
     const iterator = streamConversationMessage(
       conversation,
       content,
@@ -118,7 +119,34 @@ export class CoworkConversationsController {
       aiOverride,
       mentions
     )[Symbol.asyncIterator]();
-    const stream = new ReadableStream<Uint8Array>({
+    const stream = CoworkConversationsController.createCoworkSseBody(iterator, () =>
+      svc.touchConversation(conversation.user_id, conversation.id, firstText)
+    );
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      },
+    });
+  }
+
+  /** Terminal reply survives best-effort metadata latency and late cleanup errors. */
+  public static createCoworkSseBody(
+    iterator: AsyncIterator<CoworkStreamEvent>,
+    touchConversation: () => Promise<void>,
+    metadataWaitMs = 1000
+  ): ReadableStream<Uint8Array> {
+    const encoder = new TextEncoder();
+    let exhausted = false;
+    let closing: Promise<unknown> | undefined;
+    const closeIterator = async () => {
+      if (exhausted) return;
+      closing ??= Promise.resolve().then(() => iterator.return?.(undefined as never)).catch(() => undefined);
+      await closing;
+    };
+    return new ReadableStream<Uint8Array>({
       start: async (controller) => {
         const enqueue = (chunk: string): boolean => {
           try {
@@ -128,11 +156,10 @@ export class CoworkConversationsController {
             return false;
           }
         };
+        let terminal: Extract<CoworkStreamEvent, { type: 'done' }> | undefined;
+        let touchNeeded = false;
         try {
-          // One pending next() at a time; idle 15s windows emit a keep-alive
-          // comment frame so proxies/browsers never time the stream out
-          // during long skill runs. The ping timer is cleared as soon as
-          // either side wins, so cancelled streams leave no timers behind.
+          // One pending next(); keep-alive comments do not reset client idle.
           let pending = iterator.next();
           for (;;) {
             let pingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -142,30 +169,49 @@ export class CoworkConversationsController {
             const raced = await Promise.race([
               pending.then((v) => ({ kind: 'next' as const, v })),
               ping,
-            ]);
-            clearTimeout(pingTimer);
+            ]).finally(() => clearTimeout(pingTimer));
             if (raced.kind === 'ping') {
               if (!enqueue(': ping\n\n')) break;
               continue;
             }
-            if (raced.v.done) break;
-            if (!enqueue(`data: ${JSON.stringify(raced.v.value)}\n\n`)) break;
+            if (raced.v.done) {
+              exhausted = true;
+              break;
+            }
+            // Upstream EOF, final reply validation and usage precede done.
+            if (raced.v.value.type === 'done') terminal ??= raced.v.value;
+            else if (!terminal && !enqueue(`data: ${JSON.stringify(raced.v.value)}\n\n`)) break;
             pending = iterator.next();
           }
-          await svc
-            .touchConversation(conversation.user_id, conversation.id, firstText)
-            .catch(() => undefined);
+          touchNeeded = true;
         } catch (e) {
-          const message =
-            e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
-          const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
-          enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
-        } finally {
-          try {
-            await iterator.return?.(undefined as never);
-          } catch {
-            /* already finished */
+          if (terminal?.reply.trim()) {
+            logger.warn('cowork_stream_late_cleanup_failed');
+            touchNeeded = true;
+          } else {
+            terminal = undefined;
+            const message =
+              e instanceof CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
+            const code = e instanceof CoworkError ? e.code : 'AGENT_UPSTREAM_ERROR';
+            enqueue(`data: ${JSON.stringify({ type: 'error', code, message })}\n\n`);
           }
+        } finally {
+          if (touchNeeded) {
+            // Fast metadata updates precede done to avoid a title refresh race;
+            // optional metadata cannot indefinitely block a completed reply.
+            let metadataTimer: ReturnType<typeof setTimeout> | undefined;
+            await Promise.race([
+              Promise.resolve().then(touchConversation).catch(() => undefined),
+              new Promise<void>((resolve) => {
+                metadataTimer = setTimeout(() => {
+                  logger.warn('cowork_stream_metadata_timeout');
+                  resolve();
+                }, metadataWaitMs);
+              }),
+            ]).finally(() => clearTimeout(metadataTimer));
+          }
+          if (terminal) enqueue(`data: ${JSON.stringify(terminal)}\n\n`);
+          await closeIterator();
           try {
             controller.close();
           } catch {
@@ -173,21 +219,7 @@ export class CoworkConversationsController {
           }
         }
       },
-      cancel: async () => {
-        try {
-          await iterator.return?.(undefined as never);
-        } catch {
-          /* already finished */
-        }
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      },
+      cancel: closeIterator,
     });
   }
 }

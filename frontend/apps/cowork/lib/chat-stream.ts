@@ -78,3 +78,73 @@ export function sseFramePayload(frame: string): string | null {
   }
   return lines.length ? lines.join('\n') : null;
 }
+
+
+/**
+ * Consume one response, completing on the first valid terminal event rather
+ * than waiting for the relay to close its HTTP body. A valid done reply is
+ * authoritative; EOF without done remains an interruption.
+ */
+export async function readCompletedStream(
+  body: ReadableStream<Uint8Array>,
+  callbacks: { onDelta: (text: string) => void; onData?: () => void; onSessionExpired?: () => void }
+): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let reply = '';
+  let completed = false;
+
+  function drain(flushTail: boolean): void {
+    const { frames, rest } = drainSseFrames(buffer, flushTail);
+    buffer = flushTail ? '' : rest;
+    const all = flushTail && rest.trim() ? [...frames, rest] : frames;
+    for (const frame of all) {
+      const payload = sseFramePayload(frame);
+      if (payload === null) continue;
+      let ev: CoworkStreamEventPayload;
+      try {
+        ev = JSON.parse(payload) as CoworkStreamEventPayload;
+      } catch {
+        continue;
+      }
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) continue;
+      // A valid structured relay event is activity even without text.
+      callbacks.onData?.();
+      if (ev.type === 'delta' && typeof ev.text === 'string' && ev.text) {
+        reply += ev.text;
+        callbacks.onDelta(ev.text);
+      } else if (ev.type === 'done') {
+        reply = requireCompletedReply(true, typeof ev.reply === 'string' ? ev.reply : '');
+        completed = true;
+        return;
+      } else if (ev.type === 'error') {
+        const message = typeof ev.message === 'string' ? ev.message : '';
+        const code = typeof ev.code === 'string' ? ev.code : undefined;
+        if (message.includes('Authorization')) {
+          callbacks.onSessionExpired?.();
+          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: code || 'SESSION_EXPIRED' });
+        }
+        throw new CoworkStreamError(message || 'स्ट्रीम त्रुटि', { code });
+      }
+    }
+  }
+
+  try {
+    while (!completed) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        drain(true);
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      drain(false);
+    }
+    return requireCompletedReply(completed, reply);
+  } finally {
+    // The producer may never settle cancellation. Do not wait for it.
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
