@@ -69,6 +69,8 @@ import {
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { classifyLanggraphRunError, hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
+import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
+import { invalidateAssistant } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -456,6 +458,88 @@ assert(!cronMinIntervalOk('* * * * *'), 'every-minute cron rejected (<15min)');
 assert(!cronMinIntervalOk('*/10 * * * *'), '10-minute step rejected');
 assert(cronMinIntervalOk('*/15 * * * *'), '15-minute step accepted');
 assert(cronMinIntervalOk('0 9 * * *'), 'daily cron accepted');
+
+// Real scheduled-run entry point: claimed attempts, not successful completions,
+// consume the per-tick bound. Every provider request and DB write is synthetic.
+{
+  const originalQuery = db.query, originalFetch = globalThis.fetch, RealDate = Date;
+  const at = RealDate.parse('2026-01-15T03:30:05Z');
+  class FixedDate extends RealDate {
+    constructor(value?: string | number | Date) {
+      super(value instanceof RealDate ? value.getTime() : value ?? at);
+    }
+    static now() { return at; }
+  }
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  globalThis.Date = FixedDate as DateConstructor;
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const makeRows = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({
+    id: prefix + i, user_id: prefix + '-user-' + i, name: 'Fixture', prompt: 'fixture-schedule-' + prefix + i,
+    cron_expr: '*/15 * * * *', last_run_at: null as string | null,
+  }));
+  let due = makeRows('f', 12), claims: string[] = [], denied: string[] = [], creations: string[] = [], runs: string[] = [];
+  let deny = new Set<string>(), succeed = new Set<string>(), failCreate = new Set<string>(), threadSequence = 0;
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    let rows: unknown[] = [];
+    if (sql.includes('FROM cowork_schedules WHERE enabled = TRUE') ||
+        (sql.includes('FROM cowork_schedules') && sql.includes('WHERE enabled = TRUE'))) {
+      rows = due.map(row => ({ ...row }));
+    } else if (sql.includes('UPDATE cowork_schedules') && sql.includes("date_trunc('minute', last_run_at) < $3")) {
+      const row = due.find(item => item.id === params[0] && item.user_id === params[1]);
+      if (!row || deny.has(row.id) || row.last_run_at) { denied.push(String(params[0])); }
+      else {
+        if (params[2] !== '2026-01-15T03:30:00.000Z') throw new Error('fixture minute mismatch');
+        row.last_run_at = new Date().toISOString(); claims.push(row.id); rows = [{ id: row.id }];
+      }
+    } else if (sql.includes('COUNT(*)') && sql.includes('cowork_conversations')) rows = [{ c: 0 }];
+    else if (sql.includes('INSERT INTO cowork_conversations')) {
+      const user = String(params[0]); creations.push(user);
+      if (failCreate.has(user)) throw new Error('synthetic create failed');
+      rows = [{ id: 'fixture-conv-' + creations.length, user_id: user, agent_id: null, graph_id: 'chat_agent', langgraph_thread_id: null, title: 'Fixture', created_at: new Date(), updated_at: new Date() }];
+    } else if (sql.includes('FROM cowork_knowledge_bases') || sql.includes('FROM cowork_ai_providers') ||
+        sql.includes('INSERT INTO cowork_usage_events') || (sql.includes('UPDATE cowork_conversations') && sql.includes('updated_at'))) { /* no external context or DB writes */ }
+    else if (sql.includes('UPDATE cowork_conversations SET langgraph_thread_id') && sql.includes('RETURNING langgraph_thread_id')) rows = [{ langgraph_thread_id: params[2] }];
+    else throw new Error('unexpected scheduler fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'fixture-assistant' }]);
+    if (url.pathname === '/threads') return Response.json({ thread_id: 'fixture-thread-' + (++threadSequence) });
+    if (/^\/threads\/fixture-thread-\d+\/runs\/wait$/.test(url.pathname)) {
+      const message = JSON.parse(String(init?.body)).input.messages.find((m: {role: string}) => m.role === 'user');
+      const id = String(message?.content).replace(/^fixture-schedule-/, '');
+      if (!due.some(row => row.id === id)) throw new Error('unexpected scheduler fixture prompt');
+      runs.push(id);
+      return succeed.has(id) ? Response.json({ messages: [{ type: 'ai', content: 'ok' }] }) : new Response('', { status: 500 });
+    }
+    throw new Error('unexpected fixture endpoint');
+  }) as typeof fetch;
+  try {
+    const first = await CoworkScheduler.tick(true);
+    assert(first.ran === 0 && claims.length === 10 && creations.length === 10 && runs.length === 10,
+      'scheduler all failures use exactly ten claimed attempt slots; ran remains success count');
+    const second = await CoworkScheduler.tick(true);
+    assert(second.ran === 0 && claims.length === 12 && runs.length === 12 && new Set(runs).size === 12,
+      'same-minute later tick may process fresh due rows but never replays failed claimed runs');
+    due = makeRows('m', 16); for (const row of due.slice(1, 6)) row.user_id = 'm-shared-user';
+    claims = []; denied = []; creations = []; runs = [];
+    deny = new Set(['m0']); failCreate = new Set(['m-shared-user']);
+    succeed = new Set(['m6', 'm8']);
+    const mixed = await CoworkScheduler.tick(true);
+    assert(mixed.ran === 2 && claims.length === 10 && creations.length === 10 && runs.length === 7 &&
+      claims.filter(id => ['m1', 'm2', 'm3'].includes(id)).length === 3 &&
+      !claims.includes('m4') && !claims.includes('m5') && denied.includes('m0') && !claims.includes('m0'),
+      'failed create counts toward global/per-user attempt cap, unclaimed row does not, successes reported accurately');
+  } finally {
+    invalidateAssistant('chat_agent'); db.query = originalQuery; globalThis.fetch = originalFetch; globalThis.Date = RealDate;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 
 // 6b. Per-user skills context formatter (caps)
 assert(formatUserSkillsContext([]) === '', 'empty skills -> empty context');
