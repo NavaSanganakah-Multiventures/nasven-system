@@ -18,13 +18,29 @@ running_image_id() {
 
 capture_running_images() {
     local service image tag checked
+    # Verify the entire recovery set before applying retention tags.
     for service in "${ROLLBACK_SERVICES[@]}"; do
-        image=$(running_image_id "$service") || return 1
-        tag="nasven/rollback-${service}:${image#sha256:}"
-        sudo docker image tag "$image" "$tag" || return 1
-        checked=$(sudo docker image inspect --format '{{.Id}}' "$tag") || return 1
-        [[ "$checked" == "$image" ]] || return 1
+        if ! image=$(running_image_id "$service"); then
+            log "ERROR: No unique running $service container/image identity."
+            return 1
+        fi
+        if ! checked=$(sudo docker image inspect --format '{{.Id}}' "$image") || [[ "$checked" != "$image" ]]; then
+            log "ERROR: Previous $service image unavailable or identity mismatch: $image. Operator recovery required."
+            return 1
+        fi
         PREVIOUS_IMAGES["$service"]="$image"
+    done
+    for service in "${ROLLBACK_SERVICES[@]}"; do
+        image="${PREVIOUS_IMAGES[$service]}"
+        tag="nasven/rollback-${service}:${image#sha256:}"
+        if ! sudo docker image tag "$image" "$tag"; then
+            log "ERROR: Could not retain previous $service image: $image."
+            return 1
+        fi
+        if ! checked=$(sudo docker image inspect --format '{{.Id}}' "$tag") || [[ "$checked" != "$image" ]]; then
+            log "ERROR: Retained $service image failed identity verification: $image."
+            return 1
+        fi
         PREVIOUS_TAGS["$service"]="$tag"
         log "Retained previous $service image: $image"
     done
