@@ -6,9 +6,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 mkdir -p "$TEMP/bin" "$TEMP/repo/infrastructure/scripts"
-cp "$REPO"/infrastructure/scripts/docker-{deploy,image-rollback}.sh "$TEMP/repo/infrastructure/scripts/"
+cp "$REPO"/infrastructure/scripts/docker-{deploy,image-rollback}.sh "$REPO"/infrastructure/scripts/sync-vps-env.sh "$TEMP/repo/infrastructure/scripts/"
 touch "$TEMP/repo/docker-compose.yml"
-printf 'DATABASE_URL=synthetic\nTUNNEL_TOKEN=synthetic\n' > "$TEMP/repo/.env"
+printf 'DATABASE_URL=fixture-old-db\nTUNNEL_TOKEN=fixture-old-tunnel\nJWT_ACCESS_SECRET=fixture-old-app\n' > "$TEMP/original.env"
 
 cat > "$TEMP/bin/sudo" <<'MOCK'
 #!/bin/bash
@@ -23,7 +23,7 @@ service_char() {
 image_id() { printf 'sha256:%064s\n' '' | tr ' ' "$1"; }
 if [[ "$1" == compose ]]; then
     shift
-    [[ "$1" == version ]] && exit 0
+    if [[ "$1" == version ]]; then [[ "$SCENARIO" != docker-unavailable ]]; exit; fi
     shift 2 # base -f file
     rollback=0
     if [[ "$1" == -f ]]; then
@@ -71,7 +71,13 @@ elif [[ "$1" == image ]]; then
     case "$2" in
         tag) [[ "$SCENARIO" != retain-fail ]] || exit 1; printf '%s\n' "$3" > "$STATE/${4//\//_}";;
         inspect)
-            if [[ "$SCENARIO" == wrong-tag && "$(cat "$PHASE")" == new ]]; then image_id e; else cat "$STATE/${5//\//_}"; fi;;
+            if [[ "$5" == sha256:* ]]; then
+                if [[ "$SCENARIO" == missing-image && "$5" == sha256:a* ]]; then
+                    echo "Error response from daemon: No such image: $5" >&2; exit 1
+                fi
+                if [[ "$SCENARIO" == wrong-source-image && "$5" == sha256:b* ]]; then image_id e; else echo "$5"; fi
+            elif [[ "$SCENARIO" == wrong-tag && "$(cat "$PHASE")" == new ]]; then image_id e
+            else cat "$STATE/${5//\//_}"; fi;;
         *) exit 1;;
     esac
 else
@@ -104,7 +110,10 @@ MOCK
 printf '#!/bin/bash\nexit 0\n' > "$TEMP/bin/sleep"
 chmod +x "$TEMP/bin/"*
 export PATH="$TEMP/bin:$PATH"
-unset NASVEN_DATABASE_URL NASVEN_TUNNEL_TOKEN NASVEN_APP_SECRETS_B64
+# All injected values are synthetic. Reproduce the actual early-failure case
+# with all three CI env sources present, while never accessing a real target.
+export NASVEN_DATABASE_URL=fixture-new-db NASVEN_TUNNEL_TOKEN=fixture-new-tunnel
+export NASVEN_APP_SECRETS_B64="$(printf '%s' '{"JWT_ACCESS_SECRET":"fixture-new-app"}' | base64 -w0)"
 
 run_case() {
     local scenario="$1" expected="$2" status=0
@@ -112,22 +121,37 @@ run_case() {
     mkdir -p "$STATE"
     export TRACE="$STATE/trace" PHASE="$STATE/phase" NASVEN_DOCKER_LOCK_FILE="$STATE/lock"
     echo old > "$PHASE"
+    cp "$TEMP/original.env" "$TEMP/repo/.env"
+    chmod 640 "$TEMP/repo/.env"
     [[ "$scenario" == first-* ]] || touch "$NASVEN_DOCKER_LOCK_FILE"
     bash "$TEMP/repo/infrastructure/scripts/docker-deploy.sh" > "$STATE/output" 2>&1 || status=$?
     if [[ "$status" != "$expected" ]]; then cat "$STATE/output"; cat "$TRACE"; return 1; fi
     case "$scenario" in
         success|stale-stopped)
             grep -q 'Deployment finished successfully' "$STATE/output"
+            grep -q '^DATABASE_URL=fixture-new-db$' "$TEMP/repo/.env"
+            grep -q '^TUNNEL_TOKEN=fixture-new-tunnel$' "$TEMP/repo/.env"
+            grep -q '^JWT_ACCESS_SECRET=fixture-new-app$' "$TEMP/repo/.env"
+            [[ "$(stat -c '%a' "$TEMP/repo/.env")" == 600 ]]
+            [[ "$(grep -n 'Retained previous cloudflared image' "$STATE/output" | cut -d: -f1)" -lt "$(grep -n 'DATABASE_URL updated' "$STATE/output" | cut -d: -f1)" ]]
             ! grep -q 'Restoring previous' "$STATE/output"
             [[ "$(grep -c 'docker image tag' "$TRACE")" == 4 ]]
             [[ "$(grep -n 'docker image tag' "$TRACE" | tail -1 | cut -d: -f1)" -lt "$(grep -n ' build api' "$TRACE" | cut -d: -f1)" ]];;
         first-success)
             grep -q 'Cutover complete' "$STATE/output"
             [[ -f "$NASVEN_DOCKER_LOCK_FILE" ]]
-            ! grep -q 'docker image tag' "$TRACE";;
-        missing|ambiguous|stopped-race|unhealthy|retain-fail)
+            ! grep -q 'docker image tag' "$TRACE"
+            grep -q '^JWT_ACCESS_SECRET=fixture-new-app$' "$TEMP/repo/.env";;
+        missing|ambiguous|stopped-race|unhealthy|retain-fail|missing-image|wrong-source-image|docker-unavailable)
             grep -q 'refusing rollout' "$STATE/output"
-            ! grep -q ' build api' "$TRACE";;
+            cmp -s "$TEMP/original.env" "$TEMP/repo/.env"
+            [[ "$(stat -c '%a' "$TEMP/repo/.env")" == 640 ]]
+            ! grep -qE 'DATABASE_URL updated|TUNNEL_TOKEN updated|Application secrets merged|Installing Docker' "$STATE/output"
+            ! grep -qE ' build api| run --rm migrate| up -d' "$TRACE"
+            if [[ "$scenario" == missing-image || "$scenario" == wrong-source-image ]]; then
+                grep -q 'image unavailable or identity mismatch' "$STATE/output"
+                ! grep -q 'docker image tag' "$TRACE"
+            fi;;
         build-fail|migration-fail)
             ! grep -q ' up -d' "$TRACE"
             ! grep -q 'Restoring previous' "$STATE/output";;
@@ -149,7 +173,7 @@ run_case() {
 run_case success 0
 run_case stale-stopped 0
 run_case first-success 0
-for case_name in api-fail worker-fail public-fail startup-fail missing ambiguous stopped-race unhealthy retain-fail build-fail migration-fail rollback-fail wrong-image wrong-tag rollback-health first-fail; do
+for case_name in api-fail worker-fail public-fail startup-fail missing ambiguous stopped-race unhealthy retain-fail missing-image wrong-source-image docker-unavailable build-fail migration-fail rollback-fail wrong-image wrong-tag rollback-health first-fail; do
     run_case "$case_name" 1
 done
-echo "Docker deployment rollback: 19 scenarios passed"
+echo "Docker deployment rollback: 22 scenarios passed"

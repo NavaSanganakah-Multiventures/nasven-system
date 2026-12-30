@@ -15,6 +15,10 @@ log() { echo "[rollback-fixture] $*"; }
 sudo docker compose version
 cleanup() {
     "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
+    if [[ -f "$TMP/missing.yml" ]]; then
+        sudo docker compose -p "$PROJECT-missing" -f "$TMP/missing.yml" down --remove-orphans >/dev/null 2>&1 || true
+        sudo docker image rm "$PROJECT/missing:latest" >/dev/null 2>&1 || true
+    fi
     for service in "${ROLLBACK_SERVICES[@]}"; do
         sudo docker image rm "$PROJECT/$service:latest" "$PROJECT/$service:old" >/dev/null 2>&1 || true
         if [[ -n "${PREVIOUS_TAGS[$service]:-}" ]]; then
@@ -70,3 +74,29 @@ done
 ! wait_api || { echo "Expected unhealthy synthetic candidate"; exit 1; }
 restore_running_images
 echo "Real isolated Docker Compose image identity + synthetic health restoration: PASS"
+
+# Try the observed missing-image condition only with a uniquely labeled
+# disposable image/container. Engine/store versions differ: some refuse to
+# delete an image referenced by a running container. Never alter the daemon.
+sudo docker version --format 'Fixture Docker Engine: {{.Server.Version}}'
+sudo docker build --network none -t "$PROJECT/missing:latest" --build-arg FIXTURE="$PROJECT-missing" "$TMP"
+printf 'services:\n  api:\n    image: %s/missing:latest\n    network_mode: none\n' "$PROJECT" > "$TMP/missing.yml"
+MISSING_COMPOSE=(sudo docker compose -p "$PROJECT-missing" -f "$TMP/missing.yml")
+"${MISSING_COMPOSE[@]}" up -d --no-build --pull never
+(
+    COMPOSE=("${MISSING_COMPOSE[@]}")
+    ROLLBACK_SERVICES=(api)
+    missing_id=$(running_image_id api)
+    [[ "$(sudo docker image inspect --format '{{index .Config.Labels "nasven.rollback.fixture"}}' "$missing_id")" == "$PROJECT-missing" ]]
+    if sudo docker image rm -f "$missing_id"; then
+        if ! sudo docker image inspect "$missing_id" >/dev/null 2>&1; then
+            [[ "$(running_image_id api)" == "$missing_id" ]]
+            ! capture_running_images || { echo "Unavailable image accepted"; exit 1; }
+            echo "Actual running-container missing-image refusal: PASS"
+        else
+            echo "Engine retained inspectable running image after untagging; missing-image condition not reproduced."
+        fi
+    else
+        echo "Engine refused removal of in-use fixture image; missing-image condition not reproduced."
+    fi
+)
