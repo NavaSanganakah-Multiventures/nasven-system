@@ -1,5 +1,7 @@
 # NASVEN SOVEREIGN SYSTEM — MASTER ENTERPRISE REPOSITORY
 
+> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). Production remains on VPS.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  

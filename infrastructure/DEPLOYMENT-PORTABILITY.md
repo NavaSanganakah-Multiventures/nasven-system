@@ -1,5 +1,7 @@
 # Deployment Portability — VPS Docker backend, Cloudflare Worker frontends
 
+> Planned architecture for review — [Stateless compute and resumable workflows](../plan/stateless-compute.md). Production remains on VPS.
+
 **Status:** **IMPLEMENTED** repository deployment topology; host migration to other providers is **PLANNED** / experimental, not an active production route.
 
 The [Master Constitution](../rules/00-SAMVIDHAN.md) and [Rule 18](../rules/18-runtime-portability.md) require a portable codebase and provider boundaries, not a separate code fork. The current production contract is defined by [Rule 05](../rules/05-deployment.md).
