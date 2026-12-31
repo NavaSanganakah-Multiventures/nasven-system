@@ -116,7 +116,7 @@ is needed for runtime verification.
   dry runs, invalid JSON and unavailable secrets leave the running service intact.
 - Check API health, the public config response, successful staging signup and
   email verification. Reject missing, expired, reused, wrong-host and wrong-action
-  tokens. The legacy v1 paths remain separate until the Rule 27 migration.
+  tokens. The legacy v1 paths remain separate until the proposed API lifecycle policy (PR #918) is approved and implemented.
 - Inspect deployment logs, job summaries, artifacts and frontend bundles for
   inappropriate disclosure. Review Secret Manager Data Access audit logs and
   alert routing. Rehearse rollback before enabling the production writer.
