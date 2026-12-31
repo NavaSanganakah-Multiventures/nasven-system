@@ -21,7 +21,7 @@ def port_and_secret():
     secret = os.environ.get("COWORK_LANGGRAPH_SECRET", "")
     if not re.fullmatch(r"[0-9a-f]{64}", secret):
         raise ValueError("missing disposable rehearsal secret")
-    port = int(os.environ["PORT"])
+    port = int(os.environ.get("PORT", ""))
     if not 1 <= port <= 65535:
         raise ValueError("invalid port")
     return port, secret

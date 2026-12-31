@@ -34,11 +34,14 @@ class OfflineBoundary(unittest.TestCase):
                     "COWORK_LANGGRAPH_SECRET": SECRET}
         with patch.dict(os.environ, settings, clear=True):
             self.assertEqual(port_and_secret(), (8087, SECRET))
-            for name, value in [("PORT", "0"), ("COWORK_LANGGRAPH_ENV", "production"),
+            for name, value in [("PORT", "0"), ("PORT", "not-a-port"), ("COWORK_LANGGRAPH_ENV", "production"),
                                 ("COWORK_LANGGRAPH_SECRET", ""), ("OPENAI_API_KEY", "synthetic")]:
                 with patch.dict(os.environ, {name: value}):
                     with self.assertRaises(ValueError):
                         port_and_secret()
+            del os.environ["PORT"]
+            with self.assertRaises(ValueError):
+                port_and_secret()
 
     def test_auth_body_route_and_error(self):
         calls = []
@@ -85,6 +88,8 @@ def fixture(phase):
     else:
         raise RuntimeError("rehearsal did not listen on PORT")
     assert request(base, "/rehearsal/state")[0] == 401
+    # The smoke graph has a deterministic draft contract. Compare the exact
+    # committed value after each replacement, not only the stage label.
     pending = {"stage": "approval", "draft": f"Draft ready for: {TOPIC}", "approval": None}
     done = {**pending, "stage": "done", "approval": "approved"}
     if phase == "prepare":
