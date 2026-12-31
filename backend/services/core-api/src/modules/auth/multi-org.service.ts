@@ -6,6 +6,7 @@
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
+import { registerAtomically } from './registration-transaction';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { originForTestAwareness } from '../system/org-hygiene';
@@ -51,34 +52,37 @@ export class MultiOrgService {
       throw new Error('A user with this email already exists');
     }
 
-    const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active, created_via)
-       VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE, $6) RETURNING id, name, slug`,
-      [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null, originForTestAwareness('SELF_SERVICE')]
-    );
-    const orgId = orgRes.rows[0].id;
-
-    await db.query(
-      `INSERT INTO workspaces (org_id, name, slug)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (org_id, slug) DO NOTHING`,
-      [orgId, `${input.name} Workspace`, `${slug}-workspace`]
-    );
-
     const passwordHash = await CryptoEngine.hashPassword(input.ownerPassword);
-    const userRes = await db.query(
-      `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
-       VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email`,
-      [emailNorm, input.ownerPhone || null, passwordHash, input.ownerName, orgId]
-    );
-    const userId = userRes.rows[0].id;
+    const { userId, orgId } = await registerAtomically(async query => {
+      const orgRes = await query(
+        `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active, created_via)
+         VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE, $6) RETURNING id, name, slug`,
+        [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null, originForTestAwareness('SELF_SERVICE')]
+      );
+      const orgId = orgRes.rows[0].id;
 
-    await db.query(
-      `INSERT INTO organization_members (org_id, user_id, role, permissions)
-       VALUES ($1, $2, 'OWNER', '["*"]'::jsonb)
-       ON CONFLICT (org_id, user_id) DO UPDATE SET role = 'OWNER'`,
-      [orgId, userId]
-    );
+      await query(
+        `INSERT INTO workspaces (org_id, name, slug)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (org_id, slug) DO NOTHING`,
+        [orgId, `${input.name} Workspace`, `${slug}-workspace`]
+      );
+
+      const userRes = await query(
+        `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
+         VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email`,
+        [emailNorm, input.ownerPhone || null, passwordHash, input.ownerName, orgId]
+      );
+      const userId = userRes.rows[0].id;
+
+      await query(
+        `INSERT INTO organization_members (org_id, user_id, role, permissions)
+         VALUES ($1, $2, 'OWNER', '["*"]'::jsonb)
+         ON CONFLICT (org_id, user_id) DO UPDATE SET role = 'OWNER'`,
+        [orgId, userId]
+      );
+      return { userId, orgId };
+    });
 
     // The owner account is real but unproven: no session is issued and no token
     // is returned until the emailed code confirms the address.
