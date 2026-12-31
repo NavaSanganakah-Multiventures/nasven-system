@@ -49,3 +49,15 @@ for (const [name, changed, body, valid] of [
 ]) {
   test(name, () => assert.equal(check(v1, v1, changed, body).length === 0, valid));
 }
+
+test('preserve unversioned baseline aliases', () => {
+  assert.ok(check([...v1, 'GET /legacy'], v1, source, internal).length);
+});
+test('review wrapper may include blank lines but not prose', () => {
+  const prefix = '## **User description**\r\n\r\n';
+  assert.deepEqual(check(v1, v1, files, prefix + compatible), []);
+  assert.ok(check(v1, v1, files, prefix + 'Example\n' + compatible).length);
+});
+test('SDK evidence cannot mask a new Core route', () => {
+  assert.ok(check(v1, [...v1, 'POST /api/v1/items'], [...source, ...sdk], compatible).length);
+});
