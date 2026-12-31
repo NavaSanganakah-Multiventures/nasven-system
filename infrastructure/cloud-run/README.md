@@ -2,6 +2,8 @@
 
 **Status: DEPRECATED as a production deployment runbook.** This is retained engineering history, not an active production route. The current contract is the VPS Docker backend, external Neon PostgreSQL and Cloudflare Worker frontends ([Rule 00](../../rules/00-SAMVIDHAN.md), [Rule 05](../../rules/05-deployment.md), [deployment portability](../DEPLOYMENT-PORTABILITY.md)).
 
+For the proposed VPS credential delivery model, use the [Secret Manager migration plan](../SECRET-MANAGER-MIGRATION.md). The historical role grants and secret commands below are outside that plan.
+
 The commands, region, costs, bucket and cutover assumptions below describe the earlier experiment. Do not execute them as current deployment instructions. Any future isolated staging experiment needs a fresh scoped assessment and explicit approval; do not move production data or traffic by following this historical runbook.
 
 Track A works because both runtimes already read the same storage path:
