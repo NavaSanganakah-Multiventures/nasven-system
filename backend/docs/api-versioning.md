@@ -70,3 +70,14 @@ the follow-up; never claim that CI enforces a rule that does not exist.
 
 See [Rule 27](../../rules/27-api-versioning-and-contracts.md) for the normative
 policy and [the documentation index](./index.md) for module references.
+
+## Registration v2 (PARTIAL rollout)
+
+Only public signup adds a v2 contract. Migrate all consumers using the
+registration guide in auth.md. Existing v1 clients keep their current URLs,
+payloads and email verification. Registration v1 has no Turnstile enforcement.
+Do not claim platform-wide bot protection during coexistence. No sunset is
+scheduled. Before retirement inventory and notify web, mobile and integration
+owners, publish dates and successor links, allow the Rule 27 notice window,
+verify remaining traffic and obtain reviewed approval. Roll back the web
+release first if necessary, preserving both service versions and existing users.
