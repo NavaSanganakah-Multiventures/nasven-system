@@ -91,6 +91,9 @@ jobs:
       - name: Portability Gate — node build
         run: npm run build:node
 
+      - name: Core API Graceful Shutdown Regression
+        run: npx tsx backend/tests/test-core-api-shutdown.ts
+
       - name: Portability Gate — worker build (Rule 18 §5)
         run: npm run build:worker
 
