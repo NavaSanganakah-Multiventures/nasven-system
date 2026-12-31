@@ -77,8 +77,7 @@ export function FormField({
           onChange={(event) => {
             const manual = autoComplete === 'off' && type !== 'password';
             const field = event.currentTarget;
-            const filled = manual && (field.matches(':is(:autofill, :-webkit-autofill)') ||
-              (event.nativeEvent as InputEvent).inputType === 'insertReplacementText');
+            const filled = manual && field.matches(':is(:autofill, :-webkit-autofill)');
             setBlocked(filled);
             if (filled) field.value = '';
             onChange(filled ? '' : field.value);

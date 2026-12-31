@@ -13,13 +13,16 @@ export function RegistrationCheck({onToken, retry}: {
   retry: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(() => typeof window !== "undefined" && !!(window as Window & {turnstile?: Widget}).turnstile);
+  const [ready, setReady] = useState(false);
   const [state, setState] = useState<'waiting' | 'verified' | 'failed'>('waiting');
 
   // A failed next/script URL stays cached. Retry with a fresh element on remount.
   useEffect(() => {
     const api = window as Window & {turnstile?: Widget};
-    if (api.turnstile) return;
+    if (api.turnstile) {
+      const tick = window.setTimeout(() => setReady(true), 0);
+      return () => window.clearTimeout(tick);
+    }
     const script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     script.async = true;
@@ -55,6 +58,10 @@ export function RegistrationCheck({onToken, retry}: {
       onToken('');
       setState('failed');
     };
+    const deadline = window.setTimeout(() => {
+      fail();
+      controller.abort();
+    }, 15000);
     registrationSiteKey(controller.signal).then(sitekey => {
       if (controller.signal.aborted) return;
       if (!widget) return fail();
@@ -68,9 +75,10 @@ export function RegistrationCheck({onToken, retry}: {
         },
         'error-callback': fail, 'expired-callback': fail, 'timeout-callback': fail,
       });
-    }).catch(fail);
+    }).catch(fail).finally(() => window.clearTimeout(deadline));
     return () => {
       controller.abort();
+      window.clearTimeout(deadline);
       if (id !== undefined) widget?.remove(id);
     };
   }, [ready, onToken]);
