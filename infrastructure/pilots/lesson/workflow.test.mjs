@@ -25,7 +25,7 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
   const id = randomUUID();
   const notes = 'जल चक्र में वाष्पीकरण और वर्षा होती है।';
   const drafts = new Map(), objects = new Map();
-  let calls = 0, loseReply = false, loseUpload = false;
+  let calls = 0, lookups = 0, loseReply = false, loseUpload = false;
   const providers = {
     async quickML(text,key) {
       calls++;
@@ -33,7 +33,7 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
       if (loseReply) throw new Error('timeout');
       return drafts.get(key);
     },
-    async lookupDraft(key) { return drafts.get(key); },
+    async lookupDraft(key) { lookups++; return drafts.get(key); },
     async appSail(draft) { return 'पाठ\n'+draft; },
     async putIfAbsent(key,report) {
       if (!objects.has(key)) objects.set(key,report);
@@ -75,5 +75,7 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
   await expire(retry);
   await b.run(teacher,retry);
   assert.equal(calls,2);
-  assert.equal((await b.reconcile(teacher,retry)).stage,'approval');
+  await Promise.all([b.reconcile(teacher,retry),b.reconcile(teacher,retry)]);
+  assert.equal(lookups,1);
+  assert.equal((await b.read(teacher,retry)).stage,'approval');
 });

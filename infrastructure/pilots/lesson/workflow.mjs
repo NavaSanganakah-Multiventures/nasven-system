@@ -42,9 +42,10 @@ export function lessonWorkflow(pool, providers) {
   // Paid inference with an ambiguous outcome requires reconciliation, never a blind retry.
   async function reconcile(actor,id) {
     const args = keys(actor,id);
-    const claim = await pool.query(`SELECT lease FROM lessons WHERE ${scope}
-      AND stage='inference' AND expires<=now()`, args);
-    if (!claim.rowCount) throw new Error('no expired inference');
+    const claim = await pool.query(`UPDATE lessons SET lease=$4, expires=now()+interval '2 minutes'
+      WHERE ${scope} AND stage='inference' AND expires<=now() RETURNING lease`,
+      [...args,randomUUID()]);
+    if (!claim.rowCount) return read(actor,id);
     const draft = await providers.lookupDraft(args.join('/'));
     return finishDraft(args,claim.rows[0].lease,draft);
   }
