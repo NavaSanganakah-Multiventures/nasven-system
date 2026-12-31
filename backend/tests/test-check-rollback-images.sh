@@ -12,6 +12,15 @@ case "$*" in
         if [[ "$MODE" == ambiguous ]]; then echo aaaaaaaaaaaa; fi
         echo bbbbbbbbbbbb ;;
     "docker inspect --format "*)
+        if [[ "$MODE" == lost || "$MODE" == changed ]]; then
+            if [[ -e "$TRACE.second" ]]; then
+                rm "$TRACE.second"
+                [[ "$MODE" == lost ]] && exit 1
+                printf "running sha256:%064d\n" 2
+                exit 0
+            fi
+            touch "$TRACE.second"
+        fi
         if [[ "$MODE" == stopped ]]; then echo exited; exit; fi
         printf 'running sha256:%064d\n' 1 ;;
     "docker image inspect --format "*)
@@ -24,7 +33,7 @@ case "$*" in
 esac
 MOCK
 chmod +x "$tmp/sudo"
-for mode in ok missing mismatch ambiguous stopped; do
+for mode in ok missing mismatch ambiguous stopped lost changed; do
     rc=0
     MODE=$mode bash infrastructure/scripts/check-rollback-images.sh "$tmp" >"$tmp/out" 2>&1 || rc=$?
     if [[ "$mode" == ok ]]; then
@@ -33,5 +42,9 @@ for mode in ok missing mismatch ambiguous stopped; do
         [[ $rc == 1 && $(grep -c ' BLOCKED ' "$tmp/out") == 4 ]]
     fi
     if grep -qE 'private-error|UNEXPECTED' "$tmp/out" "$TRACE"; then exit 1; fi
+    case "$mode" in
+        lost) [[ $(grep -c "unavailable on recheck" "$tmp/out") == 4 ]] ;;
+        changed) [[ $(grep -c "running identity changed" "$tmp/out") == 4 ]] ;;
+    esac
     echo "PASS $mode"
 done

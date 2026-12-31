@@ -15,7 +15,9 @@ for service in "${ROLLBACK_SERVICES[@]}"; do
         echo "$service BLOCKED cannot inspect $image"
     elif [[ "$stored" != "$image" ]]; then
         echo "$service BLOCKED image mismatch for $image"
-    elif ! current=$(running_image_id "$service" 2>/dev/null) || [[ "$current" != "$image" ]]; then
+    elif ! current=$(running_image_id "$service" 2>/dev/null); then
+        echo "$service BLOCKED running identity unavailable on recheck"
+    elif [[ "$current" != "$image" ]]; then
         echo "$service BLOCKED running identity changed"
     else
         echo "$service OK $image"
