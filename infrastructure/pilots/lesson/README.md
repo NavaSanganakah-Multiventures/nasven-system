@@ -16,3 +16,40 @@ QuickML and object storage are in-memory test doubles. The real plain-text forma
 The internal `POST /v1/lesson` accepts a JSON object with only a nonempty draft string (maximum 16,000 UTF-16 units, 64 KiB request). Require bearer auth over TLS outside loopback. Return UTF-8 plain text, 401 for bad credentials, 415 for unsupported media type, 413 for oversize payloads and 400 for malformed drafts. Limit access at the gateway before any live deployment. No Core endpoint changes.
 
 The test replaces database clients and simulates lost responses. Restarting the provider, real LangGraph checkpoints, Cloud Tasks retries and cloud permissions require staging evidence before rollout. The schema is scoped to a random test namespace. No production migration is included.
+
+## India QuickML adapter (offline only)
+
+`quickml-india.mjs` prepares a dedicated single-shot GLM-4.7-Flash inference
+request using the India API origin. It is not wired into any deployed
+service or the default lesson rehearsal. Run `node --test
+infrastructure/pilots/lesson/quickml-india.test.mjs` for mocked transport tests.
+No endpoint, credential, real request or charge is created by this code or CI.
+
+For an approved future pilot, use the account's India console to create a
+separate LLM configuration with conversation mode and tools disabled,
+limited generation tokens and a fixed lesson instruction. Copy the actual
+endpoint URL and header requirements from its API Details. The adapter accepts
+only HTTPS on `api.catalyst.zoho.in` with the documented inference path shape;
+the account-specific URL structure and returned JSON still need verification.
+The account OAuth issuer is `https://accounts.zoho.in`. Use the dedicated
+inference scope `QuickML.deployment.READ`; supply a short-lived OAuth access
+token through an injected, authorized token provider. No shared Zoho Books,
+Mail or production credentials, permanent tokens, or new secret bindings
+are included. Register any required names through Rule 24 before wiring.
+
+The request uses the documented single-shot prompt only, without tenant,
+teacher or operation IDs. Endpoint configuration fixes model settings; confirm
+actual GLM model identity, no configured tools, output quality, usage,
+privacy/retention and credit-independent cost before live use. The response
+parser intentionally accepts only the documented GLM REST text shape, not
+the distinct SDK envelope. It bounds response bytes and execution time;
+never retries, follows redirects or surfaces upstream error bodies. If a
+request is ambiguous, the workflow retains its inference state. No documented
+operation-key result lookup is established; `lookupDraft` fails closed for
+manual reconciliation, never duplicates inference. A live pilot requires
+separately approved credentials, spend cap, durable reconciliation design
+and account-side access tests.
+
+Official documentation: [India data center](https://docs.catalyst.zoho.com/en/faq/general/data-center-and-residency/),
+[LLM endpoint details](https://docs.catalyst.zoho.com/en/quickml/help/endpoints/llm-serving-endpoint/),
+[GLM response format](https://docs.catalyst.zoho.com/en/quickml/help/available-models/glm-4.7-flash/).
