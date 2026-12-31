@@ -5,7 +5,8 @@ description: NASVEN Core API compatibility, versioning, deprecation, and documen
 
 # API versioning and lifecycle
 
-**Status:** IMPLEMENTED — current v1 route contract and this policy.  
+**Status:** IMPLEMENTED — current v1 route contract and this policy.
+
 **PLANNED** — automated route/version drift checks and deprecation-header enforcement.
 
 ## Current contract
