@@ -67,7 +67,7 @@ import {
   detectPlainTextMentions,
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
-import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, getMyUsage } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { classifyLanggraphRunError, hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
 import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
@@ -974,16 +974,109 @@ assert(
 );
 
 // 10. Usage extraction + usage routes auth
-const usageParsed = extractUsageFromMessages([
-  { type: 'ai', usage_metadata: { input_tokens: 10, output_tokens: 5 } },
-  { type: 'ai', usage_metadata: { prompt_tokens: 12, completion_tokens: 9 } },
-]);
-assert(
-  usageParsed.tokensIn === 12 && usageParsed.tokensOut === 9,
-  'extractUsageFromMessages last-wins',
-  JSON.stringify(usageParsed)
-);
-assert(extractUsageFromMessages([]).tokensIn === 0, 'extractUsageFromMessages empty -> zeros');
+{
+  const runRef = '00000000-0000-4000-8000-000000000001';
+  const marker = { nasven_usage_scope: CHAT_REPLY_USAGE_SCOPE, nasven_usage_run: runRef };
+  const report = { input_tokens: 41, output_tokens: 17, total_tokens: 58 };
+  const earlier = { type: 'ai', id: 'older', content: 'old', response_metadata: { ...marker, nasven_usage_run: '00000000-0000-4000-8000-000000000002' }, usage_metadata: { input_tokens: 400, output_tokens: 90, total_tokens: 490 } };
+  const raw = { type: 'ai', id: 'raw-callback', content: 'ok', usage_metadata: report };
+  const final = { type: 'ai', id: 'final-reply', content: 'ok', response_metadata: marker, usage_metadata: report };
+  const unknown = { ...final, usage_metadata: undefined };
+  const parse = (messages: unknown[]) => extractUsageFromMessages(messages, runRef);
+  const parsed = parse([earlier, raw, final, final]);
+  assert(parsed.tokensIn === 41 && parsed.tokensOut === 17, 'only final attributed chat message counts, not repeated callbacks or history');
+  assert(parse([final, raw, earlier, { type: 'human', content: 'concurrent' }]).tokensIn === 41,
+    'exact dispatch marker survives unrelated later callbacks, replies and pending user');
+  assert(parse([final, unknown, raw]).tokensIn === null && parse([earlier, raw, unknown]).tokensIn === null &&
+    parse([earlier, { type: 'human', content: 'new' }]).tokensOut === null &&
+    parse([earlier, raw]).tokensIn === null,
+    'unknown latest reply or new pending human cannot inherit previous reported usage');
+  assert(parse([]).tokensIn === null &&
+    parse([{ ...final, usage_metadata: { ...report, input_tokens: -1 } }]).tokensIn === null &&
+    parse([{ ...final, usage_metadata: { ...report, output_tokens: 2.5 } }]).tokensOut === null,
+    'missing, negative and fractional counts are unknown');
+  assert(parse([{ ...final, usage_metadata: { input_tokens: 0, output_tokens: 0, total_tokens: 0 } }]).tokensOut === 0,
+    'explicit zero is reported, not unknown');
+
+  assert(parse([earlier]).tokensIn === null &&
+    extractUsageFromMessages([final]).tokensOut === null, 'a marked reply from another or unknown run cannot be attributed');
+
+  const savedFetch = globalThis.fetch, savedQuery = db.query;
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const uid = 'synthetic-usage-user', cid = 'synthetic-usage-conv';
+  let last = final as typeof final | typeof unknown, runCalls = 0, useCurrentRun = true, reviseUnknown = false;
+  let writes: Array<{ event: unknown; input: unknown; output: unknown; scope: unknown }> = [];
+  const aggregateQueries: string[] = [];
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    let rows: unknown[] = [];
+    if (sql.includes('INSERT INTO cowork_usage_events')) {
+      if (params[0] !== uid) throw new Error('unexpected fixture user');
+      writes.push({ event: params[3], input: params[5], output: params[6], scope: JSON.parse(String(params[8])).usageScope });
+    } else if (sql.includes('FROM cowork_usage_events')) {
+      if (params[1] !== uid) throw new Error('unexpected scoped usage query');
+      aggregateQueries.push(sql);
+      rows = sql.includes('unknown_usage_runs') ? [{ tokens_in: 41, tokens_out: 17, unknown_usage_runs: 2 }] : [];
+    } else if (!params.includes(uid) || !['cowork_knowledge_bases', 'cowork_ai_providers', 'cowork_skills'].some(table => sql.includes(table))) throw new Error('unexpected fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'fixture-assistant' }]);
+    if (url.pathname === '/threads/usage-thread/state') return Response.json({ values: { messages: [earlier] } });
+    const sentRef = JSON.parse(String(init?.body)).config?.configurable?.nasven_usage_run;
+    const reply = { ...last, response_metadata: { ...marker, nasven_usage_run: useCurrentRun ? sentRef : runRef } };
+    if (url.pathname === '/threads/usage-thread/runs/wait') {
+      runCalls++;
+      return Response.json({ messages: [earlier, raw, reply, ...(reviseUnknown ? [{ ...reply, usage_metadata: undefined }] : []), { type: 'human', content: 'concurrent' }] });
+    }
+    if (url.pathname === '/threads/usage-thread/runs/stream') {
+      runCalls++;
+      return new Response([raw, reply, reply, ...(reviseUnknown ? [{ ...reply, content: '', usage_metadata: undefined }] : []), raw, { ...earlier, content: 'ok' }].map(m => 'event: messages\ndata: ' + JSON.stringify([m]) + '\n\n').join(''));
+    }
+    throw new Error('unexpected fixture endpoint');
+  }) as typeof fetch;
+  const run = async (mode: 'wait' | 'stream', graphId: string) => {
+    writes = []; runCalls = 0;
+    const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: graphId, langgraph_thread_id: 'usage-thread', title: 'Fixture', created_at: new Date(), updated_at: new Date() };
+    const message: ChatContent = 'fixture';
+    if (mode === 'wait') return sendConversationMessage(conversation, message, 'local_ai');
+    for await (const ev of streamConversationMessage(conversation, message, undefined, 'local_ai')) if (ev.type === 'done') return ev.reply;
+    return '';
+  };
+  try {
+    for (const mode of ['wait', 'stream'] as const) {
+      last = final;
+      assert(await run(mode, 'chat_agent') === 'ok' && runCalls === 1 && writes.length === 1 &&
+        writes[0].input === 41 && writes[0].output === 17 && writes[0].scope === CHAT_REPLY_USAGE_SCOPE,
+        mode + ': actual path writes only final attributed model count once');
+      last = unknown;
+      assert(await run(mode, 'chat_agent') === 'ok' && runCalls === 1 && writes.length === 1 &&
+        writes[0].input === null && writes[0].output === null && writes[0].scope === 'unreported',
+        mode + ': absent final provider report persists null, not earlier/raw or zero');
+      last = final; reviseUnknown = true;
+      assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null,
+        mode + ': later matching marker without counts becomes unknown, unrelated callbacks cannot restore old counts');
+      reviseUnknown = false; useCurrentRun = false;
+      assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null, mode + ': prior-run final marker is not counted again');
+      useCurrentRun = true;
+      assert(await run(mode, 'skill_agent') === 'ok' && writes.length === 1 && writes[0].input === null,
+        mode + ': multi-call graph does not claim single-reply measurement');
+    }
+    const totals = await getMyUsage(uid, 7);
+    assert(totals.totals.tokensIn === 41 && totals.totals.tokensOut === 17 && totals.totals.unknownUsageRuns === 2 &&
+      aggregateQueries.length === 2 && aggregateQueries.every(sql => sql.includes("metadata->>'usageScope' = 'chat_reply_model'")),
+      'reported aggregates explicitly exclude legacy/unattributed rows and expose unknown count');
+  } finally {
+    invalidateAssistant('chat_agent'); invalidateAssistant('skill_agent');
+    globalThis.fetch = savedFetch; db.query = savedQuery;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 const usageMeRes = await app.request('/api/v1/cowork/usage/me');
 assert(usageMeRes.status === 401, 'usage/me requires login', `got ${usageMeRes.status}`);
 const usageAdminRes = await app.request('/api/v1/cowork/usage/admin/overview');
