@@ -1,0 +1,8 @@
+# CI-only image; not used by the deployment workflow.
+FROM nasven/cowork:ci
+USER root
+COPY requirements-recovery-test.txt /tmp/requirements-recovery-test.txt
+RUN pip install --no-cache-dir --only-binary=:all: -c /app/requirements.txt -r /tmp/requirements-recovery-test.txt \
+ && pip check
+COPY test_checkpoint_recovery.py /app/test_checkpoint_recovery.py
+USER app
