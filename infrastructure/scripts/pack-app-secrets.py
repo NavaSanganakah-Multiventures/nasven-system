@@ -20,6 +20,7 @@ import base64
 import json
 import os
 import sys
+import re
 
 KEYS = [
     "MIGRATION_ADMIN_SECRET",
@@ -121,6 +122,18 @@ KEYS = [
 
 def main() -> int:
     payload = {k: os.environ[k].strip() for k in KEYS if os.environ.get(k, "").strip()}
+    # Public production widget. A missing credential preserves the VPS settings.
+    secret = os.environ.get("TURNSTILE_SECRET_KEY", "")
+    if secret:
+        site = "0x4AAAAAAHLPA7PoMtIfak3-"
+        host = "account.nasven.com"
+        if (not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", secret) or secret == site
+                or (os.getenv("TURNSTILE_SITE_KEY") or site) != site
+                or (os.getenv("TURNSTILE_HOSTNAMES") or host) != host):
+            print("::error::Invalid production Turnstile configuration", file=sys.stderr)
+            return 1
+        payload.update(TURNSTILE_SECRET_KEY=secret, TURNSTILE_SITE_KEY=site,
+                       TURNSTILE_HOSTNAMES=host)
     # Multiline values (PEM keys) must arrive in .env as ONE line with literal
     # \n escapes — env.ts unescapes them (OIDC_PRIVATE_KEY). A raw multiline
     # value corrupts .env parsing on the VPS (audit 2026-12-13 incident).
