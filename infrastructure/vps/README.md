@@ -449,3 +449,9 @@ integrity, retention tags, health, or the previous environment. Reconcile the
 previous .env separately against a trusted backup without printing values.
 Keep Account deployment held until the live registration config matches and
 a real token succeeds once and fails on replay.
+
+For a remote check, dispatch **Inspect VPS rollback images** from main while
+deployments are idle. The runner tests the exact diagnostic script against
+mock Docker before connecting. SSH requires the existing VPS_HOST_KEY_FINGERPRINT
+and accepts only the matching key. If verification fails, confirm the fingerprint
+through the provider console before any retry. This workflow has no repair mode.
