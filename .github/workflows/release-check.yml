@@ -1,0 +1,37 @@
+name: Verify production release
+on:
+  workflow_call:
+    inputs:
+      release_sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Director, main revision, main CI and reviewed PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ inputs.release_sha }}
+          DIRECTOR_ID: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$DIRECTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$DIRECTOR_ID" ]]
+          [[ "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$APPROVED_SHA" == "$GITHUB_SHA" ]]
+          api() { gh api "repos/$GITHUB_REPOSITORY/$1"; }
+          api "branches/main" | jq -e --arg s "$GITHUB_SHA" '.commit.sha == $s'
+          api "actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" |
+            jq -e '.workflow_runs[0].conclusion == "success"'
+          head=$(api "commits/$GITHUB_SHA/pulls" | jq -er --arg s "$GITHUB_SHA" '
+            map(select(.merged_at and .base.ref == "main" and .merge_commit_sha == $s))
+            | if length == 1 then .[0].head.sha else error("Expected a merged PR") end')
+          api "commits/$head/check-runs?check_name=Kilo%20Code%20Review&filter=latest" |
+            jq -e '[.check_runs[] | select(.app.id == 2193792)] | length == 1 and .[0].conclusion == "success"'

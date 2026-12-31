@@ -8,6 +8,7 @@
  * other fault is mapped to a stable code and a generic message here.
  */
 
+import { PhoneConflict } from './registration-transaction';
 import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 export class ValidationError extends Error {
@@ -64,6 +65,9 @@ export function parseRegistration(body: unknown): RegistrationInput {
 export function registrationFailure(err: any): Failure {
   if (err instanceof ValidationError) {
     return { status: 400, error: { code: err.code, message: err.message } };
+  }
+  if (err instanceof PhoneConflict) {
+    return { status: 409, error: { code: 'PHONE_EXISTS', message: err.message } };
   }
   if (/already exists/i.test(err?.message || '')) {
     return {

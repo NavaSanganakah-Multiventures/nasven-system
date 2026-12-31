@@ -12,6 +12,7 @@ import { observabilityMiddleware } from './middlewares/observability.middleware'
 import { metricsHandler } from './core/observability/metrics.handler';
 import { logger, sanitizeLogError } from './core/observability/logger';
 import { authRouter } from './modules/auth/auth.routes';
+import { registrationRouter } from './modules/auth/registration-v2';
 import { adminAuthRouter } from './modules/auth/admin-auth.routes';
 import { oauthRouter } from './modules/auth/oauth.routes';
 import { OidcController } from './modules/auth/oidc.controller';
@@ -167,6 +168,7 @@ app.get('/health', async (c) => {
 
 // Standardized Modular REST API Routing Protocol
 app.route('/api/v1/auth', authRouter);
+app.route('/api/v2/auth', registrationRouter);
 app.route('/api/v1/admin/auth', adminAuthRouter);
 app.route('/api/v1/oauth', oauthRouter);
 app.route('/api/v1/storage', storageRouter);
