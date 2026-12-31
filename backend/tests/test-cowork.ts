@@ -49,7 +49,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
-import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
+import { fail, oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
 import { discoveryUrls, pkceChallenge, refreshOAuthTokens } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
@@ -478,8 +478,18 @@ assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversat
       if (mode === 'wait') return await sendConversationMessage(conversation, input, 'local_ai');
       for await (const event of streamConversationMessage(conversation, input, undefined, 'local_ai')) if (event.type === 'done') return event.reply;
       return 'no-done';
-    } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
-    finally { observedThread = conversation.langgraph_thread_id; }
+    } catch (e) {
+      if (!(e instanceof CoworkError)) throw e;
+      if (e.code === 'AGENT_THREAD_UNAVAILABLE') {
+        assert(e.status === 502, mode + ': internal unavailable status');
+        const route = new Hono();
+        route.get('/', c => fail(c, e));
+        const response = await route.request('/');
+        assert(response.status === 503, mode + ': controller maps unavailable to HTTP 503');
+        assert((await response.json()).error.code === e.code, mode + ': unavailable envelope code');
+      }
+      return e.code;
+    } finally { observedThread = conversation.langgraph_thread_id; }
   };
   const users = (i: number) => requests[i].messages.filter(m => m.role === 'user');
   try {
