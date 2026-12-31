@@ -47,10 +47,13 @@ async function run() {
   const insert = 'INSERT INTO vartalekh_author_profiles (user_id, username) VALUES ($1,$2)';
   await assert.rejects(db.query(insert, [b.id, name]), {code: '23505'});
   await assert.rejects(db.query(insert, [a.id, name + '2']), {code: '23505'});
-  await db.query(insert, [a.id, name]);
+  assert.equal((await db.query('SELECT 1 FROM vartalekh_author_profiles WHERE user_id=$1', [a.id])).rows.length, 0);
+  await db.query(insert, [a.id, ' ' + name.toUpperCase() + ' ']);
+  assert.equal((await db.query('SELECT username FROM vartalekh_author_profiles WHERE user_id=$1', [a.id])).rows[0].username, name);
   await db.query('UPDATE vartalekh_author_profiles SET username=$2 WHERE user_id=$1', [a.id, name + '3']);
   assert.equal((await request('username', a.token)).data?.username, name + '3');
   assert.equal((await claim(b.token, name + '3')).status, 409);
+  assert.equal((await claim(b.token, name)).status, 200);
   console.log('PASS: verified accounts, privacy, retries, concurrent conflicts, VartaLekh synchronization');
 }
 run().then(() => process.exit(0), error => { console.error(error); process.exit(1); });
