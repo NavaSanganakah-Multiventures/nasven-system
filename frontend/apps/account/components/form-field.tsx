@@ -14,7 +14,7 @@ export function FormField({
   onChange,
   autoComplete,
   required = true,
-  error,
+  error: validationError,
   hint,
   disabled = false,
   placeholder,
@@ -36,7 +36,7 @@ export function FormField({
 }) {
   const id = useId();
   const [blocked, setBlocked] = useState(false);
-  if (blocked) error = 'यह जानकारी अपने हाथ से भरें।';
+  const error = blocked ? 'यह जानकारी अपने हाथ से भरें।' : validationError;
   const [showPassword, setShowPassword] = useState(false);
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
