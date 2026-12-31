@@ -27,9 +27,17 @@ jobs:
           python3 -m pip install --target=tools --only-binary=:all: --require-hashes --no-deps -r tools.txt
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
-      - name: Test policy and compare workflows against target
+      - name: Compare workflows with the target policy
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
-          python3 -B backend/tests/test-workflow-policy.py
-          python3 -B backend/scripts/ci/workflow_policy.py
+          policy=backend/scripts/ci/workflow_policy.py
+          if git cat-file -e "$BASE_SHA:$policy" 2>/dev/null; then
+            git show "$BASE_SHA:$policy" > "$RUNNER_TEMP/base-policy.py"
+            python3 -I -B "$RUNNER_TEMP/base-policy.py"
+          else
+            # First rollout only. No target policy exists yet.
+            python3 -I -B "$policy"
+          fi
+      - name: Test proposed policy separately
+        run: python3 -I -B backend/tests/test-workflow-policy.py
