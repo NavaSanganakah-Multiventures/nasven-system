@@ -96,3 +96,31 @@ A cache such as Cowork's assistant lookup may stay in memory if it can be rebuil
 | Neon and Firebase | Retain existing data boundaries. | Neon holds NASVEN durable state. Keep Pururupa's existing Firebase services scoped to that product. Avoid a second writable master for the same records. |
 
 Required capabilities are reachable ingress, central identity, durable storage with tested recovery, protected secrets and monitoring. Deferred work also needs reliable delivery that operates when application replicas are at zero. These capabilities can be managed externally. No requirement exists for a permanent application VM or a request to cross all providers. Keep a dedicated host for any unresolved local dependency until a replacement passes the same tests.
+
+## Four-provider rollout and education pilot
+
+**Planning constraint.** Target at most one continuously running VPS after migration, reserved for self-hosted LiveKit and its network dependencies. Existing production hosts remain until the release gates above pass. Keep NASVEN as the sole login authority. Pick one execution owner per job and one authoritative store per dataset.
+
+| Provider | First trial | Acceptance test |
+| --- | --- | --- |
+| Cloudflare | Serve the existing UI, enforce edge rate limits and test private R2 downloads for exported reports. | Direct origin access cannot bypass authorization. A second tenant and an expired link cannot read the file. Use an authenticated download handler where a shareable signed URL is inappropriate. |
+| Google Cloud | Run one Cowork graph on private Cloud Run at minimum zero. Use Cloud Tasks to resume deferred work and Cloud Run Jobs for long exports. | Terminate a replica during a synthetic task. Verify recovery, one published report, cold-start latency and eventual scale-down without keep-alive traffic. |
+| Zoho Catalyst | Test QuickML with synthetic Hindi notes for a draft summary. Trial AppSail separately for a bounded report transformation if it reduces cost or latency. | Compare output quality, latency and cost per accepted draft. A timeout leaves the notes accessible and the draft retryable. Verify model and credit eligibility first. |
+| AWS | Keep Core on its current host during testing. Trial an independent daily recovery check using EventBridge Scheduler and Lambda to validate a signed backup manifest in private S3. | Detect a missing or stale manifest. Use synthetic backups for a separate restore drill. Manifest freshness alone cannot prove recoverability. |
+
+### First end-to-end test
+
+1. A teacher signs in through NASVEN and submits fictional lesson notes in Cowork. Exclude student identities, recordings and credentials. Core authorizes the workspace and writes the request to Neon.
+2. Cloud Run loads the checkpoint and requests a QuickML draft. The teacher can disconnect. Save the draft and release compute while waiting for approval.
+3. On approval, generate a report once and deliver it through an authorized download. Check that a repeated approval creates no duplicate. Keep AWS recovery checks independent of the interactive flow.
+4. Compare the result with the current VPS baseline. Collect cold and warm latency, recovery time, storage, outbound bytes by provider, retries, model usage, recurring fees and gross cost before credits. Reject extra provider hops without a measurable benefit. No paid experiment is authorized by this document.
+
+### Classroom decision
+
+For one teacher and one learner on voice with occasional board sharing, 2 × 60 minutes × 30 days = 3,600 participant minutes. The [LiveKit Build allowance](https://docs.livekit.io/home/cloud/quotas-and-limits/) of 5,000 leaves 1,400 for other WebRTC usage if there are no other consumers. Track the separate 50 GB downstream limit. Check the actual endpoint, account usage and current terms before relying on this option. The free quota is capped. A managed trial is optional and requires approval for third-party media processing.
+
+For self-hosting, reserve the 2 vCPU, 2 GiB VPS for LiveKit, TLS, TURN and monitoring. Keep token issuance in Core and send media directly to the media endpoint. Test UDP, restrictive networks with TURN, reconnect, board sharing, bandwidth, packet loss and concurrent rooms. Keep recording and transcoding off this host. Document patching, restart procedures and a class interruption plan because the single host is a failure point. Moving the media host does not require a new NASVEN identity.
+
+### Cost and access controls
+
+Use separate test identities and scoped credentials per provider. Do not copy production secrets or lesson content across clouds for benchmarking. Keep existing secret management until a separate migration is approved. Before any paid test record a spend ceiling, maximum runs, owner and stop procedure. Treat free quotas as shared until confirmed. Compare the full month including data transfer and residual VPS charges before retiring or adding capacity.
