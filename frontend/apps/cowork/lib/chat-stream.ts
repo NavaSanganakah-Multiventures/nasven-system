@@ -35,33 +35,84 @@ export function requireCompletedReply(doneReceived: boolean, reply: string): str
   return reply;
 }
 
-/** Split complete SSE frames; LF, CRLF and CR may be mixed.
- * Keep a trailing CR until more bytes arrive (or EOF) because it may be
- * the first half of CRLF. Never count CRLF as two line endings.
- */
-export function drainSseFrames(buffer: string, eof = false): { frames: string[]; rest: string } {
-  const frames: string[] = [];
-  let frameStart = 0;
-  let previousBreak = -1;
-  for (let i = 0; i < buffer.length;) {
-    const ch = buffer[i];
-    if (ch !== '\r' && ch !== '\n') {
-      previousBreak = -1;
-      i++;
-      continue;
-    }
-    if (ch === '\r' && i + 1 === buffer.length && !eof) break;
-    const next = ch === '\r' && buffer[i + 1] === '\n' ? i + 2 : i + 1;
-    if (previousBreak !== -1) {
-      frames.push(buffer.slice(frameStart, previousBreak));
-      frameStart = next;
-      previousBreak = -1;
-    } else {
-      previousBreak = i;
-    }
-    i = next;
+// Backend limits assistant text to 200,000 UTF-16 code units. JSON can expand
+// each into six ASCII units (escaped controls/surrogates); leave envelope room.
+// This is a per-frame decoded limit, not a limit on valid cumulative traffic.
+export const MAX_SSE_FRAME_CODE_UNITS = 1_250_000;
+
+function frameTooLarge(): CoworkStreamError {
+  return new CoworkStreamError('स्ट्रीम का एक संदेश बहुत बड़ा है', { code: 'AGENT_STREAM_FRAME_TOO_LARGE' });
+}
+
+/** Stateful SSE framing: scan each chunk once, retaining only current-frame
+ * pieces, a possible first line break, and a split trailing CR. Yield frames
+ * lazily so a terminal reply never inspects bytes after its own frame. */
+export class SseFrameDecoder {
+  private parts: string[] = [];
+  private size = 0;
+  private previousBreak = '';
+  private pendingCR = false;
+  private scanned = 0;
+
+  /** Deterministic scan-work observation for fragmentation regression tests. */
+  get scannedCodeUnits(): number { return this.scanned; }
+
+  private append(part: string): void {
+    if (!part) return;
+    if (this.size + part.length > MAX_SSE_FRAME_CODE_UNITS) throw frameTooLarge();
+    this.parts.push(part);
+    this.size += part.length;
   }
-  return { frames, rest: buffer.slice(frameStart) };
+
+  *push(chunk: string, eof = false): Generator<string> {
+    if (!chunk && !eof) return;
+    const input = this.pendingCR ? '\r' + chunk : chunk;
+    this.pendingCR = false;
+    let runStart = 0;
+    for (let i = 0; i < input.length;) {
+      const ch = input[i];
+      this.scanned++;
+      if (ch !== '\r' && ch !== '\n') {
+        if (this.previousBreak) {
+          this.append(this.previousBreak);
+          this.previousBreak = '';
+        }
+        if (this.size + i - runStart >= MAX_SSE_FRAME_CODE_UNITS) throw frameTooLarge();
+        i++;
+        continue;
+      }
+      this.append(input.slice(runStart, i));
+      if (ch === '\r' && i + 1 === input.length && !eof) {
+        this.pendingCR = true;
+        runStart = input.length;
+        break;
+      }
+      const lineBreak = ch === '\r' && input[i + 1] === '\n' ? '\r\n' : ch;
+      this.scanned += lineBreak.length - 1;
+      i += lineBreak.length;
+      runStart = i;
+      if (this.previousBreak) {
+        const frame = this.parts.join('');
+        this.parts = [];
+        this.size = 0;
+        this.previousBreak = '';
+        yield frame;
+      } else {
+        this.previousBreak = lineBreak;
+      }
+    }
+    this.append(input.slice(runStart));
+  }
+
+  remainder(): string {
+    return this.parts.join('') + this.previousBreak + (this.pendingCR ? '\r' : '');
+  }
+}
+
+/** One-shot framing compatibility helper; streaming callers retain the decoder. */
+export function drainSseFrames(buffer: string, eof = false): { frames: string[]; rest: string } {
+  const decoder = new SseFrameDecoder();
+  return { frames: [...decoder.push(buffer, eof)], rest: decoder.remainder() };
 }
 
 /**
@@ -91,15 +142,12 @@ export async function readCompletedStream(
 ): Promise<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  const framing = new SseFrameDecoder();
   let reply = '';
   let completed = false;
 
-  function drain(flushTail: boolean): void {
-    const { frames, rest } = drainSseFrames(buffer, flushTail);
-    buffer = flushTail ? '' : rest;
-    const all = flushTail && rest.trim() ? [...frames, rest] : frames;
-    for (const frame of all) {
+  function drain(frames: Iterable<string>): void {
+    for (const frame of frames) {
       const payload = sseFramePayload(frame);
       if (payload === null) continue;
       let ev: CoworkStreamEventPayload;
@@ -121,9 +169,9 @@ export async function readCompletedStream(
       } else if (ev.type === 'error') {
         const message = typeof ev.message === 'string' ? ev.message : '';
         const code = typeof ev.code === 'string' ? ev.code : undefined;
-        if (message.includes('Authorization')) {
+        if (code === 'SESSION_EXPIRED') {
           callbacks.onSessionExpired?.();
-          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code: code || 'SESSION_EXPIRED' });
+          throw new CoworkStreamError('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।', { code });
         }
         throw new CoworkStreamError(message || 'स्ट्रीम त्रुटि', { code });
       }
@@ -134,12 +182,14 @@ export async function readCompletedStream(
     while (!completed) {
       const { done, value } = await reader.read();
       if (done) {
-        buffer += decoder.decode();
-        drain(true);
+        drain(framing.push(decoder.decode(), true));
+        if (!completed) {
+          const rest = framing.remainder();
+          if (rest.trim()) drain([rest]);
+        }
         break;
       }
-      buffer += decoder.decode(value, { stream: true });
-      drain(false);
+      drain(framing.push(decoder.decode(value, { stream: true })));
     }
     return requireCompletedReply(completed, reply);
   } finally {

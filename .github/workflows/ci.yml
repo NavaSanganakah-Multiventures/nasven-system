@@ -28,6 +28,9 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      - name: Exercise production release approval checks offline
+        run: bash backend/tests/test-release-check.sh
+
       - name: Verify Docker deployment image rollback (mocked)
         run: bash backend/tests/test-docker-image-rollback.sh
 
@@ -87,6 +90,9 @@ jobs:
 
       - name: Portability Gate — node build
         run: npm run build:node
+
+      - name: Core API Graceful Shutdown Regression
+        run: npx tsx backend/tests/test-core-api-shutdown.ts
 
       - name: Portability Gate — worker build (Rule 18 §5)
         run: npm run build:worker

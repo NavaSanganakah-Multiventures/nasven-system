@@ -7,6 +7,10 @@ description: Security guidance and vulnerability review for codebases, APIs, ser
 
 Find vulnerabilities that violate a real trust boundary, then give owners the source evidence, safe reproduction, priority, and smallest effective fix. This is a defensive, source-first workflow. A candidate without a concrete affected principal, resource, or security outcome is not a confirmed finding.
 
+## NASVEN-specific reference pack
+
+For NASVEN System migration/security review, use [the Director-supplied security reference pack](references/nasven-security/README.md) to map applicable WEB, LEAK and DEV controls to exact-source or test evidence. Keep one deduplicated coverage ledger; distinguish code findings, unverified live settings and actual CI results. The references do not authorize external scanning, installations or production changes; honor the repository's rules and Director approval boundaries.
+
 ## Choose a workflow
 
 Each workflow finds a different kind of defect. Choose from what the user asks and what the code is, not from habit. For a full audit, run `node "$SKILL_DIR/advise.cjs" --repo <checkout>` first: it reads the repository (no code runs, nothing is fetched), prints the steps to run with an estimate of agents and hours, the warnings about what the audit cannot see, and the questions to ask the user. Show that output to the user with your plan.
