@@ -1,9 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Central Environment Configuration
- * 100% Dedicated Linux VPS Custom Server
- * In-Built Local PostgreSQL Engine & In-Built VPS Local Storage (Zero Envs)
- *
  * SECURITY POLICY:
  *  - Production (NODE_ENV=production) NEVER falls back to default secrets.
  *    Missing/weak secrets throw a hard error at first use (fail-fast).
@@ -31,6 +28,9 @@ function loadEnvFiles(): void {
 }
 
 loadEnvFiles();
+export function turnstileSetting(key: 'TURNSTILE_SECRET_KEY' | 'TURNSTILE_SITE_KEY' | 'TURNSTILE_HOSTNAMES') {
+  return process.env[key];
+}
 
 /**
  * True in the Cloudflare Workers runtime. RUNTIME comes from wrangler vars,

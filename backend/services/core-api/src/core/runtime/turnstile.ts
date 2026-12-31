@@ -1,8 +1,9 @@
+import { turnstileSetting } from '../config/env';
 import { getBindings } from './bindings';
 
 export function turnstileConfig() {
   const value = (key: 'TURNSTILE_SECRET_KEY' | 'TURNSTILE_SITE_KEY' | 'TURNSTILE_HOSTNAMES') => {
-    const setting = getBindings()[key] ?? process.env[key];
+    const setting = getBindings()[key] ?? turnstileSetting(key);
     return typeof setting === 'string' ? setting.trim() : '';
   };
   const secret = value('TURNSTILE_SECRET_KEY');

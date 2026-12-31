@@ -31,6 +31,12 @@ async function test() {
     }
     globalThis.fetch = async () => new Response('', {status:502});
     assert.equal((await send('register','test')).status,503);
+    for (const route of ['signup','student/register','register-org']) {
+      let verified = 0;
+      globalThis.fetch = async () => { verified++; return Response.json(valid); };
+      assert.equal((await send(route,randomUUID())).status,400,route);
+      assert.equal(verified,1);
+    }
     let used = false;
     globalThis.fetch = async (url, init) => {
       assert.equal(url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify');
