@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { formatter } from "./formatter.mjs";
+import { once } from "node:events";
+import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { lessonWorkflow, schema } from './workflow.mjs';
 
@@ -26,6 +28,20 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
   const notes = 'जल चक्र में वाष्पीकरण और वर्षा होती है।';
   const drafts = new Map(), objects = new Map();
   let calls = 0, lookups = 0, loseReply = false, loseUpload = false;
+  const token = randomBytes(32).toString('hex');
+  const app = formatter(token);
+  app.listen(0,'127.0.0.1');
+  await once(app,'listening');
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const format = (payload, key) => fetch('http://127.0.0.1:'+app.address().port+'/v1/lesson',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(4000),
+    headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+  assert.throws(() => formatter(''),/missing/);
+  assert.equal((await format({draft:notes},'invalid')).status,401);
+  assert.equal((await format({draft:notes,other:true},token)).status,400);
+  assert.equal((await format({draft:'x'.repeat(70000)},token)).status,413);
   const providers = {
     async quickML(text,key) {
       calls++;
@@ -34,7 +50,11 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
       return drafts.get(key);
     },
     async lookupDraft(key) { lookups++; return drafts.get(key); },
-    async appSail(draft) { return 'पाठ\n'+draft; },
+    async appSail(draft) {
+      const response = await format({draft},token);
+      if (!response.ok) throw new Error('formatter failed');
+      return response.text();
+    },
     async putIfAbsent(key,report) {
       if (!objects.has(key)) objects.set(key,report);
       if (loseUpload) throw new Error('lost upload acknowledgement');

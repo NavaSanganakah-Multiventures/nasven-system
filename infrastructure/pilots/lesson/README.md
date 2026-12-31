@@ -11,4 +11,8 @@ The trusted caller supplies tenant and teacher UUIDs from the authenticated cont
 | appSail(draft) | Require a deterministic plain text transformation without external writes. |
 | putIfAbsent(key, report) | Require a private conditional object write and verify the existing digest on conflict. |
 
-The providers are in-memory test doubles. The test replaces database clients and simulates lost responses. Restarting the provider, real LangGraph checkpoints, Cloud Tasks retries and cloud permissions require staging evidence before rollout. The schema is scoped to a random test namespace. No production migration is included.
+QuickML and object storage are in-memory test doubles. The real plain-text formatter runs over loopback HTTP. Its proposed AppSail startup command is `node formatter.mjs` with the platform port `X_ZOHO_CATALYST_LISTEN_PORT`. For future staging only, register `LESSON_FORMATTER_TOKEN` under Rule 24 before binding a dedicated 32-byte lowercase hex secret to the formatter and its caller. The test generates a disposable token. Do not reuse Zoho OAuth, inference or production keys.
+
+The internal `POST /v1/lesson` accepts a JSON object with only a nonempty draft string (maximum 16,000 UTF-16 units, 64 KiB request). Require bearer auth over TLS outside loopback. Return UTF-8 plain text, 401 for bad credentials, 415 for unsupported media type, 413 for oversize payloads and 400 for malformed drafts. Limit access at the gateway before any live deployment. No Core endpoint changes.
+
+The test replaces database clients and simulates lost responses. Restarting the provider, real LangGraph checkpoints, Cloud Tasks retries and cloud permissions require staging evidence before rollout. The schema is scoped to a random test namespace. No production migration is included.
