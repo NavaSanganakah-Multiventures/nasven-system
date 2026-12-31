@@ -12,7 +12,7 @@ import { Hono } from 'hono';
 import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 import { CoworkConnectorsController } from '../services/core-api/src/modules/cowork/cowork-connectors.controller';
 import { streamConversationMessage, type CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
-import { invalidateAssistant, sendConversationMessage } from '../services/core-api/src/modules/cowork/cowork-langgraph';
+import { invalidateAssistant, sendConversationMessage, type ChatContent } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
@@ -862,8 +862,9 @@ assert(
   const run = async (mode: 'wait' | 'stream', graphId: string) => {
     writes = []; runCalls = 0;
     const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: graphId, langgraph_thread_id: 'usage-thread', title: 'Fixture', created_at: new Date(), updated_at: new Date() };
-    if (mode === 'wait') return sendConversationMessage(conversation, 'fixture', 'local_ai');
-    for await (const ev of streamConversationMessage(conversation, 'fixture', undefined, 'local_ai')) if (ev.type === 'done') return ev.reply;
+    const message: ChatContent = 'fixture';
+    if (mode === 'wait') return sendConversationMessage(conversation, message, 'local_ai');
+    for await (const ev of streamConversationMessage(conversation, message, undefined, 'local_ai')) if (ev.type === 'done') return ev.reply;
     return '';
   };
   try {

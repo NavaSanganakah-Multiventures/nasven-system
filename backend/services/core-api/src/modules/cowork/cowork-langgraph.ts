@@ -185,8 +185,8 @@ export async function sendConversationMessage(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
-        assistant_id: assistantId,
         ...(usageRunRef ? { config: { configurable: { nasven_usage_run: usageRunRef } } } : {}),
+        assistant_id: assistantId,
         input: { messages: payloadMessages },
       }),
     });

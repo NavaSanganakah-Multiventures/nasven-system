@@ -77,8 +77,8 @@ export async function* streamConversationMessage(
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
       JSON.stringify({
-        assistant_id: assistantId,
         ...(usageRunRef ? { config: { configurable: { nasven_usage_run: usageRunRef } } } : {}),
+        assistant_id: assistantId,
         input: { messages: payloadMessages },
         stream_mode: ['messages'],
       }),
