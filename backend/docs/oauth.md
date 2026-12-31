@@ -9,15 +9,24 @@
 
 NASVEN is a sovereign **OpenID Connect 1.0 + OAuth 2.0** identity provider. Every portal (`astrology`, `yagya-ashram`, `admin`, `nasven-site`, and mobile sync clients) authenticates via Authorization Code + PKCE (`S256`). The browser signs in once on `account.nasven.com` (setting `HttpOnly` IdP session cookies on `api.nasven.com`), and each client exchanges its single-use authorization code for an `access_token`, `id_token`, and `refresh_token`.
 
-First-party public PKCE clients seeded by migration `0066_oidc_provider_core.sql`:
+First-party public PKCE clients seeded by migration `0066_oidc_provider_core.sql` and subsequent additive migrations:
 - `nasven_astrology_web` (`astrology.nasven.com/auth/callback`)
 - `nasven_cowork_web` (`cowork.nasven.com/auth/callback`, migration `0094`)
+- `nasven_pururupa_web` (`https://pururupa.nasven.com/auth/callback`, migration `0109`)
 - `nasven_yagya_web` (`yagyaashram.com/auth/callback`, `www.yagyaashram.com/auth/callback`)
 - `nasven_admin_web` (`admin.nasven.com/auth/callback`, uses `prompt=login`)
 - `nasven_site_web` (`www.nasven.com/auth/callback`, `nasven.com/auth/callback`)
 - `nasven_corp_web` (`www.navasanganakah.com/auth/callback`, `navasanganakah.com/auth/callback`)
 - `nasven_acharya_web` (`www.acharypdt.com/auth/callback`, `acharypdt.com/auth/callback`)
 - `nasven_astrology_offline` (`http://127.0.0.1:43821/auth/callback`, `http://localhost:43821/auth/callback`)
+
+**Pururupa (IMPLEMENTED registry artifact; PARTIAL integration):** client name
+`Pururupa Web`, public client (no client secret), Authorization Code + PKCE
+`S256`, exactly one HTTPS callback as listed above; localhost and all other
+callbacks are unregistered. An identical pre-existing client row is preserved;
+a conflicting ID fails the migration without modifying that row. Production
+registration requires approved application of migration `0109`. The deployed
+Pururupa callback and live sign-in are not verified by the registry tests.
 
 ---
 

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@nasven/ui/tokens.css";
+@import "@nasven/ui/ui.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*

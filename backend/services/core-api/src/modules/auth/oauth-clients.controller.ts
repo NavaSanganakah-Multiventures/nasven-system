@@ -41,6 +41,7 @@ async function requireSuperAdmin(c: Context): Promise<boolean> {
 
 export class OAuthClientController {
   public static async create(c: Context) {
+    c.header('Cache-Control', 'no-store');
     try {
       if (!(await requireSuperAdmin(c))) return c.json(DENIED, 403);
       const body = await c.req.json<Record<string, any>>().catch(() => null);
@@ -56,6 +57,7 @@ export class OAuthClientController {
   }
 
   public static async list(c: Context) {
+    c.header('Cache-Control', 'no-store');
     try {
       if (!(await requireSuperAdmin(c))) return c.json(DENIED, 403);
       return c.json({ success: true, data: { clients: await OAuthClientService.list() } });
