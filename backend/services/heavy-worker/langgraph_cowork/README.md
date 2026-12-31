@@ -71,3 +71,19 @@ endpoints saaf 503 error denge — UI tootegi nahi.
 4. Migrations 0089–0096 deploy pipeline se lagayein; pehle core-api, phir ye seva.
 5. Ye seva heavy-worker image me nahi hai (us image ki deps compat alag hai) —
    iske liye alag container/env banayein jahan `requirements.txt` (is folder wali) lage.
+
+## PostgreSQL checkpoint rehearsal (CI only)
+
+The Cowork graph checkpoint recovery workflow builds the existing runtime image
+and checks that required modules load with production security gates. A separate
+test image adds the pinned PostgreSQL checkpointer and uses disposable PostgreSQL
+on an internal Docker network, with no published ports or external AI calls.
+
+Three fresh containers use the actual smoke and chat graph builders: prepare a
+Hindi lesson and pause for approval, resume and stream the approval plus the
+next chat turn, then verify the saved state from a third process. The draft must
+not run again after its committed checkpoint. The separate lesson pilot covers
+conditional exports and duplicate delivery. This rehearsal does **not** enable
+PostgreSQL in the production runtime or verify LangGraph HTTP wait/stream
+compatibility, actual AI inference, multi-tenant authorization, Cloud Run or
+Neon permissions. Those remain separate migration gates.
