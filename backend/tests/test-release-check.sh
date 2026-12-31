@@ -11,9 +11,9 @@ export PR='[{"merged_at":1,"base":{"ref":"main"},"merge_commit_sha":"abc","head"
 gh() {
   case "$2" in
     */branches/main) printf '{"commit":{"sha":"%s"}}' "${TIP:-abc}" ;;
-    */actions/workflows/*) printf '{"workflow_runs":[{"conclusion":"%s"}]}' "${CI_RESULT:-success}" ;;
+    'repos/test/repo/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=abc') printf '{"workflow_runs":[{"conclusion":"%s"}]}' "${CI_RESULT:-success}" ;;
     */abc/pulls) printf '%s' "$PR" ;;
-    */def/check-runs*) printf '{"check_runs":[{"app":{"id":%s},"conclusion":"%s"}]}' "${APP_ID:-2193792}" "${REVIEW:-success}" ;;
+    'repos/test/repo/commits/def/check-runs?check_name=Kilo%20Code%20Review&filter=latest') printf '{"check_runs":[{"app":{"id":%s},"conclusion":"%s"}]}' "${APP_ID:-2193792}" "${REVIEW:-success}" ;;
     *) exit 1 ;;
   esac
 }

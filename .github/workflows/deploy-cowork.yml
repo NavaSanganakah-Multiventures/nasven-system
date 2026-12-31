@@ -241,6 +241,9 @@ jobs:
         run: rm -f .cowork.env
 
   link-core-api:
+    concurrency:
+      group: nasven-production-schema
+      cancel-in-progress: false
     if: github.run_attempt == 1
     environment: production
     name: Link AWS core-api to Oracle LangGraph
@@ -279,9 +282,10 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
           ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "APP_DIR='$APP_DIR' ORACLE_HOST='$ORACLE_HOST' COWORK_SECRET_B64='$SECRET_B64' bash -s" <<'REMOTE'
+            "APP_DIR='$APP_DIR' RELEASE_SHA='$GITHUB_SHA' ORACLE_HOST='$ORACLE_HOST' COWORK_SECRET_B64='$SECRET_B64' bash -s" <<'REMOTE'
           set -e
           cd "$APP_DIR"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA" || exit 1
           if [ ! -f .env ]; then echo "::error::.env not found in $APP_DIR — run the full VPS deploy (deploy-vps.yml) first."; exit 1; fi
           COWORK_SECRET="$(printf '%s' "$COWORK_SECRET_B64" | base64 -d)"
           sed -i '/^COWORK_LANGGRAPH_URL=/d; /^COWORK_LANGGRAPH_SECRET=/d' .env
