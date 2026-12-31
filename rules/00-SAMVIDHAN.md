@@ -81,6 +81,8 @@
 | `22-website-security-performance-checklist.md` | Website Security & Performance 100-point checklist (Top 50 must-have security checks + Top 50 performance anti-patterns) — pre-ship audit for every web change |
 | `24-github-actions-secrets-mandatory.md` | All secrets live ONLY in GitHub repository secrets (single source of truth); registered Required/Optional inventory, `VPS_*`/`GCP_*`/`ORACLE_*` module naming, audit workflow enforcement |
 | `25-ui-design-system.md` | UI Design System & Sovereign Frontend Architecture — `@nasven/ui` single source of truth (`frontend/packages/ui`), three shells (Sovereign Portal / Karya-Kshetra Workspace / Shastra Docs), Rule 20 in-UI compliance, mandatory agent frontend execution protocol. Architecture summary: `DESIGN_ARCHITECTURE.md`; token values: `frontend/DESIGN.md` §3 |
+| `26-production-readiness-5-pillars.md` | Production readiness checklist — performance, security, reliability, UX, and scale |
+| `27-api-versioning-and-contracts.md` | API major-version compatibility, breaking-change workflow, deprecation/sunset, and canonical documentation duties |
 
 ### Archived rules (`rules/archive/`, Phase D4)
 
