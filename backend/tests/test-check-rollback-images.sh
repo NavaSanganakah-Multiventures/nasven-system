@@ -36,7 +36,7 @@ MOCK
 chmod +x "$tmp/sudo"
 for mode in ok missing mismatch ambiguous stopped lost changed mixed; do
     rc=0
-    MODE=$mode bash infrastructure/scripts/check-rollback-images.sh "$tmp" >"$tmp/out" 2>&1 || rc=$?
+    MODE=$mode bash "${1:-infrastructure/scripts/check-rollback-images.sh}" "$tmp" >"$tmp/out" 2>&1 || rc=$?
     if [[ "$mode" == ok ]]; then
         [[ $rc == 0 && $(grep -c ' OK ' "$tmp/out") == 4 ]]
     elif [[ "$mode" == mixed ]]; then
@@ -55,7 +55,7 @@ done
 
 mkdir "$tmp/missing"
 rc=0
-MODE=ok TRACE="$tmp/no-compose-trace" bash infrastructure/scripts/check-rollback-images.sh "$tmp/missing" >"$tmp/out" 2>&1 || rc=$?
+MODE=ok TRACE="$tmp/no-compose-trace" bash "${1:-infrastructure/scripts/check-rollback-images.sh}" "$tmp/missing" >"$tmp/out" 2>&1 || rc=$?
 [[ $rc == 2 && ! -e "$tmp/no-compose-trace" ]]
 grep -q "Missing docker-compose.yml" "$tmp/out"
 echo "PASS missing compose (no Docker calls)"
