@@ -124,3 +124,28 @@ For self-hosting, reserve the 2 vCPU, 2 GiB VPS for LiveKit, TLS, TURN and monit
 ### Cost and access controls
 
 Use separate test identities and scoped credentials per provider. Do not copy production secrets or lesson content across clouds for benchmarking. Keep existing secret management until a separate migration is approved. Before any paid test record a spend ceiling, maximum runs, owner and stop procedure. Treat free quotas as shared until confirmed. Compare the full month including data transfer and residual VPS charges before retiring or adding capacity.
+
+## Configuration and access register
+
+**Proposed bindings, no values provisioned.** [Rule 24](../rules/24-github-actions-secrets-mandatory.md) remains authoritative. Register new secret names before workflow references. Separate staging from production identities, resource names, quotas and credentials. Never grant a preview or PR workflow production access. GitHub secret values cannot be read back via the API. Use secure reissuance or rotation when an original value is unavailable.
+
+| Stage | GitHub Actions variables (non-secret) | Credentials and minimum permissions |
+| --- | --- | --- |
+| Release control | NASVEN_RELEASE_DIRECTOR_ID | Director dispatch on main after approval. Production environment restricted to main. Check latest CI and review findings manually before merge. |
+| Identity rehearsal | GCP_SECRETS_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SECRETS_SERVICE_ACCOUNT | Dedicated staging principal with workloadIdentityUser on the staging account and secretAccessor on one empty probe. No service account key file. |
+| Compute | GCP_PROJECT_ID, GCP_DEPLOY_SERVICE_ACCOUNT, GCP_REGION, GCP_ARTIFACT_REGISTRY, GCP_RUNTIME_ENVIRONMENT | Separate deployer with run.developer on managed resources, artifactregistry.writer on one repository and iam.serviceAccountUser on selected runtime identities only. Provision resources separately. |
+| Cowork | GCP_CLOUD_RUN_COWORK_SERVICE, GCP_CLOUD_RUN_CORE_SERVICE | Core invokes the private graph via run.invoker. Preserve COWORK_LANGGRAPH_SECRET on the legacy route. Use COWORK_DATABASE_URL with checkpoint schema privileges only. Establish AWS-to-GCP service federation or a trusted proxy before an AWS caller enters the pilot. |
+| Background work | GCP_CLOUD_TASKS_QUEUE, GCP_CLOUD_RUN_WORKER_JOB | Core enqueues on one queue and may act as the designated task caller. Grant that caller run.invoker on its handler only. Handler may execute one job. Worker uses WORKER_DATABASE_URL. Reserve DATABASE_MIGRATION_URL for the migration identity. |
+| Catalyst inference | CATALYST_PROJECT_ID, CATALYST_ENVIRONMENT, CATALYST_API_BASE_URL, ZOHO_ACCOUNTS_URL, QUICKML_ENDPOINT_URL, QUICKML_MODEL_ID, QUICKML_ENABLED | Existing CATALYST_AI_TOKEN presence only enables a simulated adapter. Confirm the real endpoint's documented scheme. Use either inference-only QUICKML_API_KEY or dedicated CATALYST_CLIENT_ID, CATALYST_CLIENT_SECRET and CATALYST_REFRESH_TOKEN if OAuth is required. No connector credentials. |
+| Catalyst formatting | CATALYST_APPSAIL_URL, APPSAIL_ENABLED | Separate LESSON_FORMATTER_TOKEN for caller and formatter. Limit deployment access to the staging application. Verify the supported deploy credential before registering CATALYST_DEPLOY_TOKEN. |
+| Cloudflare | STORAGE_DRIVER, R2_ENDPOINT | Preserve existing Rule 24 bindings for R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY. Restrict the pair to the target bucket. Keep CLOUDFLARE_API_TOKEN for deployment separate from data access. |
+| AWS backup verification | AWS_REGION, AWS_DEPLOY_ROLE_ARN, AWS_BACKUP_BUCKET, AWS_BACKUP_VERIFY_FUNCTION, AWS_ALERT_TOPIC_ARN | GitHub OIDC restricted to repository and environment. Lambda reads only the designated S3 prefix and publishes to one SNS topic. Separate backup writer and restore identities. |
+| Classroom | No new public values | Preserve existing LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET bindings. Only the room URL and room-scoped participant token reach the client. |
+
+### Promotion checklist
+
+1. Keep new provider flags off. Review changes to deployment policy before any cloud cutover. Require verified release controls before merging unrelated changes that could trigger VPS deployments.
+2. Confirm actual endpoint region, data policy, supported model, cost ceiling and credential scope. Enable a single staging provider for synthetic input. Compare with the mock and revoke access to test denial. Restore the old routing on errors.
+3. For storage, inventory the local vault, copy into a private staging bucket and verify object counts, checksums and tenant access. Quiesce writes for the final delta. Flip STORAGE_DRIVER only after restore testing. Preserve the local copy and reconcile any new objects before rolling back.
+4. Promote by internal tenant, then 5%, 25%, 50% and 100% of eligible new sessions. Observe each stage for at least 24 hours with sufficient traffic. Stop immediately for data loss, unauthorized access or duplicate effects. Roll back sustained server errors above 1% for five minutes with adequate samples. Keep fallback capacity for at least seven stable days.
+5. Track budgets at 50%, 75%, 90% and 100%. Notify, review, throttle optional processing and finally suspend optional paid work respectively. Preserve login, recovery and in-flight state. Record the tested image, rollback image, operator, cost, recovery results and final approvals.
