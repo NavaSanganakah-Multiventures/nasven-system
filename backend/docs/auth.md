@@ -215,6 +215,29 @@ NASVEN is its own identity provider. Browser and server clients obtain an author
 
 ---
 
+## Registration v2 migration (IMPLEMENTED in source, activation pending)
+
+Deploy Core API before deploying the Account form. Configure a Cloudflare
+Managed Turnstile widget for the account host. Set TURNSTILE_SITE_KEY (public),
+TURNSTILE_SECRET_KEY (server secret only) and TURNSTILE_HOSTNAMES (comma-separated
+exact hostnames without schemes or ports) on the API runtime. Do not log tokens.
+Use different credentials for previews. Verify with a real staging signup.
+
+1. Public GET /api/v2/auth/registration-config returns 200
+   `{"success":true,"data":{"siteKey":"public-widget-key"}}`. Render the official
+   explicit widget with action register and appearance interaction-only.
+2. POST /api/v2/auth/register, /api/v2/auth/student/register,
+   /api/v2/auth/signup or /api/v2/auth/register-org with Content-Type
+   application/json. Send the corresponding v1 fields plus turnstileToken,
+   e.g. `{"email":"person@example.org","fullName":"Example Person","password":"<password>","turnstileToken":"<one-time token>"}`.
+   No prior authentication required. Generate a fresh token for each attempt.
+3. After Siteverify confirms success, hostname and action, the matching v1
+   handler runs. Its 201 response and OTP verification steps are unchanged.
+   Missing, expired, reused or rejected challenges return 403
+   `{"success":false,"error":{"code":"HUMAN_CHECK_FAILED","message":"Please repeat the verification"}}`.
+   Missing configuration and upstream transport failures return 503 CHECK_UNAVAILABLE.
+   Never retry via v1 after a failed challenge.
+
 ## 1A. Admin Console Authentication (`/api/v1/admin/auth/*`)
 
 The admin console is **not** allowed to use the public gateway. Every route below runs the same password/OTP engine with `requireSuperAdmin = true`, so a normal NASVEN account is refused with `403 ADMIN_ACCESS_DENIED` **before** a session or a 2FA challenge is created. A demoted superadmin cannot refresh into a new token either. These routes set **no SSO cookies**, keeping the console isolated from the public portals.
@@ -629,26 +652,3 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 
 ### 5.2 Anomalous IP & New Device Detection
 When a user logs in (`LOGIN_SUCCESS` or `2FA_VERIFIED`), the system queries previous logins for that user. If the connecting IP address has never been seen before, an automated security alert email is immediately dispatched via `MailerService` alerting the user of the new device, IP address, and timestamp with guidance to revoke sessions if unauthorized.
-
-## Registration v2 migration (IMPLEMENTED in source, activation pending)
-
-Deploy Core API before deploying the Account form. Configure a Cloudflare
-Managed Turnstile widget for the account host. Set TURNSTILE_SITE_KEY (public),
-TURNSTILE_SECRET_KEY (server secret only) and TURNSTILE_HOSTNAMES (comma-separated
-exact hostnames without schemes or ports) on the API runtime. Do not log tokens.
-Use different credentials for previews. Verify with a real staging signup.
-
-1. Public GET /api/v2/auth/registration-config returns 200
-   `{"success":true,"data":{"siteKey":"public-widget-key"}}`. Render the official
-   explicit widget with action register and appearance interaction-only.
-2. POST /api/v2/auth/register, /api/v2/auth/student/register,
-   /api/v2/auth/signup or /api/v2/auth/register-org with Content-Type
-   application/json. Send the corresponding v1 fields plus turnstileToken,
-   e.g. `{"email":"person@example.org","fullName":"Example Person","password":"<password>","turnstileToken":"<one-time token>"}`.
-   No prior authentication required. Generate a fresh token for each attempt.
-3. After Siteverify confirms success, hostname and action, the matching v1
-   handler runs. Its 201 response and OTP verification steps are unchanged.
-   Missing, expired, reused or rejected challenges return 403
-   `{"success":false,"error":{"code":"HUMAN_CHECK_FAILED","message":"Please repeat the verification"}}`.
-   Missing configuration and upstream transport failures return 503 CHECK_UNAVAILABLE.
-   Never retry via v1 after a failed challenge.
