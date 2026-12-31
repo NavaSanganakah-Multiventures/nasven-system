@@ -34,6 +34,7 @@ The mock database does not emulate these constraints.
 Before rollout, check for collisions under these rules on a protected copy.
 Migration 0110 stops on conflicts. Reconcile ownership manually, never merge
 automatically. Schedule index creation during low traffic (writes can block).
+Rehearse on a production-sized copy first. Budget a maintenance window for both indexes. Abort on a 3-second lock wait or 60-second statement timeout and retry after rollback.
 Retain the additive indexes on code rollback. Test on a disposable local DB
 with NODE_ENV=test and USE_REAL_DB=true via backend/tests/test-registration-identity.ts.
 

@@ -1,3 +1,6 @@
+-- Fail promptly under contention. Index builds still require a maintenance window.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- Comparison keys only. Never rewrite login addresses or link identities.
 CREATE FUNCTION nasven_email_key_v1(address text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT AS $$
