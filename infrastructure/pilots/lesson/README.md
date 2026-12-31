@@ -45,9 +45,11 @@ parser intentionally accepts only the documented GLM REST text shape, not
 the distinct SDK envelope. It bounds response bytes and execution time;
 never retries, follows redirects or surfaces upstream error bodies. If a
 request fails, the workflow retains its inference state, keyed durably by
-its tenant/teacher/request UUIDs in PostgreSQL. Both adapter methods accept
-that operation key without sending it to QuickML or caching it locally.
-Token acquisition/validation and specific HTTP rejections have sanitized
+its tenant/teacher/request UUIDs in PostgreSQL. The workflow joins these
+three UUIDs with `/` for its operation key. Both adapter methods accept it
+as a bounded opaque handle, not a provider identifier, without sending it
+to QuickML or caching it locally. Token acquisition failure, pre-dispatch
+acquisition timeout, token validation and specific HTTP rejections have sanitized
 configuration diagnostics; other post-dispatch outcomes are unconfirmed.
 None implies zero billing or authorizes an automatic replay. No documented
 operation-key result lookup is established; `lookupDraft` fails closed for

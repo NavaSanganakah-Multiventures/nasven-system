@@ -51,8 +51,10 @@ test('invalid notes or token cannot cause transport call',async()=>{
   const adapter=quickMLIndia(config({getAccessToken:async()=> 'bad\nheader',transport:async()=>{calls++;}}));
   for(const notes of ['', ' ', 'x'.repeat(8001), {}]) await assert.rejects(adapter.quickML(notes,key),/invalid lesson/);
   await assert.rejects(adapter.quickML('lesson',key),/access token invalid/);
-  await assert.rejects(adapter.quickML('lesson','invalid'),/operation key/);
-  await assert.rejects(adapter.lookupDraft('invalid'),/operation key/);
+  for (const invalid of ['', ' ', 'x'.repeat(513), 'bad\nkey', null]) {
+    await assert.rejects(adapter.quickML('lesson',invalid),/operation key/);
+    await assert.rejects(adapter.lookupDraft(invalid),/operation key/);
+  }
   assert.equal(calls,0);
 });
 
@@ -82,7 +84,7 @@ test('deadline covers token and transport; late token does not start paid call',
   let calls=0, release;
   const lateToken=new Promise(resolve=>{release=resolve;});
   const adapter=quickMLIndia(config({timeoutMs:15,getAccessToken:()=>lateToken,transport:async()=>{calls++;}}));
-  await assert.rejects(adapter.quickML('lesson',key),/access token unavailable/);
+  await assert.rejects(adapter.quickML('lesson',key),/access token acquisition timed out/);
   release('synthetic-token');
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls,0);
@@ -112,4 +114,14 @@ test('known HTTP rejection and token failures are diagnosable but never retried'
   const adapter=quickMLIndia(config({getAccessToken:async()=>{throw new Error('private token details');},transport:async()=>{calls++;}}));
   await assert.rejects(adapter.quickML('lesson',key),{message:'QuickML access token unavailable'});
   assert.equal(calls,0);
+});
+
+test('opaque operation key format does not bind the adapter to three UUIDs',async()=>{
+  const opaque='future-operation:lesson-42';
+  const adapter=quickMLIndia(config({transport:async(_,init)=>{
+    assert.ok(!init.body.includes(opaque));
+    return Response.json(response());
+  }}));
+  assert.equal(await adapter.quickML('lesson',opaque),'पाठ का सार');
+  await assert.rejects(adapter.lookupDraft(opaque),/manual reconciliation/);
 });

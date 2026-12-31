@@ -2,12 +2,12 @@
 const ORIGIN = 'https://api.catalyst.zoho.in';
 const MODEL = 'crm-di-glm47b_30b_it';
 const MAX_RESPONSE = 64 * 1024;
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REJECTED_STATUSES = new Set([400, 401, 403, 404, 405, 422]);
 
 function validateOperationKey(key) {
-  const parts = typeof key === 'string' && key.length === 110 ? key.split('/') : [];
-  if (parts.length !== 3 || parts.some(part => !UUID.test(part))) {
+  // Opaque correlation handle, not a provider ID or a second state store.
+  if (typeof key !== 'string' || !key.trim() || key.length > 512 ||
+      key.trim() !== key || /[\u0000-\u001f\u007f]/u.test(key)) {
     throw new Error('invalid lesson operation key');
   }
 }
@@ -75,8 +75,10 @@ export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transpor
     const controller = new AbortController();
     let timer;
     let failure = 'QuickML access token unavailable';
+    let dispatched = false;
     const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => {
+        if (!dispatched) failure = 'QuickML access token acquisition timed out';
         controller.abort();
         reject(new Error());
       }, timeoutMs);
@@ -91,6 +93,7 @@ export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transpor
         throw new Error();
       }
       failure = 'QuickML draft outcome unconfirmed';
+      dispatched = true;
       const response = await transport(url, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: {
