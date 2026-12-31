@@ -32,6 +32,8 @@ test('deleted docs do not count', () => assert.ok(check(v1, v1, files, compatibl
 
 const sdk = ['index.ts', 'README.md', 'index.test.ts'].map(name => 'frontend/packages/sdk/' + name);
 for (const [name, changed, body, valid] of [
+  ['review bot heading', files, '## **User description**\r\n' + compatible, true],
+  ['wrapped example', files, '## **User description**\n~~~\n' + compatible, false],
   ['HTML comment', files, '<!--\n' + compatible + '\n-->', false],
   ['fenced example', files, '~~~\n' + compatible + '\n~~~', false],
   ['indented example', files, '    ' + compatible, false],

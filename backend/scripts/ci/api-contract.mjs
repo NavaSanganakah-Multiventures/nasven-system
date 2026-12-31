@@ -22,6 +22,8 @@ export function check(before, after, files, body, present = files) {
   if (!source && !docs && !added.length) return errors;
   // Only accept a contiguous metadata block starting at the very first line.
   // Stop before Markdown examples, comments, quoted text or free prose.
+  // The repository review bot wraps the original PR text in this heading.
+  body = body.replace(/^## \*\*User description\*\*\r?\n/, '');
   const header = [];
   for (const line of body.split(/\r?\n/)) {
     if (!/^(API compatibility|Internal rationale|Migration guide|Consumer notice|Sunset plan|Rollback):/i.test(line)
