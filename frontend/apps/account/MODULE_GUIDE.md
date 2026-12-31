@@ -41,3 +41,10 @@ Login and signup request manual entry except for passwords. Browser autofill
 signals and replacement events are best-effort UX checks. They may include
 autocorrect and cannot prove a human typed the input. Keep password managers
 enabled. Test with keyboard, assistive input, retry and expired challenges.
+
+### Production release
+Keep the repository variable `ACCOUNT_TURNSTILE_RELEASE` unset until Core v2 is live
+and a real challenge succeeds once and fails on replay on an authorized hostname.
+Then set it to `verified` and dispatch Deploy Frontends to Cloudflare for `account`
+on main. The workflow also checks the production site key. Clearing the variable
+holds future Account releases only. It does not roll back an existing deployment.
