@@ -113,7 +113,7 @@ When developing locally or reviewing a specific frontend application without run
    - Multi-Tenancy: Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 5. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
 6. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
-7. **Mandatory Real-Time API Documentation (`rules/08-ai-governance.md` §2.3):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
+7. **Mandatory Real-Time API Documentation & Versioning (`rules/06-code-quality.md` §4 and `rules/27-api-versioning-and-contracts.md`):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with versioned URL, Method, Headers, Request Body, and Success/Error JSON payloads. Classify the change as compatible or breaking first; breaking changes require a new major URL, migration guide, contract tests, and deprecation/sunset plan. Read `backend/docs/api-versioning.md` before API work.
 8. **Sovereign In-Database Cross-Module Mesh Law (Rule 09):**
    - Strictly reject Zoho's fragmented, siloed multi-database model with lagging webhooks and duplicate records.
    - All retained modules (Astrology, Vedic-OS, Yagya, and Platform Core) operate on the single Neon PostgreSQL database via zero-copy relational linking and sub-millisecond atomic transactions.

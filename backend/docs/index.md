@@ -18,8 +18,8 @@ dev/build config के समय स्वतः mirror होते हैं 
 - **Vedic / IKS scope** — [Astrology](./astrology.md), [Vedic OS](./vedic-os.md),
   [Yagya](./yagya.md)
 - **Platform** — [Architecture Roadmap](./architecture-roadmap.md),
-  [Database Schema](./database-schema.md), [Storage](./storage.md),
-  [Observability](./observability.md), [Worker](./worker.md)
+  [API Versioning](./api-versioning.md), [Database Schema](./database-schema.md),
+  [Storage](./storage.md), [Observability](./observability.md), [Worker](./worker.md)
 - **AI** — [AI Providers](./ai-providers.md), [AI contributor guidance](./ai-system-prompt.md),
   [AI Staff (ऐतिहासिक)](./ai-staff.md)
 - **संचालन** — [Disaster Recovery](./disaster-recovery.md),
