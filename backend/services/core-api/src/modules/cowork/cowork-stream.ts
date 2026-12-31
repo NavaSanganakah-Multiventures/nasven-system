@@ -60,10 +60,9 @@ export async function* streamConversationMessage(
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await stripDuplicateUserTurn(
-    conversation,
-    await withConversationContext(conversation, content, mentions)
-  );
+  const originalPayload = await withConversationContext(conversation, content, mentions);
+  const dedupeThreadId = conversation.langgraph_thread_id;
+  const payloadMessages = await stripDuplicateUserTurn(conversation, originalPayload);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
@@ -77,7 +76,8 @@ export async function* streamConversationMessage(
       `/threads/${threadId}/runs/stream`,
       JSON.stringify({
         assistant_id: assistantId,
-        input: { messages: payloadMessages },
+        // Deduplication evidence belongs only to the thread that supplied it.
+        input: { messages: threadId === dedupeThreadId ? payloadMessages : originalPayload },
         stream_mode: ['messages'],
       }),
       deadline,

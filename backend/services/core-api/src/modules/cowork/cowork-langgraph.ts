@@ -173,8 +173,9 @@ export async function sendConversationMessage(
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  let payloadMessages = await withConversationContext(conversation, content, mentions);
-  payloadMessages = await stripDuplicateUserTurn(conversation, payloadMessages);
+  const originalPayload = await withConversationContext(conversation, content, mentions);
+  const dedupeThreadId = conversation.langgraph_thread_id;
+  const payloadMessages = await stripDuplicateUserTurn(conversation, originalPayload);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -185,7 +186,8 @@ export async function sendConversationMessage(
       headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
         assistant_id: assistantId,
-        input: { messages: payloadMessages },
+        // Deduplication evidence belongs only to the thread that supplied it.
+        input: { messages: threadId === dedupeThreadId ? payloadMessages : originalPayload },
       }),
     });
     if (res.status === 404 && attempt === 0) {
