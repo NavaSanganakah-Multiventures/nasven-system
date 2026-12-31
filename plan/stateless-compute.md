@@ -66,3 +66,33 @@ Track cost per completed workflow, cold and warm p95 latency, queue age, retries
 5. **Retirement requires separate approval.** Confirm no traffic, pending jobs, unique files or remaining host dependencies. Verify backups, restore, rollback window and owner sign-off. Check the next invoice for residual disks, addresses, snapshots and subscriptions.
 
 References — [autoscaling](https://cloud.google.com/run/docs/about-instance-autoscaling), [minimum instances](https://cloud.google.com/run/docs/configuring/min-instances), [billing](https://cloud.google.com/run/docs/configuring/billing-settings), [task delivery](https://cloud.google.com/run/docs/triggering/using-tasks), [pricing](https://cloud.google.com/run/pricing).
+
+## Workload decisions for the wider system
+
+A request handler can scale down when a replacement can recover every acknowledged operation using durable records and an external trigger. Test by terminating a replica after accepting work and resuming on a different replica. Proposed destinations below apply after validation.
+
+| Workload | What can stop | What must survive and how to test it |
+| --- | --- | --- |
+| NASVEN login, OTP and SSO | HTTP replicas between requests, subject to login latency | Keep identity, revocation, one-time codes, session expiry and abuse counters shared. Keep signing material in controlled secret storage. Redeem a code concurrently on two replicas and accept once. |
+| Client work, settings and project APIs | CRUD handlers | Persist ownership, records and revision numbers in Neon. Reopen after restart and reject stale edits without losing the newer version. |
+| Cowork chat and integrations | Graph between steps, tool workers during approval | Persist checkpoints, event cursors, selected Zoho organization and refresh coordination. Reconnect after interruption and verify one refresh and no repeated tool effect. |
+| VartaLekh | Post APIs and review workers | Replace deferred review timers and process-local throttles in ai-review.service.ts with scheduled work keyed by post revision. Share newsletter rate limits and view deduplication. Restart after editing and verify only the current revision is reviewed. |
+| Payments, subscriptions and webhooks | Signature verification and event processors after durable acceptance | Keep a unique provider event ledger and transactional entitlement changes. Replay duplicate and out-of-order events without double credit or stale access. |
+| Astrology, reports and PDF generation | Bounded calculations and job containers | Record input version, job progress and output reference. Retry after upload and publish one result. |
+| File uploads and exports | URL issuance, transformation and completion handlers | Store private objects, upload IDs and checksums externally. Resume interrupted multipart uploads and expire abandoned parts. |
+| Telephony and streaming | LiveKit token issuance and callbacks between requests | Active media requires a reachable media service throughout the call. Test reconnect and renewed authorization. A live stream can keep compute billable. |
+| Studio and Pururupa | Workspace APIs and per-run build or render workers | Preserve project snapshots, artifacts and job records in each product. Isolate untrusted builds from credentials. Recover the latest saved revision after worker loss. |
+
+A cache such as Cowork's assistant lookup may stay in memory if it can be rebuilt safely. Request-local maps can remain local. Review process-wide locks, timers and counters wherever losing them changes security, billing or user-visible results.
+
+## Service selection and dependencies
+
+| Platform | Decision for this plan | When to retain or add |
+| --- | --- | --- |
+| AWS | Retain the current Core host through the pilot. | Inventory host dependencies before removal. Consider SQS with Lambda for an AWS-local event source. Avoid mirroring Cloud Tasks delivery for the same operation. |
+| Cloudflare | Retain current frontend delivery and edge protections. | Use R2 when measured transfer cost and access patterns favor it. Replace host-bound tunnels before retiring their origin. |
+| Google Cloud | Proposed pilot compute and wake-up path via Cloud Run, Tasks and Jobs. | Add Scheduler for recurring triggers only where needed. Prefer GCS for render inputs already in Google Cloud. |
+| Zoho Catalyst | Optional inference and short processing. | Use QuickML after model validation. Add AppSail only for a distinct measured workload. Model downtime should leave ordinary login and saved projects usable. |
+| Neon and Firebase | Retain existing data boundaries. | Neon holds NASVEN durable state. Keep Pururupa's existing Firebase services scoped to that product. Avoid a second writable master for the same records. |
+
+Required capabilities are reachable ingress, central identity, durable storage with tested recovery, protected secrets and monitoring. Deferred work also needs reliable delivery that operates when application replicas are at zero. These capabilities can be managed externally. No requirement exists for a permanent application VM or a request to cross all providers. Keep a dedicated host for any unresolved local dependency until a replacement passes the same tests.
