@@ -31,6 +31,9 @@ jobs:
       - name: Exercise production release approval checks offline
         run: bash backend/tests/test-release-check.sh
 
+      - name: Check read-only Docker image diagnostics offline
+        run: bash backend/tests/test-check-rollback-images.sh
+
       - name: Verify Docker deployment image rollback (mocked)
         run: bash backend/tests/test-docker-image-rollback.sh
 
