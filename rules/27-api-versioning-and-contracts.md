@@ -1,6 +1,6 @@
 # Rule 27 — API Versioning & Contract Governance
 
-**Status:** IMPLEMENTED (policy and documentation) · PLANNED (automated enforcement)
+**Status:** IMPLEMENTED (policy and documentation) · PARTIAL (automated enforcement)
 
 This rule governs every public Core API contract in `nasven-system`. It does not
 change the Flutter release-version rule (Rule 21) or the service root's display
@@ -84,6 +84,23 @@ An AI agent must not call an API change complete until it can answer:
 - What automated check proves the contract will not drift? If none exists, mark
   enforcement **PARTIAL** and identify the follow-up instead of claiming CI coverage.
 
-Automated route/version drift checks and deprecation-header enforcement are
-**PLANNED**. Until they exist, human PR review and the checks in this rule are
-mandatory; no documentation-only claim of enforcement is allowed.
+## 7. Pull request gate (PARTIAL)
+
+The API contract workflow compares registered Hono methods and paths on the
+target and merge commits using the candidate dependencies. It rejects removed
+versioned routes and new unversioned product routes. Major retirement still
+requires a separately reviewed policy update. For Core API source or SDK/type
+changes put exactly one plain line in the PR body:
+
+- `API compatibility: compatible` for additive changes.
+- `API compatibility: breaking` for a new higher major alongside existing routes.
+  Update backend/docs/api-versioning.md and add separate nonempty lines starting
+  with `Migration guide:`, `Consumer notice:`, `Sunset plan:` and `Rollback:`.
+- `API compatibility: internal` only for non-contract changes with unchanged
+  routes. Add an `Internal rationale:` line for reviewers.
+
+Contract changes require a changed module Markdown file under backend/docs and
+a JS/TS test file under backend/tests. Reviewers must verify classification,
+file relevance, actual test execution, payload semantics and lifecycle headers.
+File presence alone cannot establish compatibility. Configure the contract job
+as required in branch protection to block merges.

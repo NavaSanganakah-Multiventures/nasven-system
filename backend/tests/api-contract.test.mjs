@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { check } from '../scripts/ci/api-contract.mjs';
+
+const v1 = ['GET /api/v1/items'];
+const v2 = [...v1, 'GET /api/v2/items'];
+const source = ['backend/services/core-api/src/index.ts'];
+const files = [...source, 'backend/docs/items.md', 'backend/tests/items.ts'];
+const complete = [...files, 'backend/docs/api-versioning.md'];
+const compatible = 'API compatibility: compatible';
+const internal = 'API compatibility: internal\nInternal rationale: logging';
+const breaking = 'API compatibility: breaking\nMigration guide: docs\nConsumer notice: email\nSunset plan: staged\nRollback: revert';
+
+for (const [name, routes, changed, body, valid] of [
+  ['unrelated PR', v1, [], '', true],
+  ['removed v1', v2.slice(1), complete, breaking, false],
+  ['unversioned', [...v1, 'GET /items'], files, compatible, false],
+  ['missing classification', v1, files, '', false],
+  ['missing docs', v1, [source[0], files[2]], compatible, false],
+  ['missing tests', v1, files.slice(0, 2), compatible, false],
+  ['additive', [...v1, 'POST /api/v1/items'], files, compatible, true],
+  ['internal', v1, source, internal, true],
+  ['internal adds route', v2, source, internal, false],
+  ['breaking without major', v1, complete, breaking, false],
+  ['missing lifecycle', v2, files, breaking, false],
+  ['missing plan', v2, complete, 'API compatibility: breaking', false],
+  ['parallel major', v2, complete, breaking, true],
+]) {
+  test(name, () => assert.equal(check(v1, routes, changed, body).length === 0, valid));
+}
+test('deleted docs do not count', () => assert.ok(check(v1, v1, files, compatible, source).length));

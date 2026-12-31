@@ -7,7 +7,9 @@ description: NASVEN Core API compatibility, versioning, deprecation, and documen
 
 **Status:** IMPLEMENTED — current v1 route contract and this policy.
 
-**PLANNED** — automated route/version drift checks and deprecation-header enforcement.
+**PARTIAL** — CI compares registered methods and paths, checks PR classification,
+and requires documentation and test changes for declared API changes (Rule 27 §7).
+Payload compatibility and deprecation headers still require manual review.
 
 ## Current contract
 
