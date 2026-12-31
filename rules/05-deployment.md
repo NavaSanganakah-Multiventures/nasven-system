@@ -10,8 +10,9 @@
 2. Main pushes run backend validation only. The Director dispatches
    `deploy-vps.yml`, `deploy-cowork.yml` or `vps-secrets-sync.yml` on main
    with the full merged SHA after staging evidence and all applicable PR
-   checks pass. For Core select `Production VPS` explicitly as the default
-   `Test Only (Skip Deployment)` runs validation only. Review all AI findings before merging. Set repository variable
+   checks pass. For a Core release, explicitly select `Production VPS`.
+   The default `Test Only (Skip Deployment)` runs validation only.
+   Review all AI findings before merging. Set repository variable
    `NASVEN_RELEASE_DIRECTOR_ID` to the Director's numeric GitHub user ID.
    Restrict the production environment to main and require release review
    where supported. Missing identity, stale revision, failed main CI or missing
