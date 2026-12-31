@@ -35,6 +35,8 @@ export function FormField({
   maxLength?: number;
 }) {
   const id = useId();
+  const [blocked, setBlocked] = useState(false);
+  if (blocked) error = 'यह जानकारी अपने हाथ से भरें।';
   const [showPassword, setShowPassword] = useState(false);
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -72,7 +74,15 @@ export function FormField({
           maxLength={maxLength}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            const manual = autoComplete === 'off' && type !== 'password';
+            const field = event.currentTarget;
+            const filled = manual && (field.matches(':is(:autofill, :-webkit-autofill)') ||
+              (event.nativeEvent as InputEvent).inputType === 'insertReplacementText');
+            setBlocked(filled);
+            if (filled) field.value = '';
+            onChange(filled ? '' : field.value);
+          }}
           className={[
             'w-full bg-transparent px-3.5 py-2.5 text-sm text-mist-100 outline-none',
             'placeholder:text-mist-400/45 disabled:opacity-60',
@@ -113,4 +123,9 @@ export function FormField({
       ) : null}
     </div>
   );
+}
+
+export function hasAutofill(form: EventTarget) {
+  return form instanceof HTMLFormElement &&
+    !!form.querySelector('input[autocomplete="off"]:is(:autofill, :-webkit-autofill)');
 }
