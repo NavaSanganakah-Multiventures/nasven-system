@@ -99,9 +99,14 @@ RETAG_COMPOSE=(sudo docker compose -p "$PROJECT-retag" -f "$TMP/retag.yml")
     [[ "$(sudo docker image inspect --format '{{.Id}}' "$old_id")" == "$old_id" ]]
     sleep 1
     build_retag "$TMP/second.log"
+    same_payload=true
     for kind in manifest config 'manifest list'; do
         first=$(digest_from_log "$kind" "$TMP/first.log")
         second=$(digest_from_log "$kind" "$TMP/second.log")
+        # Attestation metadata can change the index without changing the payload.
+        if [[ "$kind" != 'manifest list' && ( -z "$first" || "$first" != "$second" ) ]]; then
+            same_payload=false
+        fi
         if [[ -z "$first" || -z "$second" ]]; then
             echo "Retag $kind digest comparison unavailable"
         elif [[ "$first" == "$second" ]]; then
@@ -115,7 +120,11 @@ RETAG_COMPOSE=(sudo docker compose -p "$PROJECT-retag" -f "$TMP/retag.yml")
     if [[ "$current_container" == "$old_container" && "$(running_image_id api)" == "$old_id" ]]; then
         if ! sudo docker image inspect --format '{{.Id}}' "$old_id" >/dev/null 2>&1; then
             ! capture_running_images || { echo "Unavailable image accepted"; exit 1; }
-            echo "Actual same-content retag missing prior image refusal: PASS"
+            if [[ "$same_payload" == true ]]; then
+                echo "Actual same-content retag missing prior image refusal: PASS"
+            else
+                echo "Missing prior image refused. Identical content could not be established."
+            fi
         else
             echo "Retag retained old running container and its inspectable image; disappearance not reproduced."
         fi
