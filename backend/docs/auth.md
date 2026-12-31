@@ -651,3 +651,32 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 
 ### 5.2 Anomalous IP & New Device Detection
 When a user logs in (`LOGIN_SUCCESS` or `2FA_VERIFIED`), the system queries previous logins for that user. If the connecting IP address has never been seen before, an automated security alert email is immediately dispatched via `MailerService` alerting the user of the new device, IP address, and timestamp with guidance to revoke sessions if unauthorized.
+
+## Shared account username (v1, IMPLEMENTED, migration 0111)
+
+All products use the authenticated central user ID, independent of the active
+organization. A username is optional, is not a login credential or an access
+grant, and must not replace the UUID for authorization. Existing signup and
+login payloads are unchanged. Use `Authorization: Bearer <access token>` or the
+existing authenticated session. Responses are private and not cached.
+
+- `GET /api/v1/auth/username` takes no body. 200
+  `{"success":true,"data":{"username":null}}` before the first claim.
+- `PUT /api/v1/auth/username` requires a verified account and
+  `Content-Type: application/json`. Send `{"username":"Asha_7"}`. Names are
+  trimmed, lowercased, 3–30 ASCII letters, digits, underscores or hyphens,
+  starting with a letter or digit. 200
+  `{"success":true,"data":{"username":"asha_7"}}` on claim, retry and later GET.
+  No client-supplied user or organization ID is used.
+- Standard session errors apply (401 without authentication). PUT returns
+  400 INVALID_USERNAME on malformed input and 409 on a conflicting claim,
+  unverified account or attempt to replace a name, e.g.
+  `{"success":false,"error":{"code":"USERNAME_UNAVAILABLE","message":"Username unavailable"}}`.
+  Database errors return 503 USERNAME_FAILED.
+
+The table account_usernames has one row per claimant. Claiming a name creates
+no public profile. Existing VartaLekh names are imported under a write lock.
+Inspect names for collisions or invalid syntax before deployment. Migration
+aborts on invalid data. Existing author renames update the shared name and
+release the previous name. No historical reservation or automatic identity
+merging is implied. Keep the table and synchronization trigger on app rollback.
