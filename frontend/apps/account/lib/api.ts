@@ -167,3 +167,13 @@ function extractError(body: unknown): { message?: string; code?: string } {
     code: typeof source.code === 'string' ? source.code : undefined,
   };
 }
+
+/** Only the public site key is delivered to the client. */
+export async function registrationSiteKey(signal: AbortSignal): Promise<string> {
+  const res = await fetch(API_BASE + '/api/v2/auth/registration-config', {signal, cache:'no-store'});
+  if (!res.ok) throw new Error('Verification unavailable');
+  const json = await res.json();
+  const key = json?.data?.siteKey;
+  if (typeof key !== 'string' || !key) throw new Error('Missing widget key');
+  return key;
+}
