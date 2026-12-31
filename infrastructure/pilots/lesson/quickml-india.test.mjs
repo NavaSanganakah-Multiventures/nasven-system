@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {quickMLIndia} from './quickml-india.mjs';
 
+const key = [randomUUID(),randomUUID(),randomUUID()].join('/');
 const response = () => ({data:[{data:'पाठ का सार'}], model:'crm-di-glm47b_30b_it'});
 const endpoint = 'https://api.catalyst.zoho.in/quickml/v1/project/123/example/endpoints/predict';
 const config = (overrides={}) => ({
@@ -21,12 +23,12 @@ test('single-shot request uses India only, sends only prompt and never operation
     const body=JSON.parse(init.body);
     assert.deepEqual(Object.keys(body),['prompt']);
     assert.match(body.prompt,/काल्पनिक/);
-    assert.ok(!body.prompt.includes('private-operation-id'));
+    assert.ok(!body.prompt.includes(key));
     return Response.json(response());
   }}));
-  assert.equal(await adapter.quickML('काल्पनिक पाठ','private-operation-id'),'पाठ का सार');
+  assert.equal(await adapter.quickML('काल्पनिक पाठ',key),'पाठ का सार');
   assert.equal(calls,1);
-  await assert.rejects(adapter.lookupDraft('private-operation-id'),/manual reconciliation/);
+  await assert.rejects(adapter.lookupDraft(key),/manual reconciliation/);
   assert.equal(calls,1);
 });
 
@@ -47,8 +49,10 @@ test('reject disabled, cross-region, credential-bearing or non-inference URLs be
 test('invalid notes or token cannot cause transport call',async()=>{
   let calls=0;
   const adapter=quickMLIndia(config({getAccessToken:async()=> 'bad\nheader',transport:async()=>{calls++;}}));
-  for(const notes of ['', ' ', 'x'.repeat(8001), {}]) await assert.rejects(adapter.quickML(notes),/invalid lesson/);
-  await assert.rejects(adapter.quickML('lesson'),/unconfirmed/);
+  for(const notes of ['', ' ', 'x'.repeat(8001), {}]) await assert.rejects(adapter.quickML(notes,key),/invalid lesson/);
+  await assert.rejects(adapter.quickML('lesson',key),/access token invalid/);
+  await assert.rejects(adapter.quickML('lesson','invalid'),/operation key/);
+  await assert.rejects(adapter.lookupDraft('invalid'),/operation key/);
   assert.equal(calls,0);
 });
 
@@ -67,9 +71,9 @@ test('ambiguous response, unexpected model, tool call and oversized body fail cl
   ]){
     let calls=0;
     const adapter=quickMLIndia(config({transport:async()=>{calls++;return scenario();}}));
-    await assert.rejects(adapter.quickML('lesson'),{message:'QuickML draft outcome unconfirmed'});
+    await assert.rejects(adapter.quickML('lesson',key),{message:'QuickML draft outcome unconfirmed'});
     assert.equal(calls,1);
-    await assert.rejects(adapter.lookupDraft('key'),/manual reconciliation/);
+    await assert.rejects(adapter.lookupDraft(key),/manual reconciliation/);
     assert.equal(calls,1);
   }
 });
@@ -78,7 +82,7 @@ test('deadline covers token and transport; late token does not start paid call',
   let calls=0, release;
   const lateToken=new Promise(resolve=>{release=resolve;});
   const adapter=quickMLIndia(config({timeoutMs:15,getAccessToken:()=>lateToken,transport:async()=>{calls++;}}));
-  await assert.rejects(adapter.quickML('lesson'),/unconfirmed/);
+  await assert.rejects(adapter.quickML('lesson',key),/access token unavailable/);
   release('synthetic-token');
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls,0);
@@ -87,6 +91,25 @@ test('deadline covers token and transport; late token does not start paid call',
     signal=init.signal;
     return new Promise(()=>{});
   }}));
-  await assert.rejects(hanging.quickML('lesson'),/unconfirmed/);
+  await assert.rejects(hanging.quickML('lesson',key),/unconfirmed/);
   assert.equal(signal.aborted,true);
+});
+
+test('known HTTP rejection and token failures are diagnosable but never retried',async()=>{
+  for(const status of [400,401,403,404,405,422]){
+    let calls=0;
+    const adapter=quickMLIndia(config({getAccessToken:async()=> 'abc+/==',transport:async(_,init)=>{
+      calls++;
+      assert.equal(init.headers.Authorization,'Zoho-oauthtoken abc+/==');
+      return new Response('private body',{status});
+    }}));
+    await assert.rejects(adapter.quickML('lesson',key),{message:'QuickML request rejected (HTTP '+status+')'});
+    assert.equal(calls,1);
+    await assert.rejects(adapter.lookupDraft(key),/manual reconciliation/);
+    assert.equal(calls,1);
+  }
+  let calls=0;
+  const adapter=quickMLIndia(config({getAccessToken:async()=>{throw new Error('private token details');},transport:async()=>{calls++;}}));
+  await assert.rejects(adapter.quickML('lesson',key),{message:'QuickML access token unavailable'});
+  assert.equal(calls,0);
 });

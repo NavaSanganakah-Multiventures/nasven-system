@@ -44,7 +44,12 @@ privacy/retention and credit-independent cost before live use. The response
 parser intentionally accepts only the documented GLM REST text shape, not
 the distinct SDK envelope. It bounds response bytes and execution time;
 never retries, follows redirects or surfaces upstream error bodies. If a
-request is ambiguous, the workflow retains its inference state. No documented
+request fails, the workflow retains its inference state, keyed durably by
+its tenant/teacher/request UUIDs in PostgreSQL. Both adapter methods accept
+that operation key without sending it to QuickML or caching it locally.
+Token acquisition/validation and specific HTTP rejections have sanitized
+configuration diagnostics; other post-dispatch outcomes are unconfirmed.
+None implies zero billing or authorizes an automatic replay. No documented
 operation-key result lookup is established; `lookupDraft` fails closed for
 manual reconciliation, never duplicates inference. A live pilot requires
 separately approved credentials, spend cap, durable reconciliation design

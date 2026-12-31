@@ -2,6 +2,15 @@
 const ORIGIN = 'https://api.catalyst.zoho.in';
 const MODEL = 'crm-di-glm47b_30b_it';
 const MAX_RESPONSE = 64 * 1024;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const REJECTED_STATUSES = new Set([400, 401, 403, 404, 405, 422]);
+
+function validateOperationKey(key) {
+  const parts = typeof key === 'string' && key.length === 110 ? key.split('/') : [];
+  if (parts.length !== 3 || parts.some(part => !UUID.test(part))) {
+    throw new Error('invalid lesson operation key');
+  }
+}
 
 function endpointUrl(value) {
   try {
@@ -52,18 +61,20 @@ function draftFrom(result) {
 export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transport, timeoutMs = 75000}) {
   if (enabled !== true) throw new Error('QuickML pilot disabled');
   const url = endpointUrl(endpoint);
-  if (typeof orgId !== 'string' || !/^\d{1,30}$/.test(orgId) ||
+  if (typeof orgId !== 'string' || orgId.trim() !== orgId || !/^\d{1,30}$/.test(orgId) ||
       typeof getAccessToken !== 'function' || typeof transport !== 'function' ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 90000) {
     throw new Error('invalid QuickML pilot configuration');
   }
 
-  async function quickML(notes) {
+  async function quickML(notes, key) {
+    validateOperationKey(key);
     if (typeof notes !== 'string' || !notes.trim() || notes.length > 8000) {
       throw new Error('invalid lesson notes');
     }
     const controller = new AbortController();
     let timer;
+    let failure = 'QuickML access token unavailable';
     const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
@@ -72,8 +83,14 @@ export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transpor
     });
     const execute = async () => {
       const token = await getAccessToken(controller.signal);
-      if (controller.signal.aborted || typeof token !== 'string' ||
-          !/^[A-Za-z0-9._~-]{1,4096}$/.test(token)) throw new Error();
+      if (controller.signal.aborted) throw new Error();
+      // OAuth bearer-token alphabet, including base64 padding; no whitespace or controls.
+      if (typeof token !== 'string' || token.length > 4096 || token.trim() !== token ||
+          !/^[A-Za-z0-9._~+\/-]+=*$/.test(token)) {
+        failure = 'QuickML access token invalid';
+        throw new Error();
+      }
+      failure = 'QuickML draft outcome unconfirmed';
       const response = await transport(url, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: {
@@ -85,6 +102,9 @@ export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transpor
       });
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
+        if (REJECTED_STATUSES.has(response.status)) {
+          failure = 'QuickML request rejected (HTTP ' + response.status + ')';
+        }
         throw new Error();
       }
       return draftFrom(await boundedJson(response));
@@ -92,15 +112,18 @@ export function quickMLIndia({enabled, endpoint, orgId, getAccessToken, transpor
     try {
       return await Promise.race([execute(), deadline]);
     } catch {
-      // An unknown outcome may already have consumed tokens. Never retry here.
-      throw new Error('QuickML draft outcome unconfirmed');
+      // The workflow retains its leased operation for every failure. A status
+      // diagnosis does not prove that no charge occurred. Never retry here.
+      throw new Error(failure);
     } finally {
       clearTimeout(timer);
       controller.abort();
     }
   }
-  async function lookupDraft() {
-    // No operation-key lookup is established by the documented single-shot API.
+  async function lookupDraft(key) {
+    validateOperationKey(key);
+    // Key is durable in the workflow's tenant/teacher/request tuple, not in
+    // adapter memory or the provider request. No provider lookup is documented.
     throw new Error('QuickML draft requires manual reconciliation');
   }
   return {quickML, lookupDraft};
