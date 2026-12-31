@@ -46,13 +46,15 @@ jobs:
     steps:
       - name: Check approved repository and identity
         env:
+          OPERATOR: ${{ vars.NASVEN_VARIABLES_OPERATOR_ID }}
           DIRECTOR: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
           PROJECT: ${{ vars.GCP_SECRETS_PROJECT_ID }}
           ACCOUNT: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY_ID" == 1438677555 && "$GITHUB_ACTOR_ID" == 153520649 && "$DIRECTOR" == "$GITHUB_ACTOR_ID" ]]
+          [[ "$GITHUB_REPOSITORY_ID" == 1438677555 && "$DIRECTOR" == 153520649 ]]
+          [[ "$OPERATOR" =~ ^[1-9][0-9]*$ && "$GITHUB_ACTOR_ID" == "$OPERATOR" && "$OPERATOR" != "$DIRECTOR" ]]
           [[ "$PROJECT" == nasven && "$ACCOUNT" == nasven-system-vars@nasven.iam.gserviceaccount.com ]]
           [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
