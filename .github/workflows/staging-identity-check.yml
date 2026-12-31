@@ -1,0 +1,66 @@
+name: Staging identity permission check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/staging-identity-check.yml
+      - backend/tests/test-staging-identity.sh
+permissions: {}
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash backend/tests/test-staging-identity.sh
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: offline
+    environment: staging
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Validate staging identity before requesting a token
+        env:
+          PROJECT: ${{ vars.GCP_SECRETS_PROJECT_ID }}
+          ACCOUNT: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DIRECTOR_ID: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          set -euo pipefail
+          [[ "$ACTOR_ID" == "$DIRECTOR_ID" && "$DIRECTOR_ID" =~ ^[0-9]+$ ]]
+          [[ "$PROJECT" == nasven ]]
+          [[ "$ACCOUNT" == nasven-system-staging-secrets@nasven.iam.gserviceaccount.com ]]
+          [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]]
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 300s
+      - name: Probe IAM without fetching secret contents
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          : "${ACCESS_TOKEN:?missing token}"
+          for target in allow deny; do
+            url="https://secretmanager.googleapis.com/v1/projects/nasven/secrets/nasven-system-staging-probe-$target:testIamPermissions"
+            reply=$(curl --fail --silent --show-error --max-time 15 \
+              -H "Authorization: Bearer $ACCESS_TOKEN" -H 'Content-Type: application/json' \
+              -d '{"permissions":["secretmanager.versions.access","secretmanager.versions.add","secretmanager.versions.destroy","secretmanager.secrets.setIamPolicy","secretmanager.secrets.delete"]}' "$url")
+            jq -e --arg target "$target" '
+              type == "object" and (has("error") | not) and
+              ((.permissions // []) == (if $target=="allow" then ["secretmanager.versions.access"] else [] end))
+            ' <<<"$reply"
+          done

@@ -47,6 +47,10 @@ or decrypt.
 2. `.env.example` documents every variable but contains NO real values.
 3. Staging uses `.env.staging` with its own isolated DB/vault.
 
+**PLANNED** — The [Secret Manager pilot](../infrastructure/SECRET-MANAGER-MIGRATION.md)
+documents version pinning, recovery and rotation for future migrated names.
+It does not change the current source or authorize any credential transfer.
+
 ## 7. Single source: GitHub Actions (Rule 24)
 
 Every production secret value must exist as a GitHub repository secret and

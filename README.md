@@ -1,5 +1,7 @@
 # NASVEN SOVEREIGN SYSTEM — MASTER ENTERPRISE REPOSITORY
 
+> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). Production remains on VPS.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
@@ -87,6 +89,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Single Universal Identity & OpenID Connect (OIDC) SSO:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`). Every frontend portal (`astrology`, `yagya-ashram`, `admin`, `nasven-site`) authenticates via **OpenID Connect 1.0 (Authorization Code + PKCE S256)** (`/.well-known/openid-configuration`, `/api/v1/oauth/authorize`, `/api/v1/oauth/token`, `/api/v1/oauth/userinfo`, `/api/v1/oauth/logout`) with `account.nasven.com` as the login console and `HttpOnly` IdP cookies on `api.nasven.com` (see [oauth.md](backend/docs/oauth.md)).
 * **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
 * **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users can activate their own isolated organization workspace where they are `OWNER` with 100% mathematical `org_id` data isolation. (Legacy Books/CRM rights decoupling scheduled in Phase D1.)
+* **Secret management (PLANNED):** See the [Google Secret Manager migration plan](infrastructure/SECRET-MANAGER-MIGRATION.md) for the Turnstile pilot, access model and rollback. GitHub repository secrets remain authoritative under Rule 24 until an approved cutover.
 * **Managed Database Law (`Rule 02` & `Rule 18`):** Production uses **Neon PostgreSQL** through `DATABASE_URL` (TLS), supplied as a GitHub secret → VPS `.env`. The retired `workers` path may use the `HYPERDRIVE` binding; local VPS PostgreSQL is not used in production.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
 * **Superadmin Perimeter IP Guard & Access Hardening (Rule 02.9):** Dual-layer IP allowlist (`ADMIN_ALLOWED_IPS`) with CIDR subnet and wildcard matching on Next.js (`frontend/apps/admin/middleware.ts`) and Core API (`superAdminOnlyMiddleware`). Unauthorized IPs are blocked with HTTP 403 `FORBIDDEN_IP_RESTRICTED`. Includes emergency rescue key (`ADMIN_EMERGENCY_KEY`) for secure bypass during dynamic IP reassignment.
@@ -267,3 +270,7 @@ warranty** — the software is provided "as is".
   redistribute it.
 - A derivative published on an app store must use its own application id, its own
   signing key and its own name.
+
+### Automated security gates (PARTIAL)
+
+[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator.

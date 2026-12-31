@@ -36,6 +36,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import interrupt
 
 import security
+from chat_usage import CHAT_REPLY_USAGE_SCOPE, reported_chat_usage, reported_gemini_usage
 
 
 class State(TypedDict, total=False):
@@ -102,7 +103,7 @@ def _image_part(raw: bytes, mime: str):
 _client = None
 
 
-def _gemini_text(messages) -> str:
+def _gemini_text(messages) -> tuple[str, dict | None]:
     global _client
     from google import genai
     from google.genai import types
@@ -160,7 +161,7 @@ def _gemini_text(messages) -> str:
         contents=contents,
         config=config,
     )
-    return resp.text or ""
+    return resp.text or "", reported_gemini_usage(resp.usage_metadata)
 
 
 # ---------------- Per-request AI provider models ----------------
@@ -541,6 +542,21 @@ def _trim_messages_for_model(messages) -> list:
         return list(messages or [])
 
 
+def _chat_reply_message(text: str, raw_usage=None) -> AIMessage:
+    # The graph node's final reply is authoritative for this single model call.
+    # Never copy provider headers/raw metadata, infer missing counts or sum
+    # provider callback chunks (the graph may also emit those separately).
+    metadata = {"nasven_usage_scope": CHAT_REPLY_USAGE_SCOPE}
+    try:
+        run_ref = (get_config() or {}).get("configurable", {}).get("nasven_usage_run")
+        if isinstance(run_ref, str) and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", run_ref):
+            metadata["nasven_usage_run"] = run_ref
+    except Exception:
+        # Older/missing graph config => no attributable current run.
+        pass
+    return AIMessage(content=text, usage_metadata=reported_chat_usage(raw_usage), response_metadata=metadata)
+
+
 def _chat_reply(state: MessagesState) -> dict:
     cfg = _provider_config()
     if cfg:
@@ -556,18 +572,11 @@ def _chat_reply(state: MessagesState) -> dict:
         text = getattr(reply, "text", None)
         if not isinstance(text, str) or not text:
             text = _content_text(getattr(reply, "content", ""))
-        return {"messages": [AIMessage(content=text)]}
+        return {"messages": [_chat_reply_message(text, getattr(reply, "usage_metadata", None))]}
     if os.environ.get("GOOGLE_API_KEY"):
         try:
-            return {
-                "messages": [
-                    AIMessage(
-                        content=_gemini_text(
-                            _trim_messages_for_model(state.get("messages", []))
-                        )
-                    )
-                ]
-            }
+            text, usage = _gemini_text(_trim_messages_for_model(state.get("messages", [])))
+            return {"messages": [_chat_reply_message(text, usage)]}
         except Exception as exc:  # keep UI alive if provider fails
             print("GEMINI_CALL_FAILED", type(exc).__name__)
             if security.is_production():
@@ -586,7 +595,7 @@ def _chat_reply(state: MessagesState) -> dict:
             last = " ".join(str(b.get("text", "")) for b in c if isinstance(b, dict) and b.get("type") == "text")
         else:
             last = str(c)
-    return {"messages": [AIMessage(content=f"Local demo reply (no LLM key yet): {last[:200]}")]}
+    return {"messages": [_chat_reply_message(f"Local demo reply (no LLM key yet): {last[:200]}")]}
 
 
 _chat_builder = StateGraph(MessagesState)

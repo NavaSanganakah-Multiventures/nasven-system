@@ -97,6 +97,8 @@ used as authority for new work:
 
 ## 4. Enforcement (नियम लागू करना)
 
+See [Rule 28](28-security-gates.md) for workflow checks and required main status checks (PARTIAL).
+
 1. GitHub **Branch Protection** on `main` (require pull request) — no direct push.
 2. CI gates (`ci.yml`): TypeScript, lint, file limits, schema symmetry, integration tests.
 3. Production fail-fast: missing secrets, broken DB, invalid TLS = loud failure,

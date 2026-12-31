@@ -88,6 +88,58 @@ export function messageContentText(content: unknown): string {
   return '';
 }
 
+type ContentPart = { type: 'text'; text: string } | { type: 'image'; mime: string; data: string };
+
+/** Match only understood local text/base64 blocks, in order. Unknown or
+ * external image references are not evidence of equality; never fetch them.
+ * Canonical parts exist solely during comparison, never in client history. */
+function contentParts(content: unknown): ContentPart[] | null {
+  if (typeof content === 'string') return content.trim() ? [{ type: 'text', text: content }] : null;
+  if (!Array.isArray(content)) return null;
+  const parts: ContentPart[] = [];
+  for (const value of content) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const block = value as Record<string, unknown>;
+    if ((block.type === 'text' || block.type === undefined) && typeof block.text === 'string') {
+      const last = parts[parts.length - 1];
+      if (last?.type === 'text') last.text += block.text;
+      else parts.push({ type: 'text', text: block.text });
+      continue;
+    }
+    let mime: unknown, data: unknown;
+    if (block.type === 'image') {
+      mime = block.mimeType ?? block.mime_type;
+      data = block.data ?? block.base64;
+      if (block.source && typeof block.source === 'object') {
+        const source = block.source as Record<string, unknown>;
+        if (source.type !== 'base64') return null;
+        mime = source.media_type;
+        data = source.data;
+      }
+    } else if (block.type === 'image_url') {
+      const imageUrl = block.image_url;
+      const url = typeof imageUrl === 'string' ? imageUrl : (imageUrl as { url?: unknown } | null)?.url;
+      if (typeof url !== 'string') return null;
+      const prefix = /^data:(image\/(?:jpeg|png|webp|gif));base64,/.exec(url);
+      if (!prefix) return null;
+      mime = prefix[1]; data = url.slice(prefix[0].length);
+    } else return null;
+    if (typeof mime !== 'string' || !/^image\/(?:jpeg|png|webp|gif)$/.test(mime) ||
+        typeof data !== 'string' || !data) return null;
+    parts.push({ type: 'image', mime, data });
+  }
+  return parts.some(p => p.type === 'image' || p.text.trim()) ? parts : null;
+}
+
+function sameUserContent(a: unknown, b: unknown): boolean {
+  const left = contentParts(a), right = contentParts(b);
+  return !!left && !!right && left.length === right.length && left.every((part, i) => {
+    const other = right[i];
+    return part.type === 'text' ? other.type === 'text' && part.text === other.text
+      : other.type === 'image' && part.mime === other.mime && part.data === other.data;
+  });
+}
+
 /**
  * Maps raw LangGraph thread messages to the client-visible conversation.
  * System context snapshots (KB/connector live sections injected per turn)
@@ -97,49 +149,51 @@ export function messageContentText(content: unknown): string {
 export function threadMessagesForClient(raw: unknown): Array<{ role: 'user' | 'assistant'; text: string }> {
   if (!Array.isArray(raw)) return [];
   const out: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+  let previousUserContent: unknown;
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const msg = item as { type?: string; role?: string; content?: unknown };
     const kind = msg.type ?? msg.role;
     if (kind !== 'ai' && kind !== 'assistant' && kind !== 'human' && kind !== 'user') continue;
-    const text = messageContentText(msg.content);
-    if (!text.trim()) continue;
     const role = kind === 'ai' || kind === 'assistant' ? 'assistant' : 'user';
+    const plain = messageContentText(msg.content);
+    const text = plain.trim() ? plain : role === 'user' && contentParts(msg.content)?.some(p => p.type === 'image') ? '[छवि]' : '';
+    if (!text) continue;
     // Collapse consecutive duplicate user turns left in older threads by
-    // pre-dedupe stream->fallback retries (same text appended twice).
+    // pre-dedupe retries (identical understood content appended twice).
     const prev = out[out.length - 1];
-    if (role === 'user' && prev && prev.role === 'user' && prev.text === text) continue;
+    if (role === 'user' && prev?.role === 'user' && sameUserContent(previousUserContent, msg.content)) continue;
     out.push({ role, text });
+    previousUserContent = role === 'user' ? msg.content : undefined;
   }
   return out;
 }
 
 /**
  * True when the thread's last conversational turn is a human message with
- * exactly this text (system/tool turns in between are ignored). Used to
+ * exactly this understood content (system/tool turns are ignored). Used to
  * detect a retry of a send whose first attempt already appended the user
  * turn upstream (stream failed empty -> fallback would append it twice).
  */
-export function lastConversationalIsHumanText(raw: unknown, userText: string): boolean {
-  if (!Array.isArray(raw) || !userText.trim()) return false;
+export function lastConversationalMatchesUserContent(raw: unknown, content: unknown): boolean {
+  if (!Array.isArray(raw)) return false;
   for (let i = raw.length - 1; i >= 0; i--) {
     const item = raw[i] as { type?: string; role?: string; content?: unknown } | null;
     if (!item || typeof item !== 'object') continue;
     const kind = item.type ?? item.role;
     if (kind === 'ai' || kind === 'assistant') return false;
     if (kind !== 'human' && kind !== 'user') continue;
-    return messageContentText(item.content) === userText;
+    return sameUserContent(item.content, content);
   }
   return false;
 }
 
 /**
- * A failed stream attempt already appended the user turn to the thread
- * upstream; the fallback/manual retry must not append it a second time
- * (duplicate user bubbles on reopen). When the thread already ends with
- * this exact human text, drop the user entry and keep only any fresh
- * system context — the graph continues from the existing turn.
- * Best-effort: any failure returns the payload unchanged.
+ * An unfinished attempt may have already appended the user turn upstream.
+ * When the thread ends with the same understood human content, preserve the
+ * existing retry behavior: omit the user entry and keep fresh system context.
+ * This is content matching, not a request idempotency token. Evidence is
+ * valid only for this thread; uncertain matches keep the original payload.
  */
 export async function stripDuplicateUserTurn(
   conversation: CoworkConversationRow,
@@ -149,10 +203,8 @@ export async function stripDuplicateUserTurn(
     if (!conversation.langgraph_thread_id) return payloadMessages;
     const userEntry = payloadMessages.find((m) => m.role === 'user');
     if (!userEntry) return payloadMessages;
-    const userText = messageContentText(userEntry.content);
-    if (!userText.trim()) return payloadMessages;
     const raw = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
-    if (!lastConversationalIsHumanText(raw, userText)) return payloadMessages;
+    if (!lastConversationalMatchesUserContent(raw, userEntry.content)) return payloadMessages;
     return payloadMessages.filter((m) => m.role !== 'user');
   } catch {
     return payloadMessages;

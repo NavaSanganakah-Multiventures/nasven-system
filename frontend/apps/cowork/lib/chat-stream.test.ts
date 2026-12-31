@@ -2,6 +2,8 @@
 // Run: npx tsx lib/chat-stream.test.ts  (frontend/apps/cowork से)
 import {
   CoworkStreamError,
+  MAX_SSE_FRAME_CODE_UNITS,
+  SseFrameDecoder,
   drainSseFrames,
   readCompletedStream,
   requireCompletedReply,
@@ -29,11 +31,12 @@ for (const first of endings) {
     if (first === '\r' && second === '\n') continue;
     const input = `data: one${first}${second}data: two\n\npartial`;
     for (let split = 0; split <= input.length; split++) {
-      const a = drainSseFrames(input.slice(0, split));
-      const b = drainSseFrames(a.rest + input.slice(split), true);
+      const decoder = new SseFrameDecoder();
+      const a = [...decoder.push(input.slice(0, split))];
+      const b = [...decoder.push(input.slice(split), true)];
       assert(
-        [...a.frames, ...b.frames].map(sseFramePayload).join('|') === 'one|two' &&
-          b.rest === 'partial',
+        [...a, ...b].map(sseFramePayload).join('|') === 'one|two' &&
+          decoder.remainder() === 'partial' && decoder.scannedCodeUnits <= input.length + 1,
         `SSE mixed separator survives split ${split} (${JSON.stringify([first, second])})`
       );
     }
@@ -47,6 +50,15 @@ assert(
   drainSseFrames('data: x\r\n', true).frames.length === 0,
   'one CRLF cannot masquerade as a blank-line separator'
 );
+const fragmented = new SseFrameDecoder();
+for (let i = 0; i < 8192; i++) {
+  if ([...fragmented.push('x'.repeat(8))].length) throw new Error('unfinished frame was emitted');
+}
+assert(fragmented.scannedCodeUnits === 65536 && fragmented.remainder().length === 65536,
+  'each delimiter-free code unit scanned once despite 8192 fragments');
+assert([...fragmented.push('\r')].length === 0 && [...fragmented.push('')].length === 0 &&
+  [...fragmented.push('\n\r')].length === 0 && [...fragmented.push('\n')][0]?.length === 65536 &&
+  fragmented.scannedCodeUnits <= 65542, 'split CRLF adds at most one reinspection per split CR; empty chunks do not rescan');
 assert(sseFramePayload('data: a\rdata: b\r\ndata: c\ndata: d') === 'a\nb\nc\nd',
   'mixed line endings preserve all data lines');
 
@@ -120,7 +132,7 @@ async function streamTests(): Promise<void> {
   let expired = 0;
   const auth = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode(frame({ type: 'error', code: 'SESSION_EXPIRED', message: 'Authorization required' })));
+      controller.enqueue(encoder.encode(frame({ type: 'error', code: 'SESSION_EXPIRED', message: 'सत्र समाप्त' })));
       controller.close();
     },
   });
@@ -132,6 +144,60 @@ async function streamTests(): Promise<void> {
     authCode = e.code;
   }
   assert(authCode === 'SESSION_EXPIRED' && expired === 1, 'session-expired event notifies exactly once and keeps stable error code');
+
+  const provider = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(frame({ type: 'error', code: 'AGENT_MODEL_AUTH', message: 'Authorization rejected by provider' })));
+      controller.close();
+    },
+  });
+  let providerError: CoworkStreamError | undefined;
+  try { await readCompletedStream(provider, { onDelta: () => {}, onSessionExpired: () => { expired++; } }); }
+  catch (e) { if (!(e instanceof CoworkStreamError)) throw e; providerError = e; }
+  assert(expired === 1 && providerError?.code === 'AGENT_MODEL_AUTH' &&
+    providerError.message === 'Authorization rejected by provider', 'provider wording does not trigger NASVEN logout or erase diagnostic');
+
+  // The worst-case JSON escape expansion of the backend's 200k-code-unit
+  // reply is still legitimate. Many valid events may exceed the frame cap.
+  const largest = '\u0000'.repeat(200000);
+  assert(await readClosed({ type: 'done', reply: largest }) === largest, 'largest escaped server reply fits frame budget');
+  let packets = 0;
+  const many = frame({ type: 'heartbeat', text: 'x'.repeat(4096) }).repeat(320);
+  assert(many.length > MAX_SSE_FRAME_CODE_UNITS, 'test exceeds cap cumulatively');
+  const streamWithManyFrames = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(many + frame({ type: 'done', reply: 'ok' }) + 'x'.repeat(MAX_SSE_FRAME_CODE_UNITS + 1)));
+      controller.close();
+    },
+  });
+  assert(await readCompletedStream(streamWithManyFrames, { onDelta: () => {}, onData: () => { packets++; } }) === 'ok' &&
+    packets === 321, 'frame cap not cumulative and oversized bytes after done ignored');
+
+  let oversizedCancelled = false;
+  const oversized = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: ' + 'x'.repeat(MAX_SSE_FRAME_CODE_UNITS / 2)));
+      controller.enqueue(encoder.encode('x'.repeat(MAX_SSE_FRAME_CODE_UNITS / 2)));
+    },
+    cancel() { oversizedCancelled = true; },
+  });
+  let oversizedCode: string | undefined;
+  try { await readCompletedStream(oversized, { onDelta: () => {}, onData: () => { throw new Error('unfinished frame emitted'); } }); }
+  catch (e) { if (!(e instanceof CoworkStreamError)) throw e; oversizedCode = e.code; }
+  assert(oversizedCode === 'AGENT_STREAM_FRAME_TOO_LARGE' && oversizedCancelled && !oversized.locked,
+    'unfinished oversized frame fails without EOF and releases reader');
+
+  const mixed = encoder.encode('data: {"type":"delta","text":"नमस्ते"}\r\n\rdata: {"type":"done","reply":"नमस्ते"}\r\r');
+  let mixedDelta = '';
+  const bytewise = new ReadableStream<Uint8Array>({
+    start(controller) { for (const b of mixed) controller.enqueue(Uint8Array.of(b)); controller.close(); },
+  });
+  assert(await readCompletedStream(bytewise, { onDelta: (text) => { mixedDelta += text; } }) === 'नमस्ते' && mixedDelta === 'नमस्ते',
+    'bytewise UTF-8 fragmentation, CRLF/mixed separators and trailing CR at EOF');
+  const noDelimiter = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(encoder.encode('data: {"type":"done","reply":"ok"}')); controller.close(); },
+  });
+  assert(await readCompletedStream(noDelimiter, { onDelta: () => {} }) === 'ok', 'valid EOF tail compatibility preserved');
 
   let resets = 0;
   const ping = new ReadableStream<Uint8Array>({

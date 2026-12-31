@@ -1,5 +1,7 @@
 # NASVEN — Detailed Google Cloud Run Migration Plan
 
+> Historical proposal. For current planning see [Stateless compute and resumable workflows](stateless-compute.md). Production remains on VPS.
+
 > **Status:** PLANNED (no production change yet)
 > **Date:** 03-12-2026
 > **Scope:** `backend/services/core-api`, `backend/services/heavy-worker`, deployment/CI. Frontends stay on Cloudflare Workers.
