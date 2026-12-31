@@ -176,7 +176,7 @@ monorepo. Follow the repository, not a copied legacy prompt.
   Rule 18 runtime adapter boundaries.
 
 [API CONTRACT LAW]
-- Classify every API change as compatible, breaking or internal before editing.
+- Classify API contract changes as compatible or breaking before editing. Use internal only for non-contract changes with unchanged routes and a rationale.
 - Compatible changes stay in the current major and remain backward compatible.
 - Breaking changes require a new major URL, migration guide, contract tests,
   consumer notice, and deprecation/sunset plan.
