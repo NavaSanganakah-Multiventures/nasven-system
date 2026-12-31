@@ -33,10 +33,11 @@ export function check(before, after, files, body, present = files) {
   body = header.join('\n');
   const labels = [...body.matchAll(/^API compatibility: *(compatible|breaking|internal) *\r?$/gim)];
   const kind = labels[0]?.[1].toLowerCase();
-  if (labels.length !== 1) errors.push('Provide one API compatibility classification (Rule 27)');
+  if (labels.length !== 1 || !/^API compatibility: *(compatible|breaking|internal) *$/i.test(header[0] ?? ''))
+    errors.push('Provide one API compatibility classification on the first line (Rule 27)');
   if (kind === 'internal') {
-    if (added.length || !/^Internal rationale: *\S/im.test(body))
-      errors.push('Internal requires a rationale and unchanged routes');
+    if (added.length || !/^Internal rationale: *\S/i.test(header[1] ?? ''))
+      errors.push('Internal requires an immediately adjacent rationale and unchanged routes');
     return errors;
   }
   if (!source && !added.length) errors.push('Docs-only edits require internal with a rationale');
