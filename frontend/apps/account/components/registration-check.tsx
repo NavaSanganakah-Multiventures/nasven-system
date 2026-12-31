@@ -1,6 +1,5 @@
 'use client';
 
-import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 import { registrationSiteKey } from '../lib/api';
 
@@ -14,8 +13,36 @@ export function RegistrationCheck({onToken, retry}: {
   retry: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => typeof window !== "undefined" && !!(window as Window & {turnstile?: Widget}).turnstile);
   const [state, setState] = useState<'waiting' | 'verified' | 'failed'>('waiting');
+
+  // A failed next/script URL stays cached. Retry with a fresh element on remount.
+  useEffect(() => {
+    const api = window as Window & {turnstile?: Widget};
+    if (api.turnstile) return;
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    const timer = window.setTimeout(failed, 15000);
+    function failed() {
+      window.clearTimeout(timer);
+      script.onload = null;
+      script.remove();
+      setState('failed');
+    }
+    script.onerror = failed;
+    script.onload = () => {
+      window.clearTimeout(timer);
+      if (api.turnstile) setReady(true);
+      else failed();
+    };
+    document.head.appendChild(script);
+    return () => {
+      window.clearTimeout(timer);
+      script.onload = script.onerror = null;
+      if (!api.turnstile) script.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!ready || !host.current) return;
@@ -50,8 +77,6 @@ export function RegistrationCheck({onToken, retry}: {
 
   return (
     <div className="mb-4 text-xs text-mist-300">
-      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        onReady={() => setReady(true)} onError={() => setState('failed')} />
       <div ref={host} />
       <div role="status">
         {state === 'waiting' && 'सुरक्षा जाँच चल रही है…'}
