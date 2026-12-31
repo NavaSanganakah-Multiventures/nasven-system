@@ -431,8 +431,10 @@ assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversat
   const uid = 'synthetic-turn-user', cid = 'synthetic-turn-chat';
   let currentThread: string | null = 'old-thread';
   let history: unknown = normalizedA;
-  let oldStatus: number | 'network' = 200, newStatus = 200;
-  let requests: Array<{ thread: string; provider: string | null; messages: Array<{ role: string; content: unknown }> }> = [];
+  let oldStatus: number | 'network' = 200, retryStatus = 200, stateStatus = 200;
+  let rotateAssistant = false, assistantSearches = 0, threadCreates = 0;
+  let observedThread: string | null = null;
+  let requests: Array<{ thread: string; assistant: string; provider: string | null; messages: Array<{ role: string; content: unknown }> }> = [];
   db.query = (async (sql: string, params: unknown[] = []) => {
     if (!params.includes(uid)) throw new Error('unexpected fixture user');
     let rows: unknown[] = [];
@@ -449,29 +451,35 @@ assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversat
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
-    if (url.pathname === '/threads/old-thread/state') return Response.json({ values: { messages: [human(history)] } });
-    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'synthetic-assistant' }]);
-    if (url.pathname === '/threads') return Response.json({ thread_id: 'new-thread' });
+    if (url.pathname === '/threads/old-thread/state') {
+      return stateStatus === 200 ? Response.json({ values: { messages: [human(history)] } }) : new Response('', { status: stateStatus });
+    }
+    if (url.pathname === '/assistants/search') {
+      assistantSearches++;
+      return Response.json([{ assistant_id: rotateAssistant && assistantSearches > 1 ? 'refreshed-assistant' : 'synthetic-assistant' }]);
+    }
+    if (url.pathname === '/threads') { threadCreates++; return Response.json({ thread_id: 'new-thread' }); }
     const path = /^\/threads\/(old-thread|new-thread)\/runs\/(wait|stream)$/.exec(url.pathname);
     if (!path) throw new Error('unexpected fixture path');
-    const body = JSON.parse(String(init?.body)) as { input: { messages: typeof requests[number]['messages'] } };
-    requests.push({ thread: path[1], messages: body.input.messages, provider: new Headers(init?.headers).get('x-cowork-ai-provider') });
+    const body = JSON.parse(String(init?.body)) as { assistant_id: string; input: { messages: typeof requests[number]['messages'] } };
+    requests.push({ thread: path[1], assistant: body.assistant_id, messages: body.input.messages, provider: new Headers(init?.headers).get('x-cowork-ai-provider') });
     if (path[1] === 'old-thread') {
       if (oldStatus === 'network') throw new TypeError('synthetic network failure');
-      if (oldStatus !== 200) return new Response('', { status: oldStatus });
+      const status = requests.length === 1 ? oldStatus : retryStatus;
+      if (status !== 200) return new Response('', { status });
     }
-    if (path[1] === 'new-thread' && newStatus !== 200) return new Response('', { status: newStatus });
     const reply = [{ type: 'ai', id: 'synthetic-reply', content: 'ok' }];
     return path[2] === 'wait' ? Response.json({ messages: reply }) : new Response('event: messages\ndata: ' + JSON.stringify(reply) + '\n\n');
   }) as typeof fetch;
   const run = async (mode: 'wait' | 'stream', input: ChatContent): Promise<string> => {
-    currentThread = 'old-thread'; requests = []; invalidateAssistant('chat_agent');
+    currentThread = 'old-thread'; requests = []; assistantSearches = 0; threadCreates = 0; invalidateAssistant('chat_agent');
     const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: 'chat_agent', langgraph_thread_id: currentThread, title: 'Fixture', created_at: new Date(), updated_at: new Date() };
     try {
       if (mode === 'wait') return await sendConversationMessage(conversation, input, 'local_ai');
       for await (const event of streamConversationMessage(conversation, input, undefined, 'local_ai')) if (event.type === 'done') return event.reply;
       return 'no-done';
     } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
+    finally { observedThread = conversation.langgraph_thread_id; }
   };
   const users = (i: number) => requests[i].messages.filter(m => m.role === 'user');
   try {
@@ -481,15 +489,27 @@ assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversat
       assert(await run(mode, a) === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': identical image retry preserved');
       history = 'same';
       assert(await run(mode, 'same') === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': ordinary text retry preserved');
-      history = normalizedA; oldStatus = 404;
-      assert(await run(mode, a) === 'ok' && requests.length === 2 && requests[0].thread === 'old-thread' &&
-        users(0).length === 0 && requests[1].thread === 'new-thread' && users(1).length === 1 &&
-        JSON.stringify(users(1)[0].content) === JSON.stringify(a) &&
+      history = normalizedA; oldStatus = 404; stateStatus = 404;
+      assert(await run(mode, a) === 'AGENT_THREAD_UNAVAILABLE' && requests.length === 1 &&
+        currentThread === 'old-thread' && observedThread === 'old-thread' && threadCreates === 0,
+        mode + ': missing thread is preserved, no new thread or replay');
+      stateStatus = 500;
+      assert(await run(mode, a) === 'AGENT_THREAD_UNAVAILABLE' && requests.length === 1 &&
+        observedThread === 'old-thread' && threadCreates === 0, mode + ': uncertain history cannot trigger recreation');
+      stateStatus = 200; rotateAssistant = false;
+      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 1 && threadCreates === 0,
+        mode + ': same assistant ID cannot justify retry');
+      rotateAssistant = true;
+      assert(await run(mode, a) === 'ok' && requests.length === 2 &&
+        requests.every(r => r.thread === 'old-thread' && r.provider === 'local_ai') &&
+        requests[0].assistant !== requests[1].assistant && users(0).length === 0 && users(1).length === 0 &&
         requests[0].messages[0]?.content === requests[1].messages[0]?.content &&
-        requests.every(r => r.provider === 'local_ai') && currentThread === 'new-thread', mode + ': confirmed 404 replacement receives full user + same context and provider once');
-      newStatus = 404;
-      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 2 && users(1).length === 1, mode + ': replacement 404 cannot trigger a third run');
-      newStatus = 200;
+        currentThread === 'old-thread' && observedThread === 'old-thread' && threadCreates === 0,
+        mode + ': refreshed assistant retries same confirmed thread with unchanged deduplication');
+      retryStatus = 404;
+      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 2 &&
+        observedThread === 'old-thread' && threadCreates === 0, mode + ': second 404 never creates a thread');
+      retryStatus = 200; rotateAssistant = false;
       for (const status of [500, 429]) {
         oldStatus = status;
         assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 1 && currentThread === 'old-thread', mode + ': non-404 never replays or switches provider');
