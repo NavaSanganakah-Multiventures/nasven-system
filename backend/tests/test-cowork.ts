@@ -70,7 +70,7 @@ import { extractUsageFromMessages } from '../services/core-api/src/modules/cowor
 import { classifyLanggraphRunError, hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
 import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
-import { invalidateAssistant } from '../services/core-api/src/modules/cowork/cowork-langgraph';
+import { invalidateAssistant as invalidateScheduledAssistant } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
@@ -536,7 +536,7 @@ assert(cronMinIntervalOk('0 9 * * *'), 'daily cron accepted');
       !claims.includes('m4') && !claims.includes('m5') && denied.includes('m0') && !claims.includes('m0'),
       'failed create counts toward global/per-user attempt cap, unclaimed row does not, successes reported accurately');
   } finally {
-    invalidateAssistant('chat_agent'); db.query = originalQuery; globalThis.fetch = originalFetch; globalThis.Date = RealDate;
+    invalidateScheduledAssistant('chat_agent'); db.query = originalQuery; globalThis.fetch = originalFetch; globalThis.Date = RealDate;
     keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
   }
 }
