@@ -1,4 +1,4 @@
-name: Sync NASVEN public variables
+name: Validate NASVEN public variables
 on:
   workflow_dispatch:
     inputs:
@@ -6,12 +6,8 @@ on:
         description: Numeric version of nasven-system-prod-github-vars
         required: true
         type: string
-      dry_run:
-        description: Validate only
-        default: true
-        type: boolean
       confirm_director_approval:
-        description: Director approves this version and selected mode
+        description: Director approves validation of this version
         default: false
         type: boolean
   pull_request:
@@ -34,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -IB backend/tests/test-public-vars.py
-  sync:
+  validate:
     needs: offline
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.confirm_director_approval
     environment: production
@@ -69,11 +65,9 @@ jobs:
           export_environment_variables: false
           token_format: access_token
           access_token_lifetime: 300s
-      - name: Validate and optionally publish the two public settings
+      - name: Validate the two public settings (no GitHub writes)
         env:
           VERSION: ${{ inputs.version }}
           PIN: ${{ vars.ACCOUNT_WIDGET_SITE_ID_SHA256 }}
-          DRY_RUN: ${{ inputs.dry_run }}
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          GH_TOKEN: ${{ !inputs.dry_run && secrets.VARIABLES_SYNC_TOKEN || '' }}
         run: python3 -IB infrastructure/scripts/sync-public-vars.py

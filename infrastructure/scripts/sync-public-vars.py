@@ -1,4 +1,4 @@
-"""Read a pinned public configuration and update only approved repo variables."""
+"""Validate a pinned public configuration without GitHub write access."""
 import base64
 import hashlib
 import http.client
@@ -7,7 +7,6 @@ import os
 import re
 import sys
 
-REPO = "NavaSanganakah-Multiventures/nasven-system"
 SOURCE = "projects/nasven/secrets/nasven-system-prod-github-vars"
 SITE = "ACCOUNT_WIDGET_SITE_ID"
 HOSTS = "TURNSTILE_HOSTNAMES"
@@ -33,48 +32,32 @@ def validate(raw, fingerprint):
     return data
 
 
-def request(host, token, method, path, payload=None, allowed=(200,)):
+def read_version(token, path):
     if not token:
         raise ValueError("missing token")
-    client = http.client.HTTPSConnection(host, timeout=15)
+    client = http.client.HTTPSConnection("secretmanager.googleapis.com", timeout=15)
     try:
-        headers = {"Authorization": "Bearer " + token, "User-Agent": "NASVEN-config",
-                   "Content-Type": "application/json"}
-        client.request(method, path, json.dumps(payload) if payload else None, headers)
+        headers = {"Authorization": "Bearer " + token, "User-Agent": "NASVEN-config"}
+        client.request("GET", path, headers=headers)
         response = client.getresponse()
-        if response.status not in allowed:
+        if response.status != 200:
             raise RuntimeError("unexpected status")
-        return json.loads(response.read(131072)) if response.status == 200 else None
+        return json.loads(response.read(131072))
     finally:
         client.close()
 
 
-def sync(version, fingerprint, dry, google, github, call=request):
+def validate_version(version, fingerprint, google, read=read_version):
     if not re.fullmatch('[1-9][0-9]{0,17}', version):
         raise ValueError("numeric version required")
     path = f"/v1/{SOURCE}/versions/{version}:access"
-    response = call("secretmanager.googleapis.com", google, "GET", path)
-    data = validate(base64.b64decode(response["payload"]["data"], validate=True), fingerprint)
-    if dry:
-        print("Validated public widget ID and hostname. No GitHub writes.")
-        return
-    root = f"/repos/{REPO}/actions/variables"
-    def api(method, suffix, **kwargs):
-        return call("api.github.com", github, method, root + suffix, **kwargs)
-    current = {k: api("GET", "/" + k, allowed=(200,404)) for k in (HOSTS,SITE)}
-    for key, old in current.items():
-        if old is None:
-            api("POST", "", payload={"name":key, "value":data[key]}, allowed=(201,))
-        elif old["value"] != data[key]:
-            api("PATCH", "/" + key, payload={"name":key, "value":data[key]}, allowed=(204,))
-        if api("GET", "/" + key)["value"] != data[key]:
-            raise RuntimeError("verification failed")
-        print("Verified", key)
+    response = read(google, path)
+    validate(base64.b64decode(response["payload"]["data"], validate=True), fingerprint)
+    print("Validated public widget ID and hostname. No GitHub writes.")
 
 
 if __name__ == "__main__":
     try:
-        sync(os.environ["VERSION"], os.environ["PIN"], os.environ["DRY_RUN"] != "false",
-             os.environ["ACCESS_TOKEN"], os.getenv("GH_TOKEN"))
+        validate_version(os.environ["VERSION"], os.environ["PIN"], os.environ["ACCESS_TOKEN"])
     except Exception:
-        sys.exit("Public configuration sync failed. Check permissions, version and pin. Verify both variables before release.")
+        sys.exit("Public configuration validation failed. Check permissions, version and pin.")
