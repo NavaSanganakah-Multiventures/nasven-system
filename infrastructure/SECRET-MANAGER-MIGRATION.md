@@ -120,3 +120,27 @@ is needed for runtime verification.
 - Inspect deployment logs, job summaries, artifacts and frontend bundles for
   inappropriate disclosure. Review Secret Manager Data Access audit logs and
   alert routing. Rehearse rollback before enabling the production writer.
+
+### Existing registration widget — production delivery (PARTIAL)
+
+The production VPS packer pairs public widget ID `0x4AAAAAAHLPA7PoMtIfak3-` with
+`account.nasven.com`. Optional repository variables `ACCOUNT_WIDGET_SITE_ID` and
+`TURNSTILE_HOSTNAMES` must match this pair if present. For public configuration
+sync, the SHA-256 pin of the site ID without newline is
+`d760f87f08b375349f5050d76ebc5e9b22b8c5cc50865a04bb3942df1e781143`.
+
+Until the separate credential migration is approved, provision the matching
+`TURNSTILE_SECRET_KEY` directly in GitHub Actions secrets under Rule 24.
+No public variable holds the secret. The manual VPS workflows pack the three
+settings together only when the secret is provided. Omission preserves the
+previous server configuration. Removing a GitHub secret does not revoke it.
+Rotate a compromised key at Cloudflare and repeat approved delivery.
+The Docker stack masks the credential on the worker, migration and tunnel
+services. Protect the host environment file as a credential store.
+
+Before releasing the Account client, verify the widget hostname in Cloudflare,
+confirm GET /api/v2/auth/registration-config returns only the intended public
+site key in data, and exercise an approved test signup with action `register`.
+A replay must return 403 before account creation. Use separate staging credentials
+for staging. v1 remains available to existing clients. The local delivery and
+Siteverify tests use fixtures and cannot establish live Cloudflare acceptance.
