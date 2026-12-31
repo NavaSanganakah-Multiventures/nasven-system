@@ -2,7 +2,7 @@
 
 **Status:** PROPOSED (Architecture & Deployment Plan — no runtime code changes in this PR)  
 **Target Integration:** NASVEN Cowork (`local_ai` provider in `backend/services/heavy-worker/langgraph_cowork/graph.py`)  
-**Policy Note:** Per `rules/05-deployment.md` and `infrastructure/DEPLOYMENT-PORTABILITY.md`, production Core API and frontends remain on the VPS Docker stack and Cloudflare Workers. This plan covers an isolated, standalone OpenAI-compatible inference service on Cloud Run consumed via `VISHTUTI_BASE_URL`.
+**Policy Note:** Per `rules/05-deployment.md` and `infrastructure/DEPLOYMENT-PORTABILITY.md`, production Core API and frontends remain on the VPS Docker stack and Cloudflare Workers. This proposal requires explicit Director approval and a deployment policy change before rollout. It considers an isolated, standalone OpenAI-compatible inference service on Cloud Run consumed via `VISHTUTI_BASE_URL`.
 
 ---
 
@@ -54,12 +54,13 @@ Cloud Run offers higher raw monthly free-tier numbers for **Instance-Based** bil
 | **Free Memory / month** | **450,000 GiB-s** | **360,000 GiB-s** |
 | **Free Requests / month** | N/A (no per-request fee) | **2,000,000 requests** |
 | **When billing ticks** | Entire container lifetime (including ~15 min idle before scale-to-zero) | Only during active request execution (+ startup/shutdown) |
-| **Free-tier capacity at `8 vCPU`** | ~8.33 hours/month of total container uptime | ~6.25 hours/month of pure active generation time |
-| **Free-tier capacity at `4 vCPU`** | ~16.67 hours/month of total container uptime | ~12.50 hours/month of pure active generation time |
+| **CPU quota upper bound at `8 vCPU`** | ~8.33 hours/month of total container uptime | ~6.25 hours/month of pure active generation time |
+| **CPU quota upper bound at `4 vCPU`** | ~16.67 hours/month of total container uptime | ~12.50 hours/month of pure active generation time |
 
 > **Key Takeaway:**
+> - Actual hours are capped by the smaller of CPU-seconds divided by vCPU and GiB-seconds divided by allocated GiB, divided by 3600. With 8 GiB and 4 vCPU the respective ceilings are 15.625 and 12.5 hours before shared usage or regional pricing adjustments.
 > - **Instance-Based** gives a larger raw quota (240k vs 180k vCPU-s) and avoids CPU throttling between requests, which helps if the server runs background health/cache tasks. However, if chats are sporadic, idle time (~15 min per session before scale-to-zero) consumes the quota faster.
-> - **Request-Based** only charges for actual seconds spent generating tokens, making the 180k vCPU-s last much longer for intermittent usage.
+> - **Request-Based** also bills startup and shutdown alongside active requests, making the 180k vCPU-s last much longer for intermittent usage.
 > - **Note:** Tier 1 regions (e.g., `us-central1`) match standard Always Free tier rates; India (`asia-south1`) is also Tier 1 for Cloud Run CPU/RAM, but verify regional free-tier eligibility in GCP Billing before deploying.
 
 ---
