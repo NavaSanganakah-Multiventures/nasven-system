@@ -1,0 +1,77 @@
+name: Sync NASVEN public variables
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Numeric version of nasven-system-prod-github-vars
+        required: true
+        type: string
+      dry_run:
+        description: Validate only
+        default: true
+        type: boolean
+      confirm_director_approval:
+        description: Director approves this version and selected mode
+        default: false
+        type: boolean
+  pull_request:
+    paths:
+      - .github/workflows/sync-github-vars.yml
+      - infrastructure/scripts/sync-public-vars.py
+      - backend/tests/test-public-vars.py
+permissions: {}
+concurrency:
+  group: nasven-public-vars-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -IB backend/tests/test-public-vars.py
+  sync:
+    needs: offline
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.confirm_director_approval
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check approved repository and identity
+        env:
+          DIRECTOR: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+          PROJECT: ${{ vars.GCP_SECRETS_PROJECT_ID }}
+          ACCOUNT: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == 1438677555 && "$GITHUB_ACTOR_ID" == 153520649 && "$DIRECTOR" == "$GITHUB_ACTOR_ID" ]]
+          [[ "$PROJECT" == nasven && "$ACCOUNT" == nasven-system-vars@nasven.iam.gserviceaccount.com ]]
+          [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 300s
+      - name: Validate and optionally publish the two public settings
+        env:
+          VERSION: ${{ inputs.version }}
+          PIN: ${{ vars.ACCOUNT_WIDGET_SITE_ID_SHA256 }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GH_TOKEN: ${{ !inputs.dry_run && secrets.VARIABLES_SYNC_TOKEN || '' }}
+        run: python3 -IB infrastructure/scripts/sync-public-vars.py
