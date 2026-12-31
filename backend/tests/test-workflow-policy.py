@@ -30,8 +30,10 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(list(compare([sample()], [sample(feature='changed')])), [('rule', 'a.yml', 1)])
 
     def test_unexpected_report_shape_fails(self):
-        with self.assertRaises(KeyError):
+        with self.assertRaisesRegex(ValueError, "Unexpected zizmor JSON"):
             list(compare([], [{}]))
+        with self.assertRaisesRegex(ValueError, "Unexpected zizmor JSON"):
+            list(compare([], [{'locations': []}]))
 
 
 if __name__ == '__main__':

@@ -32,7 +32,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
           policy=backend/scripts/ci/workflow_policy.py
-          if git cat-file -e "$BASE_SHA:$policy" 2>/dev/null; then
+          git cat-file -e "$BASE_SHA^{commit}"
+          entry=$(git ls-tree --name-only "$BASE_SHA" -- "$policy")
+          if [[ "$entry" == "$policy" ]]; then
             git show "$BASE_SHA:$policy" > "$RUNNER_TEMP/base-policy.py"
             python3 -I -B "$RUNNER_TEMP/base-policy.py"
           else

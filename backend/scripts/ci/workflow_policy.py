@@ -17,6 +17,13 @@ def findings(root):
 
 
 def identify(finding):
+    try:
+        return _identify(finding)
+    except (StopIteration, KeyError, TypeError, ValueError) as exc:
+        raise ValueError('Unexpected zizmor JSON. Verify primary location and pinned version.') from exc
+
+
+def _identify(finding):
     primary = next(loc for loc in finding['locations'] if loc['symbolic']['kind'] == 'Primary')
     path = primary['symbolic']['key']['Local']['verbatim_path']
     concrete = primary['concrete']
