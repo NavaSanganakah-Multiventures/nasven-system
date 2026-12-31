@@ -107,7 +107,7 @@ if [[ "$DB_ONLY" == "no" ]]; then
   fi
   if ! node22_runtime_ready; then
     node22_install_allowed || die "unsupported existing Node runtime; operator must select Node 22.24.0+ (22.x)"
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null 2>&1 || die "NodeSource setup failed"
+    node22_configure_repo || die "NodeSource setup failed"
     apt-get install -y -qq nodejs >/dev/null 2>&1 || die "Node installation failed"
   fi
   node22_runtime_ready || die "Node 22.24.0+ (22.x) and functioning npm required"

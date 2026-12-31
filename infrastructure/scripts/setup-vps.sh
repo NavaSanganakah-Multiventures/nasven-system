@@ -75,7 +75,7 @@ if ! node22_runtime_ready; then
     fi
     echo -e "\n[2/9] Installing Node.js 22 LTS (NodeSource)..."
     # NodeSource bundles npm. Do not fall back to the old distro runtime.
-    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    node22_configure_repo
     sudo apt install -y nodejs
 fi
 if ! node22_runtime_ready; then

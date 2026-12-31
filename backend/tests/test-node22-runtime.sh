@@ -36,3 +36,13 @@ FIXTURE_NODE=unknown
 ! node22_runtime_ready || exit 1
 ! node22_install_allowed || exit 1
 echo "Node22 host runtime version guard: PASS"
+
+# An altered signing key must fail before touching the host.
+(
+    curl() { printf 'invalid signing key' > "${!#}"; }
+    sudo() { touch "$TMP/privileged"; return 1; }
+    install() { touch "$TMP/privileged"; return 1; }
+    apt-get() { touch "$TMP/privileged"; return 1; }
+    ! node22_configure_repo || exit 1
+    [[ ! -e "$TMP/privileged" ]]
+)
