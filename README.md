@@ -266,3 +266,7 @@ warranty** — the software is provided "as is".
   redistribute it.
 - A derivative published on an app store must use its own application id, its own
   signing key and its own name.
+
+### Automated security gates (PARTIAL)
+
+[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator.
