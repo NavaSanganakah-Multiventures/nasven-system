@@ -61,3 +61,9 @@ test('review wrapper may include blank lines but not prose', () => {
 test('SDK evidence cannot mask a new Core route', () => {
   assert.ok(check(v1, [...v1, 'POST /api/v1/items'], [...source, ...sdk], compatible).length);
 });
+
+test('classification must be first and internal rationale immediately next', () => {
+  assert.ok(check(v1, v1, files, 'Rollback: revert\n' + compatible).length);
+  assert.ok(check(v1, v1, source, 'API compatibility: internal\nRollback: revert\nInternal rationale: logging').length);
+  assert.deepEqual(check(v1, v1, source, internal), []);
+});
