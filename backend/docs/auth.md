@@ -16,6 +16,28 @@ Creates an account in `users`, guarantees default master organization (`00000000
 
 **Status (`Rule 06 §4.5`):** IMPLEMENTED — Registration reads/writes only `users`, `organizations`, `workspaces`, `organization_members`, `user_otps`, and the Vedic `astrology_api_keys` extension. Database engine: Neon PostgreSQL via Hyperdrive (`pg` adapter); Cloudflare D1 is not used.
 
+**Identity uniqueness (v1, IMPLEMENTED after migration 0110).** Registration,
+student registration and signup share one users table. Duplicate email returns
+409 `EMAIL_EXISTS`; a conflicting phone returns 409 `PHONE_EXISTS` instead of a
+database error. The error envelope is `{"success":false,"error":{"code":"PHONE_EXISTS","message":"This phone number is already registered"}}`.
+Consumers should handle any 409 without assuming which field wins a race.
+Profile identity is not proof of ownership. Sign in with the original email;
+registration never links accounts or changes an existing password.
+
+PostgreSQL compares trimmed lowercase email, ignoring dots and +tags only for
+personal gmail.com and googlemail.com inboxes. Phone punctuation is ignored,
+without guessing country codes. Optional phone is not a verified factor.
+Owner registration and tenant creation use the same indexes. New organization,
+workspace, user and membership writes commit together before OTP delivery.
+The mock database does not emulate these constraints.
+
+Before rollout, check for collisions under these rules on a protected copy.
+Migration 0110 stops on conflicts. Reconcile ownership manually, never merge
+automatically. Schedule index creation during low traffic (writes can block).
+Rehearse on a production-sized copy first. Budget a maintenance window for both indexes. Abort on a 3-second lock wait or 60-second statement timeout and retry after rollback.
+Retain the additive indexes on code rollback. Test on a disposable local DB
+with NODE_ENV=test and USE_REAL_DB=true via backend/tests/test-registration-identity.ts.
+
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
 ```json
