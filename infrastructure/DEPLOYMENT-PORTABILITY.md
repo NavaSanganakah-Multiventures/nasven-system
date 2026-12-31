@@ -19,6 +19,7 @@ Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. No backend 
 - API runtime is `node-vps`; ordinary Compose traffic reaches the heavy worker on the internal service network.
 - Cowork LangGraph is packaged separately from the general Python heavy worker. Its dedicated [deployment workflow](../.github/workflows/deploy-cowork.yml) deploys the component to an Oracle VPS and verifies the Core API link. This does not move the general Core API, storage or database to Oracle.
 - Storage defaults to the mounted local vault (`STORAGE_DRIVER=local`, `STORAGE_VAULT_PATH`). The Node R2 adapter is code-supported and optional (`STORAGE_DRIVER=r2`), not proof of a configured or active production R2 media store. See [storage API](../backend/docs/storage.md).
+- **PLANNED** [Google Secret Manager delivery](SECRET-MANAGER-MIGRATION.md) changes credential sourcing independently of hosting. Keep the VPS, Neon connection and Worker frontend boundaries unchanged. Review both deployment and standalone sync before migrating any credential.
 - Host-only processes, backups and the native Python PDF worker remain subject to the approved infrastructure and recovery rules. Provider-specific secret values are managed outside documentation under Rule 24.
 
 ## 2. Deployments and verification
