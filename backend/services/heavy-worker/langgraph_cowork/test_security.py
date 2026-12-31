@@ -204,5 +204,66 @@ else:
     )
     ok &= check("trim empty input", _trim([]), [])
 
+# --- narrow chat usage metadata contract: no model imports/network required ---
+from chat_usage import CHAT_REPLY_USAGE_SCOPE, reported_chat_usage  # noqa: E402
+_raw = {"input_tokens": 41, "output_tokens": 17, "total_tokens": 58,
+        "private_provider_details": "synthetic metadata must not be forwarded"}
+_expected = {"input_tokens": 41, "output_tokens": 17, "total_tokens": 58}
+ok &= check("chat usage preserves only reported safe counts", reported_chat_usage(_raw), _expected)
+for _bad in (None, {}, {"input_tokens": 2, "output_tokens": 3},
+             {"input_tokens": -1, "output_tokens": 1, "total_tokens": 0},
+             {"input_tokens": True, "output_tokens": 1, "total_tokens": 2},
+             {"input_tokens": 2.5, "output_tokens": 1, "total_tokens": 3}):
+    ok &= check("absent or invalid report remains unknown", reported_chat_usage(_bad), None)
+_zero = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+ok &= check("explicit SDK-reported zero is not unknown", reported_chat_usage(_zero), _zero)
+if cowork_graph is not None:
+    _message = cowork_graph._chat_reply_message("fixture", _raw)
+    ok &= check("actual AIMessage wrapper retains only safe counts", _message.usage_metadata, _expected)
+    ok &= check("actual AIMessage wrapper marks attribution", _message.response_metadata,
+                {"nasven_usage_scope": CHAT_REPLY_USAGE_SCOPE})
+    ok &= check("actual AIMessage missing report remains unknown",
+                cowork_graph._chat_reply_message("fixture").usage_metadata, None)
+    from unittest.mock import patch
+    _run_ref = "00000000-0000-4000-8000-000000000001"
+    with patch.object(cowork_graph, "get_config", return_value={"configurable": {"nasven_usage_run": _run_ref}}):
+        ok &= check("final reply includes only validated current run reference",
+                    cowork_graph._chat_reply_message("fixture", _raw).response_metadata.get("nasven_usage_run"), _run_ref)
+    with patch.object(cowork_graph, "get_config", return_value=None):
+        ok &= check("None graph config keeps report but no attribution reference",
+                    cowork_graph._chat_reply_message("fixture", _raw).response_metadata,
+                    {"nasven_usage_scope": CHAT_REPLY_USAGE_SCOPE})
+    with patch.object(cowork_graph, "get_config", return_value={"configurable": {"nasven_usage_run": "invalid"}}):
+        ok &= check("invalid run config remains unattributable",
+                    "nasven_usage_run" in cowork_graph._chat_reply_message("fixture", _raw).response_metadata, False)
+
+    # Actual pinned Google SDK response objects; stub the single client call.
+    from google.genai import types
+    from langchain_core.messages import HumanMessage
+    from types import SimpleNamespace
+    _fixture = {"prompt_token_count": 40, "candidates_token_count": 10,
+                "thoughts_token_count": 7, "tool_use_prompt_token_count": 1, "total_token_count": 58}
+    for _fields, _wanted in (
+        (_fixture, _expected),
+        ({"prompt_token_count": 41, "candidates_token_count": 17, "total_token_count": 58}, _expected),
+        ({"prompt_token_count": 0, "candidates_token_count": 0, "total_token_count": 0}, _zero),
+        ({"prompt_token_count": 41, "candidates_token_count": 17, "total_token_count": 70}, None),
+        ({"prompt_token_count": 41, "total_token_count": 41}, None),
+        (None, None),
+    ):
+        _metadata = types.GenerateContentResponseUsageMetadata(**_fields) if _fields is not None else None
+        _response = types.GenerateContentResponse(
+            candidates=[types.Candidate(content=types.Content(parts=[types.Part(text="fixture")]))],
+            usage_metadata=_metadata,
+        )
+        with patch.object(cowork_graph, "_provider_config", return_value=None), \
+             patch.object(cowork_graph, "_client", SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: _response))), \
+             patch.dict(os.environ, {"GOOGLE_API_KEY": "synthetic-fixture"}):
+            _runtime = {"configurable": {"nasven_usage_run": _run_ref}}
+            _reply = cowork_graph.chat_graph.invoke({"messages": [HumanMessage(content="fixture")]}, config=_runtime)["messages"][-1]
+            ok &= check("direct SDK fallback retains reconciled or unknown usage",
+                        (_reply.content, _reply.usage_metadata, _reply.response_metadata.get("nasven_usage_run")),
+                        ("fixture", _wanted, _run_ref))
+
 print("\nRESULT:", "ALL PASS" if ok else "FAILURES PRESENT")
 sys.exit(0 if ok else 1)

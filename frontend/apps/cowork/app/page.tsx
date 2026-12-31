@@ -136,6 +136,7 @@ interface UsageTotalsUi {
   invoicesListed: number;
   tokensIn: number;
   tokensOut: number;
+  unknownUsageRuns?: number;
 }
 interface UsageDayUi {
   date: string;
@@ -3516,11 +3517,12 @@ export default function CoworkPage() {
                     </strong>
                   </div>
                   <div className="cw-kv">
-                    <span>टोकन (आगत · निर्गत)</span>
+                    <span>रिपोर्टेड चैट टोकन (आगत · निर्गत)</span>
                     <strong>
-                      {usageMe.totals.tokensIn} · {usageMe.totals.tokensOut}
+                      {usageMe.totals.unknownUsageRuns === undefined ? '—' : `${usageMe.totals.tokensIn} · ${usageMe.totals.tokensOut}`}
                     </strong>
                   </div>
+                  <p className="cw-formnote">केवल ज्ञात एकल चैट मॉडल के रिपोर्टेड टोकन; वास्तविक बिल नहीं। अनिर्धारित पूर्ण रन: {usageMe.totals.unknownUsageRuns ?? 'जाँच शेष'}। पुराने, बहु-मॉडल और असफल रन का पूरा उपयोग शामिल नहीं है।</p>
                   <div className="cw-kv">
                     <span>सहायक बनाए · कौशल बनाए</span>
                     <strong>
@@ -3529,7 +3531,7 @@ export default function CoworkPage() {
                   </div>
                   {usageMe.daily.slice(-7).reverse().map((d) => (
                     <div key={d.date} className="cw-row">
-                      {d.date} — संदेश {d.messages} · निर्गत टोकन {d.tokensOut}
+                      {d.date} — संदेश {d.messages} · रिपोर्टेड निर्गत टोकन {usageMe.totals.unknownUsageRuns === undefined ? '—' : d.tokensOut}
                     </div>
                   ))}
                 </>
@@ -3552,9 +3554,10 @@ export default function CoworkPage() {
                     <strong>{usageAdmin.totals.messagesSent + usageAdmin.totals.messagesStreamed}</strong>
                   </div>
                   <div className="cw-kv">
-                    <span>कुल निर्गत टोकन</span>
-                    <strong>{usageAdmin.totals.tokensOut}</strong>
+                    <span>रिपोर्टेड चैट निर्गत टोकन</span>
+                    <strong>{usageAdmin.totals.unknownUsageRuns === undefined ? '—' : usageAdmin.totals.tokensOut}</strong>
                   </div>
+                  <p className="cw-formnote">अनिर्धारित पूर्ण रन: {usageAdmin.totals.unknownUsageRuns ?? 'जाँच शेष'}। यह पूरा उपयोग या बिल नहीं है।</p>
                   {usageAdmin.topUsers.slice(0, 8).map((u) => (
                     <div key={u.userId} className="cw-row">
                       उपयोगकर्ता {u.userId.slice(0, 8)}… — {u.events} घटनाएँ · {u.messages} संदेश

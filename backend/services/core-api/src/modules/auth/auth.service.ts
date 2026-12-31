@@ -9,6 +9,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
 import { sessionPolicy } from '../../core/security/session-policy';
 import { apiKeyLast4, hashApiKey } from '../astrology/usage.service';
+import { registerAtomically } from './registration-transaction';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
@@ -41,50 +42,54 @@ export class AuthService {
       throw new Error('An account already exists with this email address');
     }
 
-    let orgId: string;
     const role = params.orgName ? 'OWNER' : 'STUDENT';
     const permissions = role === 'OWNER' ? ['*'] : ['lms:read', 'lms:student'];
 
-    if (params.orgName) {
-      const orgSlug = `${params.orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
-      const orgRes = await db.query(
-        `INSERT INTO organizations (name, slug, org_type, created_via)
-         VALUES ($1, $2, 'BUSINESS', $3) RETURNING id`,
-        [params.orgName, orgSlug, originForTestAwareness('REGISTER')]
+    const masterOrgId = params.orgName ? undefined : await ensureMasterOrgId();
+    const { userId, orgId } = await registerAtomically(async query => {
+      let orgId: string;
+      if (params.orgName) {
+        const orgSlug = `${params.orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
+        const orgRes = await query(
+          `INSERT INTO organizations (name, slug, org_type, created_via)
+           VALUES ($1, $2, 'BUSINESS', $3) RETURNING id`,
+          [params.orgName, orgSlug, originForTestAwareness('REGISTER')]
+        );
+        orgId = orgRes.rows[0].id;
+        await query(
+          `INSERT INTO workspaces (org_id, name, slug)
+           VALUES ($1, $2, $3) ON CONFLICT (org_id, slug) DO NOTHING`,
+          [orgId, `${params.orgName} Workspace`, `${orgSlug}-ws`]
+        );
+      } else {
+        orgId = masterOrgId!;
+      }
+
+      const userRes = await query(
+        `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
+         VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email, full_name`,
+        [emailNorm, params.phone || null, passwordHash, params.fullName, orgId]
       );
-      orgId = orgRes.rows[0].id;
-      await db.query(
-        `INSERT INTO workspaces (org_id, name, slug)
-         VALUES ($1, $2, $3) ON CONFLICT (org_id, slug) DO NOTHING`,
-        [orgId, `${params.orgName} Workspace`, `${orgSlug}-ws`]
+      const userId = userRes.rows[0].id;
+
+      await query(
+        `INSERT INTO organization_members (org_id, user_id, role, permissions)
+         VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (org_id, user_id) DO NOTHING`,
+        [orgId, userId, role, JSON.stringify(permissions)]
       );
-    } else {
-      orgId = await ensureMasterOrgId();
-    }
 
-    const userRes = await db.query(
-      `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
-       VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email, full_name`,
-      [emailNorm, params.phone || null, passwordHash, params.fullName, orgId]
-    );
-    const userId = userRes.rows[0].id;
-
-    await db.query(
-      `INSERT INTO organization_members (org_id, user_id, role, permissions)
-       VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (org_id, user_id) DO NOTHING`,
-      [orgId, userId, role, JSON.stringify(permissions)]
-    );
-
-    // Vedic Domain Extension (Universal Baseline) — Phase D1: no LMS profile rows are
-    // created on registration; retired SaaS tables must not be written by Core Auth.
-    // The baseline key is stored as a digest only (migration 0064); its plaintext
-    // is never returned here — the owner reveals a key via profile regenerate.
-    const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
-    await db.query(
-      `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status)
-       VALUES ($1, $2, $3, 'active') ON CONFLICT DO NOTHING`,
-      [userId, hashApiKey(astroApiKey), apiKeyLast4(astroApiKey)]
-    );
+      // Vedic Domain Extension (Universal Baseline) — Phase D1: no LMS profile rows are
+      // created on registration; retired SaaS tables must not be written by Core Auth.
+      // The baseline key is stored as a digest only (migration 0064); its plaintext
+      // is never returned here — the owner reveals a key via profile regenerate.
+      const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
+      await query(
+        `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status)
+         VALUES ($1, $2, $3, 'active') ON CONFLICT DO NOTHING`,
+        [userId, hashApiKey(astroApiKey), apiKeyLast4(astroApiKey)]
+      );
+      return { userId, orgId };
+    });
 
     // Registration proves nothing about the address yet: no session is issued
     // and no token is returned until the emailed code is confirmed.

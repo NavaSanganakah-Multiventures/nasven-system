@@ -9,6 +9,10 @@ metadata:
 
 Conduct non-destructive, deterministic perimeter security audits against web applications, APIs, and CDN edges. Map observable edge findings to relevant **OWASP Top 10:2025** categories as **perimeter leads**, and verify fixes with reproducible checks before shipping to production.
 
+## NASVEN perimeter references
+
+For NASVEN, map perimeter leads to [WEB 31–40 and LEAK infrastructure/browser controls](../security-audit/references/nasven-security/README.md). Use owner-provided settings or isolated fixture evidence before any live probing; the supplied guides do not authorize scanning public domains. Mark DNS, WAF, storage/IAM and headers that cannot be independently verified as unverified rather than compliant.
+
 ## Scope & Unverified Application-Layer Areas
 
 External HTTP response headers, CDN cache behavior, crawler policies, and disclosure files only inspect the **publicly observable edge perimeter**. Passing this checklist does **not** establish full OWASP Top 10:2025 compliance. Always report the following application-layer areas as **unverified by perimeter probing** unless backed by separate code review and authenticated testing:

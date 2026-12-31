@@ -10,6 +10,8 @@ import { env } from './core/config/env';
 import { db } from './core/db/pool';
 import { parseDurationMs } from './core/security/session-policy';
 import { EventDispatcher } from './core/events/event.dispatcher';
+import { createGracefulShutdown } from './core/runtime/graceful-shutdown';
+import { logger } from './core/observability/logger';
 
 const listenPort = env.PORT;
 
@@ -47,17 +49,15 @@ const server = serve(
 );
 
 // Graceful shutdown: stop the event loop, close HTTP server, and drain DB pool.
-let shuttingDown = false;
-const shutdown = (signal: string) => {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`[NASVEN-SUITE] ${signal} received — stopping event dispatcher`);
-  EventDispatcher.stop();
-  const forceExit = setTimeout(() => process.exit(1), 5000);
-  forceExit.unref?.();
-  server.close(() => {
-    void db.close().finally(() => process.exit(0));
-  });
-};
+const shutdown = createGracefulShutdown({
+  stopDispatcher: (signal) => {
+    console.log(`[NASVEN-SUITE] ${signal} received — stopping event dispatcher`);
+    EventDispatcher.stop();
+  },
+  closeHttp: (done) => { server.close(done); },
+  closeDb: () => db.close(),
+  reportFailure: (reason, signal) => logger.error('core_api.shutdown_failed', { reason, signal }),
+  exit: (code) => process.exit(code),
+});
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

@@ -50,6 +50,7 @@ export class CoworkScheduler {
     CoworkScheduler.lastTickAtMs = nowMs;
     CoworkScheduler.running = true;
     let ran = 0;
+    let attempted = 0;
     try {
       const now = new Date();
       const tz = resolveTimezone();
@@ -66,7 +67,7 @@ export class CoworkScheduler {
       ).rows;
       const perUser = new Map<string, number>();
       for (const schedule of rows) {
-        if (ran >= MAX_RUNS_PER_TICK) break;
+        if (attempted >= MAX_RUNS_PER_TICK) break;
         if ((perUser.get(schedule.user_id) ?? 0) >= MAX_RUNS_PER_USER_PER_TICK) continue;
         if (!isScheduleDue(schedule.cron_expr, now, schedule.last_run_at, tz)) continue;
         // Atomic claim bound to the evaluated minute (no boundary double-run).
@@ -82,6 +83,8 @@ export class CoworkScheduler {
           )
         ).rows;
         if (!claimed.length) continue;
+        // A claimed attempt consumes the tick budget even if create/run fails.
+        attempted++;
         perUser.set(schedule.user_id, (perUser.get(schedule.user_id) ?? 0) + 1);
         try {
           const conversation = await createConversation(schedule.user_id, null);
