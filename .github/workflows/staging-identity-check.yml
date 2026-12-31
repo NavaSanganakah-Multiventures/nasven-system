@@ -32,9 +32,10 @@ jobs:
           ACCOUNT: ${{ vars.GCP_SECRETS_SERVICE_ACCOUNT }}
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           DIRECTOR_ID: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+          ACTOR_ID: ${{ github.actor_id }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_ACTOR_ID" == "$DIRECTOR_ID" && "$DIRECTOR_ID" =~ ^[0-9]+$ ]]
+          [[ "$ACTOR_ID" == "$DIRECTOR_ID" && "$DIRECTOR_ID" =~ ^[0-9]+$ ]]
           [[ "$PROJECT" == nasven ]]
           [[ "$ACCOUNT" == nasven-system-staging-secrets@nasven.iam.gserviceaccount.com ]]
           [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]]
