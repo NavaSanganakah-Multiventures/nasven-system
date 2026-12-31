@@ -126,3 +126,11 @@
   comment body ≤2000 chars, `scheduled_at` must parse when supplied and be future when
   the effective status is `Scheduled`.
   Slug/category uniqueness races map PG `23505` to slug-retry (posts) or 409 (categories).
+
+### Shared username (IMPLEMENTED, migration 0111)
+
+The central account username is shared across organizations and products.
+A profile may initially have no public username. When setting one, use the
+account's claimed name if present. Conflicts return 409. Renaming an existing
+public username also changes the central username in the same transaction.
+See the shared account username section in the auth contract.

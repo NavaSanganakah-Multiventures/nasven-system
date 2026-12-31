@@ -20,6 +20,11 @@ URLs with a password, JWT signing keys, SMTP credentials, SSH private keys,
 Android signing material (`key.properties`, `*.jks`), encryption passphrases, and
 any customer or client record.
 
+The [planned Google Secret Manager transition](../infrastructure/SECRET-MANAGER-MIGRATION.md)
+requires a reviewed policy update before activation. Public configuration
+and credentials must have separate access controls. Never commit an export,
+service-account JSON key, decoded bundle or private value to this repository.
+
 ## Where values live instead
 
 | Value | Home |

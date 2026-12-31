@@ -1,5 +1,7 @@
 # NASVEN Hybrid Deployment Plan (Cloudflare Workers + Google Cloud Run)
 
+> Historical proposal. For current planning see [Stateless compute and resumable workflows](stateless-compute.md). Production remains on VPS.
+
 > **Git Sync Status:** Verified `main` is 100% in sync with `origin/main` (`NavaSanganakah-Multiventures/nasven-system.git`) — `0` commits ahead, `0` commits behind.
 
 ## 1. Architecture Overview (VPS-Portable, Zero-VPS Today)
