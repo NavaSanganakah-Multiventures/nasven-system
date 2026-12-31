@@ -7,7 +7,16 @@
    Worker. A Cloudflare **Preview** (§4.3) is not production: it runs an isolated
    copy under the same Worker, on its own `workers.dev` URL, with no custom
    domain and no production traffic.
-2. CI (`deploy-vps.yml`) auto-deploys the backend from main. A manual backend
+2. Main pushes run backend validation only. The Director dispatches
+   `deploy-vps.yml`, `deploy-cowork.yml` or `vps-secrets-sync.yml` on main
+   with the full merged SHA after staging evidence and all applicable PR
+   checks pass. Review all AI findings before merging. Set repository variable
+   `NASVEN_RELEASE_DIRECTOR_ID` to the Director's numeric GitHub user ID.
+   Restrict the production environment to main and require release review
+   where supported. Missing identity, stale revision, failed main CI or missing
+   Kilo success on the merged PR head blocks dispatch execution. Re-dispatch
+   instead of rerunning old jobs. Record the previous image and rehearse
+   recovery before rollout. A manual backend
    deploy runs `infrastructure/scripts/docker-deploy.sh`; `auto-deploy.sh` is
    legacy PM2 and must not be used.
 
