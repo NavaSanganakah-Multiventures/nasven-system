@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-surface/40" /> });
 import { calcVarga } from '@/lib/tools';
 import type { BirthInput } from '@/lib/types';
+import { createLatestCalculation, type CalculationState } from '@/lib/chart-request-state';
 
 type VargaPlanet = {
   name: string;
@@ -19,35 +20,26 @@ type VargaPlanet = {
 type VargaChartMap = Record<string, { vargaName: string; vargaNum: number; planets: Record<string, VargaPlanet> }>;
 
 export default function VargaToolPage() {
-  const [data, setData] = useState<VargaChartMap | null>(null);
-  const [input, setInput] = useState<BirthInput | null>(null);
-  const [selectedVarga, setSelectedVarga] = useState('D9');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [calculation, setCalculation] = useState<CalculationState<BirthInput, VargaChartMap>>({ status: 'idle' });
+  const [calculateLatest] = useState(() => createLatestCalculation<BirthInput, VargaChartMap>());
+  const [preferredVarga, setPreferredVarga] = useState('D9');
 
-  const run = async (birth: BirthInput) => {
-    setLoading(true);
-    setError('');
-    setInput(birth);
-    try {
-      const res = await calcVarga({ ...birth, method: 'parashari' });
-      if (res.success && res.data) {
-        setData(res.data);
-        if (!res.data[selectedVarga]) {
-          const first = Object.keys(res.data)[0];
-          if (first) setSelectedVarga(first);
-        }
-      } else {
-        setError(res.error?.message || 'षोडशवर्ग गणना विफल रही।');
-      }
-    } catch {
-      setError('सर्वर से संपर्क नहीं हो सका।');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const run = (birth: BirthInput) => calculateLatest(
+    birth,
+    input => calcVarga({ ...input, method: 'parashari' }),
+    setCalculation,
+    {
+      failed: 'षोडशवर्ग गणना विफल रही।',
+      unavailable: 'सर्वर से संपर्क नहीं हो सका।',
+    },
+  );
 
+  const loading = calculation.status === 'loading';
+  const error = calculation.status === 'error' ? calculation.message : '';
+  const data = calculation.status === 'success' ? calculation.data : null;
+  const input = calculation.status === 'success' ? calculation.input : null;
   const keys = data ? Object.keys(data) : [];
+  const selectedVarga = data?.[preferredVarga] ? preferredVarga : (keys[0] || preferredVarga);
   const active = data?.[selectedVarga] || null;
 
   return (
@@ -57,7 +49,7 @@ export default function VargaToolPage() {
     >
       <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
-        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       </div>
 
       {data && (
@@ -67,7 +59,7 @@ export default function VargaToolPage() {
               <button
                 key={k}
                 type="button"
-                onClick={() => setSelectedVarga(k)}
+                onClick={() => setPreferredVarga(k)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   selectedVarga === k ? 'bg-accent text-accent-contrast' : 'bg-surface text-text-soft hover:bg-line'
                 }`}

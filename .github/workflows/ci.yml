@@ -28,6 +28,12 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      - name: Verify Docker deployment image rollback (mocked)
+        run: bash backend/tests/test-docker-image-rollback.sh
+
+      - name: Rehearse isolated Docker Compose image rollback
+        run: bash backend/tests/test-docker-image-rollback-real.sh
+
       - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
@@ -65,6 +71,9 @@ jobs:
 
       - name: Execute Cowork Regression Suite
         run: npm run test:cowork
+
+      - name: Admin OAuth Clients API Regression
+        run: npx tsx --test frontend/apps/admin/lib/oauth-clients-api.test.ts
 
       - name: Execute SMTP Mailbox Validation Suite
         env:
@@ -134,10 +143,10 @@ jobs:
         uses: actions/checkout@v7
 
       # Docs uses Next.js 16; Node 22 matches the frontend Worker deploy job.
-      - name: Setup Node.js 22.24.0
+      - name: Setup Node.js 22
         uses: actions/setup-node@v7
         with:
-          node-version: '22.24.0'
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: frontend/apps/docs/package-lock.json
 
@@ -225,6 +234,9 @@ jobs:
           PGUSER: 'nasven_user'
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/run-migrations.ts
+
+      - name: Verify Pururupa OIDC migration and collision safety
+        run: npx tsx backend/tests/test-pururupa-oidc-migration.ts
 
       - name: Run Schema Drift & Symmetry Verifier
         env:
@@ -358,6 +370,14 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-oidc-provider.ts
+
+      - name: Execute Pururupa Public OIDC Regression
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'false'
+        run: |
+          npx tsx backend/tests/test-pururupa-oidc.ts
+          npx tsx backend/tests/test-oidc-provider.ts --pururupa
 
       - name: Execute Mobile Offline Sync Suite
         env:
@@ -651,6 +671,11 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-profile-kundli-log-redaction.ts
+
+      - name: Execute Astrology Exception Message Log Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-log-message-redaction.ts
 
       - name: Execute Yagya OPC and Error Redaction Suite
         env:

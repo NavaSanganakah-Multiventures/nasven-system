@@ -5,20 +5,21 @@
 
 import { useState, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { Button } from './ui/Button';
 import { fetchChartSvg } from '@/lib/tools';
 import type { BirthInput } from '@/lib/types';
+import { chartSvgRequestKey, loadChartSvgResult, type SvgResult } from '@/lib/chart-request-state';
 
 const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
 
 export default function KundliSvg({ input, varga: controlledVarga }: { input: BirthInput | null; varga?: string }) {
   const [style, setStyle] = useState<'north' | 'south'>('north');
   const [varga, setVarga] = useState('D1');
-  const [result, setResult] = useState<{ key: string; svg: string; error: string } | null>(null);
+  const [result, setResult] = useState<SvgResult | null>(null);
+  const [retry, setRetry] = useState(0);
   const activeVarga = controlledVarga || varga;
 
-  const requestKey = input
-    ? `${input.year}-${input.month}-${input.day}-${input.hour}-${input.minute}-${input.latitude}-${input.longitude}-${input.timezoneOffset}-${input.ayanamsa ?? ''}-${input.observerType ?? ''}-${input.calculationMode ?? ''}-${style}-${activeVarga}`
-    : '';
+  const requestKey = chartSvgRequestKey(input, style, activeVarga, retry);
 
   const loading = Boolean(input && result?.key !== requestKey);
   const svg = input && result?.key === requestKey ? result.svg : '';
@@ -28,16 +29,12 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
     if (!input || result?.key === requestKey) return;
     let cancelled = false;
 
-    fetchChartSvg({ ...input, style, varga: activeVarga }).then((res) => {
-      if (cancelled) return;
-      if (res.ok && res.svg.trimStart().startsWith('<svg')) {
-        setResult({ key: requestKey, svg: res.svg, error: '' });
-      } else if (res.status === 401) {
-        setResult({ key: requestKey, svg: '', error: 'कुंडली SVG देखने के लिए कृपया लॉगिन करें।' });
-      } else {
-        setResult({ key: requestKey, svg: '', error: 'कुंडली SVG प्राप्त नहीं हो सका — कृपया पुनः प्रयास करें।' });
-      }
-    });
+    void loadChartSvgResult(
+      requestKey,
+      () => fetchChartSvg({ ...input, style, varga: activeVarga }),
+      () => !cancelled,
+      setResult,
+    );
 
     return () => {
       cancelled = true;
@@ -74,8 +71,8 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
       </div>
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center text-muted">
-          <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> कुंडली बन रही है…
+        <div role="status" className="flex h-64 items-center justify-center text-muted">
+          <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" /> कुंडली बन रही है…
         </div>
       ) : svg ? (
         <div className="flex justify-center">
@@ -91,7 +88,16 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
           </div>
         </div>
       ) : (
-        <div className="flex h-40 items-center justify-center text-sm text-muted">{error || 'गणना करने पर कुंडली यहाँ दिखेगी।'}</div>
+        <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center text-sm text-muted">
+          {error ? (
+            <>
+              <p role="alert" className="text-danger">{error}</p>
+              <Button variant="secondary" onClick={() => setRetry(value => value + 1)}>
+                पुनः प्रयास करें
+              </Button>
+            </>
+          ) : <p>गणना करने पर कुंडली यहाँ दिखेगी।</p>}
+        </div>
       )}
     </div>
   );
