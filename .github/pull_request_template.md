@@ -2,8 +2,6 @@
 
 Choose one of IMPLEMENTED / PARTIAL / PLANNED. List the affected modules and expected result.
 
-<!-- Rule 27 §7: API changes require a standalone API compatibility: compatible or API compatibility: breaking line. For internal changes use API compatibility: internal and Internal rationale: on separate lines. -->
-
 ## Verification
 
 - Commands, results and remaining checks

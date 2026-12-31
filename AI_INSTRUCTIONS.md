@@ -29,7 +29,7 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 - **Stop-and-inform:** if a task contradicts the rules, matches no rule, or is
   unclear — make no changes and inform Sir first (`rules/08-ai-governance.md` §1).
 - **API contract changes:** follow `rules/27-api-versioning-and-contracts.md`;
-  classify compatible vs breaking changes before editing and update canonical
+  classify compatible, breaking or internal changes before editing and update canonical
   `backend/docs/` in the same PR.
 
 ---
@@ -176,7 +176,7 @@ monorepo. Follow the repository, not a copied legacy prompt.
   Rule 18 runtime adapter boundaries.
 
 [API CONTRACT LAW]
-- Classify every API change as compatible or breaking before editing.
+- Classify every API change as compatible, breaking or internal before editing.
 - Compatible changes stay in the current major and remain backward compatible.
 - Breaking changes require a new major URL, migration guide, contract tests,
   consumer notice, and deprecation/sunset plan.

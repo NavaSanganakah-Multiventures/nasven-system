@@ -86,11 +86,11 @@ An AI agent must not call an API change complete until it can answer:
 
 ## 7. Pull request gate (PARTIAL)
 
-The API contract workflow compares registered Hono methods and paths on the
+The companion workflow (PR #920) compares registered Hono methods and paths on the
 target and merge commits using the candidate dependencies. It rejects removed
 versioned routes and new unversioned product routes. Major retirement still
-requires a separately reviewed policy update. For Core API source or SDK/type
-changes put exactly one plain line in the PR body:
+requires a separately reviewed policy update. For Core API source, backend docs or SDK/type
+changes put one classification on the first line of the PR body. Place required fields immediately below it without blank lines or Markdown formatting:
 
 - `API compatibility: compatible` for additive changes.
 - `API compatibility: breaking` for a new higher major alongside existing routes.
@@ -99,7 +99,7 @@ changes put exactly one plain line in the PR body:
 - `API compatibility: internal` only for non-contract changes with unchanged
   routes. Add an `Internal rationale:` line for reviewers.
 
-Contract changes require a changed module Markdown file under backend/docs and
+Docs-only edits require internal with a rationale. Compatible SDK-only changes require package Markdown and a .test or .spec file under frontend/packages/sdk or types. All other non-internal changes in scope require a changed module Markdown file under backend/docs and
 a JS/TS test file under backend/tests. Reviewers must verify classification,
 file relevance, actual test execution, payload semantics and lifecycle headers.
 File presence alone cannot establish compatibility. Configure the contract job

@@ -7,7 +7,7 @@ description: NASVEN Core API compatibility, versioning, deprecation, and documen
 
 **Status:** IMPLEMENTED — current v1 route contract and this policy.
 
-**PARTIAL** — CI compares registered methods and paths, checks PR classification,
+**PARTIAL** — The companion workflow (PR #920) compares registered methods and paths, checks PR classification,
 and requires documentation and test changes for declared API changes (Rule 27 §7).
 Payload compatibility and deprecation headers still require manual review.
 
@@ -38,7 +38,7 @@ meaning of an existing `/api/v1/*` route.
 1. Read `rules/00-SAMVIDHAN.md`, `rules/27-api-versioning-and-contracts.md`, the
    module guide, and the relevant module API document.
 2. Inspect actual routes and consumers before classifying the change.
-3. Put `compatible` or `breaking` and the reason in the PR description.
+3. Start the PR description with `API compatibility: compatible` or `API compatibility: breaking`. For non-contract work (including docs-only corrections), use `API compatibility: internal` followed immediately by `Internal rationale:` and a reason. See Rule 27 §7.
 4. Update implementation, tests, SDK/types, frontend consumers, and canonical
    docs in the same focused PR where applicable.
 5. For a breaking change, add a migration guide, consumer notice, contract tests,

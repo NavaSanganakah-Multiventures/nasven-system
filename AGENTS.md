@@ -8,7 +8,7 @@
 ## प्रोजेक्ट गवर्नेंस और API परिवर्तन
 - किसी भी काम से पहले `rules/00-SAMVIDHAN.md` और लागू active rules पढ़ें; archived rules को authority न मानें।
 - API endpoint, route, controller, data model, SDK type या webhook बदलने से पहले `rules/27-api-versioning-and-contracts.md` और `backend/docs/api-versioning.md` पढ़ें।
-- बदलाव से पहले compatible/breaking classify करें; breaking change के लिए new major URL, migration guide और deprecation/sunset plan उसी PR में रखें।
+- बदलाव से पहले compatible/breaking/internal classify करें; breaking change के लिए new major URL, migration guide और deprecation/sunset plan उसी PR में रखें।
 - API बदलाव के साथ canonical `backend/docs/<module>.md` और relevant tests/docs अपडेट करें; existing v1 contract को silently न बदलें।
 
 ## प्रोजेक्ट स्कोप
