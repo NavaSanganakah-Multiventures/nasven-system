@@ -54,10 +54,9 @@ jobs:
             sleep 1
           done
           docker exec cowork-checkpoint-db pg_isready -h 127.0.0.1 -U checkpoint_ci -d checkpoint_ci
-          export CHECKPOINT_TEST_DATABASE_URL="postgresql://checkpoint_ci:$POSTGRES_PASSWORD@cowork-checkpoint-db:5432/checkpoint_ci"
           for phase in prepare resume verify; do
             docker run --rm --network cowork-checkpoint-ci \
-              -e CHECKPOINT_TEST_DATABASE_URL -e COWORK_LANGGRAPH_ENV=test \
+              -e POSTGRES_PASSWORD -e COWORK_LANGGRAPH_ENV=test \
               -e COWORK_SKILL_EXECUTE=0 -e LANGGRAPH_STRICT_MSGPACK=true \
               -e LANGSMITH_TRACING=false -e LANGCHAIN_TRACING_V2=false \
               nasven/cowork-recovery:ci python /app/test_checkpoint_recovery.py "$phase"

@@ -1,11 +1,11 @@
 """Actual Cowork graph recovery on isolated CI PostgreSQL, never production."""
 import os
 import sys
-from urllib.parse import urlsplit
 
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
+from psycopg.conninfo import make_conninfo
 
 # Use the existing graph builders, not a second implementation of the nodes.
 from graph import _builder, _chat_builder
@@ -79,10 +79,9 @@ if __name__ == "__main__":
     assert os.environ.get("LANGGRAPH_STRICT_MSGPACK") == "true"
     assert not os.environ.get("GOOGLE_API_KEY")
     assert not os.environ.get("LANGSMITH_API_KEY")
-    uri = os.environ["CHECKPOINT_TEST_DATABASE_URL"]
-    target = urlsplit(uri)
-    # Only the dedicated internal, disposable Docker network is allowed.
-    assert (target.scheme, target.hostname, target.port, target.username, target.path) == (
-        "postgresql", "cowork-checkpoint-db", 5432, "checkpoint_ci", "/checkpoint_ci")
-    assert not target.query and not target.fragment
+    # Build connection parameters only for the dedicated internal CI database.
+    # There is no arbitrary URL override or credential checked into the repo.
+    uri = make_conninfo(host="cowork-checkpoint-db", port=5432, user="checkpoint_ci",
+                        dbname="checkpoint_ci", password=os.environ["POSTGRES_PASSWORD"],
+                        connect_timeout=5)
     run(sys.argv[1], uri)

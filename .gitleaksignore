@@ -48,3 +48,8 @@ e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-critical-secret:41
 e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-critical-secret:42
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-critical-secret:19
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-critical-secret:20
+
+# Audited 2027-01-01: exact historical CI-only URL false positive. Password
+# was a shell variable generated in the disposable job, not a literal secret.
+# Current test uses psycopg keyword parameters; no scan rule is disabled.
+128883c8e8b7301fcb2c14457e5e4dee059218bb:.github/workflows/cowork-checkpoint-recovery.yml:neon-database-url:57
