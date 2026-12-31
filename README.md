@@ -1,5 +1,7 @@
 # NASVEN SOVEREIGN SYSTEM — MASTER ENTERPRISE REPOSITORY
 
+> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). Production remains on VPS.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
@@ -87,6 +89,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Single Universal Identity & OpenID Connect (OIDC) SSO:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`). Every frontend portal (`astrology`, `yagya-ashram`, `admin`, `nasven-site`) authenticates via **OpenID Connect 1.0 (Authorization Code + PKCE S256)** (`/.well-known/openid-configuration`, `/api/v1/oauth/authorize`, `/api/v1/oauth/token`, `/api/v1/oauth/userinfo`, `/api/v1/oauth/logout`) with `account.nasven.com` as the login console and `HttpOnly` IdP cookies on `api.nasven.com` (see [oauth.md](backend/docs/oauth.md)).
 * **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
 * **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users can activate their own isolated organization workspace where they are `OWNER` with 100% mathematical `org_id` data isolation. (Legacy Books/CRM rights decoupling scheduled in Phase D1.)
+* **Secret management (PLANNED):** See the [Google Secret Manager migration plan](infrastructure/SECRET-MANAGER-MIGRATION.md) for the Turnstile pilot, access model and rollback. GitHub repository secrets remain authoritative under Rule 24 until an approved cutover.
 * **Managed Database Law (`Rule 02` & `Rule 18`):** Production uses **Neon PostgreSQL** through `DATABASE_URL` (TLS), supplied as a GitHub secret → VPS `.env`. The retired `workers` path may use the `HYPERDRIVE` binding; local VPS PostgreSQL is not used in production.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
 * **Superadmin Perimeter IP Guard & Access Hardening (Rule 02.9):** Dual-layer IP allowlist (`ADMIN_ALLOWED_IPS`) with CIDR subnet and wildcard matching on Next.js (`frontend/apps/admin/middleware.ts`) and Core API (`superAdminOnlyMiddleware`). Unauthorized IPs are blocked with HTTP 403 `FORBIDDEN_IP_RESTRICTED`. Includes emergency rescue key (`ADMIN_EMERGENCY_KEY`) for secure bypass during dynamic IP reassignment.
@@ -100,6 +103,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 ### E. Code Modularity & Documentation Duties (Rules 06, 08, 12, 15)
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Real-Time API Docs & README Sync:** Whenever an endpoint or architectural capability changes, `backend/docs/<module>.md` and the root `README.md` MUST be updated in the exact same turn (`rules/08-ai-governance.md` §2.3–2.4).
+* **API Versioning & Contracts (Rule 27):** Public Core API changes must be classified as compatible, breaking or internal before editing. Breaking changes require a new major URL, migration guide, contract tests, and deprecation/sunset plan; see [API versioning](backend/docs/api-versioning.md) and `rules/27-api-versioning-and-contracts.md`.
 * **Rule 20 (Corporate Compliance, AI & Deep Technology Research, Vedic IKS and Legacy SaaS Decommissioning):** All portals operate under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`CIN: U62011MP2026OPC087708`, `NIC 62011`) strictly for approved digital deliverables, AI/deep-technology and educational/research IKS software, with non-deterministic framing for IKS outputs — zero donation/80G collection portals, zero physical goods retail, and mandatory verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` notices. Legacy SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) are marked for controlled gradual removal across Phases **D1–D4** per `Rule 20 §4.2` and [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) (`D4` DB cleanup governed by `Rule 04 §7`).
 * **AI providers (local-first roadmap):** `GET /api/v1/ai/capabilities` reports each provider as `AVAILABLE` / `NOT_CONFIGURED` / `COMING_SOON` / `UNAVAILABLE` with `installable: false` — the platform never installs or pulls a model. The rented GPU node (`LOCAL_AI_ENABLED` + `LOCAL_AI_BASE_URL`, WireGuard-only) sits before the deterministic fallback and is skipped while it is not provisioned. See `backend/docs/ai-providers.md`.
 * **Rule 15 (Observability) & Archived Rules:** `rules/15-observability.md` governs metrics, logs, correlation ids and `/metrics` lockdown. The legacy Marketplace, AI Staff and Client Portal rules were archived to `rules/archive/` in Phase D4; see `rules/00-SAMVIDHAN.md` §3.
@@ -266,3 +270,7 @@ warranty** — the software is provided "as is".
   redistribute it.
 - A derivative published on an app store must use its own application id, its own
   signing key and its own name.
+
+### Automated security gates (PARTIAL)
+
+[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator.

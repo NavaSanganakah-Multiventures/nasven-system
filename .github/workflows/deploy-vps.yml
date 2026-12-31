@@ -6,10 +6,14 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      release_sha:
+        description: Full reviewed main commit SHA for production
+        type: string
+        required: false
       deploy_target:
         description: 'Deploy to Dedicated Linux VPS'
         required: true
-        default: 'Production VPS'
+        default: 'Test Only (Skip Deployment)'
         type: choice
         options:
           - 'Production VPS'
@@ -20,6 +24,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-check:
+    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS'
+    uses: ./.github/workflows/release-check.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    with:
+      release_sha: ${{ inputs.release_sha }}
+
   test-and-validate:
     name: Automated API Quality Gate
     runs-on: ubuntu-latest
@@ -70,12 +85,13 @@ jobs:
         run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
 
   deploy-to-vps:
+    environment: production
     concurrency:
       group: nasven-production-schema
       cancel-in-progress: false
     name: Deploy to Linux VPS Custom Server
-    needs: test-and-validate
-    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
+    needs: [test-and-validate, release-check]
+    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
