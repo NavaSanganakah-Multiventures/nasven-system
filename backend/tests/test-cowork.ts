@@ -487,6 +487,13 @@ assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversat
         const response = await route.request('/');
         assert(response.status === 503, mode + ': controller maps unavailable to HTTP 503');
         assert((await response.json()).error.code === e.code, mode + ': unavailable envelope code');
+        if (mode === 'stream') {
+          async function* rejectedRun(): AsyncGenerator<CoworkStreamEvent> { throw e; }
+          const sse = CoworkConversationsController.createCoworkSseBody(rejectedRun(), async () => {});
+          const frame = await new Response(sse).text();
+          assert(frame.includes('\"type\":\"error\"') && frame.includes('\"code\":\"AGENT_THREAD_UNAVAILABLE\"'),
+            'stream: pre-delta missing thread produces public SSE error frame');
+        }
       }
       return e.code;
     } finally { observedThread = conversation.langgraph_thread_id; }

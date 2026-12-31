@@ -35,7 +35,9 @@ identifier changes after a fresh lookup. Same-thread deduplication and the
 selected provider are retained. A missing or unreadable thread returns
 `AGENT_THREAD_UNAVAILABLE` in the existing error envelope. The internal
 `CoworkError` has status 502; `cowork-http.ts` maps it to HTTP 503 for
-non-streaming responses. An already-started stream carries an error event. A second failure
+non-streaming responses. For the streaming route, the controller's
+`createCoworkSseBody` catches the generator error and enqueues a JSON SSE
+`type: error` event, even if no delta was emitted. A second failure
 does not create a replacement. A successful new reply alone is not evidence
 that the historical messages have recovered. Reload the history after the
 service recovers, or explicitly create a separate new conversation.
