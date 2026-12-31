@@ -24,6 +24,12 @@ class Delivery(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         return json.loads(base64.b64decode(result.stdout))
 
+    def test_surrounding_whitespace(self):
+        value = secrets.token_hex(18)
+        data = self.pack(" " + value + "\n", SITE + " ", " " + HOST)
+        self.assertEqual(data["TURNSTILE_SECRET_KEY"], value)
+        self.pack(value + "\n" + value, invalid=True)
+
     def test_existing_and_synced_public_values(self):
         value = secrets.token_hex(18)
         for data in (self.pack(value), self.pack(value, SITE, HOST)):

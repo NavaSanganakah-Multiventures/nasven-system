@@ -123,13 +123,13 @@ KEYS = [
 def main() -> int:
     payload = {k: os.environ[k].strip() for k in KEYS if os.environ.get(k, "").strip()}
     # Public production widget. A missing credential preserves the VPS settings.
-    secret = os.environ.get("TURNSTILE_SECRET_KEY", "")
+    secret = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
     if secret:
         site = "0x4AAAAAAHLPA7PoMtIfak3-"
         host = "account.nasven.com"
         if (not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", secret) or secret == site
-                or (os.getenv("TURNSTILE_SITE_KEY") or site) != site
-                or (os.getenv("TURNSTILE_HOSTNAMES") or host) != host):
+                or (os.getenv("TURNSTILE_SITE_KEY", "").strip() or site) != site
+                or (os.getenv("TURNSTILE_HOSTNAMES", "").strip() or host) != host):
             print("::error::Invalid production Turnstile configuration", file=sys.stderr)
             return 1
         payload.update(TURNSTILE_SECRET_KEY=secret, TURNSTILE_SITE_KEY=site,
