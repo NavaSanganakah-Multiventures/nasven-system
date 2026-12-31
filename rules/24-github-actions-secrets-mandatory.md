@@ -2,6 +2,14 @@
 
 Status: **enforced** · Applies to every workflow, every VPS, every module.
 
+## Planned transition (no active exception)
+
+The [Secret Manager migration plan](../infrastructure/SECRET-MANAGER-MIGRATION.md)
+describes a future per-service source registry. The GitHub inventory and
+presence checks below remain binding. Before switching a name, review its
+source, authorized readers, both delivery paths, audit coverage and rollback.
+Never copy a credential into GitHub Variables or use public JSON to transport it.
+
 ## The rule
 
 1. **GitHub repository secrets** (Settings → Secrets and variables → Actions)
