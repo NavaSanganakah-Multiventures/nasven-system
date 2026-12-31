@@ -7,11 +7,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   inspect:
-    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Prepare read-only checks from reviewed code
@@ -40,6 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$PORT" =~ ^[0-9]{1,5}$ ]]
+          (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || { echo '::error::Invalid SSH port'; exit 1; }
+          PORT=$((10#$PORT))
           [[ "$LOGIN" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && "$APP_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ]]
           [[ -n "$PIN" && -n "$KEY" ]]
           umask 077
