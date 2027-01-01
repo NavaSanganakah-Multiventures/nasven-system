@@ -60,6 +60,7 @@ check('strict IP/CIDR accepted', rt.strict_networks('203.0.113.4, 198.51.100.0/2
 check('wildcard IP rejected', not rt.strict_networks('103.21.*'))
 check('zero prefix and netmask rejected like preflight', not rt.strict_networks('0.0.0.0/0') and not rt.strict_networks('10.0.0.0/255.255.255.0'))
 check('IPv6 CIDR accepted', rt.strict_networks('2001:db8::/48'))
+check('zone id and non-ASCII prefix rejected cleanly', not rt.strict_networks('fe80::1%eth0') and not rt.strict_networks('10.0.0.0/\u00b2'))
 cfgs = {e: rt.settings(data, e)['DEPLOYER_SA'] for e in ('staging', 'production')}
 check('staging and production use separate deployers', cfgs['staging'] != cfgs['production'])
 

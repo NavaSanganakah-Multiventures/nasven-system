@@ -151,13 +151,15 @@ def normalize_database_url(value):
 def strict_network_entry(entry):
     """Mirror cloud-run-preflight.ts: literal IP, optional digits-only prefix > 0."""
     address, _, prefix = entry.partition('/')
+    if '%' in address:
+        return False
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return False
     if '/' not in entry:
         return True
-    return prefix.isdigit() and 0 < int(prefix) <= ip.max_prefixlen
+    return prefix.isascii() and prefix.isdigit() and 0 < int(prefix) <= ip.max_prefixlen
 
 
 def strict_networks(value):
