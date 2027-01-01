@@ -29,7 +29,8 @@ For an approved future pilot, use the account's India console to create a
 separate LLM configuration with conversation mode and tools disabled,
 limited generation tokens and a fixed lesson instruction. Copy the actual
 endpoint URL and header requirements from its API Details. The adapter accepts
-only HTTPS on `api.catalyst.zoho.in` with the documented inference path shape;
+only HTTPS on `api.catalyst.zoho.in` with the documented inference path shape,
+without query parameters, fragments or embedded credentials;
 the account-specific URL structure and returned JSON still need verification.
 The account OAuth issuer is `https://accounts.zoho.in`. Use the dedicated
 inference scope `QuickML.deployment.READ`; supply a short-lived OAuth access

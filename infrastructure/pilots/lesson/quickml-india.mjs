@@ -15,7 +15,9 @@ function validateOperationKey(key) {
 function endpointUrl(value) {
   try {
     const url = new URL(value);
-    if (url.origin !== ORIGIN || url.username || url.password || url.hash ||
+    if (url.origin !== ORIGIN || url.username || url.password ||
+        // Reject query and fragment delimiters too, including empty ? or #.
+        url.href !== ORIGIN + url.pathname ||
         !/^\/quickml\/v1\/project\/\d+\/(?:[\w-]+\/)*endpoints\/predict$/.test(url.pathname)) {
       throw new Error();
     }

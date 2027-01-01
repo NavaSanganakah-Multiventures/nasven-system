@@ -40,6 +40,7 @@ test('reject disabled, cross-region, credential-bearing or non-inference URLs be
     'https://user:pass@api.catalyst.zoho.in/quickml/v1/project/123/endpoints/predict',
     'https://api.catalyst.zoho.in/baas/v1/project/123',
     endpoint+'#fragment',
+    endpoint+'?foo=bar', endpoint+'?', endpoint+'#',
   ]) assert.throws(()=>quickMLIndia(config({endpoint:value})),/invalid QuickML India/);
   assert.throws(()=>quickMLIndia(config({enabled:false})),/disabled/);
   assert.throws(()=>quickMLIndia(config({orgId:'a\nb'})),/configuration/);
