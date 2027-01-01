@@ -12,6 +12,7 @@
 
 import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
+import { checkRetiredDrainContract, checkRetiredDrainPostgres } from './test-retired-outbox-drain';
 
 let passed = 0;
 let failed = 0;
@@ -45,6 +46,9 @@ async function refresh(refreshToken: string) {
 }
 
 async function run() {
+  // Same disposable PostgreSQL CI job: verify crash/retry safety before auth recovery.
+  await checkRetiredDrainContract();
+  await checkRetiredDrainPostgres();
   console.log('\n===== RUNNING RECOVERY + STEP-UP SUITE =====\n');
   const stamp = Date.now();
   const email = `stepup.user.${stamp}@nasven.com`;

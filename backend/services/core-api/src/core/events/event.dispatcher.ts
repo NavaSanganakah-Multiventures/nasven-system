@@ -3,14 +3,14 @@
  * Internal Event Dispatcher — transactional outbox drain loop
  *
  * Phase D1: event-triggered AI Staff policy execution is retired together with
- * the non-Vedic modules that produced those events. The dispatcher still claims
- * and completes outbox rows so the queue never grows, but it no longer imports
+ * the non-Vedic modules that produced those events. The dispatcher atomically
+ * completes due outbox rows, but it no longer imports
  * `ai-staff` or writes `policy_runs` / `agent_actions`.
  *
  * Rule 18: the clock is not this file's business. On the VPS the scheduler
  * adapter holds a setInterval; on Workers the cron trigger and the queue
- * consumer call tick(). State lives in PostgreSQL, so a restart — or an isolate
- * being recycled — never loses an event.
+ * consumer call tick(). The retired drain uses one SQL statement; separately
+ * scheduled Cowork tasks still need their own durable recovery guarantees.
  */
 
 import { EventBus } from './event.bus';
@@ -57,24 +57,9 @@ export class EventDispatcher {
         'Outbox events drained without AI Staff policy execution',
         ['outcome']
       );
-      const events = await EventBus.claimBatch(20);
-      result.claimed = events.length;
-
-      for (const event of events) {
-        try {
-          await EventBus.markDone(event.id);
-          counter.inc({ outcome: 'drained' });
-        } catch (err: any) {
-          result.failed++;
-          await EventBus.markFailed(event.id, err?.message || 'drain failed');
-          counter.inc({ outcome: 'failed' });
-          logger.error('event_drain_failed', {
-            event_id: event.id,
-            event_type: event.event_type,
-            error: err?.message || 'unknown error',
-          });
-        }
-      }
+      const events = await EventBus.drainBatch(20);
+      result.claimed = events;
+      if (events > 0) counter.inc({ outcome: 'drained' }, events);
 
       // Cowork schedules ride this tick on both runtimes (Node interval and
       // Workers cron call tick()); throttled inside CoworkScheduler.
