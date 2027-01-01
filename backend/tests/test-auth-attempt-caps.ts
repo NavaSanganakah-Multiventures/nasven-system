@@ -13,6 +13,7 @@
 export {};
 
 import { db } from '../services/core-api/src/core/db/pool';
+import { checkReservationContract, checkReservationPostgres } from './test-core-rate-limit-reservation';
 
 const BASE = 'http://127.0.0.1:3000/api/v1';
 
@@ -71,6 +72,8 @@ async function requestResetCode(email: string): Promise<string | null> {
 }
 
 async function runAttemptCapSuite() {
+  await checkReservationContract();
+  await checkReservationPostgres();
   console.log('\n=========== AUTH ATTEMPT CAP SUITE ===========\n');
   const stamp = Date.now();
   const email = `attempt.cap.${stamp}@nasven.com`;
