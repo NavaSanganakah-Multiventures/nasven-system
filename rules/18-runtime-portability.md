@@ -43,9 +43,13 @@ Every runtime-specific capability lives **only** under
 | `scheduler` | `start(job)`, `stop()` | Cron Trigger + DB outbox (no Queues) | `setInterval` |
 | `secrets` *(PLANNED)* | `get(name)` | Worker secrets via `env` bindings | `.env` via `process.loadEnvFile` |
 
-Selection happens in the entry point, once, from `RUNTIME`
-(`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
-controller, service or route.
+Selection happens once at the adapter boundary from `RUNTIME`
+(`workers` | `node-vps`) and explicit infrastructure settings. For the planned
+Cloud Run staging path, only after #956 is implemented and verified, the
+`node-vps` runtime with `PLATFORM=cloud-run` selects the externally driven
+scheduler instead of the interval adapter. The `STORAGE_DRIVER=r2` selector
+remains separate. **Never** branch on runtime or host inside a controller,
+service or route.
 
 ## 3. Forbidden outside `core/adapters/` (CI-enforced)
 
@@ -126,7 +130,9 @@ npm run build:worker    # wrangler deploy --dry-run
 3. Selection is explicit and read **once**, in the entry point:
 
    ```
-   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts   (production, VPS)
+   RUNTIME=node-vps  -> server.ts   -> node-compatible adapters (current VPS)
+   # Planned after #956 gate: PLATFORM=cloud-run selects external scheduler;
+   # STORAGE_DRIVER=r2 selects durable storage. RUNTIME remains node-vps.
    RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts (retired, emergency only)
    ```
 
@@ -153,12 +159,16 @@ explicit decision to defer the functionality:
 4. Native Linux WeasyPrint heavy-worker report/PDF tasks (managed Linux worker
    or explicitly deferred nonessential functionality with tested report continuity).
 
-This is a starting inventory, not an exhaustive retirement checklist. Verify
-all dependencies using the full Rule 05 §2.3 gates before termination.
+This is a starting inventory, not an exhaustive retirement checklist. Before
+termination, verify every retained or replaced dependency against Rule 05 §2.3.
+For any explicitly deferred nonessential function, record Director approval,
+prove no remaining VPS traffic/jobs or data dependency, and verify continuity
+of all required customer flows (including reports). No undocumented deferral.
 
 These must remain outside the portable API through authenticated service
 boundaries, never as host-specific in-process code. The target in #953 is
 complete VPS retirement, including managed media or deferral. No shutdown
-is permitted until all dependencies and recovery gates are verified and the
-Director explicitly approves final retirement. Rule 05 §2.2 permits only
+is permitted until all dependencies have been verified or closed out by the
+approved deferral procedure above, recovery gates pass and the Director
+explicitly approves final retirement. Rule 05 §2.2 permits only
 an isolated Core API staging evaluation; it does not change production.
