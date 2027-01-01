@@ -85,6 +85,10 @@ export async function hasPurchasedProduct(userId: string, productCode: string): 
   const res = await db.query(
     `SELECT id FROM razorpay_orders
       WHERE user_id = $1 AND product_ref = $2 AND status = 'PAID'
+      UNION ALL
+      SELECT id FROM zoho_payment_sessions
+      WHERE user_id = $1 AND product_ref = $2 AND product_kind = 'astrology_report'
+        AND status = 'PAID'
       LIMIT 1`,
     [userId, productCode]
   );
