@@ -27,3 +27,20 @@ Names in template reflect actual env getters (not confirmed Google secret resour
 Google documentation (reviewed): [billing](https://docs.cloud.google.com/run/docs/configuring/billing-settings), [YAML schema](https://docs.cloud.google.com/run/docs/reference/yaml/v1), [internal ingress](https://docs.cloud.google.com/run/docs/securing/ingress), [IAM](https://docs.cloud.google.com/run/docs/securing/managing-access), [service identity tokens](https://docs.cloud.google.com/run/docs/authenticating/service-to-service), [secret references](https://docs.cloud.google.com/run/docs/configuring/services/secrets).
 
 Local offline contract: `node --test infrastructure/pilots/core-cloud-run/staging-template.test.mjs`. It checks this intentionally blocked design, not GCP configuration or authorization.
+
+## Offline checks and staging prerequisites
+
+- Cloud Run injects the reserved PORT from containerPort (3000). Keep the
+  startup probe on that same port. Never supply PORT via the environment list.
+- RUNTIME=node-vps selects Node adapters. Require #956 in the exact image
+  and PLATFORM=cloud-run to select externally driven scheduling. Prove no
+  replica timer starts and test an authenticated external tick before traffic.
+- Leave METRICS_TOKEN unset. No remote token scrape is planned. Use platform
+  logs and metrics and confirm a non-loopback unauthenticated scrape fails.
+- Before rendering, reject an empty, unresolved or invalid ADMIN_ALLOWED_IPS
+  substitution. Verify each approved address against the application IP guard
+  and test denial from an unapproved client. No renderer ships in this PR.
+- The 60-second budget covers entitlement lookup only. Exercise paid and
+  unpaid synthetic sessions within it. Long report generation belongs in
+  separate work with its own deadline. Do not extend the synchronous route.
+- CI runs the template tests offline. They do not demonstrate live readiness.

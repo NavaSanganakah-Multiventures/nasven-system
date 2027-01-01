@@ -46,6 +46,9 @@ jobs:
           node-version: 20
           cache: 'npm'
 
+      - name: Verify private Core staging template offline
+        run: node --test infrastructure/pilots/core-cloud-run/staging-template.test.mjs
+
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps
 

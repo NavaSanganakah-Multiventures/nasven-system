@@ -32,6 +32,8 @@ function validate(t) {
   assert.deepEqual(c.startupProbe.httpGet, {path: '/live', port: 3000});
   assert.equal(c.volumeMounts, undefined, 'no local durable vault');
   const env = new Map(c.env.map(e => [e.name, e]));
+  assert.equal(env.has("PORT"), false, "Cloud Run injects PORT");
+  assert.equal(c.startupProbe.httpGet.port, c.ports[0].containerPort);
   assert.equal(env.size, c.env.length, 'duplicate env');
   for (const [k,v] of Object.entries({
     NODE_ENV:'production', RUNTIME:'node-vps', PLATFORM:'cloud-run',
@@ -55,6 +57,11 @@ function validate(t) {
 test('fixed private request-based staged design is unresolved and non-deployable',()=>validate(raw));
 test('reject public access, billing drift, warm instances, live DB, image tag or fallback',()=>{
   for (const change of [
+    t=>t.spec.template.spec.containers[0].ports[0].containerPort=8080,
+    t=>t.spec.template.spec.containers[0].startupProbe.httpGet.port=8080,
+    t=>t.spec.template.spec.containers[0].env.push({name:"PORT",value:"3000"}),
+    t=>t.spec.template.spec.containers[0].env.find(e=>e.name==="PLATFORM").value="vps",
+    t=>t.spec.template.spec.containers[0].env.find(e=>e.name==="ADMIN_ALLOWED_IPS").value="",
     t=>t.metadata.annotations['run.googleapis.com/ingress']='all',
     t=>t.metadata.annotations['run.googleapis.com/invoker-iam-disabled']='true',
     t=>t.spec.template.metadata.annotations['run.googleapis.com/cpu-throttling']='false',
