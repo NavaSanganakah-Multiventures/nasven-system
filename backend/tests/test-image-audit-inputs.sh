@@ -9,6 +9,12 @@ KEY=$'first\r\nsecond\r\n'
 APP_DIR=$'~/compose\n'
 validate_audit_inputs
 [[ $HOST == example.invalid && $APP_DIR == compose && $KEY == $'first\nsecond' ]]
+APP_DIR='~/a//b'
+validate_audit_inputs
+[[ $APP_DIR == a//b ]]
+APP_DIR='/srv//compose'
+validate_audit_inputs
+[[ $APP_DIR == /srv//compose ]]
 APP_DIR=/srv/compose
 reject() (
     printf -v "$1" '%s' "$2"
@@ -20,6 +26,9 @@ reject PORT 65536 'Invalid VPS_PORT'
 reject PORT 0 'Invalid VPS_PORT'
 reject LOGIN '-private' 'Invalid VPS_USERNAME'
 reject APP_DIR 'private' 'Invalid VPS_APP_DIR'
+reject APP_DIR '~//fixture' 'Invalid VPS_APP_DIR'
+reject APP_DIR '~///fixture' 'Invalid VPS_APP_DIR'
+reject APP_DIR '~//' 'Invalid VPS_APP_DIR'
 reject APP_DIR '~/../private' 'Invalid VPS_APP_DIR'
 reject APP_DIR '/srv/../private' 'Invalid VPS_APP_DIR'
 reject APP_DIR "private'path" 'Invalid VPS_APP_DIR'

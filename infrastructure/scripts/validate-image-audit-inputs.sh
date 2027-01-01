@@ -13,9 +13,13 @@ validate_audit_inputs() {
     PORT=$((10#$PORT))
     [[ "$LOGIN" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || { echo '::error::Invalid VPS_USERNAME'; return 1; }
     # SSH runs from the login home. Resolve home-relative paths there.
-    [[ "$APP_DIR" == /* || "$APP_DIR" == '~/'* ]] ||
-        { echo '::error::Invalid VPS_APP_DIR'; return 1; }
-    APP_DIR=${APP_DIR#\~/}
+    if [[ "$APP_DIR" == '~/'* ]]; then
+        APP_DIR=${APP_DIR#\~/}
+        # A home-relative input must remain relative after normalization.
+        [[ "$APP_DIR" != /* ]] || { echo '::error::Invalid VPS_APP_DIR'; return 1; }
+    elif [[ "$APP_DIR" != /* ]]; then
+        echo '::error::Invalid VPS_APP_DIR'; return 1
+    fi
     [[ "$APP_DIR" =~ ^[a-zA-Z0-9_./][a-zA-Z0-9_./-]*$ && "/$APP_DIR/" != */../* ]] ||
         { echo '::error::Invalid VPS_APP_DIR'; return 1; }
     [[ -n "$PIN" ]] || { echo '::error::Missing VPS_HOST_KEY_FINGERPRINT'; return 1; }
