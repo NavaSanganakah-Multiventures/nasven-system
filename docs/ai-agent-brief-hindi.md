@@ -1,7 +1,11 @@
 # NASVEN — AI Agent को देने वाला अपडेट ब्रीफ़
 
-**दिनांक:** 22-11-2026 · **किसके लिए:** कोई भी AI agent (NASVEN Build Partner, Claude, Cursor, Copilot)
-**कैसे इस्तेमाल करें:** §9 का प्रॉम्प्ट कॉपी करके agent को दें, और साथ में यह पूरी फ़ाइल संदर्भ के लिए।
+**Status:** DEPRECATED for new agent sessions; retained only as a historical reference.
+**कैसे इस्तेमाल करें:** नए agent session के लिए `AI_INSTRUCTIONS.md` §3 का current prompt और repository rules उपयोग करें।
+
+Current authority: `AGENTS.md`, `rules/00-SAMVIDHAN.md`, applicable active `rules/*.md`,
+and `backend/docs/ai-system-prompt.md`. For API changes also read
+`rules/27-api-versioning-and-contracts.md` and `backend/docs/api-versioning.md`.
 
 ---
 
@@ -9,7 +13,7 @@
 
 यह बताता है कि agent को **क्या करना है, क्या नहीं करना है, और किस क्रम में** — ताकि वह इस प्लान के हिसाब से कोड लिखे और हमें बाद में माइग्रेशन में तकलीफ़ न हो।
 
-अगर agent इस दस्तावेज़ और अपनी आदतों में टकराव देखे, तो **यह दस्तावेज़ जीतेगा।**
+अगर agent इस ऐतिहासिक दस्तावेज़ और वर्तमान repository rules में टकराव देखे, तो **वर्तमान repository rules जीतेंगे।**
 
 ---
 
@@ -143,50 +147,12 @@ core/adapters/
 
 ---
 
-## 9. पेस्ट करने लायक प्रॉम्प्ट (agent को यह दें)
+## 9. Current prompt pointer
 
-```
-You are working on NASVEN's repository:
-NavaSanganakah-Multiventures/nasven-system-temp-cloudflare
+The prompt in this historical brief is retired. Use `AI_INSTRUCTIONS.md` §3
+(`Current AI Session Prompt`) and the current repository rules instead.
 
-Runtime contract (non-negotiable):
-- Production runtime: own VPS (Node 20 + PM2 + Caddy) via server.ts, RUNTIME=node-vps.
-- Interim host: Google Cloud Run runs the SAME server.ts with PLATFORM=cloud-run.
-  Moving to the VPS later is env + DNS only, never a code rewrite.
-- The backend Cloudflare Worker (worker.ts) is RETIRED. It must stay buildable
-  (build:worker) but must never be deployed or claim api.nasven.com.
-- Database: PostgreSQL everywhere. Never SQLite, never D1.
-- Storage: local vault on VPS; GCS FUSE mount on Cloud Run; R2 only if the
-  Worker is ever revived.
+## 10. API versioning reminder
 
-Design law:
-- Build every feature on the node-vps runtime. There is no second production runtime.
-- Adapter interfaces are shaped by what the VPS can do, not by a host's extras.
-- All runtime-specific code lives only in core/adapters/. Selection happens once,
-  in core/runtime/index.ts, from RUNTIME=workers|node-vps and PLATFORM=vps|cloud-run.
-- Never write `if (RUNTIME)` in business code.
-
-Forbidden outside core/adapters/, the two entry files and core/config/env.ts:
-node:fs, node:child_process, nodemailer, pg, setInterval, process.env.
-
-Migration test (must stay true):
-- Moving to the VPS may change only RUNTIME, the connection config and DNS.
-- No file edit, no PR, no commit. If one line of code must change, stop and ask.
-
-Process:
-- Read rules/00-SAMVIDHAN.md and rules/18-runtime-portability.md first.
-- Propose first: branch name, files, gates, risks, rollback. Wait for written yes.
-- Never work on main, never merge a PR.
-- Max 8 files and 400 diff lines per PR; max 250 lines per TypeScript file.
-- Every PR must pass: tsc --noEmit, lint, ci:check-limits, ci:verify-db,
-  build:node AND build:worker.
-
-Report honestly: label every claim IMPLEMENTED, PARTIAL or PLANNED.
-Do not guess numbers — measure them and show the measurement.
-```
-
----
-
-## 10. अगला कदम
-
-यह ब्रीफ़ agent को दे दीजिए, और साथ में PR #3 (नियम) व #4 (प्लान) merge करा दीजिए। उसके बाद agent को सिर्फ़ इतना कहना होगा: **"PR-2 शुरू करो"** — बाकी सब इसमें लिखा है।
+For every API change, read `rules/27-api-versioning-and-contracts.md` and
+`backend/docs/api-versioning.md`; classify compatible vs breaking before editing.

@@ -28,6 +28,18 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      - name: Exercise production release approval checks offline
+        run: bash backend/tests/test-release-check.sh
+
+      - name: Check read-only Docker image diagnostics offline
+        run: bash backend/tests/test-check-rollback-images.sh
+
+      - name: Verify Docker deployment image rollback (mocked)
+        run: bash backend/tests/test-docker-image-rollback.sh
+
+      - name: Rehearse isolated Docker Compose image rollback
+        run: bash backend/tests/test-docker-image-rollback-real.sh
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v7
         with:
@@ -66,6 +78,9 @@ jobs:
       - name: Execute Cowork Regression Suite
         run: npm run test:cowork
 
+      - name: Admin OAuth Clients API Regression
+        run: npx tsx --test frontend/apps/admin/lib/oauth-clients-api.test.ts
+
       - name: Execute SMTP Mailbox Validation Suite
         env:
           NODE_ENV: test
@@ -78,6 +93,9 @@ jobs:
 
       - name: Portability Gate — node build
         run: npm run build:node
+
+      - name: Core API Graceful Shutdown Regression
+        run: npx tsx backend/tests/test-core-api-shutdown.ts
 
       - name: Portability Gate — worker build (Rule 18 §5)
         run: npm run build:worker
@@ -226,6 +244,22 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
+      - name: Verify Pururupa OIDC migration and collision safety
+        run: npx tsx backend/tests/test-pururupa-oidc-migration.ts
+
+      - name: Verify atomic VartaLekh dashboard account edits
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'true'
+          RUNTIME: node-vps
+          DATABASE_URL: ''
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
+        run: npx tsx backend/tests/test-vartalekh-dashboard-atomic.ts
+
       - name: Run Schema Drift & Symmetry Verifier
         env:
           USE_REAL_DB: 'true'
@@ -358,6 +392,14 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-oidc-provider.ts
+
+      - name: Execute Pururupa Public OIDC Regression
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'false'
+        run: |
+          npx tsx backend/tests/test-pururupa-oidc.ts
+          npx tsx backend/tests/test-oidc-provider.ts --pururupa
 
       - name: Execute Mobile Offline Sync Suite
         env:
@@ -651,6 +693,11 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-profile-kundli-log-redaction.ts
+
+      - name: Execute Astrology Exception Message Log Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-log-message-redaction.ts
 
       - name: Execute Yagya OPC and Error Redaction Suite
         env:

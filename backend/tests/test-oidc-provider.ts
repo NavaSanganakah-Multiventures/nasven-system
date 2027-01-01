@@ -79,8 +79,12 @@ async function run() {
     'IdP login sets HttpOnly session cookies'
   );
 
-  const clientId = 'nasven_astrology_web';
-  const redirectUri = 'https://astrology.nasven.com/auth/callback';
+  const pururupa = process.argv.includes('--pururupa');
+  const clientId = pururupa ? 'nasven_pururupa_web' : 'nasven_astrology_web';
+  const redirectUri = pururupa
+    ? 'https://pururupa.nasven.com/auth/callback'
+    : 'https://astrology.nasven.com/auth/callback';
+  const logoutUri = new URL('/', redirectUri).href;
 
   // 3. prompt=none when unauthenticated returns login_required
   const noneRes = await app.request(
@@ -180,7 +184,7 @@ async function run() {
   assert(badLogoutRes.status === 200, 'Logout ignores unregistered post_logout_redirect_uri');
 
   const goodLogoutRes = await app.request(
-    `/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent('https://astrology.nasven.com/')}`,
+    `/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent(logoutUri)}`,
     {
       headers: {
         cookie: `nasven_access_token=${idpAccessCookie}; nasven_refresh_token=${tokenJson.refresh_token}`,
@@ -189,7 +193,7 @@ async function run() {
   );
   assert(
     goodLogoutRes.status === 302 &&
-      goodLogoutRes.headers.get('location') === 'https://astrology.nasven.com/' &&
+      goodLogoutRes.headers.get('location') === logoutUri &&
       goodLogoutRes.headers.get('cache-control') === 'no-store' &&
       (goodLogoutRes.headers.get('set-cookie') || '').includes('nasven_access_token=;') &&
       (goodLogoutRes.headers.get('set-cookie') || '').includes('nasven_refresh_token=;'),
@@ -211,7 +215,7 @@ async function run() {
     'Refresh token from cookie is revoked when OIDC logout runs alongside access cookie'
   );
 
-  console.log(`\n=== OIDC PROVIDER SUITE: ${passed} passed, ${failed} failed ===\n`);
+  console.log(`\n=== OIDC PROVIDER SUITE (${clientId}): ${passed} passed, ${failed} failed ===\n`);
   if (failed > 0) process.exit(1);
 }
 

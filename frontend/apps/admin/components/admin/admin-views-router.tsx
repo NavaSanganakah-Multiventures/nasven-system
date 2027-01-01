@@ -11,6 +11,7 @@ import { VerificationQueueView } from '@/components/admin/views/verification-que
 import { VedicOsView } from '@/components/admin/views/vedic-os-view';
 import { VartalekhManagementView } from '@/components/admin/views/vartalekh-management-view';
 import { ClientsView } from '@/components/admin/views/clients-view';
+import { OAuthClientsView } from '@/components/admin/views/oauth-clients-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
@@ -97,6 +98,8 @@ export function AdminViewsRouter({
       return <VartalekhManagementView token={token} />;
     case 'integrations':
       return <IntegrationsView token={token} />;
+    case 'oauth-clients':
+      return token ? <OAuthClientsView key={adminEmail} token={token} /> : null;
     case 'verification':
       return <VerificationQueueView token={token || ''} onChanged={onVerificationChanged} />;
     case 'plans':

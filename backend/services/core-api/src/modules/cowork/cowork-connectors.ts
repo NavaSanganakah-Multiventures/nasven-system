@@ -83,9 +83,9 @@ export function buildZohoAuthorizeUrl(state: string): string {
     scope: ZOHO_BOOKS_SCOPE,
     redirect_uri: zohoRedirectUri(),
     state,
-    // Zoho only returns a refresh_token when the consent screen is shown;
-    // without this, a re-connect after Disconnect stores access-only and
-    // the session dies when the 1-hour access token expires.
+    // Zoho Books defaults to online/access-only unless offline is explicit.
+    // Consent + offline requests a new durable refresh grant on reconnect.
+    access_type: 'offline',
     prompt: 'consent',
   });
   return `${ZOHO_AUTH_URL}?${params.toString()}`;
@@ -96,10 +96,10 @@ export function buildZohoAuthorizeUrl(state: string): string {
 interface ZohoTokenResponse {
   access_token?: string;
   refresh_token?: string;
-  expires_in?: number;
+  expires_in?: number | string;
+  api_domain?: string;
   scope?: string;
   error?: string;
-  error_description?: string;
 }
 
 async function zohoTokenRequest(form: URLSearchParams): Promise<ZohoTokenResponse> {
@@ -116,12 +116,18 @@ async function zohoTokenRequest(form: URLSearchParams): Promise<ZohoTokenRespons
     throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो से संपर्क नहीं हो पाया');
   }
   const data = (await res.json().catch(() => null)) as ZohoTokenResponse | null;
-  if (!res.ok || !data?.access_token) {
-    throw new CoworkError(
-      502,
-      'CONNECTOR_UPSTREAM_ERROR',
-      data?.error_description || data?.error || 'ज़ोहो से टोकन नहीं मिला'
-    );
+  if (!res.ok || typeof data?.access_token !== 'string' || !data.access_token.trim()) {
+    if (data?.error === 'invalid_code' && form.get('grant_type') === 'refresh_token') {
+      throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो की अनुमति समाप्त हो गई है — Connectors से रीकनेक्ट करें');
+    }
+    if (data?.error === 'invalid_client' || data?.error === 'invalid_client_secret') {
+      throw new CoworkError(503, 'ZOHO_CLIENT_CONFIG', 'ज़ोहो ऐप का विन्यास या डेटा सेंटर जाँचें — प्रशासक से संपर्क करें');
+    }
+    throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो से टोकन नहीं मिला — थोड़ी देर में फिर प्रयास करें');
+  }
+  // This connector is explicitly India-only; never follow a token-returned URL.
+  if (data.api_domain && !/^(?:https:\/\/)?(?:www\.zohoapis\.in|api\.zoho\.in)(?:\/books\/v3)?\/?$/i.test(data.api_domain)) {
+    throw new CoworkError(409, 'ZOHO_REGION_MISMATCH', 'यह संयोजन केवल Zoho India खाते के लिए है');
   }
   return data;
 }
@@ -134,16 +140,18 @@ export interface ZohoTokenBundle {
 }
 
 function toBundle(data: ZohoTokenResponse): ZohoTokenBundle {
+  const seconds = Number(data.expires_in ?? 3600);
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो टोकन की अवधि अमान्य है');
   return {
     accessToken: data.access_token as string,
-    refreshToken: data.refresh_token,
-    expiresAt: new Date(Date.now() + Math.max(300, data.expires_in ?? 3600) * 1000),
+    refreshToken: typeof data.refresh_token === 'string' && data.refresh_token.trim() ? data.refresh_token : undefined,
+    expiresAt: new Date(Date.now() + Math.min(3600, seconds) * 1000),
     scopes: data.scope,
   };
 }
 
 export async function exchangeZohoCode(code: string): Promise<ZohoTokenBundle> {
-  return toBundle(
+  const bundle = toBundle(
     await zohoTokenRequest(
       new URLSearchParams({
         grant_type: 'authorization_code',
@@ -154,6 +162,9 @@ export async function exchangeZohoCode(code: string): Promise<ZohoTokenBundle> {
       })
     )
   );
+  if (!bundle.refreshToken) throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो से स्थायी अनुमति नहीं मिली — फिर से रीकनेक्ट करें');
+  // Zoho omits scope when it matches the requested grant (OAuth 2.0).
+  return { ...bundle, scopes: bundle.scopes ?? ZOHO_BOOKS_SCOPE };
 }
 
 export async function refreshZohoToken(refreshToken: string): Promise<ZohoTokenBundle> {
@@ -175,15 +186,16 @@ export async function upsertZohoConnection(
   userId: string,
   tokens: ZohoTokenBundle
 ): Promise<void> {
-  clearTokenCache(userId);
+  if (!tokens.refreshToken) throw new CoworkError(409, 'ZOHO_RECONNECT_REQUIRED', 'ज़ोहो से स्थायी अनुमति नहीं मिली — फिर से रीकनेक्ट करें');
   await q(
     `INSERT INTO cowork_connections
        (user_id, provider, status, access_token_encrypted, refresh_token_encrypted, token_expires_at, scopes)
      VALUES ($1, $2, 'connected', $3, $4, $5, $6)
      ON CONFLICT (user_id, provider) DO UPDATE SET
+       id = EXCLUDED.id, -- New consent changes grant identity; refresh never changes id.
        status = 'connected',
        access_token_encrypted = EXCLUDED.access_token_encrypted,
-       refresh_token_encrypted = COALESCE(EXCLUDED.refresh_token_encrypted, cowork_connections.refresh_token_encrypted),
+       refresh_token_encrypted = EXCLUDED.refresh_token_encrypted,
        token_expires_at = EXCLUDED.token_expires_at,
        scopes = COALESCE(EXCLUDED.scopes, cowork_connections.scopes),
        updated_at = CURRENT_TIMESTAMP`,
@@ -191,7 +203,7 @@ export async function upsertZohoConnection(
       userId,
       ZOHO_BOOKS_PROVIDER,
       CryptoEngine.encryptAes256Gcm(tokens.accessToken),
-      tokens.refreshToken ? CryptoEngine.encryptAes256Gcm(tokens.refreshToken) : null,
+      CryptoEngine.encryptAes256Gcm(tokens.refreshToken),
       tokens.expiresAt.toISOString(),
       tokens.scopes ?? null,
     ]
@@ -207,7 +219,6 @@ export async function getZohoConnection(userId: string): Promise<ConnectionRow |
 }
 
 export async function deleteZohoConnection(userId: string): Promise<void> {
-  clearTokenCache(userId);
   await q('DELETE FROM cowork_connections WHERE user_id = $1 AND provider = $2', [
     userId,
     ZOHO_BOOKS_PROVIDER,
@@ -222,26 +233,9 @@ export function publicConnectionView(conn: ConnectionRow | null) {
     status: conn.status,
     scopes: conn.scopes,
     scopes_current: zohoScopesSatisfied(conn.scopes),
+    reauthorization_required: !conn.refresh_token_encrypted,
     external_org_id: conn.external_org_id,
     connected_at: conn.created_at,
     updated_at: conn.updated_at,
   };
-}
-
-/* ---------------- Access-token cache (per user, short-lived) ---------------- */
-
-const tokenCache = new Map<string, { token: string; expiresAtMs: number }>();
-
-export function getCachedToken(userId: string): string | null {
-  const cached = tokenCache.get(userId);
-  if (cached && cached.expiresAtMs > Date.now() + 60_000) return cached.token;
-  return null;
-}
-
-export function setCachedToken(userId: string, token: string, expiresAtMs: number): void {
-  tokenCache.set(userId, { token, expiresAtMs });
-}
-
-export function clearTokenCache(userId: string): void {
-  tokenCache.delete(userId);
 }

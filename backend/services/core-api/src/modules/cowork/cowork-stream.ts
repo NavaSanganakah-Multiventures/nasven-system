@@ -6,18 +6,16 @@
  */
 
 import { ChatMention, CoworkError, CoworkConversationRow } from './cowork.types';
-import { setThreadId } from './cowork.service';
 import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
-  invalidateAssistant,
   langgraphHeaders,
   requireLanggraphBase,
 } from './cowork-langgraph';
-import { stripDuplicateUserTurn } from './cowork-thread';
+import { refreshAssistantAfterRun404, stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
-import { recordUsage } from './cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, isCurrentChatUsageMessage, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 import { classifyLanggraphRunError, readAssistantStreamText, readLanggraphSseFrame } from './cowork-reply-text';
 import { createCoworkRunDeadline } from './cowork-run-deadline';
@@ -60,14 +58,14 @@ export async function* streamConversationMessage(
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await stripDuplicateUserTurn(
-    conversation,
-    await withConversationContext(conversation, content, mentions)
-  );
+  const originalPayload = await withConversationContext(conversation, content, mentions);
+  const dedupeThreadId = conversation.langgraph_thread_id;
+  const payloadMessages = await stripDuplicateUserTurn(conversation, originalPayload);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
+    const usageRunRef = conversation.graph_id === 'chat_agent' ? crypto.randomUUID() : undefined;
     const deadline = createCoworkRunDeadline(
       aiHeaders['x-cowork-ai-provider'] === 'local_ai' ? 90000 : 300000,
       signal
@@ -76,8 +74,10 @@ export async function* streamConversationMessage(
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
       JSON.stringify({
+        ...(usageRunRef ? { config: { configurable: { nasven_usage_run: usageRunRef } } } : {}),
         assistant_id: assistantId,
-        input: { messages: payloadMessages },
+        // Deduplication evidence belongs only to the thread that supplied it.
+        input: { messages: threadId === dedupeThreadId ? payloadMessages : originalPayload },
         stream_mode: ['messages'],
       }),
       deadline,
@@ -85,10 +85,8 @@ export async function* streamConversationMessage(
     );
     if (res.status === 404 && attempt === 0) {
       void res.body?.cancel().catch(() => undefined);
-      // Thread or assistant vanished (service restart) - recreate both once.
-      invalidateAssistant(conversation.graph_id);
-      conversation.langgraph_thread_id = null;
-      await setThreadId(conversation.user_id, conversation.id, null);
+      await refreshAssistantAfterRun404(conversation, assistantId);
+      deadline.throwIfAborted();
       continue;
     }
     if (!res.ok || !res.body) {
@@ -104,7 +102,7 @@ export async function* streamConversationMessage(
     let buffer = '';
     const lastById = new Map<string, string>();
     let finalReply = '';
-    const lastUsage = { tokensIn: 0, tokensOut: 0 };
+    let lastUsage = extractUsageFromMessages([]);
 
     const handlePayload = (payload: string): CoworkStreamEvent[] => {
       let parsed: unknown;
@@ -116,6 +114,9 @@ export async function* streamConversationMessage(
       if (!Array.isArray(parsed)) return [];
       const events: CoworkStreamEvent[] = [];
       for (const item of parsed) {
+        // The ordinary chat wrapper is the only attributable final message;
+        // never aggregate repeated provider callback/chunk metadata.
+        if (isCurrentChatUsageMessage(item, usageRunRef)) lastUsage = extractUsageFromMessages([item], usageRunRef);
         const text = readAssistantStreamText(item);
         if (!text) continue;
         const msg = item as { id?: string };
@@ -123,13 +124,6 @@ export async function* streamConversationMessage(
         const prev = lastById.get(id) ?? '';
         const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
         lastById.set(id, text);
-        const u = (msg as { usage_metadata?: Record<string, unknown> }).usage_metadata;
-        if (u && typeof u === 'object') {
-          const inp = u.input_tokens ?? u.prompt_tokens;
-          const out = u.output_tokens ?? u.completion_tokens;
-          if (typeof inp === 'number' && Number.isFinite(inp)) lastUsage.tokensIn = inp;
-          if (typeof out === 'number' && Number.isFinite(out)) lastUsage.tokensOut = out;
-        }
         if (text.length > 200_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
         }
@@ -192,6 +186,7 @@ export async function* streamConversationMessage(
       graphId: conversation.graph_id,
       tokensIn: lastUsage.tokensIn,
       tokensOut: lastUsage.tokensOut,
+      metadata: { usageScope: lastUsage.tokensIn === null ? 'unreported' : CHAT_REPLY_USAGE_SCOPE },
       latencyMs: Date.now() - startedAt,
     });
     yield { type: 'done', reply: finalReply };

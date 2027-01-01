@@ -16,6 +16,28 @@ Creates an account in `users`, guarantees default master organization (`00000000
 
 **Status (`Rule 06 §4.5`):** IMPLEMENTED — Registration reads/writes only `users`, `organizations`, `workspaces`, `organization_members`, `user_otps`, and the Vedic `astrology_api_keys` extension. Database engine: Neon PostgreSQL via Hyperdrive (`pg` adapter); Cloudflare D1 is not used.
 
+**Identity uniqueness (v1, IMPLEMENTED after migration 0110).** Registration,
+student registration and signup share one users table. Duplicate email returns
+409 `EMAIL_EXISTS`; a conflicting phone returns 409 `PHONE_EXISTS` instead of a
+database error. The error envelope is `{"success":false,"error":{"code":"PHONE_EXISTS","message":"This phone number is already registered"}}`.
+Consumers should handle any 409 without assuming which field wins a race.
+Profile identity is not proof of ownership. Sign in with the original email;
+registration never links accounts or changes an existing password.
+
+PostgreSQL compares trimmed lowercase email, ignoring dots and +tags only for
+personal gmail.com and googlemail.com inboxes. Phone punctuation is ignored,
+without guessing country codes. Optional phone is not a verified factor.
+Owner registration and tenant creation use the same indexes. New organization,
+workspace, user and membership writes commit together before OTP delivery.
+The mock database does not emulate these constraints.
+
+Before rollout, check for collisions under these rules on a protected copy.
+Migration 0110 stops on conflicts. Reconcile ownership manually, never merge
+automatically. Schedule index creation during low traffic (writes can block).
+Rehearse on a production-sized copy first. Budget a maintenance window for both indexes. Abort on a 3-second lock wait or 60-second statement timeout and retry after rollback.
+Retain the additive indexes on code rollback. Test on a disposable local DB
+with NODE_ENV=test and USE_REAL_DB=true via backend/tests/test-registration-identity.ts.
+
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
 ```json
@@ -214,6 +236,29 @@ Login, 2FA and password-reset throttling use the durable `login_attempts` table 
 NASVEN is its own identity provider. Browser and server clients obtain an authorization code from `GET /api/v1/oauth/authorize` (using the `.nasven.com` SSO session) and exchange it at `POST /api/v1/oauth/token` for a normal session-backed access token. Codes are single-use, expire in five minutes, are bound to one client and one exact redirect URI, and are stored only as SHA-256 digests. Public clients must use PKCE (S256). Client registration is superadmin-only at `/api/v1/admin/auth/oauth/clients`. Full contract: [oauth.md](./oauth.md).
 
 ---
+
+## Registration v2 migration (IMPLEMENTED in source, activation pending)
+
+Deploy Core API before deploying the Account form. Configure a Cloudflare
+Managed Turnstile widget for the account host. Set TURNSTILE_SITE_KEY (public),
+TURNSTILE_SECRET_KEY (server secret only) and TURNSTILE_HOSTNAMES (comma-separated
+exact hostnames without schemes or ports) on the API runtime. Do not log tokens.
+Use different credentials for previews. Verify with a real staging signup.
+
+1. Public GET /api/v2/auth/registration-config returns 200
+   `{"success":true,"data":{"siteKey":"public-widget-key"}}`. Render the official
+   explicit widget with action register and appearance interaction-only.
+2. POST /api/v2/auth/register, /api/v2/auth/student/register,
+   /api/v2/auth/signup or /api/v2/auth/register-org with Content-Type
+   application/json. Send the corresponding v1 fields plus turnstileToken,
+   e.g. `{"email":"person@example.org","fullName":"Example Person","password":"<password>","turnstileToken":"<one-time token>"}`.
+   No prior authentication required. Generate a fresh token for each attempt.
+3. After Siteverify confirms success, hostname and action, the matching v1
+   handler runs. Its 201 response and OTP verification steps are unchanged.
+   Missing, expired, reused or rejected challenges return 403
+   `{"success":false,"error":{"code":"HUMAN_CHECK_FAILED","message":"Please repeat the verification"}}`.
+   Missing configuration and upstream transport failures return 503 CHECK_UNAVAILABLE.
+   Never retry via v1 after a failed challenge.
 
 ## 1A. Admin Console Authentication (`/api/v1/admin/auth/*`)
 
@@ -629,3 +674,32 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 
 ### 5.2 Anomalous IP & New Device Detection
 When a user logs in (`LOGIN_SUCCESS` or `2FA_VERIFIED`), the system queries previous logins for that user. If the connecting IP address has never been seen before, an automated security alert email is immediately dispatched via `MailerService` alerting the user of the new device, IP address, and timestamp with guidance to revoke sessions if unauthorized.
+
+## Shared account username (v1, IMPLEMENTED, migration 0111)
+
+All products use the authenticated central user ID, independent of the active
+organization. A username is optional, is not a login credential or an access
+grant, and must not replace the UUID for authorization. Existing signup and
+login payloads are unchanged. Use `Authorization: Bearer <access token>` or the
+existing authenticated session. Responses are private and not cached.
+
+- `GET /api/v1/auth/username` takes no body. 200
+  `{"success":true,"data":{"username":null}}` before the first claim.
+- `PUT /api/v1/auth/username` requires a verified account and
+  `Content-Type: application/json`. Send `{"username":"Asha_7"}`. Names are
+  trimmed, lowercased, 3–30 ASCII letters, digits, underscores or hyphens,
+  starting with a letter or digit. 200
+  `{"success":true,"data":{"username":"asha_7"}}` on claim, retry and later GET.
+  No client-supplied user or organization ID is used.
+- Standard session errors apply (401 without authentication). PUT returns
+  400 INVALID_USERNAME on malformed input and 409 on a conflicting claim,
+  unverified account or attempt to replace a name, e.g.
+  `{"success":false,"error":{"code":"USERNAME_UNAVAILABLE","message":"Username unavailable"}}`.
+  Database errors return 503 USERNAME_FAILED.
+
+The table account_usernames has one row per claimant. Claiming a name creates
+no public profile. Existing VartaLekh names are imported under a write lock.
+Inspect names for collisions or invalid syntax before deployment. Migration
+aborts on invalid data. Existing author renames update the shared name and
+release the previous name. No historical reservation or automatic identity
+merging is implied. Keep the table and synchronization trigger on app rollback.

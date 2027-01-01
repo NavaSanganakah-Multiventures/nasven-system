@@ -9,6 +9,10 @@ metadata:
 
 This skill ensures all code follows security best practices and identifies potential vulnerabilities.
 
+## NASVEN security controls
+
+When reviewing NASVEN System changes, use [the security reference pack](../security-audit/references/nasven-security/README.md) for applicable WEB/LEAK/DEV control IDs and evidence. Check API-version compatibility and tenant ownership alongside auth, input/output and payment controls. Report only supported findings; production controls not verified in code or approved tests remain unverified.
+
 ## When to Activate
 
 - Implementing authentication or authorization

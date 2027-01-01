@@ -12,11 +12,12 @@ name: Deploy Cowork LangGraph — Oracle VPS (Rule 24)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/services/heavy-worker/langgraph_cowork/**'
-      - '.github/workflows/deploy-cowork.yml'
+    inputs:
+      release_sha:
+        description: Full reviewed main commit SHA for production
+        type: string
+        required: true
+
 
 permissions:
   contents: read
@@ -26,7 +27,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-check:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/release-check.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    with:
+      release_sha: ${{ inputs.release_sha }}
+
   deploy-langgraph-oracle:
+    if: github.run_attempt == 1
+    environment: production
+    needs: release-check
     name: Deploy LangGraph service to Oracle VPS
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -104,7 +119,7 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts
           ssh -p "$ORACLE_PORT" "$ORACLE_USER@$ORACLE_HOST" \
-            "APP_DIR='$APP_DIR' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" <<'REMOTE'
+            "APP_DIR='$APP_DIR' RELEASE_SHA='$GITHUB_SHA' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" <<'REMOTE'
           set -e
           NASVEN_GITHUB_TOKEN="$(printf '%s' "${NASVEN_GITHUB_TOKEN_B64:-}" | base64 -d 2>/dev/null || true)"
           export NASVEN_GITHUB_TOKEN GIT_TERMINAL_PROMPT=0
@@ -126,8 +141,10 @@ jobs:
             echo "[WARN] Discarding local changes to tracked files on the Oracle VPS."
             git reset --hard HEAD
           fi
-          echo "== Pulling latest main"
-          git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed on Oracle (non-fast-forward). Manual intervention required."; exit 1; }
+          git_auth fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_SHA"
+          git merge --ff-only "$RELEASE_SHA"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           if ! command -v docker >/dev/null 2>&1; then
             echo "== Docker not found — installing from the Docker apt repo (explicit package list: the get.docker.com script also installs docker-model-plugin, which does not exist for EOL releases such as Ubuntu focal — apt exit 100, run 49746741089)"
             sudo install -m 0755 -d /etc/apt/keyrings
@@ -224,6 +241,11 @@ jobs:
         run: rm -f .cowork.env
 
   link-core-api:
+    concurrency:
+      group: nasven-production-schema
+      cancel-in-progress: false
+    if: github.run_attempt == 1
+    environment: production
     name: Link AWS core-api to Oracle LangGraph
     needs: deploy-langgraph-oracle
     runs-on: ubuntu-latest
@@ -260,9 +282,10 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
           ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "APP_DIR='$APP_DIR' ORACLE_HOST='$ORACLE_HOST' COWORK_SECRET_B64='$SECRET_B64' bash -s" <<'REMOTE'
+            "APP_DIR='$APP_DIR' RELEASE_SHA='$GITHUB_SHA' ORACLE_HOST='$ORACLE_HOST' COWORK_SECRET_B64='$SECRET_B64' bash -s" <<'REMOTE'
           set -e
           cd "$APP_DIR"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA" || exit 1
           if [ ! -f .env ]; then echo "::error::.env not found in $APP_DIR — run the full VPS deploy (deploy-vps.yml) first."; exit 1; fi
           COWORK_SECRET="$(printf '%s' "$COWORK_SECRET_B64" | base64 -d)"
           sed -i '/^COWORK_LANGGRAPH_URL=/d; /^COWORK_LANGGRAPH_SECRET=/d' .env

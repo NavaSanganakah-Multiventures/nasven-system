@@ -8,7 +8,11 @@
  */
 
 import { app } from '../services/core-api/src/index';
-import type { CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
+import { Hono } from 'hono';
+import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
+import { CoworkConnectorsController } from '../services/core-api/src/modules/cowork/cowork-connectors.controller';
+import { streamConversationMessage, type CoworkStreamEvent } from '../services/core-api/src/modules/cowork/cowork-stream';
+import { invalidateAssistant, sendConversationMessage, type ChatContent } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { aiProviderOverride, CoworkConversationsController } from '../services/core-api/src/modules/cowork/cowork-conversations.controller';
 import {
   extractReplyText,
@@ -16,7 +20,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork.service';
 import {
   fetchThreadMessagesDetailed,
-  lastConversationalIsHumanText,
+  lastConversationalMatchesUserContent,
   messageContentText,
   threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork-thread';
@@ -45,7 +49,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
-import { oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
+import { fail, oauthStateCookie, optionalString } from '../services/core-api/src/modules/cowork/cowork-http';
 import { discoveryUrls, pkceChallenge, refreshOAuthTokens } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
@@ -63,12 +67,18 @@ import {
   detectPlainTextMentions,
   withPlainTextMentions,
 } from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
-import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, getMyUsage } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { classifyLanggraphRunError, hasLanggraphWaitError, readAssistantStreamText, readLanggraphSseFrame } from '../services/core-api/src/modules/cowork/cowork-reply-text';
 import { createCoworkRunDeadline } from '../services/core-api/src/modules/cowork/cowork-run-deadline';
+import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
+import { invalidateAssistant as invalidateScheduledAssistant } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   buildZohoAuthorizeUrl,
+  exchangeZohoCode,
+  deleteZohoConnection,
+  publicConnectionView,
+  type ConnectionRow,
   getZohoConnection,
   upsertZohoConnection,
   zohoBooksConfigured,
@@ -76,9 +86,12 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
 import {
   ZOHO_BOOKS_MODULES,
+  getZohoAccessToken,
+  zohoBooksGetJson,
   isZohoBooksModule,
   saveZohoOrgId,
 } from '../services/core-api/src/modules/cowork/cowork-zoho';
+import { zohoBooksWriteJson, zohoBooksGetBinary } from '../services/core-api/src/modules/cowork/cowork-zoho-write';
 import { parseZohoOrganizations, pickSingleZohoOrgId } from '../services/core-api/src/modules/cowork/cowork-zoho-org';
 import {
   AI_PROVIDERS,
@@ -388,10 +401,144 @@ assert(
   'threadMessagesForClient collapses consecutive duplicate user turns only'
 );
 assert(messageContentText([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]) === 'ab', 'messageContentText joins text blocks');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
-assert(lastConversationalIsHumanText([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
-assert(lastConversationalIsHumanText([], 'hi') === false && lastConversationalIsHumanText(null, 'hi') === false, 'dedupe: empty/non-array -> false');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
+assert(lastConversationalMatchesUserContent([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
+assert(lastConversationalMatchesUserContent([], 'hi') === false && lastConversationalMatchesUserContent(null, 'hi') === false, 'dedupe: empty/non-array -> false');
+
+// Attachment identity + recovery use real wait/stream paths with synthetic IO.
+{
+  const prompt = 'इस छवि में क्या है, बताओ।';
+  const image = (data: string) => [{ type: 'text', text: prompt }, { type: 'image', mimeType: 'image/jpeg', data }];
+  const a = image('/9j/abc='), b = image('/9j/def=');
+  const normalizedA = [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/abc=' } }];
+  const remote = [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'https://synthetic.invalid/image' } }];
+  const human = (content: unknown) => ({ type: 'human', content });
+  assert(!lastConversationalMatchesUserContent([human(a)], b), 'same caption with distinct attachments is a new turn');
+  assert(lastConversationalMatchesUserContent([human(normalizedA)], a), 'same image and text across known block forms matches retry');
+  assert(lastConversationalMatchesUserContent([human(a.slice(1))], a.slice(1)), 'attachment-only same image matches retry');
+  assert(!lastConversationalMatchesUserContent([human(a)], prompt), 'text-only retry is not identical to an image turn');
+  assert(!lastConversationalMatchesUserContent([human(remote)], remote), 'unverified external image reference cannot prove duplicate');
+  const mapped = threadMessagesForClient([human(a), human(normalizedA), human(b), human(b.slice(1))]);
+  assert(JSON.stringify(mapped) === JSON.stringify([{ role: 'user', text: prompt }, { role: 'user', text: prompt }, { role: 'user', text: '[छवि]' }]), 'history keeps distinct attachments, collapses exact retry and exposes no image data');
+
+  const originalFetch = globalThis.fetch, originalQuery = db.query;
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const uid = 'synthetic-turn-user', cid = 'synthetic-turn-chat';
+  let currentThread: string | null = 'old-thread';
+  let history: unknown = normalizedA;
+  let oldStatus: number | 'network' = 200, retryStatus = 200, stateStatus = 200;
+  let rotateAssistant = false, assistantSearches = 0, threadCreates = 0;
+  let observedThread: string | null = null;
+  let requests: Array<{ thread: string; assistant: string; provider: string | null; messages: Array<{ role: string; content: unknown }> }> = [];
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    if (!params.includes(uid)) throw new Error('unexpected fixture user');
+    let rows: unknown[] = [];
+    if (sql.includes('FROM cowork_knowledge_bases')) rows = [{ id: 'kb-fixture', name: 'Test' }];
+    else if (sql.includes('FROM cowork_kb_documents')) rows = [{ kb_id: 'kb-fixture', title: 'Test', body: 'Synthetic context' }];
+    else if (sql.includes('FROM cowork_ai_providers') || sql.includes('INSERT INTO cowork_usage_events')) { /* no provider secrets or writes */ }
+    else if (sql.includes('UPDATE cowork_conversations SET langgraph_thread_id')) {
+      if (sql.includes('IS NULL') && currentThread !== null) return { rows: [], rowCount: 0, command: 'UPDATE' };
+      currentThread = params[2] as string | null;
+      if (sql.includes('RETURNING')) rows = [{ langgraph_thread_id: currentThread }];
+    } else throw new Error('unexpected fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/threads/old-thread/state') {
+      return stateStatus === 200 ? Response.json({ values: { messages: [human(history)] } }) : new Response('', { status: stateStatus });
+    }
+    if (url.pathname === '/assistants/search') {
+      assistantSearches++;
+      return Response.json([{ assistant_id: rotateAssistant && assistantSearches > 1 ? 'refreshed-assistant' : 'synthetic-assistant' }]);
+    }
+    if (url.pathname === '/threads') { threadCreates++; return Response.json({ thread_id: 'new-thread' }); }
+    const path = /^\/threads\/(old-thread|new-thread)\/runs\/(wait|stream)$/.exec(url.pathname);
+    if (!path) throw new Error('unexpected fixture path');
+    const body = JSON.parse(String(init?.body)) as { assistant_id: string; input: { messages: typeof requests[number]['messages'] } };
+    requests.push({ thread: path[1], assistant: body.assistant_id, messages: body.input.messages, provider: new Headers(init?.headers).get('x-cowork-ai-provider') });
+    if (path[1] === 'old-thread') {
+      if (oldStatus === 'network') throw new TypeError('synthetic network failure');
+      const status = requests.length === 1 ? oldStatus : retryStatus;
+      if (status !== 200) return new Response('', { status });
+    }
+    const reply = [{ type: 'ai', id: 'synthetic-reply', content: 'ok' }];
+    return path[2] === 'wait' ? Response.json({ messages: reply }) : new Response('event: messages\ndata: ' + JSON.stringify(reply) + '\n\n');
+  }) as typeof fetch;
+  const run = async (mode: 'wait' | 'stream', input: ChatContent): Promise<string> => {
+    currentThread = 'old-thread'; requests = []; assistantSearches = 0; threadCreates = 0; invalidateAssistant('chat_agent');
+    const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: 'chat_agent', langgraph_thread_id: currentThread, title: 'Fixture', created_at: new Date(), updated_at: new Date() };
+    try {
+      if (mode === 'wait') return await sendConversationMessage(conversation, input, 'local_ai');
+      for await (const event of streamConversationMessage(conversation, input, undefined, 'local_ai')) if (event.type === 'done') return event.reply;
+      return 'no-done';
+    } catch (e) {
+      if (!(e instanceof CoworkError)) throw e;
+      if (e.code === 'AGENT_THREAD_UNAVAILABLE') {
+        assert(e.status === 502, mode + ': internal unavailable status');
+        const route = new Hono();
+        route.get('/', c => fail(c, e));
+        const response = await route.request('/');
+        assert(response.status === 503, mode + ': controller maps unavailable to HTTP 503');
+        assert((await response.json()).error.code === e.code, mode + ': unavailable envelope code');
+        if (mode === 'stream') {
+          async function* rejectedRun(): AsyncGenerator<CoworkStreamEvent> { throw e; }
+          const sse = CoworkConversationsController.createCoworkSseBody(rejectedRun(), async () => {});
+          const frame = await new Response(sse).text();
+          assert(frame.includes('\"type\":\"error\"') && frame.includes('\"code\":\"AGENT_THREAD_UNAVAILABLE\"'),
+            'stream: pre-delta missing thread produces public SSE error frame');
+        }
+      }
+      return e.code;
+    } finally { observedThread = conversation.langgraph_thread_id; }
+  };
+  const users = (i: number) => requests[i].messages.filter(m => m.role === 'user');
+  try {
+    for (const mode of ['wait', 'stream'] as const) {
+      history = normalizedA; oldStatus = 200;
+      assert(await run(mode, b) === 'ok' && requests.length === 1 && JSON.stringify(users(0)[0]?.content) === JSON.stringify(b), mode + ': distinct image is sent once');
+      assert(await run(mode, a) === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': identical image retry preserved');
+      history = 'same';
+      assert(await run(mode, 'same') === 'ok' && requests.length === 1 && users(0).length === 0, mode + ': ordinary text retry preserved');
+      history = normalizedA; oldStatus = 404; stateStatus = 404;
+      assert(await run(mode, a) === 'AGENT_THREAD_UNAVAILABLE' && requests.length === 1 &&
+        currentThread === 'old-thread' && observedThread === 'old-thread' && threadCreates === 0,
+        mode + ': missing thread is preserved, no new thread or replay');
+      stateStatus = 500;
+      assert(await run(mode, a) === 'AGENT_THREAD_UNAVAILABLE' && requests.length === 1 &&
+        observedThread === 'old-thread' && threadCreates === 0, mode + ': uncertain history cannot trigger recreation');
+      stateStatus = 200; rotateAssistant = false;
+      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 1 && threadCreates === 0,
+        mode + ': same assistant ID cannot justify retry');
+      rotateAssistant = true;
+      assert(await run(mode, a) === 'ok' && requests.length === 2 &&
+        requests.every(r => r.thread === 'old-thread' && r.provider === 'local_ai') &&
+        requests[0].assistant !== requests[1].assistant && users(0).length === 0 && users(1).length === 0 &&
+        requests[0].messages[0]?.content === requests[1].messages[0]?.content &&
+        currentThread === 'old-thread' && observedThread === 'old-thread' && threadCreates === 0,
+        mode + ': refreshed assistant retries same confirmed thread with unchanged deduplication');
+      retryStatus = 404;
+      assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 2 &&
+        observedThread === 'old-thread' && threadCreates === 0, mode + ': second 404 never creates a thread');
+      retryStatus = 200; rotateAssistant = false;
+      for (const status of [500, 429]) {
+        oldStatus = status;
+        assert(await run(mode, a) === 'AGENT_UPSTREAM_ERROR' && requests.length === 1 && currentThread === 'old-thread', mode + ': non-404 never replays or switches provider');
+      }
+      oldStatus = 'network';
+      assert(await run(mode, a) === 'AGENT_UNAVAILABLE' && requests.length === 1 && currentThread === 'old-thread', mode + ': ambiguous network failure never replays');
+    }
+  } finally {
+    invalidateAssistant('chat_agent'); globalThis.fetch = originalFetch; db.query = originalQuery;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 
 // 4. Content validation
 assert(validateContent('  hello  ').firstText === 'hello', 'validateContent trims text');
@@ -446,6 +593,88 @@ assert(!cronMinIntervalOk('* * * * *'), 'every-minute cron rejected (<15min)');
 assert(!cronMinIntervalOk('*/10 * * * *'), '10-minute step rejected');
 assert(cronMinIntervalOk('*/15 * * * *'), '15-minute step accepted');
 assert(cronMinIntervalOk('0 9 * * *'), 'daily cron accepted');
+
+// Real scheduled-run entry point: claimed attempts, not successful completions,
+// consume the per-tick bound. Every provider request and DB write is synthetic.
+{
+  const originalQuery = db.query, originalFetch = globalThis.fetch, RealDate = Date;
+  const at = RealDate.parse('2026-01-15T03:30:05Z');
+  class FixedDate extends RealDate {
+    constructor(value?: string | number | Date) {
+      super(value instanceof RealDate ? value.getTime() : value ?? at);
+    }
+    static now() { return at; }
+  }
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  globalThis.Date = FixedDate as DateConstructor;
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const makeRows = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({
+    id: prefix + i, user_id: prefix + '-user-' + i, name: 'Fixture', prompt: 'fixture-schedule-' + prefix + i,
+    cron_expr: '*/15 * * * *', last_run_at: null as string | null,
+  }));
+  let due = makeRows('f', 12), claims: string[] = [], denied: string[] = [], creations: string[] = [], runs: string[] = [];
+  let deny = new Set<string>(), succeed = new Set<string>(), failCreate = new Set<string>(), threadSequence = 0;
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    let rows: unknown[] = [];
+    if (sql.includes('FROM cowork_schedules WHERE enabled = TRUE') ||
+        (sql.includes('FROM cowork_schedules') && sql.includes('WHERE enabled = TRUE'))) {
+      rows = due.map(row => ({ ...row }));
+    } else if (sql.includes('UPDATE cowork_schedules') && sql.includes("date_trunc('minute', last_run_at) < $3")) {
+      const row = due.find(item => item.id === params[0] && item.user_id === params[1]);
+      if (!row || deny.has(row.id) || row.last_run_at) { denied.push(String(params[0])); }
+      else {
+        if (params[2] !== '2026-01-15T03:30:00.000Z') throw new Error('fixture minute mismatch');
+        row.last_run_at = new Date().toISOString(); claims.push(row.id); rows = [{ id: row.id }];
+      }
+    } else if (sql.includes('COUNT(*)') && sql.includes('cowork_conversations')) rows = [{ c: 0 }];
+    else if (sql.includes('INSERT INTO cowork_conversations')) {
+      const user = String(params[0]); creations.push(user);
+      if (failCreate.has(user)) throw new Error('synthetic create failed');
+      rows = [{ id: 'fixture-conv-' + creations.length, user_id: user, agent_id: null, graph_id: 'chat_agent', langgraph_thread_id: null, title: 'Fixture', created_at: new Date(), updated_at: new Date() }];
+    } else if (sql.includes('FROM cowork_knowledge_bases') || sql.includes('FROM cowork_ai_providers') ||
+        sql.includes('INSERT INTO cowork_usage_events') || (sql.includes('UPDATE cowork_conversations') && sql.includes('updated_at'))) { /* no external context or DB writes */ }
+    else if (sql.includes('UPDATE cowork_conversations SET langgraph_thread_id') && sql.includes('RETURNING langgraph_thread_id')) rows = [{ langgraph_thread_id: params[2] }];
+    else throw new Error('unexpected scheduler fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'fixture-assistant' }]);
+    if (url.pathname === '/threads') return Response.json({ thread_id: 'fixture-thread-' + (++threadSequence) });
+    if (/^\/threads\/fixture-thread-\d+\/runs\/wait$/.test(url.pathname)) {
+      const message = JSON.parse(String(init?.body)).input.messages.find((m: {role: string}) => m.role === 'user');
+      const id = String(message?.content).replace(/^fixture-schedule-/, '');
+      if (!due.some(row => row.id === id)) throw new Error('unexpected scheduler fixture prompt');
+      runs.push(id);
+      return succeed.has(id) ? Response.json({ messages: [{ type: 'ai', content: 'ok' }] }) : new Response('', { status: 500 });
+    }
+    throw new Error('unexpected fixture endpoint');
+  }) as typeof fetch;
+  try {
+    const first = await CoworkScheduler.tick(true);
+    assert(first.ran === 0 && claims.length === 10 && creations.length === 10 && runs.length === 10,
+      'scheduler all failures use exactly ten claimed attempt slots; ran remains success count');
+    const second = await CoworkScheduler.tick(true);
+    assert(second.ran === 0 && claims.length === 12 && runs.length === 12 && new Set(runs).size === 12,
+      'same-minute later tick may process fresh due rows but never replays failed claimed runs');
+    due = makeRows('m', 16); for (const row of due.slice(1, 6)) row.user_id = 'm-shared-user';
+    claims = []; denied = []; creations = []; runs = [];
+    deny = new Set(['m0']); failCreate = new Set(['m-shared-user']);
+    succeed = new Set(['m6', 'm8']);
+    const mixed = await CoworkScheduler.tick(true);
+    assert(mixed.ran === 2 && claims.length === 10 && creations.length === 10 && runs.length === 7 &&
+      claims.filter(id => ['m1', 'm2', 'm3'].includes(id)).length === 3 &&
+      !claims.includes('m4') && !claims.includes('m5') && denied.includes('m0') && !claims.includes('m0'),
+      'failed create counts toward global/per-user attempt cap, unclaimed row does not, successes reported accurately');
+  } finally {
+    invalidateScheduledAssistant('chat_agent'); db.query = originalQuery; globalThis.fetch = originalFetch; globalThis.Date = RealDate;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 
 // 6b. Per-user skills context formatter (caps)
 assert(formatUserSkillsContext([]) === '', 'empty skills -> empty context');
@@ -606,6 +835,8 @@ assert(await saveZohoOrgId('zoho-org-user', '222222'), 'zoho org B saved');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '222222', 'zoho org B persisted');
 assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A re-saved after B');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted after switch back');
+await upsertZohoConnection('zoho-org-user', { accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: new Date(Date.now() + 3600_000) });
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 're-consent preserves selected organization');
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '60093469161' }] }) === '60093469161', 'single zoho org auto-detected');
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '222222' }] }) === null, 'multiple zoho orgs are not auto-picked');
 assert(pickSingleZohoOrgId({ organizations: [] }) === null, 'zero zoho orgs -> null');
@@ -624,7 +855,133 @@ assert(!zohoBooksConfigured(), 'zoho not configured without env');
 process.env.ZOHO_BOOKS_CLIENT_ID = 'cid';
 process.env.ZOHO_BOOKS_CLIENT_SECRET = 'csecret';
 assert(zohoBooksConfigured(), 'zoho configured with both env vars');
-assert(buildZohoAuthorizeUrl('state123').includes('prompt=consent'), 'zoho authorize asks for consent so a refresh token is issued');
+const zohoAuth = new URL(buildZohoAuthorizeUrl('state123'));
+assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParams.get('access_type') === 'offline', 'zoho requests consent and offline grant');
+{
+  const watchdog = setTimeout(() => { console.error('FAIL: Zoho session tests did not settle'); process.exit(1); }, 10000);
+  const originalFetch = globalThis.fetch, originalQuery = db.query;
+  const userId = 'synthetic-zoho-session';
+  const fixture = (access = 'old-token', refresh: string | null = 'durable-grant', expiry = -1000): ConnectionRow => ({
+    id: crypto.randomUUID(), user_id: userId, provider: 'zoho_books', status: 'connected',
+    access_token_encrypted: CryptoEngine.encryptAes256Gcm(access),
+    refresh_token_encrypted: refresh ? CryptoEngine.encryptAes256Gcm(refresh) : null,
+    token_expires_at: new Date(Date.now() + expiry), scopes: ZOHO_BOOKS_SCOPE, external_org_id: '123456',
+    created_at: new Date(), updated_at: new Date(),
+  });
+  let stored: ConnectionRow | null = fixture(), grants = 0, booksCalls = 0;
+  let tokenResponse: Record<string, unknown> = { access_token: 'new-token', expires_in: 3600 };
+  let onRefresh: (() => Promise<void>) | undefined, onOldRead: (() => Promise<void>) | undefined;
+  let oldReads = 0, rejectAll = false;
+  const codeFor = async (call: () => Promise<unknown>) => {
+    try { await call(); return ''; } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
+  };
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    if (!sql.includes('cowork_connections') || params[0] !== userId) throw new Error('unexpected synthetic query');
+    if (sql.startsWith('SELECT')) return { rows: stored ? [{...stored}] : [], rowCount: stored ? 1 : 0, command: 'SELECT' };
+    if (sql.startsWith('INSERT') && stored && sql.includes('id = EXCLUDED.id') && sql.includes('scopes = COALESCE(EXCLUDED.scopes, cowork_connections.scopes)')) {
+      stored = { ...stored, id: crypto.randomUUID(), access_token_encrypted: params[2] as string, refresh_token_encrypted: params[3] as string, token_expires_at: params[4] as string, scopes: (params[5] as string | null) ?? stored.scopes };
+      return { rows: [], rowCount: 1, command: 'INSERT' }; }
+    if (sql.startsWith('DELETE')) { stored = null; return { rows: [], rowCount: 1, command: 'DELETE' }; }
+    if (sql.startsWith('UPDATE') && sql.includes('access_token_encrypted = $8 AND refresh_token_encrypted = $9 RETURNING *')) {
+      if (!stored || stored.id !== params[2] || stored.access_token_encrypted !== params[7] || stored.refresh_token_encrypted !== params[8]) return { rows: [], rowCount: 0, command: 'UPDATE' };
+      stored = { ...stored, access_token_encrypted: params[3] as string,
+        refresh_token_encrypted: params[4] as string, token_expires_at: params[5] as string,
+        scopes: (params[6] as string | null) ?? stored.scopes };
+      return { rows: [{...stored}], rowCount: 1, command: 'UPDATE' };
+    }
+    throw new Error('unexpected synthetic operation');
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (input === 'https://accounts.zoho.in/oauth/v2/token') {
+      if ((init?.body as URLSearchParams).get('grant_type') === 'refresh_token') {
+        if (!stored?.refresh_token_encrypted || (init?.body as URLSearchParams).get('refresh_token') !== CryptoEngine.decryptAes256Gcm(stored.refresh_token_encrypted)) throw new Error('refresh did not use persisted synthetic grant');
+        grants++;
+        await onRefresh?.();
+      }
+      return new Response(JSON.stringify(tokenResponse));
+    }
+    if (input === 'https://www.zohoapis.in/books/v3/organizations') {
+      booksCalls++;
+      if (rejectAll) return new Response('{}', { status: 401 });
+      if (new Headers(init?.headers).get('Authorization') === 'Zoho-oauthtoken old-token') {
+        oldReads++;
+        if (oldReads === 2) await onOldRead?.();
+        return new Response('{}', { status: 401 });
+      }
+      return new Response(JSON.stringify({ organizations: [{ organization_id: '123456' }] }));
+    }
+    throw new Error('unexpected synthetic Zoho endpoint');
+  }) as typeof fetch;
+  try {
+    assert(await codeFor(() => exchangeZohoCode('synthetic-code')) === 'ZOHO_RECONNECT_REQUIRED', 'access-only OAuth grant cannot appear durably connected');
+    tokenResponse = { access_token: 'grant-token', refresh_token: 'new-refresh', expires_in: 3600, api_domain: 'https://www.zohoapis.in' };
+    const bundle = await exchangeZohoCode('synthetic-code');
+    for (const api_domain of ['www.zohoapis.in/', 'https://www.zohoapis.in/books/v3/', 'https://api.zoho.in']) {
+      tokenResponse.api_domain = api_domain; assert((await exchangeZohoCode('synthetic-code')).accessToken === 'grant-token', 'India API domain normalized without following it');
+    }
+    assert(bundle.refreshToken === 'new-refresh' && bundle.scopes === ZOHO_BOOKS_SCOPE, 'offline consent receives durable grant and requested scope when omitted');
+    tokenResponse = { access_token: 'foreign-token', refresh_token: 'foreign-grant', api_domain: 'https://www.zohoapis.com' };
+    for (const api_domain of ['https://www.zohoapis.com', 'https://www.zohoapis.in.evil.example', 'https://evil.example@www.zohoapis.in', 'https://www.zohoapis.in/unexpected']) {
+      tokenResponse.api_domain = api_domain; assert(await codeFor(() => exchangeZohoCode('synthetic-code')) === 'ZOHO_REGION_MISMATCH', 'nonallowlisted provider URL rejected');
+    }
+    stored = fixture('legacy', null);
+    assert(publicConnectionView(stored)?.reauthorization_required === true && await codeFor(() => getZohoAccessToken(userId)) === 'ZOHO_RECONNECT_REQUIRED', 'expired access-only connection requires actual re-consent');
+
+    stored = fixture();
+    tokenResponse = { access_token: 'new-token', refresh_token: 'rotated-grant', expires_in: 120 };
+    const route = new Hono<{ Variables: { user: { userId: string } } }>();
+    route.use('*', async (c, next) => { c.set('user', { userId }); await next(); });
+    route.get('/organizations', CoworkConnectorsController.listZohoOrganizations);
+    const [a, b] = await Promise.all([route.request('/organizations'), route.request('/organizations')]);
+    assert(a.status === 200 && b.status === 200 && grants === 1, 'real organizations controller shares one expired-token refresh');
+    assert(CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'rotated-grant' && new Date(stored!.token_expires_at!).getTime() <= Date.now() + 120_000, 'refresh rotation encrypted, actual short expiry respected');
+
+    stored = fixture('old-token', 'durable-grant', 3600_000); oldReads = 0; grants = 0;
+    tokenResponse = { access_token: 'new-token', refresh_token: 'rotated-grant', expires_in: 3600 };
+    let releaseOld!: () => void;
+    const oldGate = new Promise<void>((resolve) => { releaseOld = resolve; });
+    onOldRead = () => oldGate;
+    const first = zohoBooksGetJson(userId, 'organizations'), second = zohoBooksGetJson(userId, 'organizations');
+    await first; releaseOld(); await second;
+    assert(grants === 1 && oldReads === 2 && CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'rotated-grant', 'late 401 reuses persisted fresh access after refresh rotation');
+
+    stored = fixture(); tokenResponse = { error: 'invalid_code', error_description: 'synthetic private error' };
+    const revoked = await route.request('/organizations');
+    const rejected = await revoked.text();
+    assert(revoked.status === 409 && rejected.includes('ZOHO_RECONNECT_REQUIRED') && !rejected.includes('private error'), 'revoked provider grant asks re-consent, not NASVEN logout');
+    tokenResponse = { error: 'invalid_client' };
+    assert(await codeFor(() => getZohoAccessToken(userId)) === 'ZOHO_CLIENT_CONFIG', 'wrong client or datacenter gets admin configuration guidance');
+
+    tokenResponse = { error: 'temporarily_unavailable' };
+    assert(await codeFor(() => getZohoAccessToken(userId)) === 'CONNECTOR_UPSTREAM_ERROR', 'temporary token failure does not demand re-consent');
+    async function changeDuringRefresh(change: () => Promise<void>) {
+      let releaseRefresh!: () => void, startRefresh!: () => void;
+      const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+      const refreshing = new Promise<void>((resolve) => { startRefresh = resolve; });
+      onRefresh = async () => { startRefresh(); await refreshGate; };
+      stored = fixture(); tokenResponse = { access_token: 'late-token', expires_in: 3600 };
+      const pending = codeFor(() => getZohoAccessToken(userId));
+      await refreshing; await change(); releaseRefresh();
+      return pending;
+    }
+    assert(await changeDuringRefresh(() => deleteZohoConnection(userId)) === 'ZOHO_CONNECTION_CHANGED' && stored === null, 'in-flight refresh cannot resurrect prior disconnected connection');
+    const replaced = fixture('replacement-access', 'replacement-grant', 3600_000);
+    assert(await changeDuringRefresh(async () => { stored = replaced; }) === 'ZOHO_CONNECTION_CHANGED' && stored === replaced, 'in-flight refresh cannot overwrite a newer consent grant');
+    const priorAccess = await getZohoAccessToken(userId);
+    await upsertZohoConnection(userId, { accessToken: 'different-account-token', refreshToken: 'different-account-grant', expiresAt: new Date(Date.now() + 3600_000) });
+    assert(await codeFor(() => getZohoAccessToken(userId, priorAccess)) === 'ZOHO_CONNECTION_CHANGED', 'auth retry cannot cross into a newer consent grant');
+    assert(stored?.scopes === ZOHO_BOOKS_SCOPE && stored?.external_org_id === '123456', 're-consent preserves omitted scopes and organization');
+    await deleteZohoConnection(userId);
+    assert(await codeFor(() => getZohoAccessToken(userId, priorAccess)) === 'NOT_CONNECTED', 'late auth retry cannot resurrect disconnected grant');
+    assert(booksCalls === 6, 'synthetic Books requests only for deliberate reads and one 401 retry each');
+    rejectAll = true; onRefresh = undefined;
+    tokenResponse = { access_token: 'new-token', expires_in: 3600 };
+    for (const call of [() => zohoBooksGetJson(userId, 'organizations'), () => zohoBooksWriteJson(userId, 'POST', 'organizations'), () => zohoBooksGetBinary(userId, 'organizations')]) {
+      stored = fixture('old-token', 'durable-grant', 3600_000); grants = booksCalls = 0;
+      assert(await codeFor(call) === 'ZOHO_RECONNECT_REQUIRED' && grants === 1 && booksCalls === 2 && CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'durable-grant', 'rejected refreshed token stops at second 401, omitted refresh preserved');
+    }
+  } finally { clearTimeout(watchdog); globalThis.fetch = originalFetch; db.query = originalQuery; }
+}
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;
 
@@ -654,16 +1011,109 @@ assert(
 );
 
 // 10. Usage extraction + usage routes auth
-const usageParsed = extractUsageFromMessages([
-  { type: 'ai', usage_metadata: { input_tokens: 10, output_tokens: 5 } },
-  { type: 'ai', usage_metadata: { prompt_tokens: 12, completion_tokens: 9 } },
-]);
-assert(
-  usageParsed.tokensIn === 12 && usageParsed.tokensOut === 9,
-  'extractUsageFromMessages last-wins',
-  JSON.stringify(usageParsed)
-);
-assert(extractUsageFromMessages([]).tokensIn === 0, 'extractUsageFromMessages empty -> zeros');
+{
+  const runRef = '00000000-0000-4000-8000-000000000001';
+  const marker = { nasven_usage_scope: CHAT_REPLY_USAGE_SCOPE, nasven_usage_run: runRef };
+  const report = { input_tokens: 41, output_tokens: 17, total_tokens: 58 };
+  const earlier = { type: 'ai', id: 'older', content: 'old', response_metadata: { ...marker, nasven_usage_run: '00000000-0000-4000-8000-000000000002' }, usage_metadata: { input_tokens: 400, output_tokens: 90, total_tokens: 490 } };
+  const raw = { type: 'ai', id: 'raw-callback', content: 'ok', usage_metadata: report };
+  const final = { type: 'ai', id: 'final-reply', content: 'ok', response_metadata: marker, usage_metadata: report };
+  const unknown = { ...final, usage_metadata: undefined };
+  const parse = (messages: unknown[]) => extractUsageFromMessages(messages, runRef);
+  const parsed = parse([earlier, raw, final, final]);
+  assert(parsed.tokensIn === 41 && parsed.tokensOut === 17, 'only final attributed chat message counts, not repeated callbacks or history');
+  assert(parse([final, raw, earlier, { type: 'human', content: 'concurrent' }]).tokensIn === 41,
+    'exact dispatch marker survives unrelated later callbacks, replies and pending user');
+  assert(parse([final, unknown, raw]).tokensIn === null && parse([earlier, raw, unknown]).tokensIn === null &&
+    parse([earlier, { type: 'human', content: 'new' }]).tokensOut === null &&
+    parse([earlier, raw]).tokensIn === null,
+    'unknown latest reply or new pending human cannot inherit previous reported usage');
+  assert(parse([]).tokensIn === null &&
+    parse([{ ...final, usage_metadata: { ...report, input_tokens: -1 } }]).tokensIn === null &&
+    parse([{ ...final, usage_metadata: { ...report, output_tokens: 2.5 } }]).tokensOut === null,
+    'missing, negative and fractional counts are unknown');
+  assert(parse([{ ...final, usage_metadata: { input_tokens: 0, output_tokens: 0, total_tokens: 0 } }]).tokensOut === 0,
+    'explicit zero is reported, not unknown');
+
+  assert(parse([earlier]).tokensIn === null &&
+    extractUsageFromMessages([final]).tokensOut === null, 'a marked reply from another or unknown run cannot be attributed');
+
+  const savedFetch = globalThis.fetch, savedQuery = db.query;
+  const keys = ['COWORK_LANGGRAPH_URL', 'COWORK_LANGGRAPH_SECRET', 'LOCAL_AI_TOKEN'] as const;
+  const oldEnv = keys.map(key => process.env[key]);
+  process.env.COWORK_LANGGRAPH_URL = 'http://synthetic.invalid';
+  process.env.COWORK_LANGGRAPH_SECRET = 'synthetic-test-secret';
+  process.env.LOCAL_AI_TOKEN = '';
+  const uid = 'synthetic-usage-user', cid = 'synthetic-usage-conv';
+  let last = final as typeof final | typeof unknown, runCalls = 0, useCurrentRun = true, reviseUnknown = false;
+  let writes: Array<{ event: unknown; input: unknown; output: unknown; scope: unknown }> = [];
+  const aggregateQueries: string[] = [];
+  db.query = (async (sql: string, params: unknown[] = []) => {
+    let rows: unknown[] = [];
+    if (sql.includes('INSERT INTO cowork_usage_events')) {
+      if (params[0] !== uid) throw new Error('unexpected fixture user');
+      writes.push({ event: params[3], input: params[5], output: params[6], scope: JSON.parse(String(params[8])).usageScope });
+    } else if (sql.includes('FROM cowork_usage_events')) {
+      if (params[1] !== uid) throw new Error('unexpected scoped usage query');
+      aggregateQueries.push(sql);
+      rows = sql.includes('unknown_usage_runs') ? [{ tokens_in: 41, tokens_out: 17, unknown_usage_runs: 2 }] : [];
+    } else if (!params.includes(uid) || !['cowork_knowledge_bases', 'cowork_ai_providers', 'cowork_skills'].some(table => sql.includes(table))) throw new Error('unexpected fixture SQL');
+    return { rows, rowCount: rows.length, command: 'SELECT' };
+  }) as typeof db.query;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.origin !== 'http://synthetic.invalid') throw new Error('unexpected fixture URL');
+    if (url.pathname === '/assistants/search') return Response.json([{ assistant_id: 'fixture-assistant' }]);
+    if (url.pathname === '/threads/usage-thread/state') return Response.json({ values: { messages: [earlier] } });
+    const sentRef = JSON.parse(String(init?.body)).config?.configurable?.nasven_usage_run;
+    const reply = { ...last, response_metadata: { ...marker, nasven_usage_run: useCurrentRun ? sentRef : runRef } };
+    if (url.pathname === '/threads/usage-thread/runs/wait') {
+      runCalls++;
+      return Response.json({ messages: [earlier, raw, reply, ...(reviseUnknown ? [{ ...reply, usage_metadata: undefined }] : []), { type: 'human', content: 'concurrent' }] });
+    }
+    if (url.pathname === '/threads/usage-thread/runs/stream') {
+      runCalls++;
+      return new Response([raw, reply, reply, ...(reviseUnknown ? [{ ...reply, content: '', usage_metadata: undefined }] : []), raw, { ...earlier, content: 'ok' }].map(m => 'event: messages\ndata: ' + JSON.stringify([m]) + '\n\n').join(''));
+    }
+    throw new Error('unexpected fixture endpoint');
+  }) as typeof fetch;
+  const run = async (mode: 'wait' | 'stream', graphId: string) => {
+    writes = []; runCalls = 0;
+    const conversation = { id: cid, user_id: uid, agent_id: null, graph_id: graphId, langgraph_thread_id: 'usage-thread', title: 'Fixture', created_at: new Date(), updated_at: new Date() };
+    const message: ChatContent = 'fixture';
+    if (mode === 'wait') return sendConversationMessage(conversation, message, 'local_ai');
+    for await (const ev of streamConversationMessage(conversation, message, undefined, 'local_ai')) if (ev.type === 'done') return ev.reply;
+    return '';
+  };
+  try {
+    for (const mode of ['wait', 'stream'] as const) {
+      last = final;
+      assert(await run(mode, 'chat_agent') === 'ok' && runCalls === 1 && writes.length === 1 &&
+        writes[0].input === 41 && writes[0].output === 17 && writes[0].scope === CHAT_REPLY_USAGE_SCOPE,
+        mode + ': actual path writes only final attributed model count once');
+      last = unknown;
+      assert(await run(mode, 'chat_agent') === 'ok' && runCalls === 1 && writes.length === 1 &&
+        writes[0].input === null && writes[0].output === null && writes[0].scope === 'unreported',
+        mode + ': absent final provider report persists null, not earlier/raw or zero');
+      last = final; reviseUnknown = true;
+      assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null,
+        mode + ': later matching marker without counts becomes unknown, unrelated callbacks cannot restore old counts');
+      reviseUnknown = false; useCurrentRun = false;
+      assert(await run(mode, 'chat_agent') === 'ok' && writes.length === 1 && writes[0].input === null, mode + ': prior-run final marker is not counted again');
+      useCurrentRun = true;
+      assert(await run(mode, 'skill_agent') === 'ok' && writes.length === 1 && writes[0].input === null,
+        mode + ': multi-call graph does not claim single-reply measurement');
+    }
+    const totals = await getMyUsage(uid, 7);
+    assert(totals.totals.tokensIn === 41 && totals.totals.tokensOut === 17 && totals.totals.unknownUsageRuns === 2 &&
+      aggregateQueries.length === 2 && aggregateQueries.every(sql => sql.includes("metadata->>'usageScope' = 'chat_reply_model'")),
+      'reported aggregates explicitly exclude legacy/unattributed rows and expose unknown count');
+  } finally {
+    invalidateAssistant('chat_agent'); invalidateAssistant('skill_agent');
+    globalThis.fetch = savedFetch; db.query = savedQuery;
+    keys.forEach((key, i) => { if (oldEnv[i] === undefined) delete process.env[key]; else process.env[key] = oldEnv[i]; });
+  }
+}
 const usageMeRes = await app.request('/api/v1/cowork/usage/me');
 assert(usageMeRes.status === 401, 'usage/me requires login', `got ${usageMeRes.status}`);
 const usageAdminRes = await app.request('/api/v1/cowork/usage/admin/overview');

@@ -5,6 +5,7 @@
 
 import { Hono } from 'hono';
 import { AuthController } from './auth.controller';
+import { readUsername, claimUsername } from './username.controller';
 import { EmailVerificationController } from './email-verification.controller';
 import { MultiOrgController } from './multi-org.controller';
 import { BusinessOrgController } from './business-org.controller';
@@ -34,6 +35,8 @@ authRouter.post('/refresh', ssoAttachCookieMiddleware, AuthController.refresh);
 
 // Protected User Profile, Multi-Org & 2FA Management Routes
 authRouter.get('/me', authMiddleware, AuthController.getProfile);
+authRouter.get('/username', authMiddleware, readUsername);
+authRouter.put('/username', authMiddleware, claimUsername);
 authRouter.get('/my-orgs', authMiddleware, MultiOrgController.myOrganizations);
 authRouter.post('/create-org', authMiddleware, MultiOrgController.createOrganization);
 authRouter.post('/switch-org', authMiddleware, MultiOrgController.switchOrganization);

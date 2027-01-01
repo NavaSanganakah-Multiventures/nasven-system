@@ -4,7 +4,7 @@
  */
 
 import type { Context } from 'hono';
-import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { logger } from '../../core/observability/logger';
 
 export class ConsultationServiceError extends Error {
   constructor(
@@ -34,7 +34,7 @@ export function handleConsultError(c: Context, err: unknown, fallbackCode: strin
   if (!isRzpMissing) {
     logger.error('astrology.consultation_operation_failed', {
       code: fallbackCode,
-      error: sanitizeLogError(err),
+      failureType: 'unexpected_error',
     });
   }
   return failConsult(

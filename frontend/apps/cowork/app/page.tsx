@@ -136,6 +136,7 @@ interface UsageTotalsUi {
   invoicesListed: number;
   tokensIn: number;
   tokensOut: number;
+  unknownUsageRuns?: number;
 }
 interface UsageDayUi {
   date: string;
@@ -158,7 +159,7 @@ interface ConnectorInfo {
   id: string;
   name: string;
   configured: boolean;
-  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean } | null;
+  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean; reauthorization_required?: boolean } | null;
   comingSoon?: boolean;
 }
 interface ZohoInvoice {
@@ -381,12 +382,14 @@ export default function CoworkPage() {
     connected: boolean;
     external_org_id?: string | null;
     scopes_current?: boolean;
+    reauthorization_required?: boolean;
   } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const zohoConnectLock = useRef(false);
   const [approvalUi, setApprovalUi] = useState<ApprovalUi | null>(null);
   const [approvalStatus, setApprovalStatus] = useState('sent');
   const [approvalRef, setApprovalRef] = useState('main');
@@ -419,8 +422,8 @@ export default function CoworkPage() {
   const [messages, setMessages] = useState<Msg[]>([]);
   // Non-null when the opened conversation's history could not be loaded
   // from the agent service — rendered as a banner, never as empty chat
-  // (H3). 'gone' (upstream thread vanished, HTTP 404) cannot be retried
-  // into existence; 'unavailable' is transient and offers reload.
+  // (H3). Both missing and temporarily unavailable history preserve the
+  // saved thread; reload is safe after the backend has recovered.
   const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
   const historyStale = historyStaleReason !== null;
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -617,6 +620,7 @@ export default function CoworkPage() {
               connected: Boolean(zohoInfo.connection),
               external_org_id: zohoInfo.connection?.external_org_id ?? null,
               scopes_current: zohoInfo.connection?.scopes_current ?? true,
+              reauthorization_required: zohoInfo.connection?.reauthorization_required ?? false,
             }
           : null
       );
@@ -786,7 +790,7 @@ export default function CoworkPage() {
       // If the retry control is about to disappear, preserve keyboard focus.
       // Do not steal focus if the user moved elsewhere while waiting.
       if (retryControl && document.activeElement === retryControl &&
-          (!detail.messagesStale || detail.messagesStaleReason === 'gone')) {
+          !detail.messagesStale) {
         document.getElementById('cw-chat-input')?.focus();
       }
       setHistoryStaleReason(detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null);
@@ -1083,12 +1087,7 @@ export default function CoworkPage() {
           throw streamErr;
         }
         setAssistantText(reply);
-        // A completed new run supersedes the missing-thread warning, but
-        // does not prove that the former checkpoint/history was recovered.
-        if (targetsCurrentConv() && historyStaleReason === 'gone') {
-          setHistoryStaleReason(null);
-          showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
-        }
+        // Only a successful history reload can clear the stale-history warning.
       } catch (e) {
         if (targetsCurrentConv()) {
           const errorReport = captureAdminReport(e, requestedProvider, requestedModel, conv.id, responseRequestId);
@@ -1590,6 +1589,8 @@ export default function CoworkPage() {
   }
 
   async function handleZohoConnect() {
+    if (zohoBusy || zohoConnectLock.current) return;
+    zohoConnectLock.current = true; setZohoBusy(true);
     try {
       const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
       if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
@@ -1599,7 +1600,7 @@ export default function CoworkPage() {
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
-    }
+    } finally { zohoConnectLock.current = false; setZohoBusy(false); }
   }
 
   async function handleSaveZohoOrg(orgOverride?: string) {
@@ -1796,18 +1797,8 @@ export default function CoworkPage() {
   }
 
   async function handleZohoReconnect() {
-    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नया consent screen खुलेगा और सभी modules के पूरे permissions मिलेंगे।')) return;
-    try {
-      await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
-      const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
-      if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
-        showError(new Error('अमान्य संयोजन पता मिला — कनेक्ट नहीं किया गया'));
-        return;
-      }
-      window.location.href = res.authorizeUrl;
-    } catch (e) {
-      showError(e);
-    }
+    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नई अनुमति मिलने तक पुराना कनेक्शन सुरक्षित रहेगा।')) return;
+    await handleZohoConnect();
   }
 
   async function handleGithubReconnect() {
@@ -2199,24 +2190,25 @@ export default function CoworkPage() {
               <div className="cw-note" role="status">
                 {historyStaleReason === 'gone' ? (
                   <>
-                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर नहीं मिला। नया संदेश
-                    पुराने संदर्भ के बिना शुरू हो सकता है।
+                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर अभी नहीं मिला। इस वार्तालाप की पहचान नहीं बदली जाएगी;
+                    इतिहास पुनर्प्राप्त होने के बाद फिर देखें, या अलग नया वार्तालाप शुरू करें।
                   </>
                 ) : (
                   <>
                     <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला।
                     इतिहास की पुष्टि नहीं हो सकी। कृपया फिर से लोड करके देखिए।{' '}
-                    <button
-                      type="button"
-                      className="cw-retrybtn"
-                      aria-disabled={!currentConvId || sending || historyLoading}
-                      aria-busy={historyLoading}
-                      onClick={(event) => void retryHistory(event.currentTarget)}
-                    >
-                      {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
-                    </button>
                   </>
                 )}
+                {' '}
+                <button
+                  type="button"
+                  className="cw-retrybtn"
+                  aria-disabled={!currentConvId || sending || historyLoading}
+                  aria-busy={historyLoading}
+                  onClick={(event) => void retryHistory(event.currentTarget)}
+                >
+                  {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
+                </button>
               </div>
             ) : null}
 
@@ -2624,21 +2616,19 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" disabled={zohoBusy} onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>
               ) : (
                 <>
+                  {zohoConn.reauthorization_required ? (
+                    <p className="cw-note" role="status">पुराने कनेक्शन में स्थायी अनुमति नहीं है — सत्र बनाए रखने के लिए रीकनेक्ट करें।</p>
+                  ) : null}
                   {zohoConn.scopes_current === false ? (
                     <div className="cw-note" role="status">
                       <strong>नए permissions बाकी हैं।</strong> यह कनेक्शन पुराने scopes से बना है — रीकनेक्ट करने पर
                       सभी modules की पूरी पहुँच (ALL) मिलेगी, जिससे edits भी अनुमति के साथ हो सकेंगे।
-                      <div className="cw-actions">
-                        <button type="button" className="cw-accent" onClick={() => void handleZohoReconnect()}>
-                          रीकनेक्ट करें
-                        </button>
-                      </div>
                     </div>
                   ) : null}
                   <label className="cw-field">
@@ -2679,12 +2669,13 @@ export default function CoworkPage() {
                     संगठन चुनते/डालते ही save हो जाएगा — chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
                     भी वही संगठन उपयोग होगा। सभी modules के पूरे permissions (ALL) कनेक्ट करते समय माँगे जाएँगे; कोई भी
                     बदलाव (edit) आपकी Allow/Deny अनुमति के बाद ही होगा। पुराने कनेक्शन पर नए permissions न दिखें तो
-                    &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
+                    &ldquo;रीकनेक्ट करें&rdquo; चुनिए।
                   </p>
                   <div className="cw-actions">
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
                     </button>
+                    <button type="button" className="cw-ghost" onClick={() => void handleZohoReconnect()} disabled={zohoBusy}>रीकनेक्ट करें</button>
                     <button type="button" className="cw-ghost cw-ghost-danger" aria-label="कनेक्शन हटाइए: ज़ोहो बुक्स" onClick={() => void handleZohoDisconnect()}>
                       कनेक्शन हटाइए
                     </button>
@@ -3522,11 +3513,12 @@ export default function CoworkPage() {
                     </strong>
                   </div>
                   <div className="cw-kv">
-                    <span>टोकन (आगत · निर्गत)</span>
+                    <span>रिपोर्टेड चैट टोकन (आगत · निर्गत)</span>
                     <strong>
-                      {usageMe.totals.tokensIn} · {usageMe.totals.tokensOut}
+                      {usageMe.totals.unknownUsageRuns === undefined ? '—' : `${usageMe.totals.tokensIn} · ${usageMe.totals.tokensOut}`}
                     </strong>
                   </div>
+                  <p className="cw-formnote">केवल ज्ञात एकल चैट मॉडल के रिपोर्टेड टोकन; वास्तविक बिल नहीं। अनिर्धारित पूर्ण रन: {usageMe.totals.unknownUsageRuns ?? 'जाँच शेष'}। पुराने, बहु-मॉडल और असफल रन का पूरा उपयोग शामिल नहीं है।</p>
                   <div className="cw-kv">
                     <span>सहायक बनाए · कौशल बनाए</span>
                     <strong>
@@ -3535,7 +3527,7 @@ export default function CoworkPage() {
                   </div>
                   {usageMe.daily.slice(-7).reverse().map((d) => (
                     <div key={d.date} className="cw-row">
-                      {d.date} — संदेश {d.messages} · निर्गत टोकन {d.tokensOut}
+                      {d.date} — संदेश {d.messages} · रिपोर्टेड निर्गत टोकन {usageMe.totals.unknownUsageRuns === undefined ? '—' : d.tokensOut}
                     </div>
                   ))}
                 </>
@@ -3558,9 +3550,10 @@ export default function CoworkPage() {
                     <strong>{usageAdmin.totals.messagesSent + usageAdmin.totals.messagesStreamed}</strong>
                   </div>
                   <div className="cw-kv">
-                    <span>कुल निर्गत टोकन</span>
-                    <strong>{usageAdmin.totals.tokensOut}</strong>
+                    <span>रिपोर्टेड चैट निर्गत टोकन</span>
+                    <strong>{usageAdmin.totals.unknownUsageRuns === undefined ? '—' : usageAdmin.totals.tokensOut}</strong>
                   </div>
+                  <p className="cw-formnote">अनिर्धारित पूर्ण रन: {usageAdmin.totals.unknownUsageRuns ?? 'जाँच शेष'}। यह पूरा उपयोग या बिल नहीं है।</p>
                   {usageAdmin.topUsers.slice(0, 8).map((u) => (
                     <div key={u.userId} className="cw-row">
                       उपयोगकर्ता {u.userId.slice(0, 8)}… — {u.events} घटनाएँ · {u.messages} संदेश

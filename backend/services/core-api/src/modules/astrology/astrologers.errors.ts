@@ -4,7 +4,7 @@
  */
 
 import type { Context } from 'hono';
-import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { logger } from '../../core/observability/logger';
 
 export type AstrologerErrorStatus = 400 | 401 | 403 | 404 | 409;
 
@@ -37,7 +37,7 @@ export function handleAstrologerError(c: Context, err: unknown, fallbackCode: st
   }
   logger.error('astrology.astrologer_operation_failed', {
     code: fallbackCode,
-    error: sanitizeLogError(err),
+    failureType: 'unexpected_error',
   });
   return failAstrologer(c, 500, fallbackCode, 'Astrologer operation failed. Please try again.');
 }

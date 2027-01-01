@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
-import { FormField } from '../../components/form-field';
+import { FormField, hasAutofill } from '../../components/form-field';
 import { ApiError, getJson, postJson } from '../../lib/api';
 import { safeRedirectUri, safeReturnTo } from '../../lib/redirect-policy';
 import { clearReturnTo, readReturnTo, withReturnTo } from '../../lib/return-to';
@@ -102,6 +102,10 @@ function LoginForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (hasAutofill(event.currentTarget)) {
+      setError('पासवर्ड को छोड़कर बाकी जानकारी अपने हाथ से भरें।');
+      return;
+    }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       setError('ईमेल का रूप सही नहीं है।');
@@ -144,6 +148,10 @@ function LoginForm() {
 
   async function verifyOtp(event: React.FormEvent) {
     event.preventDefault();
+    if (hasAutofill(event.currentTarget)) {
+      setOtpError('पासवर्ड को छोड़कर बाकी जानकारी अपने हाथ से भरें।');
+      return;
+    }
     if (!/^\d{6}$/.test(otp.trim())) {
       setOtpError('6 अंकों का कोड दर्ज करें।');
       return;
@@ -223,7 +231,7 @@ function LoginForm() {
             label="6 अंकों का कोड"
             value={otp}
             onChange={setOtp}
-            autoComplete="one-time-code"
+            autoComplete="off"
             inputMode="numeric"
             maxLength={6}
             placeholder="000000"
@@ -354,12 +362,15 @@ function LoginForm() {
       ) : null}
 
       <form onSubmit={submit} noValidate>
+        <p className="mb-4 text-xs leading-relaxed text-mist-300">
+          पासवर्ड के अलावा सभी जानकारी खुद टाइप करें। ब्राउज़र से अपने आप भरी गई जानकारी स्वीकार नहीं होगी।
+        </p>
         <FormField
           label="ईमेल पता"
           type="email"
           value={email}
           onChange={setEmail}
-          autoComplete="username"
+          autoComplete="off"
           inputMode="email"
           placeholder="name@example.com"
           disabled={status === 'working'}

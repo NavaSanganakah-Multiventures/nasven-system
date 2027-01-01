@@ -278,6 +278,29 @@ The first Docker deploy also stops the legacy PM2 apps and host
 fail. See `infrastructure/docker/README.md` for the stack, commands and manual
 rollback.
 
+**IMPLEMENTED — subsequent Docker rollouts:** Before building, the deployment
+entrypoint requires healthy local API/worker and public VPS health and captures
+all four running services' immutable image IDs. It keeps each image under a
+local `nasven/rollback-<service>:<image-id>` tag. Missing/unhealthy previous
+services or a failed retention step stop the deployment before migrations.
+If container startup or health verification fails, the entrypoint recreates
+the four services using those retained images, without building/pulling or
+removing volumes, then verifies actual image identity and health. The failed
+deployment remains a failure even if restoration succeeds. Failed restoration
+requires operator recovery. The first PM2 cutover behavior is unchanged.
+
+**PARTIAL — rollback boundary:** This restores images, not the prior Compose
+configuration, environment/secrets, vault contents, or database schema.
+Migrations run once and must be compatible with the previous release; no
+automatic database rollback is attempted. Incompatible migrations require a
+separate approved recovery plan. Retained image tags are local and must not be
+pruned until an operator has verified the replacement and approved retention
+cleanup. The hosted Linux CI also rehearses image restore with disposable
+real Docker containers, synthetic healthchecks and no published ports. It is
+not a live VPS rollback or schema test. A successful rehearsal and Director
+rollout approval are required before a runtime migration.
+
+
 Manual deploy:
 
 ```bash
@@ -409,3 +432,26 @@ files created on R2 before the switch are still readable through the R2
 credentials, so roll back only after copying them to the disk vault if you
 need them locally.
 
+
+### Check running image identities before recovery
+
+From a separate reviewed checkout on the VPS, run
+`bash infrastructure/scripts/check-rollback-images.sh /absolute/path/to/deployed-app`
+with the same sudo and Compose project settings as deployment. The check reads
+running identities and local image IDs only. It prints service names, status
+and immutable image IDs. Keep this output internal.
+
+Any BLOCKED result stops release preparation. Check Docker permissions and
+the local store. Recover missing IDs only from trusted exact artifacts under
+Director approval and repeat the check. Never substitute a mutable tag.
+Four OK results are a point-in-time identity check. They do not verify layer
+integrity, retention tags, health, or the previous environment. Reconcile the
+previous .env separately against a trusted backup without printing values.
+Keep Account deployment held until the live registration config matches and
+a real token succeeds once and fails on replay.
+
+For a remote check, dispatch **Inspect VPS rollback images** from main while
+deployments are idle. The runner tests the exact diagnostic script against
+mock Docker before connecting. SSH requires the existing VPS_HOST_KEY_FINGERPRINT
+and accepts only the matching key. If verification fails, confirm the fingerprint
+through the provider console before any retry. This workflow has no repair mode.
