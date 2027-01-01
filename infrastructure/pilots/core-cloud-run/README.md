@@ -50,3 +50,5 @@ Local offline contract: `node --test infrastructure/pilots/core-cloud-run/stagin
 candidate checkout with the proposed ADMIN_ALLOWED_IPS supplied privately.
 Stop on failure. This source check cannot prove image behavior. The isolated
 HTTP scheduler rehearsal and the startup rejection tests must also pass.
+
+Staging deliberately requires literal IPs or CIDR under #963. Convert legacy IPv4 wildcards such as `103.21.*` to an approved equivalent CIDR before validation. Source checks catch drift only. Require runtime tests of the rendered revision before traffic.

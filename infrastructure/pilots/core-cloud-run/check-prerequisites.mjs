@@ -6,7 +6,8 @@ import {pathToFileURL} from 'node:url';
 export function checkPrerequisites(scheduler, server, perimeter) {
   if (!/env\.PLATFORM\s*===\s*['"]cloud-run['"]\s*\?\s*new WorkersSchedulerAdapter\(/.test(scheduler))
     throw Error('Blocked until #956 external scheduler selection is present');
-  if (!server.includes('assertCloudRunRuntime('))
+  const [startup, listener] = server.replace(/\/\*[\s\S]*?\*\//g,'').split(/^const server = serve\(/m);
+  if (!/^assertCloudRunRuntime\(\{/m.test(startup) || !listener)
     throw Error('Blocked until #963 startup validation is present');
   for (const item of (perimeter || '').split(',')) {
     const [address, prefix, ...extra] = item.trim().split('/');

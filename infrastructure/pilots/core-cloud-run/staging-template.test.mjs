@@ -76,10 +76,24 @@ test('reject public access, billing drift, warm instances, live DB, image tag or
 import {checkPrerequisites} from './check-prerequisites.mjs';
 test('block missing runtime dependencies and unsafe admin substitutions',()=>{
   const external = "env.PLATFORM === 'cloud-run' ? new WorkersSchedulerAdapter() : new NodeSchedulerAdapter()";
-  const guarded = 'assertCloudRunRuntime(config)';
+  const guarded = 'assertCloudRunRuntime({});\nconst server = serve({})';
   assert.throws(()=>checkPrerequisites('', guarded, '192.0.2.1'), /956/);
   assert.throws(()=>checkPrerequisites(external, '', '192.0.2.1'), /963/);
-  for (const value of ['', undefined, '__APPROVED_STAGE_ADMIN_PERIMETER__', '0.0.0.0/0', '::/0', '192.0.2.1/33', '192.0.2.1,'])
+  for (const prefix of ['// ', '/* ', 'if (false) '])
+    assert.throws(()=>checkPrerequisites(external,prefix+guarded+' */','192.0.2.1'), /963/);
+  for (const value of ['103.21.*', '', undefined, '__APPROVED_STAGE_ADMIN_PERIMETER__', '0.0.0.0/0', '::/0', '192.0.2.1/33', '192.0.2.1,'])
     assert.throws(()=>checkPrerequisites(external,guarded,value),/ADMIN_ALLOWED_IPS/);
   checkPrerequisites(external, guarded, '192.0.2.1/32,2001:db8::1/128');
+});
+
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+test('verify port wiring and exercise the candidate checkout CLI',()=>{
+  const read = path=>readFileSync(new URL('../../../backend/services/core-api/src/'+path,import.meta.url),'utf8');
+  assert.match(read('core/config/env.ts'),/PORT: Number\(process\.env\.PORT \|\| 3000\)/);
+  assert.match(read('server.ts'),/const listenPort = env\.PORT;[\s\S]*port: listenPort,/);
+  const cli = fileURLToPath(new URL('./check-prerequisites.mjs',import.meta.url));
+  const result = spawnSync(process.execPath,[cli],{encoding:'utf8',env:{ADMIN_ALLOWED_IPS:''}});
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/Error: (Blocked until #956|Blocked until #963|Invalid staging ADMIN_ALLOWED_IPS)/);
 });
