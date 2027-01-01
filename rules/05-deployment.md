@@ -52,7 +52,7 @@ curl health check                              # /health must be 200/UP
 ## 2.1 Legacy Workers Deploy Sequence (`RETIRED` — manual only)
 
 > Since 08-12-2026 production is **VPS Docker only**: Neon is the database and
-> every frontend is on Cloudflare. Google Cloud Run is not used. Do not deploy
+> every frontend is on Cloudflare. Google Cloud Run is not used in production. Do not deploy
 > the Worker unless you are performing an emergency rollback; §2 is the only
 > production sequence.
 
@@ -83,6 +83,41 @@ curl https://api.nasven.com/health   (must be 200/UP)
    are likewise blocked in `config.vars` and never pushed to the Worker.
 4. Queue bindings are NOT used (`wrangler.jsonc` stays queue-free per PR #271);
    background scheduling uses Cron Triggers + idempotent PostgreSQL outbox ticks.
+
+## 2.2 Core API request-based Cloud Run evaluation (PLANNED — staging only)
+
+The Director's 1 January 2027 direction is to migrate Core API first, then other
+services separately. This is a bounded **evaluation policy**, not authorization
+to provision, deploy, spend, merge or cut over production.
+
+1. Use the existing `server.ts` and portable `node-vps` runtime with explicit
+   `PLATFORM=cloud-run`. Request-based CPU/billing only, min instances 0;
+   initial bounds: 1 vCPU, 1 GiB, concurrency 10, max instances 3 and 60s
+   timeout. Changes require measured evidence and Director review.
+2. Staging is private authenticated ingress/IAM only, a distinct service,
+   project-scoped least-privilege deployer/runtime identities, staged database,
+   object storage and secrets. No real customer data, production secrets,
+   production webhook callbacks, DNS, production traffic or actual paid actions.
+   Use only synthetic data and explicitly approved budget/quota. No direct
+   public origin, no anonymous invocation, no automatic deployment.
+3. A separately reviewed staging-only deployment workflow and precise topology
+   guard amendment are required before execution. The existing guard bans Cloud
+   Run workflows; until that review is merged, retain the ban. Main SHA,
+   immutable container digest, staging environment reviewer and repository-scoped
+   keyless WIF must be verified. Never use historical Cloud Run scripts.
+4. Rule 24 remains authoritative. Actual secret cutover, IAM provisioning,
+   staging deploy or incurred cost requires separate approval and audit evidence.
+   Production GitHub-secrets-to-VPS flow remains unchanged.
+5. Prove PORT startup, authentication and tenant isolation, existing API contract,
+   payment/webhook replay on test fixtures, storage recovery, bounded external
+   scheduler/queue, scale-to-zero/restart, shared rate limits, restore, logging,
+   budget/quota, latency and rollback. An offline or staging PASS is not a
+   production release.
+6. The existing VPS remains the **sole production backend** until a separate
+   reviewed production policy, migration/canary plan, restore drill,
+   cost comparison and named Director approvals are in place. No DNS change,
+   production duplicate writes, VPS stop/shutdown or billing change under
+   this staging evaluation policy. Keep Cloudflare frontend topology intact.
 
 ## 3. Zero-Downtime & Rollback
 
@@ -136,8 +171,10 @@ curl https://api.nasven.com/health   (must be 200/UP)
    Vite/static apps (e.g. `acharypdt-site` via `deploy-acharypdt-worker.yml`).
    **Cloudflare Pages is banned** for every app in this repo (no `pages deploy`,
    no Pages projects, no `*.pages.dev` serving). The backend deploys **only**
-   to our VPS (`deploy-vps.yml` from `server.ts`); no Cloud Run or backend
-   Worker deploy workflows may exist. Every app in `frontend/apps/` must have
+   to our VPS in production (`deploy-vps.yml` from `server.ts`); no Cloud Run
+   production or backend Worker deploy workflows may exist. A separately
+   reviewed, narrowly guarded staging-only Core workflow may be proposed
+   under §2.2; the current CI ban remains until that separate amendment. Every app in `frontend/apps/` must have
    an automatic deploy path on merge (the push matrix, or a dedicated
    static-assets workflow) — an app that can only be deployed by hand, or
    that falls out of the matrix (e.g. static-export output), is a release

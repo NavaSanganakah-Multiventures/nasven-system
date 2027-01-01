@@ -28,7 +28,8 @@
    host a production PostgreSQL. Storage stays on the VPS disk vault by default
    (Cloudflare R2 is opt-in via `STORAGE_DRIVER`). The backend Cloudflare Worker
    (`worker.ts`) is **retired** (manual-only legacy, no production domain, no
-   cron); Google Cloud Run is not used in production. **Every frontend** is
+   cron); Google Cloud Run is not used in production. A separately approved,
+   isolated Core API staging evaluation is governed by Rule 05 §2.2. **Every frontend** is
    deployed to **Cloudflare Workers** (OpenNext for Next.js apps,
    static-assets Worker for Vite/static apps) — **Cloudflare Pages is banned**
    for this repo's frontends, and no frontend is built, served or
@@ -41,7 +42,10 @@
    dumps, certificates. These never live only inside a vendor's dashboard.
 5. What the API container does not run stays on the VPS and is reached over HTTP
    only: LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and
-   native Linux WeasyPrint heavy worker tasks.
+   native Linux WeasyPrint heavy worker tasks. This describes the current
+   production dependency boundary, not a requirement to retain VPSs forever.
+   Target managed replacements must prove recovery, cost and security before
+   separate production cutover and final VPS retirement approval (issue #953).
 6. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
    unconfigured and must never be a dependency of core functionality.
 
