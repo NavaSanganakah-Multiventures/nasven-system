@@ -11,9 +11,19 @@ CREATE TABLE lessons (
   PRIMARY KEY (tenant, teacher, request_id)
 )`;
 
+// All operation and object keys use canonical hyphenated lowercase UUIDs.
+// PostgreSQL otherwise accepts equivalent spellings as the very same row.
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+function canonicalUuid(value) {
+  if (typeof value !== 'string' || value.length !== 36 || !UUID.test(value)) {
+    throw new Error('invalid lesson identity');
+  }
+  return value.toLowerCase();
+}
+
 export function lessonWorkflow(pool, providers) {
   const scope = 'tenant=$1 AND teacher=$2 AND request_id=$3';
-  const keys = ({tenant, teacher}, id) => [tenant, teacher, id];
+  const keys = ({tenant, teacher}, id) => [tenant, teacher, id].map(canonicalUuid);
   const fields = 'stage, draft, report_key';
   async function read(actor, id) {
     const result = await pool.query(`SELECT ${fields} FROM lessons WHERE ${scope}`, keys(actor,id));
