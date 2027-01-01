@@ -12,6 +12,20 @@ import { parseDurationMs } from './core/security/session-policy';
 import { EventDispatcher } from './core/events/event.dispatcher';
 import { createGracefulShutdown } from './core/runtime/graceful-shutdown';
 import { logger } from './core/observability/logger';
+import { assertCloudRunRuntime } from './core/runtime/cloud-run-preflight';
+
+// Guard the actual managed service before serving any request or starting timers.
+assertCloudRunRuntime({
+  service: process.env.K_SERVICE || '', platform: env.PLATFORM, runtime: env.RUNTIME,
+  nodeEnv: env.NODE_ENV, realDb: env.USE_REAL_DB, mockFallback: env.ALLOW_MOCK_FALLBACK,
+  databaseUrl: env.DATABASE_URL, poolMax: env.DB_POOL_MAX,
+  pgSslMode: process.env.PGSSLMODE || '', rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED || '',
+  storageDriver: env.STORAGE_DRIVER, explicitBucket: process.env.R2_BUCKET || '',
+  r2Endpoint: env.R2_ENDPOINT, r2IdentityPresent: Boolean(env.R2_ACCOUNT_ID || env.R2_ENDPOINT),
+  r2CredentialsPresent: Boolean(env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY),
+  adminAllowedIps: env.ADMIN_ALLOWED_IPS, explicitApiUrl: process.env.API_PUBLIC_URL || '',
+  explicitOidcIssuer: process.env.OIDC_ISSUER || '',
+});
 
 const listenPort = env.PORT;
 

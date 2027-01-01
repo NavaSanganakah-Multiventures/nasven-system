@@ -17,6 +17,7 @@ import http from 'node:http';
 import { app } from '../services/core-api/src/index';
 import { metrics } from '../services/core-api/src/core/observability/metrics.registry';
 import { WebhookDispatcher } from '../services/core-api/src/modules/integrations/webhook.dispatcher';
+import { checkCloudRunPreflight } from './test-core-cloud-run-preflight';
 
 let passed = 0;
 let failed = 0;
@@ -196,6 +197,7 @@ async function testNoRetryOnPermanentFailure() {
 }
 
 async function run() {
+  checkCloudRunPreflight();
   console.log('\n===== RUNNING OBSERVABILITY & WEBHOOK RELIABILITY SUITE =====\n');
 
   await testHttpObservability();
