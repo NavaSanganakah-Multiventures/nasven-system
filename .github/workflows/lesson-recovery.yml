@@ -18,5 +18,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - name: Verify QuickML India request and failure contract offline
+        run: node --test infrastructure/pilots/lesson/quickml-india.test.mjs
       - name: Exercise concurrent delivery and recovery on disposable PostgreSQL
         run: bash infrastructure/pilots/lesson/test.sh
