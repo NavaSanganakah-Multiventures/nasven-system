@@ -4,8 +4,8 @@
  * to stay under the Rule 12 line limit).
  */
 
-import { CoworkConversationRow } from './cowork.types';
-import { lgFetch } from './cowork-langgraph';
+import { CoworkConversationRow, CoworkError } from './cowork.types';
+import { ensureAssistant, invalidateAssistant, lgFetch } from './cowork-langgraph';
 import { logger } from '../../core/observability/logger';
 
 export interface ThreadMessagesResult {
@@ -15,7 +15,7 @@ export interface ThreadMessagesResult {
    *  load" instead of showing an empty chat that looks like data loss. */
   stale: boolean;
   /** Why it is stale: 'gone' = upstream thread no longer exists (HTTP 404;
-   *  a retry cannot restore it — the send path recreates the thread),
+   *  preserve its ID until recovery or explicit new conversation),
    *  'unavailable' = transient/config failure worth retrying. */
   staleReason: 'gone' | 'unavailable' | null;
 }
@@ -51,6 +51,26 @@ export async function fetchThreadMessagesDetailed(
     return { messages: [], stale: true, staleReason: 'unavailable' };
   }
   return { messages, stale: false, staleReason: null };
+}
+
+/**
+ * A 404 can be an obsolete assistant ID or an unavailable saved thread.
+ * Never detach an existing conversation from its durable history. Retry only
+ * when the same thread is readable and the assistant ID actually changed.
+ */
+export async function refreshAssistantAfterRun404(
+  conversation: CoworkConversationRow, previousAssistant: string
+): Promise<void> {
+  invalidateAssistant(conversation.graph_id);
+  const history = await fetchThreadMessagesDetailed(conversation);
+  if (!conversation.langgraph_thread_id || history.stale) {
+    throw new CoworkError(502, 'AGENT_THREAD_UNAVAILABLE',
+      'पुराना वार्तालाप अभी उपलब्ध नहीं है। इतिहास फिर लोड करें या नया वार्तालाप शुरू करें।');
+  }
+  if (await ensureAssistant(conversation.graph_id) === previousAssistant) {
+    throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR',
+      'एजेंट सेवा से उत्तर नहीं मिला; पुराने वार्तालाप की पहचान नहीं बदली गई है।');
+  }
 }
 
 export async function fetchThreadMessages(
