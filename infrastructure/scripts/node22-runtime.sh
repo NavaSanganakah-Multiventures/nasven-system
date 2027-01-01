@@ -16,6 +16,11 @@ node22_runtime_ready() {
 # be handled by an operator, not automatically downgraded during restoration.
 node22_install_allowed() {
     local installed
+    # NodeSource bundles npm. Refuse to purge distro packages during restore.
+    if [[ $(dpkg-query -W -f='${db:Status-Status}' npm 2>/dev/null) == installed ]]; then
+        echo 'Standalone distro npm conflicts with NodeSource. Review package ownership before upgrading.' >&2
+        return 1
+    fi
     command -v node >/dev/null 2>&1 || return 0
     installed=$(node --version 2>/dev/null) || return 1
     [[ "$installed" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || return 1

@@ -20,6 +20,7 @@ cat > "$TMP/npm" <<'MOCK'
 MOCK
 chmod +x "$TMP/"*
 export PATH="$TMP:$PATH"
+dpkg-query() { printf '%s' "${FIXTURE_NPM_PACKAGE:-absent}"; }
 export FIXTURE_NODE=v22.24.0 FIXTURE_NPM=yes
 node22_runtime_ready
 node22_install_allowed
@@ -35,6 +36,11 @@ FIXTURE_NODE=v24.0.0
 FIXTURE_NODE=unknown
 ! node22_runtime_ready || exit 1
 ! node22_install_allowed || exit 1
+FIXTURE_NODE=v18.20.0
+FIXTURE_NPM_PACKAGE=installed
+! node22_install_allowed || exit 1
+FIXTURE_NPM_PACKAGE=absent
+node22_install_allowed
 echo "Node22 host runtime version guard: PASS"
 
 # An altered signing key must fail before touching the host.
