@@ -12,12 +12,11 @@ import { ChatMention, CoworkError, CoworkConversationRow, VALID_GRAPHS } from '.
 import {
   extractReplyText,
   getThreadId,
-  setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
-import { stripDuplicateUserTurn } from './cowork-thread';
+import { refreshAssistantAfterRun404, stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
-import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
+import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 import { classifyLanggraphRunError, hasLanggraphWaitError } from './cowork-reply-text';
 
@@ -173,27 +172,27 @@ export async function sendConversationMessage(
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  let payloadMessages = await withConversationContext(conversation, content, mentions);
-  payloadMessages = await stripDuplicateUserTurn(conversation, payloadMessages);
+  const originalPayload = await withConversationContext(conversation, content, mentions);
+  const dedupeThreadId = conversation.langgraph_thread_id;
+  const payloadMessages = await stripDuplicateUserTurn(conversation, originalPayload);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     if (!threadId) threadId = await ensureThreadId(conversation);
+    const usageRunRef = conversation.graph_id === 'chat_agent' ? crypto.randomUUID() : undefined;
     const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
+        ...(usageRunRef ? { config: { configurable: { nasven_usage_run: usageRunRef } } } : {}),
         assistant_id: assistantId,
-        input: { messages: payloadMessages },
+        // Deduplication evidence belongs only to the thread that supplied it.
+        input: { messages: threadId === dedupeThreadId ? payloadMessages : originalPayload },
       }),
     });
     if (res.status === 404 && attempt === 0) {
-      // Thread or assistant vanished (service restart) - recreate both once.
-      invalidateAssistant(conversation.graph_id);
-      threadId = null;
-      conversation.langgraph_thread_id = null;
-      await setThreadId(conversation.user_id, conversation.id, null);
+      await refreshAssistantAfterRun404(conversation, assistantId);
       continue;
     }
     if (!res.ok) {
@@ -212,7 +211,7 @@ export async function sendConversationMessage(
     if (!text) {
       throw new CoworkError(502, 'AGENT_EMPTY_REPLY', 'एजेंट का उत्तर खाली आया');
     }
-    const usage = extractUsageFromMessages(result?.messages ?? []);
+    const usage = extractUsageFromMessages(result?.messages ?? [], usageRunRef);
     await recordUsage({
       userId: conversation.user_id,
       eventType: 'message_sent',
@@ -221,6 +220,7 @@ export async function sendConversationMessage(
       graphId: conversation.graph_id,
       tokensIn: usage.tokensIn,
       tokensOut: usage.tokensOut,
+      metadata: { usageScope: usage.tokensIn === null ? 'unreported' : CHAT_REPLY_USAGE_SCOPE },
       latencyMs: Date.now() - startedAt,
     });
     return text;

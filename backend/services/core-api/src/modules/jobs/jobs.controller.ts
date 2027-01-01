@@ -10,7 +10,7 @@ import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
 import { dispatchJobToWorker } from './jobs.dispatcher';
 import { dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
-import { registerGeneratedFile } from './jobs.callback';
+import { finalizeWorkerCallback } from './jobs.callback';
 
 export class JobsController {
   public static async listJobs(c: Context) {
@@ -183,34 +183,16 @@ export class JobsController {
       const result = body?.result || {};
       const isUuid = typeof body?.outputFileId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.outputFileId);
-      let outputFileId = isUuid ? body.outputFileId : null;
-      const errorMessage = body?.errorMessage || null;
+      const job = await finalizeWorkerCallback(work => db.transaction(work), {
+        jobId, status, result, outputFileId: isUuid ? body.outputFileId : null,
+        errorMessage: body?.errorMessage || null,
+      });
 
-      if (!outputFileId && status === 'COMPLETED' && result?.file_name) {
-        try {
-          outputFileId = await registerGeneratedFile(jobId, result);
-        } catch (mediaErr) {
-          console.warn('[JOBS_CALLBACK] media_files indexing notice:', mediaErr);
-        }
-      }
-
-      const res = await db.query(
-        `UPDATE system_jobs
-         SET status = $1,
-             result = $2,
-             output_file_id = $3,
-             error_message = $4,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $5
-         RETURNING *`,
-        [status, JSON.stringify(result), outputFileId, errorMessage, jobId]
-      );
-
-      if (res.rows.length === 0) {
+      if (!job) {
         return c.json({ success: false, error: 'Job not found' }, 404);
       }
 
-      return c.json({ success: true, message: 'Job status updated', data: res.rows[0] });
+      return c.json({ success: true, message: 'Job status updated', data: job });
     } catch (err: any) {
       return c.json(
         { success: false, error: { code: 'UPDATE_FAILED', message: 'Failed to update job status' } },

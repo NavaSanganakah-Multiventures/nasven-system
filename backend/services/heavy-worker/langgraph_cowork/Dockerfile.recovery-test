@@ -1,0 +1,11 @@
+# CI-only image; not used by the deployment workflow.
+FROM nasven/cowork:ci
+USER root
+COPY requirements-recovery-test.txt /tmp/requirements-recovery-test.txt
+# pip constraints cannot contain extras. Preserve every direct runtime pin.
+RUN sed 's/\[inmem\]//' /app/requirements.txt > /tmp/cowork-constraints.txt \
+ && pip install --no-cache-dir --only-binary=:all: -c /tmp/cowork-constraints.txt -r /tmp/requirements-recovery-test.txt \
+ && pip check
+COPY test_checkpoint_recovery.py /app/test_checkpoint_recovery.py
+COPY cloud_run_rehearsal.py test_cloud_run_rehearsal.py /app/
+USER app
