@@ -5,9 +5,13 @@
 > runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
 > `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
 >
-> **Direction (08-12-2026):** `node-vps` is the only production runtime. It runs
+> **Current production baseline (08-12-2026):** `node-vps` is the production runtime. It runs
 > on the VPS as a Docker Compose stack via the same `server.ts`; the database is
-> external Neon (`DATABASE_URL`). Cloud Run is not used. The `workers` runtime is
+> external Neon (`DATABASE_URL`). Cloud Run is not used in production; a
+> separately approved staging-only Core evaluation is PLANNED (Rule 05 §2.2).
+> **Target (01-01-2027):** managed hosting and complete VPS retirement under
+> Rule 05 §2.3, starting with request-based Core API on Cloud Run. The Node
+> runtime name is compatibility metadata, not a requirement for a VPS host. The `workers` runtime is
 > **retired but kept buildable** so the code can still be hosted there in an
 > emergency. Moving hosts stays a **configuration change**, never a rewrite.
 
@@ -39,9 +43,13 @@ Every runtime-specific capability lives **only** under
 | `scheduler` | `start(job)`, `stop()` | Cron Trigger + DB outbox (no Queues) | `setInterval` |
 | `secrets` *(PLANNED)* | `get(name)` | Worker secrets via `env` bindings | `.env` via `process.loadEnvFile` |
 
-Selection happens in the entry point, once, from `RUNTIME`
-(`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
-controller, service or route.
+Selection happens once at the adapter boundary from `RUNTIME`
+(`workers` | `node-vps`) and explicit infrastructure settings. For the planned
+Cloud Run staging path, only after #956 is implemented and verified, the
+`node-vps` runtime with `PLATFORM=cloud-run` selects the externally driven
+scheduler instead of the interval adapter. The `STORAGE_DRIVER=r2` selector
+remains separate. **Never** branch on runtime or host inside a controller,
+service or route.
 
 ## 3. Forbidden outside `core/adapters/` (CI-enforced)
 
@@ -122,27 +130,45 @@ npm run build:worker    # wrangler deploy --dry-run
 3. Selection is explicit and read **once**, in the entry point:
 
    ```
-   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts   (production, VPS)
+   RUNTIME=node-vps  -> server.ts   -> node-compatible adapters (current VPS)
+   # Planned after #956 gate: PLATFORM=cloud-run selects external scheduler;
+   # STORAGE_DRIVER=r2 selects durable storage. RUNTIME remains node-vps.
    RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts (retired, emergency only)
    ```
 
    Both entries and both adapter sets always exist in `main`. The Workers build
    is kept green so the dormant path never rots, not because it is deployed.
-4. Exactly **one** production code path (`node-vps`), running on the VPS. The
-   code stays portable, but no second host is deployed today. No third
-   application, no second provider, no forked backend. Two implementations of
+4. Exactly **one** production code path (`node-vps`), currently running on the VPS;
+   after the approved managed cutover it runs on the validated managed host. The
+   code stays portable, but no second production host is deployed today. A
+   private staging-only evaluation under Rule 05 §2.2 is not a second
+   production. No third application, no forked backend. Two implementations of
    the same adapter is the maximum the team can test.
 5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
 
-## 6. What stays on the VPS forever
+## 6. Current VPS dependencies and managed migration boundary
 
-The API container on the VPS does not run these, so the VPS is not
-going away entirely:
+The API container on the VPS does not run these. During migration they
+remain available until individually verified managed replacements or an
+explicit decision to defer the functionality:
 
 1. LiveKit / coturn media (WebRTC).
 2. The Caddy hosting panel (`sudo`, certificate files, Caddyfile apply).
 3. `pg_dump`-based off-site backup scripts for Neon (Neon PITR is the first line of recovery).
+4. Native Linux WeasyPrint heavy-worker report/PDF tasks (managed Linux worker
+   or explicitly deferred nonessential functionality with tested report continuity).
 
-These must be reachable from the API as **plain HTTP services**, never as
-in-process code, so that the API itself stays portable.
+This is a starting inventory, not an exhaustive retirement checklist. Before
+termination, verify every retained or replaced dependency against Rule 05 §2.3.
+For any explicitly deferred nonessential function, record Director approval,
+prove no remaining VPS traffic/jobs or data dependency, and verify continuity
+of all required customer flows (including reports). No undocumented deferral.
+
+These must remain outside the portable API through authenticated service
+boundaries, never as host-specific in-process code. The target in #953 is
+complete VPS retirement, including managed media or deferral. No shutdown
+is permitted until all dependencies have been verified or closed out by the
+approved deferral procedure above, recovery gates pass and the Director
+explicitly approves final retirement. Rule 05 §2.2 permits only
+an isolated Core API staging evaluation; it does not change production.
