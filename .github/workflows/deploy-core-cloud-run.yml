@@ -100,12 +100,12 @@ jobs:
         id: render
         env:
           TARGET: ${{ inputs.environment }}
-          VARS_SECRET: ${{ steps.cfg.outputs.VARS_SECRET }}
+          VARS_RESOURCE: ${{ steps.cfg.outputs.VARS_RESOURCE }}
         run: |
           set -euo pipefail
           umask 077
-          if ! gcloud secrets versions access latest --secret="$VARS_SECRET" > "$RUNNER_TEMP/vars.json"; then
-            echo "::error::$VARS_SECRET has no enabled version. Add the JSON described in infrastructure/gcp/README.md."
+          if ! gcloud secrets versions access latest --secret="$VARS_RESOURCE" > "$RUNNER_TEMP/vars.json"; then
+            echo "::error::$VARS_RESOURCE has no enabled version. Add the JSON described in infrastructure/gcp/README.md."
             exit 1
           fi
           refs="$(python3 -IB infrastructure/gcp/core_api_runtime.py render --env "$TARGET" \

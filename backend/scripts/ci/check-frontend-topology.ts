@@ -11,7 +11,8 @@
  *    deploys (this actually happened to navasanganakah-site);
  *  - every app must have an automatic deploy path on merge (matrix or a
  *    dedicated static-assets workflow);
- *  - the backend deploys only to our VPS: no Cloud Run deploy workflow and
+ *  - the backend has one reviewed deploy path: deploy-core-cloud-run.yml
+ *    (Director, 2027-01-01; VPS retired). No other Cloud Run workflow and
  *    no backend-Worker deploy workflow may exist in CI.
  *
  * Usage:
@@ -27,6 +28,9 @@ const APPS_DIR = path.resolve(ROOT, 'frontend/apps');
 
 /** Apps deployed as static-assets Workers via a dedicated workflow (Rule 05 §4). */
 const STATIC_WORKER_APPS = new Set(['acharypdt-site']);
+
+/** The single reviewed backend deploy path (Rule 05 §4.6, Rule 24). */
+const CORE_CLOUD_RUN_WORKFLOW = 'deploy-core-cloud-run.yml';
 
 interface Violation {
   file: string;
@@ -64,12 +68,12 @@ for (const file of workflowFiles) {
   }
 }
 
-// 2. Backend deploy workflows are banned: the VPS is the only backend target.
+// 2. Backend deploy workflows: only the reviewed Core API Cloud Run workflow.
 for (const file of workflowFiles) {
   const name = path.basename(file).toLowerCase();
   const rel = path.relative(ROOT, file);
-  if (name.includes('cloud-run') || name.includes('cloudrun')) {
-    fail(rel, 0, 'Cloud Run backend deploy workflow exists (banned — backend deploys to our VPS only)');
+  if ((name.includes('cloud-run') || name.includes('cloudrun')) && name !== CORE_CLOUD_RUN_WORKFLOW) {
+    fail(rel, 0, `Unreviewed Cloud Run workflow (only ${CORE_CLOUD_RUN_WORKFLOW} is allowed)`);
   }
   if (name === 'deploy-worker.yml') {
     fail(rel, 0, 'Backend Worker deploy workflow exists (banned — backend deploys to our VPS only)');
@@ -135,8 +139,8 @@ if (violations.length > 0) {
     console.log(`[FAIL] ${v.file}:${v.line} ${v.text}`);
   }
   console.log('\nFix: frontends deploy as Cloudflare Workers only (OpenNext or static-assets);');
-  console.log('the backend deploys only to our VPS. See rules/05-deployment.md §4.');
+  console.log('the Core API deploys only via deploy-core-cloud-run.yml. See rules/05-deployment.md §4.');
   process.exit(1);
 }
 
-console.log('[PASS] Frontend topology intact — Workers-only frontends, VPS-only backend (Rule 05 §4).');
+console.log('[PASS] Frontend topology intact — Workers-only frontends, Cloud Run Core API (Rule 05 §4).');

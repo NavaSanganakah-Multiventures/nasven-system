@@ -6,7 +6,7 @@ processes on stdin only; logs contain names and version numbers.
 
 Subcommands
   settings     --env E                 service settings as KEY=value lines (no secrets)
-  secret-ids   --env E                 every Secret Manager id for E (one per line)
+  resource-ids --env E                 every Secret Manager id for E (one per line)
   render       --env E --vars-file F --env-file OUT
                validate the non-secret JSON, write the gcloud env-vars YAML and
                print the --set-secrets value pinned to numeric versions
@@ -30,7 +30,7 @@ RESERVED = {'PORT', 'K_SERVICE', 'K_REVISION', 'K_CONFIGURATION', 'DATABASE_POOL
 
 def load(path=MANIFEST):
     data = json.loads(Path(path).read_text(encoding='utf-8'))
-    names = [s['name'] for s in data['secrets']]
+    names = [s['name'] for s in data['protected_env']]
     variables = data['variables']['required'] + data['variables']['optional']
     every = names + variables + list(data['fixed_env'])
     if len(every) != len(set(every)) or not all(NAME_RE.match(n) for n in every):
@@ -46,11 +46,11 @@ def environment(data, env):
     return data['environments'][env]
 
 
-def secret_id(env, name):
+def resource_id(env, name):
     return f"nasven-system-{env}-{name.lower().replace('_', '-')}"
 
 
-def vars_secret_id(env):
+def vars_resource_id(env):
     return f'nasven-system-{env}-core-api-vars'
 
 
@@ -70,7 +70,7 @@ def settings(data, env):
         'MAX_INSTANCES': str(int(cfg['max_instances'])),
         'CONCURRENCY': str(int(cfg['concurrency'])),
         'TIMEOUT': str(int(cfg['timeout_seconds'])),
-        'VARS_SECRET': vars_secret_id(env),
+        'VARS_RESOURCE': vars_resource_id(env),
     }
 
 
@@ -117,8 +117,8 @@ def render(data, env, raw_vars, resolve=latest_version):
     env_vars['DATABASE_POOL_MAX'] = str(int(cfg['pool_max']))
     env_vars.update(values)
     refs, missing, skipped = [], [], []
-    for item in data['secrets']:
-        sid = secret_id(env, item['name'])
+    for item in data['protected_env']:
+        sid = resource_id(env, item['name'])
         version = resolve(sid)
         if version:
             refs.append(f"{item['name']}={sid}:{version}")
@@ -172,7 +172,7 @@ def seed(data, env, overwrite, getenv=os.environ.get, resolve=latest_version, wr
     """GitHub secrets (exposed to this job as env) -> Secret Manager. Names only in logs."""
     environment(data, env)
     report = {'added': [], 'kept': [], 'absent': [], 'rejected': []}
-    for item in data['secrets']:
+    for item in data['protected_env']:
         source = item.get('github', item['name'])
         if source is None:
             continue
@@ -185,7 +185,7 @@ def seed(data, env, overwrite, getenv=os.environ.get, resolve=latest_version, wr
         if item['name'] == 'ADMIN_ALLOWED_IPS' and not strict_networks(value):
             report['rejected'].append(item['name'] + ' (needs literal IP/CIDR, no wildcard)')
             continue
-        sid = secret_id(env, item['name'])
+        sid = resource_id(env, item['name'])
         if resolve(sid) and not overwrite:
             report['kept'].append(item['name'])
             continue
@@ -193,7 +193,7 @@ def seed(data, env, overwrite, getenv=os.environ.get, resolve=latest_version, wr
         report['added'].append(item['name'])
     allowed = data['variables']['required'] + data['variables']['optional']
     found = {k: getenv(k).strip() for k in allowed if (getenv(k) or '').strip()}
-    vid = vars_secret_id(env)
+    vid = vars_resource_id(env)
     if found and (overwrite or not resolve(vid)):
         write(vid, json.dumps(found, indent=2, sort_keys=True))
         report['added'].append(f'{vid} ({len(found)} names)')
@@ -205,24 +205,24 @@ def seed(data, env, overwrite, getenv=os.environ.get, resolve=latest_version, wr
 def sync_github(data, apply, fetch=access, run=subprocess.run):
     """Production Secret Manager -> GitHub secrets and variables for remaining workflows."""
     repo = data['github']['repository']
-    token = (fetch(data['github_sync_token_secret']) or '').strip()
+    token = (fetch(data['github_sync_token_resource']) or '').strip()
     if apply and not token:
-        raise SystemExit(f"Secret {data['github_sync_token_secret']} has no enabled version")
+        raise SystemExit(f"Secret {data['github_sync_token_resource']} has no enabled version")
     gh_env = {**os.environ, 'GH_TOKEN': token}
-    report = {'secrets': [], 'variables': [], 'absent': []}
-    for item in data['secrets']:
+    report = {'protected': [], 'variables': [], 'absent': []}
+    for item in data['protected_env']:
         target = item.get('github', item['name'])
         if target is None:
             continue
-        value = fetch(secret_id('production', item['name']))
+        value = fetch(resource_id('production', item['name']))
         if not value:
             report['absent'].append(item['name'])
             continue
-        report['secrets'].append(target)
+        report['protected'].append(target)
         if apply:
             run(['gh', 'secret', 'set', target, '--repo', repo], input=value, text=True,
                 env=gh_env, check=True, stdout=subprocess.DEVNULL)
-    raw = fetch(vars_secret_id('production'))
+    raw = fetch(vars_resource_id('production'))
     values = json.loads(raw) if raw else {}
     rename = data.get('github_variable_names', {})
     allowed = set(data['variables']['required'] + data['variables']['optional'])
@@ -242,7 +242,7 @@ def print_report(report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument('command', choices=['settings', 'secret-ids', 'render', 'seed', 'sync-github'])
+    parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
     parser.add_argument('--env-file')
@@ -253,10 +253,10 @@ def main(argv=None):
     if args.command == 'settings':
         for key, value in settings(data, args.env).items():
             print(f'{key}={value}')
-    elif args.command == 'secret-ids':
-        for item in data['secrets']:
-            print(secret_id(args.env, item['name']))
-        print(vars_secret_id(args.env))
+    elif args.command == 'resource-ids':
+        for item in data['protected_env']:
+            print(resource_id(args.env, item['name']))
+        print(vars_resource_id(args.env))
     elif args.command == 'render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('render needs --vars-file and --env-file')

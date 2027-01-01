@@ -14,7 +14,7 @@
     "seeder": "nasven-secrets-seeder",
     "github_sync": "nasven-github-sync"
   },
-  "github_sync_token_secret": "nasven-system-github-sync-token",
+  "github_sync_token_resource": "nasven-system-github-sync-token",
   "environments": {
     "staging": {
       "service": "nasven-core-api-staging",
@@ -45,7 +45,7 @@
     "ALLOW_MOCK_FALLBACK": "false",
     "STORAGE_DRIVER": "r2"
   },
-  "secrets": [
+  "protected_env": [
     {"name": "DATABASE_URL", "github": "NEON_DATABASE_URL", "required": true},
     {"name": "JWT_ACCESS_SECRET", "required": true},
     {"name": "JWT_REFRESH_SECRET", "required": true},

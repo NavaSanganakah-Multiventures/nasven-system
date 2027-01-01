@@ -94,7 +94,7 @@ make_secret() {
       --labels=system=nasven-system >/dev/null
 }
 for env in staging production; do
-  for sid in $($HELPER secret-ids --env "$env"); do make_secret "$sid"; done
+  for sid in $($HELPER resource-ids --env "$env"); do make_secret "$sid"; done
 done
 make_secret nasven-system-github-sync-token
 run gcloud secrets add-iam-policy-binding nasven-system-github-sync-token \

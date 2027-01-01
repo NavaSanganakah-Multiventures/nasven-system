@@ -40,9 +40,9 @@ check('pool bound comes from registry', env_vars['DATABASE_POOL_MAX'] == '5')
 check('blank optional values are dropped', 'SMTP_HOST' not in env_vars)
 check('secret refs are pinned numeric versions', all(r.endswith(':3') for r in refs.split(',')))
 check('staging ids use staging prefix', 'DATABASE_URL=nasven-system-staging-database-url:3' in refs)
-check('no secret name leaks into env vars', not set(env_vars) & {s['name'] for s in data['secrets']})
+check('no secret name leaks into env vars', not set(env_vars) & {s['name'] for s in data['protected_env']})
 
-only_required = lambda sid: '1' if any(rt.secret_id('staging', s['name']) == sid for s in data['secrets'] if s.get('required')) else None
+only_required = lambda sid: '1' if any(rt.resource_id('staging', s['name']) == sid for s in data['protected_env'] if s.get('required')) else None
 _, refs2, skipped2 = rt.render(data, 'staging', good_vars, only_required)
 check('optional secrets are skipped, not fatal', 'GEMINI_API_KEY' in skipped2 and 'GEMINI_API_KEY' not in refs2)
 check('missing required secret blocks deploy', raises(lambda: rt.render(data, 'staging', good_vars, lambda sid: None)))
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
 written = {}
 source = {'NEON_DATABASE_URL': 'postgres://u:p@h/db?sslmode=require', 'JWT_ACCESS_SECRET': 'a' * 32,
           'ADMIN_ALLOWED_IPS': '103.21.*', 'R2_BUCKET': 'nasven-media', 'CATALYST_AI_TOKEN': 'never'}
-existing = {rt.secret_id('production', 'JWT_ACCESS_SECRET')}
+existing = {rt.resource_id('production', 'JWT_ACCESS_SECRET')}
 report = rt.seed(data, 'production', False, source.get, lambda sid: '1' if sid in existing else None,
                  lambda sid, v: written.__setitem__(sid, v))
 check('seed writes normalized database URL', 'verify-full' in written.get('nasven-system-production-database-url', ''))
@@ -93,7 +93,7 @@ check('sync dry run writes nothing', dry == [])
 
 wf = (ROOT / '.github/workflows/gcp-secrets.yml').read_text(encoding='utf-8')
 seed_env = set(re.findall(r'^\s{10}([A-Z][A-Z0-9_]*): \$\{\{', wf, re.M))
-wanted = {s.get('github', s['name']) for s in data['secrets'] if s.get('github', s['name'])}
+wanted = {s.get('github', s['name']) for s in data['protected_env'] if s.get('github', s['name'])}
 check('seed workflow exposes every registry secret', not (wanted - seed_env))
 check('seed workflow exposes required variables present in GitHub', {'R2_ACCOUNT_ID', 'R2_BUCKET'} <= seed_env)
 deploy = (ROOT / '.github/workflows/deploy-core-cloud-run.yml').read_text(encoding='utf-8')
