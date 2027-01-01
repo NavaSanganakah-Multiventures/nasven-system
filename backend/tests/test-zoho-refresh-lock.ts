@@ -28,8 +28,21 @@ test('successful lock executes work once and propagates errors without retry', a
   assert.equal(calls,2);
 });
 
+test('expired budget during database acquisition never starts provider work', async () => {
+  let calls=0;
+  const delayed: RefreshTransaction = async work => {
+    await new Promise(resolve => setTimeout(resolve, 15));
+    return work(async () => ({rows:[{acquired:true}],rowCount:1,command:'SELECT'}));
+  };
+  await assert.rejects(withZohoRefreshLock(delayed,'synthetic',async()=>{calls++;},1),
+    {code:'CONNECTOR_UPSTREAM_ERROR',status:503});
+  assert.equal(calls,0);
+  // Zero retains one explicit nonblocking acquisition attempt.
+  assert.equal(await withZohoRefreshLock(delayed,'synthetic',async()=>42,0),42);
+});
+
 test('independent PostgreSQL pools serialize one synthetic refresh, re-read generation and release on rollback',
-  {skip:process.env.USE_REAL_DB !== 'true'}, async () => {
+  {skip:process.env.USE_REAL_DB !== 'true'}, async t => {
   assert.equal(process.env.PGHOST,'127.0.0.1','isolated fixture required');
   assert.equal(process.env.PGDATABASE,'nasven_db');
   const {default:pg}=await import('pg');
@@ -39,6 +52,11 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
   const a=new pg.Pool(config),b=new pg.Pool(config);
   const table='zoho_refresh_ci_'+randomUUID().replaceAll('-','');
   const grant=randomUUID();
+  // Cleanup failures are reported separately from the test body; both pools close.
+  t.after(async () => {
+    try { await a.query('DROP TABLE IF EXISTS '+table); }
+    finally { await Promise.all([a.end(),b.end()]); }
+  });
   const transaction=(pool:InstanceType<typeof pg.Pool>):RefreshTransaction => async work=>{
     const client=await pool.connect();
     try {
@@ -87,8 +105,5 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
   } finally {
     release();
     await first?.catch(()=>undefined);
-    await a.query('DROP TABLE IF EXISTS '+table);
-    await a.end();
-    await b.end();
   }
 });

@@ -10,6 +10,7 @@ export async function withZohoRefreshLock<T>(
   transaction: RefreshTransaction, grantId: string,
   work: (q: RefreshQuery) => Promise<T>, waitMs = 18_000
 ): Promise<T> {
+  // Zero means one nonblocking lock attempt, not zero database-query latency.
   const deadline = performance.now() + waitMs;
   const busy = () => new CoworkError(503, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो सत्र का नवीनीकरण चल रहा है — फिर प्रयास करें');
   for (let attemptNumber = 0;; attemptNumber++) {
@@ -20,6 +21,9 @@ export async function withZohoRefreshLock<T>(
         ['nasven:cowork:zoho-refresh:' + grantId]
       );
       if (result.rows[0]?.acquired !== true) return { acquired: false } as const;
+      // Pool acquisition/BEGIN/lock query can consume the remaining wait budget.
+      // Never begin provider work after expiry, except the explicit single try.
+      if (waitMs > 0 && performance.now() >= deadline) throw busy();
       // The acquired connection is held only across the bounded refresh and CAS.
       return { acquired: true, value: await work(q) } as const;
     });
