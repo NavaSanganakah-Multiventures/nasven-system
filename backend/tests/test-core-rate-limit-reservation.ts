@@ -29,7 +29,12 @@ export async function checkReservationContract() {
 // Called by the existing real PostgreSQL auth-cap CI step. No live schema or
 // payment/user records: two connections share a uniquely named fixture schema.
 export async function checkReservationPostgres() {
-  if (process.env.CI !== 'true' || process.env.USE_REAL_DB !== 'true') return;
+  if (process.env.USE_REAL_DB !== 'true' && process.env.CI !== 'true') {
+    console.log('[SKIP] PostgreSQL shared admission: disposable CI fixture required');
+    return;
+  }
+  assert.equal(process.env.CI, 'true', 'Real reservation test requires disposable CI');
+  assert.equal(process.env.USE_REAL_DB, 'true', 'CI must execute the real reservation test');
   assert.equal(process.env.PGHOST, '127.0.0.1');
   assert.equal(process.env.PGDATABASE, 'nasven_db');
   assert.equal(process.env.PGUSER, 'nasven_user');
@@ -67,13 +72,16 @@ export async function checkReservationPostgres() {
     assert.equal(grants.filter(x => x.granted === 2).length, 1, 'final partial grant');
     assert.equal((await reserve(b, firstKey, 8)).granted, 0);
     assert.equal((await reserve(a, secondKey, 8)).granted, 8);
-    // An abandoned reservation remains counted until the DB window expires.
-    const row = await a.query('SELECT used FROM api_rate_limit_windows WHERE client_key = $1', [firstKey]);
-    assert.equal(row.rows[0].used, 240);
+    // Reserve 8 on a, then abandon it without admitting any requests.
+    // b can receive only the remaining 232 units, even if a disappears.
+    const afterAbandonment = await Promise.all(Array.from({ length: 34 }, () => reserve(b, secondKey, 7)));
+    assert.equal(afterAbandonment.reduce((sum, x) => sum + x.granted, 0), 232, 'abandoned grant stays charged');
+    assert.equal(afterAbandonment.filter(x => x.granted === 1).length, 1);
+    assert.equal((await reserve(b, secondKey, 8)).granted, 0);
     await a.query("UPDATE api_rate_limit_windows SET expires_at = statement_timestamp() - interval '1 second' WHERE client_key = $1", [firstKey]);
     assert.equal((await reserve(b, firstKey, 8)).granted, 8, 'expired window resets');
-    assert.equal((await a.query('SELECT used FROM api_rate_limit_windows WHERE client_key = $1', [secondKey])).rows[0].used, 8);
-    console.log('[PASS] PostgreSQL shared admission: two connections, exact cap, partial grant, isolation and renewal');
+    assert.equal((await a.query('SELECT used FROM api_rate_limit_windows WHERE client_key = $1', [secondKey])).rows[0].used, 240);
+    console.log('[PASS] PostgreSQL shared admission: two connections, exact cap, partial grant, abandoned grant, isolation and renewal');
   } finally {
     try {
       if (schemaCreated) await a.query('DROP SCHEMA ' + schema + ' CASCADE');
