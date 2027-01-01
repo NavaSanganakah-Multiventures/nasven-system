@@ -46,7 +46,7 @@ jobs:
           test -n "$expected"
           docker run --rm --network none --entrypoint node nasven/core-api:ci -e '
             require("node:assert/strict").equal(process.version, "v" + process.argv[1]);
-            for (const pkg of ["hono", "@hono/node-server", "nodemailer", "sanitize-html", "sharp"]) require(pkg);
+            for (const pkg of ["hono", "@hono/node-server", "nodemailer", "sanitize-html", "pg"]) require(pkg);
             console.log("Pinned Node runtime and dependency imports: PASS");
           ' "$expected"
 
