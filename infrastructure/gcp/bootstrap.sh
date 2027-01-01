@@ -10,14 +10,17 @@ set -euo pipefail
 MODE="${1:-plan}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HELPER="python3 $HERE/core_api_runtime.py"
-PROJECT="$(python3 -c "import json;print(json.load(open('$HERE/core-api-runtime.json'))['project'])")"
-REGION="$(python3 -c "import json;print(json.load(open('$HERE/core-api-runtime.json'))['region'])")"
-REPO_ID=1438677555
-OWNER_ID=287885080
-REPO=NavaSanganakah-Multiventures/nasven-system
+manifest() { python3 -c "import json,sys;d=json.load(open('$HERE/core-api-runtime.json'))
+for k in sys.argv[1:]: d=d[k]
+print(d)" "$@"; }
+PROJECT="$(manifest project)"
+REGION="$(manifest region)"
+REPO_ID="$(manifest github repository_id)"
+OWNER_ID="$(manifest github owner_id)"
+REPO="$(manifest github repository)"
+AR_REPO="$(manifest artifact_repository)"
 POOL=github-pool
 PROVIDER=nasven-system
-AR_REPO=nasven
 
 [[ "$MODE" == plan || "$MODE" == apply ]] || { echo "usage: $0 [plan|apply]"; exit 2; }
 run() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@"; fi; }

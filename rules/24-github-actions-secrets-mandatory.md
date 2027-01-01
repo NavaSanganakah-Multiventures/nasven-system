@@ -29,7 +29,8 @@ name registry is `infrastructure/gcp/core-api-runtime.json`, the secret id is
 ## The rule
 
 1. **GitHub repository secrets** (Settings → Secrets and variables → Actions)
-   are the **only** home of secret values. A value that authenticates,
+   are the **only** home of secret values, except the Core API runtime,
+   whose authoritative store is Google Secret Manager (section above). A value that authenticates,
    decrypts or spends money exists there first — nowhere else.
 2. A secret value must **never** exist only in: a hand-edited VPS `.env`,
    chat, docs, code, workflow files, or CI logs. VPS `.env` files are deploy
