@@ -135,9 +135,11 @@ curl https://api.nasven.com/health   (must be 200/UP)
    Workers — OpenNext Workers for Next.js apps, static-assets Workers for
    Vite/static apps (e.g. `acharypdt-site` via `deploy-acharypdt-worker.yml`).
    **Cloudflare Pages is banned** for every app in this repo (no `pages deploy`,
-   no Pages projects, no `*.pages.dev` serving). The backend deploys **only**
-   to our VPS (`deploy-vps.yml` from `server.ts`); no Cloud Run or backend
-   Worker deploy workflows may exist. Every app in `frontend/apps/` must have
+   no Pages projects, no `*.pages.dev` serving). The Core API deploys **only** to Google Cloud
+   Run through `deploy-core-cloud-run.yml` (Director, 2027-01-01; setup in
+   `infrastructure/gcp/README.md`). `deploy-vps.yml` is an emergency rollback
+   path gated by the repository variable `VPS_DEPLOY_ENABLED`. No other Cloud
+   Run or backend Worker deploy workflow may exist. Every app in `frontend/apps/` must have
    an automatic deploy path on merge (the push matrix, or a dedicated
    static-assets workflow) — an app that can only be deployed by hand, or
    that falls out of the matrix (e.g. static-export output), is a release

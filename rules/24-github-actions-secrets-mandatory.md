@@ -2,18 +2,35 @@
 
 Status: **enforced** · Applies to every workflow, every VPS, every module.
 
-## Planned transition (no active exception)
+## Core API on Cloud Run: Google Secret Manager (Director, 2027-01-01)
 
-The [Secret Manager migration plan](../infrastructure/SECRET-MANAGER-MIGRATION.md)
-describes a future per-service source registry. The GitHub inventory and
-presence checks below remain binding. Before switching a name, review its
-source, authorized readers, both delivery paths, audit coverage and rollback.
-Never copy a credential into GitHub Variables or use public JSON to transport it.
+The Core API is moving from the VPS to Cloud Run in project `nasven`. For the
+Core API runtime, **Google Secret Manager is the authoritative store**. The
+name registry is `infrastructure/gcp/core-api-runtime.json`, the secret id is
+`nasven-system-<env>-<name>`, and setup is in `infrastructure/gcp/README.md`.
+
+1. Cloud Run reads only pinned numeric secret versions through its runtime
+   service account. It never reads GitHub secrets. `deploy-core-cloud-run.yml`
+   contains no `secrets.*` reference.
+2. `gcp-secrets.yml` `seed-production` is a one-time migration from GitHub to
+   Secret Manager. After it runs, a value changes in Secret Manager first.
+   `sync-github-apply` then copies production values back into GitHub for
+   workflows that still read GitHub. It runs only in the protected
+   `secrets-admin` environment on `main`.
+3. Non-secret settings live in the JSON secret `nasven-system-<env>-core-api-vars`.
+   Never put a credential there or in GitHub Variables.
+4. Production VPS deploys (`deploy-vps.yml`, `vps-secrets-sync.yml`) run
+   only while the repository variable `VPS_DEPLOY_ENABLED` is `true`, as an
+   emergency rollback path.
+5. The GitHub inventory and presence checks below stay binding for every
+   workflow that still reads GitHub secrets. Other services move only with
+   their own reviewed change.
 
 ## The rule
 
 1. **GitHub repository secrets** (Settings → Secrets and variables → Actions)
-   are the **only** home of secret values. A value that authenticates,
+   are the **only** home of secret values, except the Core API runtime,
+   whose authoritative store is Google Secret Manager (section above). A value that authenticates,
    decrypts or spends money exists there first — nowhere else.
 2. A secret value must **never** exist only in: a hand-edited VPS `.env`,
    chat, docs, code, workflow files, or CI logs. VPS `.env` files are deploy

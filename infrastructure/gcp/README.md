@@ -1,0 +1,159 @@
+# Core API → Google Cloud Run (project `nasven`)
+
+**स्थिति:** PARTIAL. Code और workflows तैयार हैं। Google Cloud में resources, secrets का भरा जाना और पहला deploy अभी बाकी है।
+
+Director का निर्णय (1 जनवरी 2027):
+- अब VPS पर deploy नहीं होगा।
+- Core API Cloud Run पर चलेगा।
+- Secrets और variables Google Secret Manager में रहेंगे।
+- GitHub को ज़रूरत हो तो sync workflow वहाँ से भर देगा।
+
+| फ़ाइल | काम |
+| --- | --- |
+| `core-api-runtime.json` | हर env नाम की सूची: secret है या variable, और staging/production की सेवा-सेटिंग |
+| `core_api_runtime.py` | deploy config बनाना, GitHub→Secret Manager seed और Secret Manager→GitHub sync |
+| `bootstrap.sh` | Cloud Shell में एक बार चलने वाला setup (APIs, Artifact Registry, service accounts, WIF, IAM, खाली secrets) |
+| `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy → `/live`, `/health` smoke test → विफल होने पर पिछली revision पर वापसी |
+| `.github/workflows/gcp-secrets.yml` | `seed-production`, `sync-github-dry-run`, `sync-github-apply` |
+
+कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है।
+
+## Secret का नाम
+
+`nasven-system-<env>-<env नाम lower-kebab में>`
+
+उदाहरण: `JWT_ACCESS_SECRET` का production secret `nasven-system-production-jwt-access-secret` है।
+
+गैर-secret settings (URLs, bucket नाम, SMTP host आदि) एक JSON secret में रहती हैं: `nasven-system-<env>-core-api-vars`।
+
+Deploy हर secret का उस समय का नवीनतम संख्या वाला version pin करता है। Secret बदलने के बाद उसे लागू करने के लिए deploy दोबारा चलाएँ।
+
+## आपको क्या करना है (क्रम से)
+
+### 1. Google Cloud Shell में setup
+
+1. https://console.cloud.google.com पर project `nasven` चुनें और billing चालू रखें।
+2. **Billing → Budgets** में मासिक budget और 50/90/100% alert लगाएँ।
+3. ऊपर दाएँ `>_` से **Cloud Shell** खोलें और ये commands चलाएँ:
+
+```bash
+git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git
+cd nasven-system
+bash infrastructure/gcp/bootstrap.sh          # केवल योजना दिखाता है
+bash infrastructure/gcp/bootstrap.sh apply    # वास्तव में बनाता है
+```
+
+Repo private है, इसलिए clone के लिए GitHub username और एक token माँगा जाएगा। आख़िर में script दो मान छापेगा: `GCP_PROJECT_ID` और `GCP_WIF_PROVIDER`।
+
+अगर organization policy `allUsers` को Cloud Run invoker बनने से रोकती है, तो production सार्वजनिक नहीं हो पाएगा। ऐसे में **IAM → Organization policies → Domain restricted sharing** में इस project के लिए छूट देनी होगी।
+
+### 2. GitHub में settings (Settings → Secrets and variables → Actions)
+
+- **Variables** में step 1 वाले दोनों मान डालें:
+  - `GCP_PROJECT_ID` = `nasven`
+  - `GCP_WIF_PROVIDER` = `projects/<number>/locations/global/workloadIdentityPools/github-pool/providers/nasven-system`
+- **Settings → Environments** में तीन environments बनाएँ: `staging`, `production`, `secrets-admin`।
+  - तीनों में "Deployment branches" को केवल `main` पर सीमित करें।
+  - `production` और `secrets-admin` में Required reviewer के रूप में खुद को जोड़ें।
+
+### 3. मौजूदा GitHub secrets को Secret Manager में लाना
+
+Actions → **GCP Secret Manager (seed and GitHub sync)** → Run workflow → `seed-production`।
+
+यह GitHub के secrets और variables को production secrets में copy करता है। Log में सिर्फ़ नाम आते हैं:
+- `added`: जो copy हुए।
+- `kept`: जो पहले से मौजूद थे।
+- `absent`: जो GitHub में नहीं थे।
+- `rejected`: जो नियम पर खरे नहीं उतरे।
+
+Seed अपने-आप दो सुधार करता है:
+- `NEON_DATABASE_URL` को `sslmode=verify-full` के साथ `DATABASE_URL` बना देता है।
+- wildcard वाला `ADMIN_ALLOWED_IPS` (जैसे `103.21.*`) नहीं लेता। Cloud Run पर इसमें सिर्फ़ शुद्ध IP/CIDR चलते हैं।
+
+### 4. जो secrets GitHub में नहीं हैं, उन्हें Cloud Shell से डालें
+
+Value को command में नहीं लिखना है, prompt पर paste करना है:
+
+```bash
+add() { read -rsp "$1 value: " v; echo; printf '%s' "$v" | gcloud secrets versions add "$1" --data-file=-; unset v; }
+add nasven-system-production-admin-allowed-ips     # उदा. 203.0.113.4/32,198.51.100.0/24
+add nasven-system-production-r2-access-key-id      # core-api media bucket का R2 token
+add nasven-system-production-r2-secret-access-key
+```
+
+Core API के लिए Cloudflare R2 में अलग bucket और अलग API token बनाएँ, जिसे सिर्फ़ उसी bucket का Object Read & Write अधिकार हो। Cloud Run की disk स्थायी नहीं है, इसलिए storage का R2 पर होना अनिवार्य है।
+
+### 5. Variables JSON देखें और पूरा करें
+
+**Secret Manager → `nasven-system-production-core-api-vars` → New version** में JSON डालें। कम से कम ये keys ज़रूरी हैं:
+
+```json
+{
+  "API_PUBLIC_URL": "https://api.nasven.com",
+  "OIDC_ISSUER": "https://api.nasven.com",
+  "ALLOWED_ORIGINS": "https://astrology.nasven.com,https://account.nasven.com",
+  "ACCOUNT_LOGIN_URL": "https://account.nasven.com/login",
+  "R2_ACCOUNT_ID": "<cloudflare account id>",
+  "R2_BUCKET": "<core-api media bucket>"
+}
+```
+
+- बाकी मान्य keys `core-api-runtime.json` → `variables.optional` में हैं।
+- अनजान key या secret का नाम डालने पर deploy रुक जाएगा।
+- `ALLOWED_ORIGINS` और `ACCOUNT_LOGIN_URL` की असली values VPS की मौजूदा `.env` से मिलाकर भरें।
+
+### 6. पहले staging
+
+1. Neon में staging के लिए अलग branch या database बनाएँ। Production data staging में न जाए।
+2. Staging secrets (`nasven-system-staging-*`) step 4 की तरह डालें। अनिवार्य सूची `core-api-runtime.json` में `"required": true` वाले नाम हैं।
+   - JWT, `MIGRATION_ADMIN_SECRET` और `PORTAL_ENCRYPTION_KEY` के लिए staging में नए मान बनाएँ: `openssl rand -hex 32`।
+3. Staging vars JSON भी भरें। Bucket production से अलग हो, क्योंकि preflight `nasven-media` को staging में नहीं मानता।
+4. Actions → **Deploy Core API to Cloud Run** → `staging`। Staging सेवा private है, और smoke test Google identity token से चलता है।
+
+### 7. फिर production
+
+Actions → **Deploy Core API to Cloud Run** → `production`। `production` environment पर आपकी approval लगेगी।
+
+Production सेवा सार्वजनिक (`--allow-unauthenticated`) है, पर application का अपना auth लागू रहता है।
+
+### 8. Domain cutover (अलग क़दम, अभी नहीं)
+
+`asia-south1` में Cloud Run domain mapping उपलब्ध नहीं है। `api.nasven.com` को Cloud Run पर ले जाने के लिए इनमें से एक चुनना होगा:
+- Global external Application Load Balancer (मासिक fixed लागत)।
+- Cloudflare से proxy।
+
+यह निर्णय smoke test हरा होने के बाद लेंगे। तब तक VPS वाला `api.nasven.com` वैसे ही चलता रहेगा।
+
+## Rollback
+
+- **Deploy विफल होने पर:** workflow traffic अपने-आप पिछली revision पर लौटा देता है।
+- **हाथ से:**
+
+  ```bash
+  gcloud run revisions list --service nasven-core-api --region asia-south1
+  gcloud run services update-traffic nasven-core-api --region asia-south1 --to-revisions <revision>=100
+  ```
+
+- **VPS पर आपात वापसी:** GitHub variable `VPS_DEPLOY_ENABLED=true` करें, फिर `deploy-vps.yml` चलाएँ। बाकी समय यह रास्ता बंद रहता है।
+
+## Secret Manager से GitHub sync
+
+Actions → `sync-github-dry-run` पहले चलाएँ। यह बताता है कि GitHub में कौन-से नाम लिखे जाएँगे। `sync-github-apply` चलाने पर production Secret Manager के values GitHub secrets और variables में लिख दिए जाते हैं।
+
+इसके लिए एक fine-grained GitHub token चाहिए:
+- repository: केवल `nasven-system`
+- permissions: **Secrets: Read and write**, **Variables: Read and write**
+
+उसे Cloud Shell में डालें:
+
+```bash
+add nasven-system-github-sync-token
+```
+
+## अभी बाकी (अगले PR)
+
+- Event outbox के लिए Cloud Scheduler से authenticated tick (#956 का रास्ता)।
+- Schema migration के लिए Cloud Run Job (startup पर migration नहीं चलता)।
+- Heavy worker (WeasyPrint) और LiveKit पर निर्णय।
+- Firebase: केवल FCM। `FIREBASE_SERVICE_ACCOUNT_JSON` Secret Manager में रहेगा।
+- Catalyst QuickML/AppSail: adapter अभी simulated है। असली endpoint और कार्य तय होने पर अलग PR आएगा।

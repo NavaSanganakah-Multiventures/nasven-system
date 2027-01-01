@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Core API on Cloud Run: registry helpers shared by the GCP workflows.
+
+Values never pass through argv or stdout. Secret payloads move between
+processes on stdin only; logs contain names and version numbers.
+
+Subcommands
+  settings     --env E                 service settings as KEY=value lines (no secrets)
+  resource-ids --env E                 every Secret Manager id for E (one per line)
+  render       --env E --vars-file F --env-file OUT
+               validate the non-secret JSON, write the gcloud env-vars YAML and
+               print the --set-secrets value pinned to numeric versions
+  seed         --env E [--overwrite]   copy GitHub-provided env values into Secret Manager
+  sync-github  [--apply]               copy production Secret Manager values into GitHub
+"""
+import argparse
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+MANIFEST = Path(__file__).with_name('core-api-runtime.json')
+NAME_RE = re.compile(r'^[A-Z][A-Z0-9_]*$')
+RESERVED = {'PORT', 'K_SERVICE', 'K_REVISION', 'K_CONFIGURATION', 'DATABASE_POOL_MAX'}
+
+
+def load(path=MANIFEST):
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    names = [s['name'] for s in data['protected_env']]
+    variables = data['variables']['required'] + data['variables']['optional']
+    every = names + variables + list(data['fixed_env'])
+    if len(every) != len(set(every)) or not all(NAME_RE.match(n) for n in every):
+        raise SystemExit('Manifest names must be unique UPPER_SNAKE names')
+    if RESERVED & set(every):
+        raise SystemExit('Manifest must not set Cloud Run reserved names')
+    return data
+
+
+def environment(data, env):
+    if env not in data['environments']:
+        raise SystemExit(f'Unknown environment: {env}')
+    return data['environments'][env]
+
+
+def resource_id(env, name):
+    return f"nasven-system-{env}-{name.lower().replace('_', '-')}"
+
+
+def vars_resource_id(env):
+    return f'nasven-system-{env}-core-api-vars'
+
+
+def settings(data, env):
+    cfg = environment(data, env)
+    project, region = data['project'], data['region']
+    return {
+        'PROJECT': project,
+        'REGION': region,
+        'SERVICE': cfg['service'],
+        'IMAGE': f"{region}-docker.pkg.dev/{project}/{data['artifact_repository']}/{data['image']}",
+        'RUNTIME_SA': f"{cfg['runtime_sa']}@{project}.iam.gserviceaccount.com",
+        'DEPLOYER_SA': f"{cfg['deployer_sa']}@{project}.iam.gserviceaccount.com",
+        'PUBLIC': 'true' if cfg['public'] else 'false',
+        'MIN_INSTANCES': str(int(cfg['min_instances'])),
+        'MAX_INSTANCES': str(int(cfg['max_instances'])),
+        'CONCURRENCY': str(int(cfg['concurrency'])),
+        'TIMEOUT': str(int(cfg['timeout_seconds'])),
+        'VARS_RESOURCE': vars_resource_id(env),
+    }
+
+
+def validate_vars(data, raw):
+    try:
+        values = json.loads(raw)
+    except ValueError as exc:
+        raise SystemExit('core-api-vars is not valid JSON') from exc
+    if not isinstance(values, dict):
+        raise SystemExit('core-api-vars must be a JSON object')
+    allowed = set(data['variables']['required'] + data['variables']['optional'])
+    unknown = sorted(set(values) - allowed)
+    if unknown:
+        raise SystemExit('core-api-vars has names outside the registry: ' + ', '.join(unknown))
+    bad = sorted(k for k, v in values.items() if not isinstance(v, str))
+    if bad:
+        raise SystemExit('core-api-vars values must be strings: ' + ', '.join(bad))
+    values = {k: v.strip() for k, v in values.items() if v.strip()}
+    missing = [k for k in data['variables']['required'] if k not in values]
+    if missing:
+        raise SystemExit('core-api-vars is missing required names: ' + ', '.join(missing))
+    for key in ('API_PUBLIC_URL', 'OIDC_ISSUER'):
+        url = urlsplit(values[key])
+        if url.scheme != 'https' or not url.hostname or url.username or url.password:
+            raise SystemExit(f'{key} must be a plain https URL')
+    return values
+
+
+def latest_version(sid):
+    out = subprocess.run(
+        ['gcloud', 'secrets', 'versions', 'list', sid, '--filter=state:ENABLED',
+         '--sort-by=~createTime', '--limit=1', '--format=value(name)'],
+        capture_output=True, text=True, check=False)
+    if out.returncode != 0:
+        return None
+    name = out.stdout.strip().rsplit('/', 1)[-1]
+    return name if name.isdigit() else None
+
+
+def render(data, env, raw_vars, resolve=latest_version):
+    cfg = environment(data, env)
+    values = validate_vars(data, raw_vars)
+    env_vars = dict(data['fixed_env'])
+    env_vars['DATABASE_POOL_MAX'] = str(int(cfg['pool_max']))
+    env_vars.update(values)
+    refs, missing, skipped = [], [], []
+    for item in data['protected_env']:
+        sid = resource_id(env, item['name'])
+        version = resolve(sid)
+        if version:
+            refs.append(f"{item['name']}={sid}:{version}")
+        elif item.get('required'):
+            missing.append(item['name'])
+        else:
+            skipped.append(item['name'])
+    if missing:
+        raise SystemExit('Secret Manager has no enabled version for required: ' + ', '.join(missing))
+    return env_vars, ','.join(refs), skipped
+
+
+def write_env_file(path, env_vars):
+    lines = [f'{k}: {json.dumps(v, ensure_ascii=False)}' for k, v in sorted(env_vars.items())]
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as out:
+        out.write('\n'.join(lines) + '\n')
+
+
+def normalize_database_url(value):
+    """Cloud Run preflight requires exactly one sslmode=verify-full."""
+    parts = urlsplit(value)
+    if parts.scheme not in ('postgres', 'postgresql') or not parts.hostname:
+        raise SystemExit('DATABASE_URL is not a postgres URL')
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if k not in ('sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert')]
+    query.append(('sslmode', 'verify-full'))
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def strict_network_entry(entry):
+    """Mirror cloud-run-preflight.ts: literal IP, optional digits-only prefix > 0."""
+    address, _, prefix = entry.partition('/')
+    if '%' in address:
+        return False
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if '/' not in entry:
+        return True
+    return prefix.isascii() and prefix.isdigit() and 0 < int(prefix) <= ip.max_prefixlen
+
+
+def strict_networks(value):
+    entries = [e.strip() for e in value.split(',') if e.strip()]
+    return bool(entries) and all(strict_network_entry(e) for e in entries)
+
+
+def access(sid):
+    out = subprocess.run(['gcloud', 'secrets', 'versions', 'access', 'latest', f'--secret={sid}'],
+                         capture_output=True, text=True, check=False)
+    return out.stdout if out.returncode == 0 else None
+
+
+def add_version(sid, value):
+    subprocess.run(['gcloud', 'secrets', 'versions', 'add', sid, '--data-file=-'],
+                   input=value, text=True, check=True, stdout=subprocess.DEVNULL)
+
+
+def seed(data, env, overwrite, getenv=os.environ.get, resolve=latest_version, write=add_version):
+    """GitHub secrets (exposed to this job as env) -> Secret Manager. Names only in logs."""
+    environment(data, env)
+    report = {'added': [], 'kept': [], 'absent': [], 'rejected': []}
+    for item in data['protected_env']:
+        source = item.get('github', item['name'])
+        if source is None:
+            continue
+        value = (getenv(source) or '').strip()
+        if not value:
+            report['absent'].append(item['name'])
+            continue
+        if item['name'] == 'DATABASE_URL':
+            value = normalize_database_url(value)
+        if item['name'] == 'ADMIN_ALLOWED_IPS' and not strict_networks(value):
+            report['rejected'].append(item['name'] + ' (needs literal IP/CIDR, no wildcard)')
+            continue
+        sid = resource_id(env, item['name'])
+        if resolve(sid) and not overwrite:
+            report['kept'].append(item['name'])
+            continue
+        write(sid, value)
+        report['added'].append(item['name'])
+    allowed = data['variables']['required'] + data['variables']['optional']
+    found = {k: getenv(k).strip() for k in allowed if (getenv(k) or '').strip()}
+    vid = vars_resource_id(env)
+    if found and (overwrite or not resolve(vid)):
+        write(vid, json.dumps(found, indent=2, sort_keys=True))
+        report['added'].append(f'{vid} ({len(found)} names)')
+    elif found:
+        report['kept'].append(vid)
+    return report
+
+
+def sync_github(data, apply, fetch=access, run=subprocess.run):
+    """Production Secret Manager -> GitHub secrets and variables for remaining workflows."""
+    repo = data['github']['repository']
+    token = (fetch(data['github_sync_token_resource']) or '').strip()
+    if apply and not token:
+        raise SystemExit(f"Secret {data['github_sync_token_resource']} has no enabled version")
+    gh_env = {**os.environ, 'GH_TOKEN': token}
+    report = {'protected': [], 'variables': [], 'absent': []}
+    for item in data['protected_env']:
+        target = item.get('github', item['name'])
+        if target is None:
+            continue
+        value = fetch(resource_id('production', item['name']))
+        if not value:
+            report['absent'].append(item['name'])
+            continue
+        report['protected'].append(target)
+        if apply:
+            run(['gh', 'secret', 'set', target, '--repo', repo], input=value, text=True,
+                env=gh_env, check=True, stdout=subprocess.DEVNULL)
+    raw = fetch(vars_resource_id('production'))
+    values = json.loads(raw) if raw else {}
+    rename = data.get('github_variable_names', {})
+    as_secret = set(data.get('github_secret_variables', []))
+    allowed = set(data['variables']['required'] + data['variables']['optional'])
+    for key in sorted(k for k in values if k in allowed and str(values[k]).strip()):
+        target = rename.get(key, key)
+        kind = 'secret' if key in as_secret else 'variable'
+        report['protected' if kind == 'secret' else 'variables'].append(target)
+        if apply:
+            run(['gh', kind, 'set', target, '--repo', repo], input=str(values[key]),
+                text=True, env=gh_env, check=True, stdout=subprocess.DEVNULL)
+    return report
+
+
+def print_report(report):
+    for key, names in report.items():
+        print(f'{key} ({len(names)}): ' + (', '.join(names) if names else '-'))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github'])
+    parser.add_argument('--env', default='production', choices=['staging', 'production'])
+    parser.add_argument('--vars-file')
+    parser.add_argument('--env-file')
+    parser.add_argument('--overwrite', action='store_true')
+    parser.add_argument('--apply', action='store_true')
+    args = parser.parse_args(argv)
+    data = load()
+    if args.command == 'settings':
+        for key, value in settings(data, args.env).items():
+            print(f'{key}={value}')
+    elif args.command == 'resource-ids':
+        for item in data['protected_env']:
+            print(resource_id(args.env, item['name']))
+        print(vars_resource_id(args.env))
+    elif args.command == 'render':
+        if not args.vars_file or not args.env_file:
+            raise SystemExit('render needs --vars-file and --env-file')
+        env_vars, refs, skipped = render(data, args.env, Path(args.vars_file).read_text(encoding='utf-8'))
+        write_env_file(args.env_file, env_vars)
+        print(f'optional secrets not set ({len(skipped)}): ' + (', '.join(skipped) or '-'), file=sys.stderr)
+        print(refs)
+    elif args.command == 'seed':
+        print_report(seed(data, args.env, args.overwrite))
+    else:
+        print_report(sync_github(data, args.apply))
+        if not args.apply:
+            print('dry run: nothing written to GitHub')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

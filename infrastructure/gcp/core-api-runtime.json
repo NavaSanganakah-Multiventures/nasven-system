@@ -1,0 +1,280 @@
+{
+  "comment": "Core API on Cloud Run: single registry of runtime names. Secret values live only in Google Secret Manager. Secret id = nasven-system-<env>-<name in lower-kebab>. Non-secret values live in the JSON secret nasven-system-<env>-core-api-vars. github_secret_variables: non-secret names that existing GitHub workflows read from secrets.*, so the sync writes them as GitHub secrets.",
+  "project": "nasven",
+  "region": "asia-south1",
+  "github": {
+    "repository": "NavaSanganakah-Multiventures/nasven-system",
+    "repository_id": "1438677555",
+    "owner_id": "287885080"
+  },
+  "artifact_repository": "nasven",
+  "image": "core-api",
+  "service_accounts": {
+    "seeder": "nasven-secrets-seeder",
+    "github_sync": "nasven-github-sync"
+  },
+  "github_sync_token_resource": "nasven-system-github-sync-token",
+  "environments": {
+    "staging": {
+      "service": "nasven-core-api-staging",
+      "runtime_sa": "nasven-core-staging-run",
+      "public": false,
+      "min_instances": 0,
+      "max_instances": 2,
+      "concurrency": 10,
+      "timeout_seconds": 60,
+      "pool_max": 5,
+      "deployer_sa": "nasven-core-staging-deploy"
+    },
+    "production": {
+      "service": "nasven-core-api",
+      "runtime_sa": "nasven-core-prod-run",
+      "public": true,
+      "min_instances": 0,
+      "max_instances": 4,
+      "concurrency": 20,
+      "timeout_seconds": 300,
+      "pool_max": 5,
+      "deployer_sa": "nasven-core-prod-deploy"
+    }
+  },
+  "fixed_env": {
+    "NODE_ENV": "production",
+    "RUNTIME": "node-vps",
+    "PLATFORM": "cloud-run",
+    "USE_REAL_DB": "true",
+    "ALLOW_MOCK_FALLBACK": "false",
+    "STORAGE_DRIVER": "r2"
+  },
+  "protected_env": [
+    {
+      "name": "DATABASE_URL",
+      "github": "NEON_DATABASE_URL",
+      "required": true
+    },
+    {
+      "name": "JWT_ACCESS_SECRET",
+      "required": true
+    },
+    {
+      "name": "JWT_REFRESH_SECRET",
+      "required": true
+    },
+    {
+      "name": "MIGRATION_ADMIN_SECRET",
+      "required": true
+    },
+    {
+      "name": "PORTAL_ENCRYPTION_KEY",
+      "required": true
+    },
+    {
+      "name": "LIVEKIT_API_KEY",
+      "required": true
+    },
+    {
+      "name": "LIVEKIT_API_SECRET",
+      "required": true
+    },
+    {
+      "name": "ADMIN_ALLOWED_IPS",
+      "required": true
+    },
+    {
+      "name": "R2_ACCESS_KEY_ID",
+      "required": true
+    },
+    {
+      "name": "R2_SECRET_ACCESS_KEY",
+      "required": true
+    },
+    {
+      "name": "OIDC_PRIVATE_KEY",
+      "required": true
+    },
+    {
+      "name": "INTERNAL_WORKER_SECRET"
+    },
+    {
+      "name": "AI_KEY_ENCRYPTION_SECRET"
+    },
+    {
+      "name": "ADMIN_EMERGENCY_KEY"
+    },
+    {
+      "name": "TURNSTILE_SECRET_KEY"
+    },
+    {
+      "name": "SMTP_USER"
+    },
+    {
+      "name": "SMTP_PASS"
+    },
+    {
+      "name": "RAZORPAY_KEY_ID"
+    },
+    {
+      "name": "RAZORPAY_KEY_SECRET"
+    },
+    {
+      "name": "RAZORPAY_WEBHOOK_SECRET"
+    },
+    {
+      "name": "ASTROLOGY_RAZORPAY_KEY_ID"
+    },
+    {
+      "name": "ASTROLOGY_RAZORPAY_KEY_SECRET"
+    },
+    {
+      "name": "ASTROLOGY_RAZORPAY_WEBHOOK_SECRET"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_ACCOUNT_ID"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_API_KEY"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_SIGNING_KEY"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_WEBHOOK_SECRET"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_CLIENT_ID"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_CLIENT_SECRET"
+    },
+    {
+      "name": "ZOHO_PAYMENTS_REFRESH_TOKEN"
+    },
+    {
+      "name": "GEMINI_API_KEY"
+    },
+    {
+      "name": "COWORK_GITHUB_CLIENT_ID"
+    },
+    {
+      "name": "COWORK_GITHUB_CLIENT_SECRET"
+    },
+    {
+      "name": "COWORK_LANGGRAPH_SECRET"
+    },
+    {
+      "name": "ZOHO_BOOKS_CLIENT_ID"
+    },
+    {
+      "name": "ZOHO_BOOKS_CLIENT_SECRET"
+    },
+    {
+      "name": "GOOGLE_OAUTH_CLIENT_ID"
+    },
+    {
+      "name": "GOOGLE_OAUTH_CLIENT_SECRET"
+    },
+    {
+      "name": "SLACK_CLIENT_ID"
+    },
+    {
+      "name": "SLACK_CLIENT_SECRET"
+    },
+    {
+      "name": "NOTION_CLIENT_ID"
+    },
+    {
+      "name": "NOTION_CLIENT_SECRET"
+    },
+    {
+      "name": "ZOHO_MAIL_CLIENT_ID"
+    },
+    {
+      "name": "ZOHO_MAIL_CLIENT_SECRET"
+    },
+    {
+      "name": "ZOHO_PROJECTS_CLIENT_ID"
+    },
+    {
+      "name": "ZOHO_PROJECTS_CLIENT_SECRET"
+    },
+    {
+      "name": "FIREBASE_SERVICE_ACCOUNT_JSON"
+    },
+    {
+      "name": "CLOUDFLARE_API_TOKEN"
+    },
+    {
+      "name": "CATALYST_AI_TOKEN",
+      "github": null
+    }
+  ],
+  "variables": {
+    "required": [
+      "API_PUBLIC_URL",
+      "OIDC_ISSUER",
+      "ALLOWED_ORIGINS",
+      "ACCOUNT_LOGIN_URL",
+      "R2_ACCOUNT_ID",
+      "R2_BUCKET"
+    ],
+    "optional": [
+      "CLIENT_PORTAL_URL",
+      "R2_ENDPOINT",
+      "R2_PUBLIC_BASE_URL",
+      "TURNSTILE_SITE_KEY",
+      "TURNSTILE_HOSTNAMES",
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_SECURE",
+      "SMTP_IS_PUBLIC_SUBMISSION",
+      "SMTP_FROM_EMAIL",
+      "ZOHO_PAYMENTS_ENV",
+      "CATALYST_PROJECT_ID",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "CLOUDFLARE_AI_MODEL",
+      "LIVEKIT_URL",
+      "PYTHON_WORKER_URL",
+      "COWORK_LANGGRAPH_URL",
+      "VISHTUTI_BASE_URL",
+      "COWORK_FRONTEND_URL",
+      "COWORK_GITHUB_REDIRECT_URI",
+      "COWORK_ZOHO_REDIRECT_URI",
+      "COWORK_GOOGLE_REDIRECT_URI",
+      "COWORK_GMAIL_REDIRECT_URI",
+      "COWORK_GOOGLE_DRIVE_REDIRECT_URI",
+      "COWORK_SLACK_REDIRECT_URI",
+      "COWORK_NOTION_REDIRECT_URI",
+      "COWORK_ZOHO_MAIL_REDIRECT_URI",
+      "COWORK_ZOHO_PROJECTS_REDIRECT_URI",
+      "OIDC_KEY_ID",
+      "ADMIN_EMAIL",
+      "SESSION_IDLE_DAYS",
+      "SESSION_ABSOLUTE_DAYS",
+      "JWT_ACCESS_EXPIRES_IN",
+      "JWT_REFRESH_EXPIRES_IN",
+      "WEBHOOK_MAX_ATTEMPTS",
+      "PORTAL_ENCRYPTION_KEY_VERSION",
+      "CRAWL4AI_BASE_URL",
+      "JITSI_BASE_URL"
+    ]
+  },
+  "github_variable_names": {
+    "TURNSTILE_SITE_KEY": "ACCOUNT_WIDGET_SITE_ID"
+  },
+  "github_secret_variables": [
+    "R2_ACCOUNT_ID",
+    "R2_BUCKET",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "LIVEKIT_URL",
+    "COWORK_FRONTEND_URL",
+    "COWORK_GITHUB_REDIRECT_URI",
+    "COWORK_ZOHO_REDIRECT_URI",
+    "COWORK_GOOGLE_REDIRECT_URI",
+    "COWORK_GMAIL_REDIRECT_URI",
+    "COWORK_GOOGLE_DRIVE_REDIRECT_URI",
+    "COWORK_SLACK_REDIRECT_URI",
+    "COWORK_NOTION_REDIRECT_URI",
+    "COWORK_ZOHO_MAIL_REDIRECT_URI",
+    "COWORK_ZOHO_PROJECTS_REDIRECT_URI"
+  ]
+}
