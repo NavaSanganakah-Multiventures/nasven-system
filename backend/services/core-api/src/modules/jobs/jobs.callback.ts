@@ -1,61 +1,74 @@
 /**
- * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Worker-callback media registration (extracted from jobs.controller.ts,
- * Rule 12). Registers a worker-generated file in the media vault.
- *
- * Visibility rule (audit 2026-12-13): never trust a worker-supplied
- * `is_public` flag — derive it server-side from the storage-key zone and
- * default to the private zone when no key is supplied.
+ * Worker completion persistence. Lock the existing job before registering media.
+ * A committed COMPLETED job is immutable on repeated or late callbacks.
  */
+import type { DbQueryResult } from '../../core/adapters/db';
 
-import { db } from '../../core/db/pool';
+type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
+export type CallbackTransaction = <T>(work: (q: Query) => Promise<T>) => Promise<T>;
 
-export async function registerGeneratedFile(jobId: string, result: any): Promise<string | null> {
-  const jobRes = await db.query('SELECT org_id, job_type, payload FROM system_jobs WHERE id = $1', [jobId]);
-  const jobOrgId = jobRes.rows[0]?.org_id || '00000000-0000-0000-0000-000000000001';
-  const jobPayload = jobRes.rows[0]?.payload || {};
+interface CallbackInput {
+  jobId: string;
+  status: 'FAILED' | 'COMPLETED';
+  result: Record<string, any>;
+  outputFileId: string | null;
+  errorMessage: unknown;
+}
 
-  let uploaderId = jobPayload.userId || jobPayload.ownerUserId || jobPayload.uploadedBy;
-  if (!uploaderId) {
-    const memberRes = await db.query(
-      'SELECT user_id FROM organization_members WHERE org_id = $1 LIMIT 1',
-      [jobOrgId]
-    );
-    uploaderId = memberRes.rows[0]?.user_id;
-  }
-  if (!uploaderId) {
-    const userRes = await db.query('SELECT id FROM users LIMIT 1');
-    uploaderId = userRes.rows[0]?.id;
-  }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function registerGeneratedFile(q: Query, job: Record<string, any>, result: Record<string, any>): Promise<string | null> {
+  // Only members of this job's existing organization may own the media row.
+  const preferred = job.payload?.userId || job.payload?.ownerUserId || job.payload?.uploadedBy;
+  const member = await q(
+    `SELECT user_id FROM organization_members WHERE org_id = $1
+       ORDER BY CASE WHEN user_id = $2::uuid THEN 0 ELSE 1 END, user_id LIMIT 1`,
+    [job.org_id, typeof preferred === 'string' && UUID.test(preferred) ? preferred : null]
+  );
+  const uploaderId = member.rows[0]?.user_id;
   if (!uploaderId) return null;
 
-  const storageDriver =
-    result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
-  const storageKey =
-    typeof result.storage_key === 'string' && result.storage_key.trim().length > 0
-      ? result.storage_key
-      : `private/invoices/${result.file_name}`;
+  const storageDriver = result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
+  const storageKey = typeof result.storage_key === 'string' && result.storage_key.trim().length > 0
+    ? result.storage_key : `private/invoices/${result.file_name}`;
   const isPublic = storageKey.startsWith('public/');
-  const mediaInsert = await db.query(
+  const media = await q(
     `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
-     VALUES ($1, $2, $3, $4, 'application/pdf', $5, $6, $7)
-     RETURNING id`,
-    [
-      jobOrgId,
-      uploaderId,
-      result.file_name,
-      Number(result.file_size) || 0,
-      storageDriver,
-      storageKey,
-      isPublic,
-    ]
+     VALUES ($1, $2, $3, $4, 'application/pdf', $5, $6, $7) RETURNING id`,
+    [job.org_id, uploaderId, result.file_name, Number(result.file_size) || 0, storageDriver, storageKey, isPublic]
   );
-  if (mediaInsert.rows.length === 0) return null;
+  const id = media.rows[0]?.id;
+  if (!id) throw new Error('Media registration returned no row');
+  result.file_id = id;
+  result.download_url = isPublic ? `/api/v1/storage/public/${id}` : `/api/v1/storage/files/${id}`;
+  return id;
+}
 
-  const outputFileId = mediaInsert.rows[0].id;
-  result.file_id = outputFileId;
-  result.download_url = isPublic
-    ? `/api/v1/storage/public/${outputFileId}`
-    : `/api/v1/storage/files/${outputFileId}`;
-  return outputFileId;
+/** All writes commit together; retry after a lost acknowledgement returns the stored outcome. */
+export async function finalizeWorkerCallback(transaction: CallbackTransaction, input: CallbackInput) {
+  return transaction(async q => {
+    const job = (await q('SELECT * FROM system_jobs WHERE id = $1 FOR UPDATE', [input.jobId])).rows[0];
+    if (!job) return null;
+    if (job.status === 'COMPLETED' || (job.status === 'FAILED' && input.status === 'FAILED')) return job;
+    // A late success can reconcile an earlier dispatch failure. A late failure cannot erase a success.
+    const result = { ...input.result };
+    let outputFileId: string | null = null;
+    if (input.status === 'COMPLETED') {
+      if (input.outputFileId) {
+        const existing = await q('SELECT id FROM media_files WHERE id = $1 AND org_id = $2',
+          [input.outputFileId, job.org_id]);
+        if (!existing.rows[0]) throw new Error('Worker output file not found in job organization');
+        outputFileId = existing.rows[0].id;
+      } else if (result.file_name) {
+        outputFileId = await registerGeneratedFile(q, job, result);
+      }
+    }
+    const updated = await q(
+      `UPDATE system_jobs SET status = $1, result = $2, output_file_id = $3, error_message = $4,
+         updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *`,
+      [input.status, JSON.stringify(result), outputFileId, input.errorMessage, input.jobId]
+    );
+    if (!updated.rows[0]) throw new Error('Locked job disappeared during completion');
+    return updated.rows[0];
+  });
 }

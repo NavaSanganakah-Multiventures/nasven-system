@@ -133,4 +133,7 @@ The central account username is shared across organizations and products.
 A profile may initially have no public username. When setting one, use the
 account's claimed name if present. Conflicts return 409. Renaming an existing
 public username also changes the central username in the same transaction.
+An admin dashboard edit commits name, email and username together. A username
+or email conflict returns the existing 409 response and leaves all fields and
+profile creation unchanged, even when the conflicting username is private.
 See the shared account username section in the auth contract.

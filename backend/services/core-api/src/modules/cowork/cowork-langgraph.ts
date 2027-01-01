@@ -12,10 +12,9 @@ import { ChatMention, CoworkError, CoworkConversationRow, VALID_GRAPHS } from '.
 import {
   extractReplyText,
   getThreadId,
-  setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
-import { stripDuplicateUserTurn } from './cowork-thread';
+import { refreshAssistantAfterRun404, stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
@@ -193,11 +192,7 @@ export async function sendConversationMessage(
       }),
     });
     if (res.status === 404 && attempt === 0) {
-      // Thread or assistant vanished (service restart) - recreate both once.
-      invalidateAssistant(conversation.graph_id);
-      threadId = null;
-      conversation.langgraph_thread_id = null;
-      await setThreadId(conversation.user_id, conversation.id, null);
+      await refreshAssistantAfterRun404(conversation, assistantId);
       continue;
     }
     if (!res.ok) {

@@ -9,8 +9,9 @@ import {
   MailCheck,
   UserPlus,
 } from 'lucide-react';
+import { RegistrationCheck } from '../../components/registration-check';
 import { AuthShell } from '../../components/auth-shell';
-import { FormField } from '../../components/form-field';
+import { FormField, hasAutofill } from '../../components/form-field';
 import { ApiError, postJson } from '../../lib/api';
 import { safeReturnTo } from '../../lib/redirect-policy';
 import { readReturnTo, withReturnTo } from '../../lib/return-to';
@@ -52,6 +53,8 @@ function RegisterForm() {
     if (paramReturnTo) readReturnTo(paramReturnTo);
   }, [paramReturnTo]);
 
+  const [token, setToken] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -66,6 +69,10 @@ function RegisterForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (hasAutofill(event.currentTarget)) {
+      setFormError('पासवर्ड को छोड़कर बाकी जानकारी अपने हाथ से भरें।');
+      return;
+    }
     setFormError(null);
 
     const found = compact({
@@ -76,9 +83,11 @@ function RegisterForm() {
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
+    if (!token) return setFormError('पहले सुरक्षा जाँच पूरी करें।');
     setBusy(true);
     try {
-      const body = await postJson<RegistrationResponse>('/api/v1/auth/register', {
+      const body = await postJson<RegistrationResponse>('/api/v2/auth/register', {
+        turnstileToken: token,
         fullName: fullName.trim(),
         email: email.trim(),
         password,
@@ -88,6 +97,8 @@ function RegisterForm() {
       setStep('verify');
       setNotice('आपके ईमेल पर 6 अंकों का सत्यापन कोड भेजा गया है।');
     } catch (cause) {
+      setToken('');
+      setAttempt(n => n + 1);
       setFormError(
         cause instanceof ApiError
           ? cause.message
@@ -100,6 +111,10 @@ function RegisterForm() {
 
   async function confirm(event: React.FormEvent) {
     event.preventDefault();
+    if (hasAutofill(event.currentTarget)) {
+      setFormError('पासवर्ड को छोड़कर बाकी जानकारी अपने हाथ से भरें।');
+      return;
+    }
     setFormError(null);
     const otpError = validateOtp(otp);
     if (otpError) {
@@ -209,7 +224,7 @@ function RegisterForm() {
             label="सत्यापन कोड"
             value={otp}
             onChange={setOtp}
-            autoComplete="one-time-code"
+            autoComplete="off"
             inputMode="numeric"
             maxLength={8}
             placeholder="6 अंकों का कोड"
@@ -269,11 +284,14 @@ function RegisterForm() {
       }
     >
       <form onSubmit={submit} noValidate>
+        <p className="mb-4 text-xs leading-relaxed text-mist-300">
+          पासवर्ड के अलावा सभी जानकारी खुद टाइप करें। ब्राउज़र से अपने आप भरी गई जानकारी स्वीकार नहीं होगी।
+        </p>
         <FormField
           label="पूरा नाम"
           value={fullName}
           onChange={setFullName}
-          autoComplete="name"
+          autoComplete="off"
           placeholder="आपका शुभ नाम"
           error={errors.fullName}
           disabled={busy}
@@ -283,7 +301,7 @@ function RegisterForm() {
           type="email"
           value={email}
           onChange={setEmail}
-          autoComplete="email"
+          autoComplete="off"
           inputMode="email"
           placeholder="name@example.com"
           error={errors.email}
@@ -304,7 +322,7 @@ function RegisterForm() {
           label="संगठन का नाम (वैकल्पिक)"
           value={orgName}
           onChange={setOrgName}
-          autoComplete="organization"
+          autoComplete="off"
           placeholder="व्यक्तिगत उपयोग हेतु खाली छोड़ें"
           required={false}
           hint="भरने पर आप उस संगठन के OWNER बनेंगे; खाली छोड़ने पर व्यक्तिगत सदस्य।"
@@ -321,9 +339,10 @@ function RegisterForm() {
           </div>
         ) : null}
 
+        <RegistrationCheck key={attempt} onToken={setToken} retry={() => setAttempt(n => n + 1)} />
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !token}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
         >
           <UserPlus className="h-4 w-4" aria-hidden="true" />

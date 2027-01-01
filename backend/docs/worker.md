@@ -162,3 +162,26 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 | `BULK_IMPORT` | Bulk CSV/Excel student/contact ingestion | Summary statistics & validation error report |
 | `OCR_EXTRACT` | Document and receipt optical character recognition | Extracted JSON text and confidence scores |
 | `ASTROLOGY_DEEP_REPORT` | 50+ page comprehensive Vedic Horoscope | Detailed Mahadasha, transit, and gemstone payload |
+
+
+## 4. Callback replay and stateless migration gates
+
+The internal callback retains its request/response format and authentication.
+It locks the existing system_jobs row and transactionally registers media and
+updates the result. Unknown jobs cannot create orphan media. Duplicate or late
+callbacks after COMPLETED return the original record; a FAILED job can still
+reconcile a later successful completion. A failed database write rolls back
+the new media row. Output-file references must belong to the job organization;
+a generated file can only be indexed for a member of that organization. No
+fallback to a global user or default tenant.
+
+Test: two disposable PostgreSQL sessions race callbacks, replay after lost
+acknowledgement, reject cross-tenant output references and verify rollback
+on failed result update. No production callback or actual file upload.
+
+PARTIAL for stateless migration: this protects database publication only.
+The existing Python worker still accepts background work after HTTP 202,
+and dispatch retries may cause duplicate computation or lost execution.
+Cloud Tasks/Jobs migration requires a durable dispatch claim, idempotent
+execution and object keys, authenticated wake-up and reconciliation of
+ambiguous callbacks. Do not cut over or retire the VPS based on this test alone.

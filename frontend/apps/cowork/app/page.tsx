@@ -422,8 +422,8 @@ export default function CoworkPage() {
   const [messages, setMessages] = useState<Msg[]>([]);
   // Non-null when the opened conversation's history could not be loaded
   // from the agent service — rendered as a banner, never as empty chat
-  // (H3). 'gone' (upstream thread vanished, HTTP 404) cannot be retried
-  // into existence; 'unavailable' is transient and offers reload.
+  // (H3). Both missing and temporarily unavailable history preserve the
+  // saved thread; reload is safe after the backend has recovered.
   const [historyStaleReason, setHistoryStaleReason] = useState<'gone' | 'unavailable' | null>(null);
   const historyStale = historyStaleReason !== null;
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -790,7 +790,7 @@ export default function CoworkPage() {
       // If the retry control is about to disappear, preserve keyboard focus.
       // Do not steal focus if the user moved elsewhere while waiting.
       if (retryControl && document.activeElement === retryControl &&
-          (!detail.messagesStale || detail.messagesStaleReason === 'gone')) {
+          !detail.messagesStale) {
         document.getElementById('cw-chat-input')?.focus();
       }
       setHistoryStaleReason(detail.messagesStale ? (detail.messagesStaleReason ?? 'unavailable') : null);
@@ -1087,12 +1087,7 @@ export default function CoworkPage() {
           throw streamErr;
         }
         setAssistantText(reply);
-        // A completed new run supersedes the missing-thread warning, but
-        // does not prove that the former checkpoint/history was recovered.
-        if (targetsCurrentConv() && historyStaleReason === 'gone') {
-          setHistoryStaleReason(null);
-          showNotice('नया उत्तर उपलब्ध है; पुराना इतिहास लौटने की पुष्टि नहीं है।');
-        }
+        // Only a successful history reload can clear the stale-history warning.
       } catch (e) {
         if (targetsCurrentConv()) {
           const errorReport = captureAdminReport(e, requestedProvider, requestedModel, conv.id, responseRequestId);
@@ -2195,24 +2190,25 @@ export default function CoworkPage() {
               <div className="cw-note" role="status">
                 {historyStaleReason === 'gone' ? (
                   <>
-                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर नहीं मिला। नया संदेश
-                    पुराने संदर्भ के बिना शुरू हो सकता है।
+                    <strong>पुराना इतिहास उपलब्ध नहीं:</strong> इस वार्तालाप का इतिहास सर्वर पर अभी नहीं मिला। इस वार्तालाप की पहचान नहीं बदली जाएगी;
+                    इतिहास पुनर्प्राप्त होने के बाद फिर देखें, या अलग नया वार्तालाप शुरू करें।
                   </>
                 ) : (
                   <>
                     <strong>इतिहास लोड नहीं हो पाया:</strong> इस वार्तालाप का पुराना इतिहास अभी सर्वर से नहीं मिला।
                     इतिहास की पुष्टि नहीं हो सकी। कृपया फिर से लोड करके देखिए।{' '}
-                    <button
-                      type="button"
-                      className="cw-retrybtn"
-                      aria-disabled={!currentConvId || sending || historyLoading}
-                      aria-busy={historyLoading}
-                      onClick={(event) => void retryHistory(event.currentTarget)}
-                    >
-                      {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
-                    </button>
                   </>
                 )}
+                {' '}
+                <button
+                  type="button"
+                  className="cw-retrybtn"
+                  aria-disabled={!currentConvId || sending || historyLoading}
+                  aria-busy={historyLoading}
+                  onClick={(event) => void retryHistory(event.currentTarget)}
+                >
+                  {historyLoading ? 'लोड हो रहा है…' : 'फिर देखें'}
+                </button>
               </div>
             ) : null}
 

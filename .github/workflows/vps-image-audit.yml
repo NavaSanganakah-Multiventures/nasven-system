@@ -1,0 +1,115 @@
+name: Inspect VPS rollback images
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/vps-image-audit.yml'
+      - 'infrastructure/scripts/*image*audit*.sh'
+      - 'infrastructure/scripts/check-rollback-images.sh'
+      - 'infrastructure/scripts/docker-image-rollback.sh'
+      - 'backend/tests/test-*image*.sh'
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Full reviewed main commit SHA for read-only inspection
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test assembled audit and public-log redaction offline
+        run: |
+          bash infrastructure/scripts/prepare-vps-image-audit.sh "$RUNNER_TEMP/audit.sh"
+          bash backend/tests/test-vps-image-audit-summary.sh
+          bash backend/tests/test-image-audit-inputs.sh
+  release-check:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/release-check.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    with:
+      release_sha: ${{ inputs.release_sha }}
+  inspect:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [offline, release-check]
+    environment: production
+    concurrency:
+      group: nasven-production-schema
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Recheck Director, first attempt and exact main after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTOR_ID: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+          APPROVED_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$DIRECTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$DIRECTOR_ID" ]]
+          [[ "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$APPROVED_SHA" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg s "$GITHUB_SHA" '.commit.sha == $s'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare read-only checks from reviewed code
+        run: bash infrastructure/scripts/prepare-vps-image-audit.sh "$RUNNER_TEMP/audit.sh"
+      - name: Inspect exact running images over pinned SSH
+        shell: bash
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT || '22' }}
+          LOGIN: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          PIN: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
+          APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+        run: |
+          set -euo pipefail
+          source infrastructure/scripts/validate-image-audit-inputs.sh
+          validate_audit_inputs
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$KEY" > "$tmp/key"
+          unset KEY
+          if ! ssh-keyscan -T 10 -p "$PORT" -H "$HOST" > "$tmp/scan" 2>/dev/null; then
+            echo '::error::SSH host key scan failed before authentication.'
+            exit 1
+          fi
+          while IFS= read -r line; do
+            fingerprint=$(ssh-keygen -lf - <<< "$line" 2>/dev/null | awk '{print $2}') || continue
+            if [[ "$fingerprint" == "$PIN" ]]; then
+              printf '%s\n' "$line" > "$tmp/known"
+              break
+            fi
+          done < "$tmp/scan"
+          [[ -s "$tmp/known" ]] || { echo "::error::SSH host identity unverified"; exit 1; }
+          # This repository is public: never emit raw remote output or image IDs.
+          rc=0
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known" \
+            -o GlobalKnownHostsFile=/dev/null -i "$tmp/key" -p "$PORT" "$LOGIN@$HOST" \
+            "bash -s -- '$APP_DIR'" < "$RUNNER_TEMP/audit.sh" > "$tmp/stdout" 2> "$tmp/stderr" || rc=$?
+          if (( rc == 255 )); then
+            echo '::error::SSH session failed. Check private connection and authentication settings.'
+            exit 1
+          fi
+          summary_rc=0
+          bash infrastructure/scripts/summarize-vps-image-audit.sh "$tmp/stdout" || summary_rc=$?
+          if (( rc != 0 || summary_rc != 0 )); then
+            echo '::error::Remote image check did not verify every service; use private operator access for details.'
+            exit 1
+          fi
