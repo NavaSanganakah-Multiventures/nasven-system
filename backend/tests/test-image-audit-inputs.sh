@@ -9,6 +9,12 @@ KEY=$'first\r\nsecond\r\n'
 APP_DIR=$'~/compose\n'
 validate_audit_inputs
 [[ $HOST == example.invalid && $APP_DIR == compose && $KEY == $'first\nsecond' ]]
+APP_DIR='~/a//b'
+validate_audit_inputs
+[[ $APP_DIR == a//b ]]
+APP_DIR='/srv//compose'
+validate_audit_inputs
+[[ $APP_DIR == /srv//compose ]]
 APP_DIR=/srv/compose
 reject() (
     printf -v "$1" '%s' "$2"
