@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
+import { checkBackupHostGuard } from './test-backup-host-guard';
 import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 import { clampLimit, clampOffset } from '../services/core-api/src/core/http/pagination';
 import {
@@ -149,6 +150,13 @@ test('pagination offsets never go negative', () => {
 
 async function main(): Promise<void> {
   await Promise.all(pending);
+  try {
+    await checkBackupHostGuard();
+    passed++;
+  } catch (err) {
+    console.error('[FAIL] Backup host guard:', (err as Error).message);
+    failed++;
+  }
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }

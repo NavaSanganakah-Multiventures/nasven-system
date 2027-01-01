@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { assertLocalBackupHost, assertBackupEngineAvailable } from '../../core/adapters/backup/host-guard';
 
 export interface BackupSnapshot {
   snapshotName: string;
@@ -34,6 +35,7 @@ export class BackupService {
   }
 
   public static async getStatus(): Promise<BackupStatus> {
+    assertLocalBackupHost();
     const backupDir = this.getBackupDir();
     const statusPath = path.join(backupDir, 'last_backup.json');
 
@@ -77,6 +79,7 @@ export class BackupService {
   }
 
   public static async listSnapshots(): Promise<BackupSnapshot[]> {
+    assertLocalBackupHost();
     const backupDir = this.getBackupDir();
     if (!fs.existsSync(backupDir)) {
       return [];
@@ -104,9 +107,15 @@ export class BackupService {
   }
 
   public static async triggerBackup(): Promise<{ message: string; status: string }> {
+    assertLocalBackupHost();
     if (isBackupRunning) {
       return { message: 'Backup is already in progress', status: 'IN_PROGRESS' };
     }
+
+    // Resolve the engine before claiming or writing anything to disk.
+    const scriptPath = path.resolve(process.cwd(), 'infrastructure/backups/nasven-backup-engine.sh');
+    const available = process.platform !== 'win32' && fs.existsSync(scriptPath);
+    assertBackupEngineAvailable(available);
 
     isBackupRunning = true;
     const backupDir = this.getBackupDir();
@@ -115,9 +124,7 @@ export class BackupService {
     }
 
     // In production or dev, trigger the bash engine
-    const scriptPath = path.resolve(process.cwd(), 'infrastructure/backups/nasven-backup-engine.sh');
-
-    if (fs.existsSync(scriptPath) && process.platform !== 'win32') {
+    if (available) {
       const proc = spawn('bash', [scriptPath], {
         detached: true,
         stdio: 'ignore',
