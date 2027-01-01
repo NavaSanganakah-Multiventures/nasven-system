@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# NASVEN System: one-time Google Cloud setup for Core API on Cloud Run.
+# Run in Google Cloud Shell from a checkout of this repository:
+#   bash infrastructure/gcp/bootstrap.sh          # plan only, changes nothing
+#   bash infrastructure/gcp/bootstrap.sh apply    # create / update resources
+# Idempotent: re-running skips what already exists. No keys are downloaded and
+# no secret values are created; only empty Secret Manager containers.
+set -euo pipefail
+
+MODE="${1:-plan}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+HELPER="python3 $HERE/core_api_runtime.py"
+PROJECT="$(python3 -c "import json;print(json.load(open('$HERE/core-api-runtime.json'))['project'])")"
+REGION="$(python3 -c "import json;print(json.load(open('$HERE/core-api-runtime.json'))['region'])")"
+REPO_ID=1438677555
+OWNER_ID=287885080
+REPO=NavaSanganakah-Multiventures/nasven-system
+POOL=github-pool
+PROVIDER=nasven-system
+AR_REPO=nasven
+
+[[ "$MODE" == plan || "$MODE" == apply ]] || { echo "usage: $0 [plan|apply]"; exit 2; }
+run() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@"; fi; }
+exists() { "$@" >/dev/null 2>&1; }
+
+gcloud config set project "$PROJECT" >/dev/null
+NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+echo "project=$PROJECT number=$NUMBER region=$REGION mode=$MODE"
+sa() { echo "$1@$PROJECT.iam.gserviceaccount.com"; }
+prefix() { echo "projects/$NUMBER/secrets/nasven-system-$1-"; }
+
+echo "== 1. APIs"
+run gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com iam.googleapis.com iamcredentials.googleapis.com \
+  sts.googleapis.com cloudresourcemanager.googleapis.com cloudscheduler.googleapis.com \
+  logging.googleapis.com
+
+echo "== 2. Artifact Registry"
+exists gcloud artifacts repositories describe "$AR_REPO" --location="$REGION" ||
+  run gcloud artifacts repositories create "$AR_REPO" --repository-format=docker \
+    --location="$REGION" --description="NASVEN System images"
+
+echo "== 3. Service accounts"
+for name in nasven-core-deployer nasven-core-staging-run nasven-core-prod-run \
+            nasven-secrets-seeder nasven-github-sync; do
+  exists gcloud iam service-accounts describe "$(sa "$name")" ||
+    run gcloud iam service-accounts create "$name" --display-name="$name"
+done
+
+echo "== 4. Workload Identity Federation (GitHub OIDC, this repository only)"
+exists gcloud iam workload-identity-pools describe "$POOL" --location=global ||
+  run gcloud iam workload-identity-pools create "$POOL" --location=global --display-name="GitHub"
+CONDITION="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.ref=='refs/heads/main'"
+if exists gcloud iam workload-identity-pools providers describe "$PROVIDER" --location=global --workload-identity-pool="$POOL"; then
+  run gcloud iam workload-identity-pools providers update-oidc "$PROVIDER" --location=global \
+    --workload-identity-pool="$POOL" --attribute-condition="$CONDITION"
+else
+  run gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" --location=global \
+    --workload-identity-pool="$POOL" --issuer-uri="https://token.actions.githubusercontent.com" \
+    --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment,attribute.ref=assertion.ref" \
+    --attribute-condition="$CONDITION"
+fi
+POOL_ID="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL"
+subject() { echo "principal://iam.googleapis.com/$POOL_ID/subject/repo:$REPO:environment:$1"; }
+bind_wif() { run gcloud iam service-accounts add-iam-policy-binding "$(sa "$1")" \
+  --role=roles/iam.workloadIdentityUser --member="$(subject "$2")" --condition=None >/dev/null; }
+bind_wif nasven-core-deployer staging
+bind_wif nasven-core-deployer production
+bind_wif nasven-secrets-seeder secrets-admin
+bind_wif nasven-github-sync secrets-admin
+
+echo "== 5. Roles (least privilege)"
+proj_role() { run gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$(sa "$1")" \
+  --role="$2" --condition="${3:-None}" >/dev/null; }
+cond() { echo "expression=resource.name.startsWith('$(prefix "$1")'),title=nasven-system-$1-only"; }
+proj_role nasven-core-deployer roles/run.admin
+proj_role nasven-core-deployer roles/secretmanager.viewer
+run gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location="$REGION" \
+  --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/artifactregistry.writer >/dev/null
+for runtime in nasven-core-staging-run nasven-core-prod-run; do
+  run gcloud iam service-accounts add-iam-policy-binding "$(sa "$runtime")" \
+    --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/iam.serviceAccountUser >/dev/null
+done
+proj_role nasven-core-staging-run roles/secretmanager.secretAccessor "$(cond staging)"
+proj_role nasven-core-prod-run roles/secretmanager.secretAccessor "$(cond production)"
+proj_role nasven-secrets-seeder roles/secretmanager.secretVersionAdder "$(cond production)"
+proj_role nasven-secrets-seeder roles/secretmanager.viewer "$(cond production)"
+proj_role nasven-github-sync roles/secretmanager.secretAccessor "$(cond production)"
+
+echo "== 6. Empty secret containers (values are added separately)"
+make_secret() {
+  exists gcloud secrets describe "$1" ||
+    run gcloud secrets create "$1" --replication-policy=user-managed --locations="$REGION" \
+      --labels=system=nasven-system >/dev/null
+}
+for env in staging production; do
+  for sid in $($HELPER secret-ids --env "$env"); do make_secret "$sid"; done
+done
+make_secret nasven-system-github-sync-token
+run gcloud secrets add-iam-policy-binding nasven-system-github-sync-token \
+  --member="serviceAccount:$(sa nasven-github-sync)" --role=roles/secretmanager.secretAccessor >/dev/null
+for env in staging production; do
+  run gcloud secrets add-iam-policy-binding "nasven-system-$env-core-api-vars" \
+    --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/secretmanager.secretAccessor >/dev/null
+done
+
+echo
+echo "== GitHub repository variables to set (Settings > Secrets and variables > Actions > Variables):"
+echo "GCP_PROJECT_ID=$PROJECT"
+echo "GCP_WIF_PROVIDER=$POOL_ID/providers/$PROVIDER"
+[[ "$MODE" == plan ]] && echo "(plan only: re-run with 'apply' to make these changes)"

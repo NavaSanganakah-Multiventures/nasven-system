@@ -19,13 +19,17 @@ on:
           - 'Production VPS'
           - 'Test Only (Skip Deployment)'
 
+# VPS retirement (Director, 2027-01-01): Core API moves to Cloud Run
+# (deploy-core-cloud-run.yml). Production VPS deploys run only while the
+# repository variable VPS_DEPLOY_ENABLED is 'true' (emergency rollback).
+
 concurrency:
   group: vps-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   release-check:
-    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS'
+    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS' && vars.VPS_DEPLOY_ENABLED == 'true'
     uses: ./.github/workflows/release-check.yml
     permissions:
       contents: read
@@ -91,7 +95,7 @@ jobs:
       cancel-in-progress: false
     name: Deploy to Linux VPS Custom Server
     needs: [test-and-validate, release-check]
-    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS'
+    if: github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'Production VPS' && vars.VPS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
