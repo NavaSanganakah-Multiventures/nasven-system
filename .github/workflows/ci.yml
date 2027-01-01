@@ -43,10 +43,10 @@ jobs:
       - name: Rehearse isolated Docker Compose image rollback
         run: bash backend/tests/test-docker-image-rollback-real.sh
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
 
       - name: Install Dependencies
@@ -119,10 +119,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
           cache-dependency-path: frontend/apps/navasanganakah-site/package-lock.json
 
@@ -194,10 +194,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
           cache-dependency-path: frontend/apps/cowork/package-lock.json
 
@@ -225,10 +225,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
 
       - name: Install Dependencies
@@ -286,10 +286,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22.24.0
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22.24.0'
           cache: 'npm'
 
       - name: Install Dependencies

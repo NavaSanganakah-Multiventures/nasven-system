@@ -37,6 +37,19 @@ jobs:
       - name: Build
         run: docker build -t nasven/core-api:ci .
 
+      - name: Verify pinned Node runtime in an isolated container
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Dockerfile npm ci --engine-strict checks package engine compatibility.
+          # Verify the actual final stage independently of earlier build stages.
+          docker run --rm --network none --entrypoint node nasven/core-api:ci -e '
+            require("node:assert/strict").equal(process.version, "v22.24.0", "Unexpected final Core image runtime");
+            for (const pkg of ["hono", "@hono/node-server", "nodemailer", "sanitize-html", "pg"]) require(pkg);
+            console.log("Pinned Node runtime and dependency imports: PASS");
+          '
+
   worker-image:
     name: Build heavy-worker image
     runs-on: ubuntu-latest
