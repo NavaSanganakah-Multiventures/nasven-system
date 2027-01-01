@@ -7,6 +7,9 @@
  * requests and Cron's minimum interval is 60 seconds, so the Workers
  * implementation does nothing and the platform drives the same job instead —
  * `scheduled` and `queue` in worker.ts both call EventDispatcher.tick().
+ * Request-based Cloud Run also uses the external adapter: no timer can be
+ * relied on between HTTP requests. The existing authenticated cron endpoint
+ * permits a managed scheduler to drive the same tick.
  *
  * Consequence, stated plainly: on the VPS the outbox is swept every
  * EVENT_DISPATCH_INTERVAL_MS (5s by default); on Workers it is swept once a
@@ -32,7 +35,9 @@ let adapter: SchedulerAdapter | null = null;
 export function getSchedulerAdapter(): SchedulerAdapter {
   if (!adapter) {
     adapter =
-      env.RUNTIME === 'workers' ? new WorkersSchedulerAdapter() : new NodeSchedulerAdapter();
+      env.RUNTIME === 'workers' || env.PLATFORM === 'cloud-run'
+        ? new WorkersSchedulerAdapter()
+        : new NodeSchedulerAdapter();
   }
   return adapter;
 }
