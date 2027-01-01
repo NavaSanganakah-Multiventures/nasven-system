@@ -15,6 +15,7 @@ validate_audit_inputs() {
     # SSH runs from the login home. Resolve home-relative paths there.
     [[ "$APP_DIR" == /* || "$APP_DIR" == '~/'* ]] ||
         { echo '::error::Invalid VPS_APP_DIR'; return 1; }
+    [[ "$APP_DIR" != '~//'* ]] || { echo '::error::Invalid VPS_APP_DIR'; return 1; }
     APP_DIR=${APP_DIR#\~/}
     [[ "$APP_DIR" =~ ^[a-zA-Z0-9_./][a-zA-Z0-9_./-]*$ && "/$APP_DIR/" != */../* ]] ||
         { echo '::error::Invalid VPS_APP_DIR'; return 1; }
