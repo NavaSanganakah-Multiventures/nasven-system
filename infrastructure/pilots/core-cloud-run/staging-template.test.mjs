@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+
+const raw = JSON.parse(readFileSync(new URL('./service.json.template', import.meta.url), 'utf8'));
+function validate(t) {
+  assert.equal(t.apiVersion, 'serving.knative.dev/v1');
+  assert.equal(t.kind, 'Service');
+  assert.equal(t.metadata.name, 'nasven-core-api-staging');
+  const a = t.metadata.annotations;
+  assert.deepEqual(a, {
+    'run.googleapis.com/ingress': 'internal',
+    'run.googleapis.com/invoker-iam-disabled': 'false',
+    'run.googleapis.com/minScale': '0',
+    'run.googleapis.com/maxScale': '3',
+  });
+  const spec = t.spec.template.spec;
+  assert.deepEqual(t.spec.template.metadata.annotations, {
+    'autoscaling.knative.dev/minScale': '0',
+    'autoscaling.knative.dev/maxScale': '3',
+    'run.googleapis.com/cpu-throttling': 'true',
+    'run.googleapis.com/startup-cpu-boost': 'false',
+  });
+  assert.equal(spec.containerConcurrency, 10);
+  assert.equal(spec.timeoutSeconds, 60);
+  assert.equal(spec.serviceAccountName, '__APPROVED_CORE_STAGE_RUNTIME_IDENTITY__');
+  assert.equal(spec.containers.length, 1);
+  const c = spec.containers[0];
+  assert.equal(c.image, '__APPROVED_ARTIFACT_IMAGE_BY_DIGEST__');
+  assert.deepEqual(c.resources.limits, {cpu: '1', memory: '1Gi'});
+  assert.deepEqual(c.ports, [{containerPort: 3000}]);
+  assert.deepEqual(c.startupProbe.httpGet, {path: '/live', port: 3000});
+  assert.equal(c.volumeMounts, undefined, 'no local durable vault');
+  const env = new Map(c.env.map(e => [e.name, e]));
+  assert.equal(env.size, c.env.length, 'duplicate env');
+  for (const [k,v] of Object.entries({
+    NODE_ENV:'production', RUNTIME:'node-vps', PLATFORM:'cloud-run',
+    USE_REAL_DB:'true', ALLOW_MOCK_FALLBACK:'false',
+    DATABASE_POOL_MAX:'5', STORAGE_DRIVER:'r2',
+    PYTHON_WORKER_URL:'https://unconfigured-worker.invalid',
+    LIVEKIT_URL:'wss://unconfigured-media.invalid', SMTP_HOST:'unconfigured-mail.invalid',
+    R2_ACCOUNT_ID:'__APPROVED_STAGING_R2_ACCOUNT_ID__', R2_BUCKET:'__APPROVED_STAGING_R2_BUCKET__',
+    API_PUBLIC_URL:'__APPROVED_STAGE_SERVICE_URL__', OIDC_ISSUER:'__APPROVED_STAGE_OIDC_ISSUER__',
+    ACCOUNT_LOGIN_URL:'__APPROVED_STAGE_LOGIN_URL__', CLIENT_PORTAL_URL:'__APPROVED_STAGE_CLIENT_PORTAL_URL__',
+    ALLOWED_ORIGINS:'__APPROVED_STAGE_ORIGINS__', ADMIN_ALLOWED_IPS:'__APPROVED_STAGE_ADMIN_PERIMETER__',
+  })) assert.deepEqual(env.get(k), {name:k,value:v});
+  const refs = ['DATABASE_URL','JWT_ACCESS_SECRET','JWT_REFRESH_SECRET','OIDC_PRIVATE_KEY',
+    'INTERNAL_WORKER_SECRET','MIGRATION_ADMIN_SECRET','PORTAL_ENCRYPTION_KEY','R2_ACCESS_KEY_ID','R2_SECRET_ACCESS_KEY'];
+  assert.equal(env.size, 18 + refs.length, 'unexpected env');
+  for (const k of refs) assert.deepEqual(env.get(k), {name:k,valueFrom:{secretKeyRef:{
+    name:'__APPROVED_STAGE_'+k+'_RESOURCE__', key:'__APPROVED_STAGE_'+k+'_VERSION__',
+  }}});
+  assert.deepEqual(t.spec.traffic, [{latestRevision:true,percent:100}]);
+}
+test('fixed private request-based staged design is unresolved and non-deployable',()=>validate(raw));
+test('reject public access, billing drift, warm instances, live DB, image tag or fallback',()=>{
+  for (const change of [
+    t=>t.metadata.annotations['run.googleapis.com/ingress']='all',
+    t=>t.metadata.annotations['run.googleapis.com/invoker-iam-disabled']='true',
+    t=>t.spec.template.metadata.annotations['run.googleapis.com/cpu-throttling']='false',
+    t=>t.metadata.annotations['run.googleapis.com/minScale']='1',
+    t=>t.spec.template.spec.containers[0].env.find(e=>e.name==='DATABASE_URL').valueFrom.secretKeyRef.key='latest',
+    t=>t.spec.template.spec.containers[0].image='registry/image:latest',
+    t=>t.spec.template.spec.containers[0].env.find(e=>e.name==='ALLOW_MOCK_FALLBACK').value='true',
+    t=>t.spec.template.spec.containers[0].env.find(e=>e.name==='STORAGE_DRIVER').value='local',
+  ]) { const candidate=structuredClone(raw); change(candidate); assert.throws(()=>validate(candidate)); }
+});

@@ -1,0 +1,216 @@
+{
+  "apiVersion": "serving.knative.dev/v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "nasven-core-api-staging",
+    "annotations": {
+      "run.googleapis.com/ingress": "internal",
+      "run.googleapis.com/invoker-iam-disabled": "false",
+      "run.googleapis.com/minScale": "0",
+      "run.googleapis.com/maxScale": "3"
+    }
+  },
+  "spec": {
+    "template": {
+      "metadata": {
+        "annotations": {
+          "autoscaling.knative.dev/minScale": "0",
+          "autoscaling.knative.dev/maxScale": "3",
+          "run.googleapis.com/cpu-throttling": "true",
+          "run.googleapis.com/startup-cpu-boost": "false"
+        }
+      },
+      "spec": {
+        "serviceAccountName": "__APPROVED_CORE_STAGE_RUNTIME_IDENTITY__",
+        "containerConcurrency": 10,
+        "timeoutSeconds": 60,
+        "containers": [
+          {
+            "image": "__APPROVED_ARTIFACT_IMAGE_BY_DIGEST__",
+            "ports": [
+              {
+                "containerPort": 3000
+              }
+            ],
+            "resources": {
+              "limits": {
+                "cpu": "1",
+                "memory": "1Gi"
+              }
+            },
+            "startupProbe": {
+              "httpGet": {
+                "path": "/live",
+                "port": 3000
+              },
+              "periodSeconds": 5,
+              "timeoutSeconds": 2,
+              "failureThreshold": 12
+            },
+            "env": [
+              {
+                "name": "NODE_ENV",
+                "value": "production"
+              },
+              {
+                "name": "RUNTIME",
+                "value": "node-vps"
+              },
+              {
+                "name": "PLATFORM",
+                "value": "cloud-run"
+              },
+              {
+                "name": "USE_REAL_DB",
+                "value": "true"
+              },
+              {
+                "name": "ALLOW_MOCK_FALLBACK",
+                "value": "false"
+              },
+              {
+                "name": "DATABASE_POOL_MAX",
+                "value": "5"
+              },
+              {
+                "name": "STORAGE_DRIVER",
+                "value": "r2"
+              },
+              {
+                "name": "R2_ACCOUNT_ID",
+                "value": "__APPROVED_STAGING_R2_ACCOUNT_ID__"
+              },
+              {
+                "name": "R2_BUCKET",
+                "value": "__APPROVED_STAGING_R2_BUCKET__"
+              },
+              {
+                "name": "API_PUBLIC_URL",
+                "value": "__APPROVED_STAGE_SERVICE_URL__"
+              },
+              {
+                "name": "OIDC_ISSUER",
+                "value": "__APPROVED_STAGE_OIDC_ISSUER__"
+              },
+              {
+                "name": "ACCOUNT_LOGIN_URL",
+                "value": "__APPROVED_STAGE_LOGIN_URL__"
+              },
+              {
+                "name": "CLIENT_PORTAL_URL",
+                "value": "__APPROVED_STAGE_CLIENT_PORTAL_URL__"
+              },
+              {
+                "name": "ALLOWED_ORIGINS",
+                "value": "__APPROVED_STAGE_ORIGINS__"
+              },
+              {
+                "name": "ADMIN_ALLOWED_IPS",
+                "value": "__APPROVED_STAGE_ADMIN_PERIMETER__"
+              },
+              {
+                "name": "PYTHON_WORKER_URL",
+                "value": "https://unconfigured-worker.invalid"
+              },
+              {
+                "name": "LIVEKIT_URL",
+                "value": "wss://unconfigured-media.invalid"
+              },
+              {
+                "name": "SMTP_HOST",
+                "value": "unconfigured-mail.invalid"
+              },
+              {
+                "name": "DATABASE_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_DATABASE_URL_RESOURCE__",
+                    "key": "__APPROVED_STAGE_DATABASE_URL_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "JWT_ACCESS_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_JWT_ACCESS_SECRET_RESOURCE__",
+                    "key": "__APPROVED_STAGE_JWT_ACCESS_SECRET_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "JWT_REFRESH_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_JWT_REFRESH_SECRET_RESOURCE__",
+                    "key": "__APPROVED_STAGE_JWT_REFRESH_SECRET_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "OIDC_PRIVATE_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_OIDC_PRIVATE_KEY_RESOURCE__",
+                    "key": "__APPROVED_STAGE_OIDC_PRIVATE_KEY_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "INTERNAL_WORKER_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_INTERNAL_WORKER_SECRET_RESOURCE__",
+                    "key": "__APPROVED_STAGE_INTERNAL_WORKER_SECRET_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "MIGRATION_ADMIN_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_MIGRATION_ADMIN_SECRET_RESOURCE__",
+                    "key": "__APPROVED_STAGE_MIGRATION_ADMIN_SECRET_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "PORTAL_ENCRYPTION_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_PORTAL_ENCRYPTION_KEY_RESOURCE__",
+                    "key": "__APPROVED_STAGE_PORTAL_ENCRYPTION_KEY_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "R2_ACCESS_KEY_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_R2_ACCESS_KEY_ID_RESOURCE__",
+                    "key": "__APPROVED_STAGE_R2_ACCESS_KEY_ID_VERSION__"
+                  }
+                }
+              },
+              {
+                "name": "R2_SECRET_ACCESS_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "__APPROVED_STAGE_R2_SECRET_ACCESS_KEY_RESOURCE__",
+                    "key": "__APPROVED_STAGE_R2_SECRET_ACCESS_KEY_VERSION__"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100
+      }
+    ]
+  }
+}
