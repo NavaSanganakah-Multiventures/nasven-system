@@ -42,14 +42,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="$(sed -nE 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-.*$/\1/p' Dockerfile)"
-          test -n "$expected"
+          # Dockerfile npm ci --engine-strict checks package engine compatibility.
+          # Verify the actual final stage independently of earlier build stages.
           docker run --rm --network none --entrypoint node nasven/core-api:ci -e '
-            require("node:assert/strict").equal(process.version, "v" + process.argv[1]);
-            require("node:assert/strict").equal(require("./package.json").engines.node, ">=" + process.argv[1] + " <23");
+            require("node:assert/strict").equal(process.version, "v22.24.0", "Unexpected final Core image runtime");
             for (const pkg of ["hono", "@hono/node-server", "nodemailer", "sanitize-html", "pg"]) require(pkg);
             console.log("Pinned Node runtime and dependency imports: PASS");
-          ' "$expected"
+          '
 
   worker-image:
     name: Build heavy-worker image
