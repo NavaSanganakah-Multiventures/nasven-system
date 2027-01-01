@@ -28,6 +28,7 @@ jobs:
         run: |
           bash infrastructure/scripts/prepare-vps-image-audit.sh "$RUNNER_TEMP/audit.sh"
           bash backend/tests/test-vps-image-audit-summary.sh
+          bash backend/tests/test-image-audit-inputs.sh
   release-check:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/release-check.yml
@@ -77,19 +78,19 @@ jobs:
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
         run: |
           set -euo pipefail
-          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$PORT" =~ ^[0-9]{1,5}$ ]]
-          (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || { echo '::error::Invalid SSH port'; exit 1; }
-          PORT=$((10#$PORT))
-          [[ "$LOGIN" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && "$APP_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ]]
-          [[ -n "$PIN" && -n "$KEY" ]]
+          source infrastructure/scripts/validate-image-audit-inputs.sh
+          validate_audit_inputs
           umask 077
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           printf '%s\n' "$KEY" > "$tmp/key"
           unset KEY
-          ssh-keyscan -T 10 -p "$PORT" -H "$HOST" > "$tmp/scan" 2>/dev/null
+          if ! ssh-keyscan -T 10 -p "$PORT" -H "$HOST" > "$tmp/scan" 2>/dev/null; then
+            echo '::error::SSH host key scan failed before authentication.'
+            exit 1
+          fi
           while IFS= read -r line; do
-            fingerprint=$(ssh-keygen -lf - <<< "$line" 2>/dev/null | awk '{print $2}')
+            fingerprint=$(ssh-keygen -lf - <<< "$line" 2>/dev/null | awk '{print $2}') || continue
             if [[ "$fingerprint" == "$PIN" ]]; then
               printf '%s\n' "$line" > "$tmp/known"
               break
@@ -102,6 +103,10 @@ jobs:
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known" \
             -o GlobalKnownHostsFile=/dev/null -i "$tmp/key" -p "$PORT" "$LOGIN@$HOST" \
             "bash -s -- '$APP_DIR'" < "$RUNNER_TEMP/audit.sh" > "$tmp/stdout" 2> "$tmp/stderr" || rc=$?
+          if (( rc == 255 )); then
+            echo '::error::SSH session failed. Check private connection and authentication settings.'
+            exit 1
+          fi
           summary_rc=0
           bash infrastructure/scripts/summarize-vps-image-audit.sh "$tmp/stdout" || summary_rc=$?
           if (( rc != 0 || summary_rc != 0 )); then
