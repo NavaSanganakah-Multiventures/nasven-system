@@ -91,7 +91,11 @@ services separately. This is a bounded **evaluation policy**, not authorization
 to provision, deploy, spend, merge or cut over production.
 
 1. Use the existing `server.ts` and portable `node-vps` runtime with explicit
-   `PLATFORM=cloud-run`. Request-based CPU/billing only, min instances 0;
+   `PLATFORM=cloud-run` only after the external scheduler selector (PR #956)
+   and persistent storage configuration (`STORAGE_DRIVER=r2`, distinct staged
+   bucket) are reviewed and verified. PLATFORM alone does not establish either
+   property; prove no in-process timer and restart-safe storage before deployment.
+   Request-based CPU/billing only, min instances 0;
    initial bounds: 1 vCPU, 1 GiB, concurrency 10, max instances 3 and 60s
    timeout. Changes require measured evidence and Director review.
 2. Staging is private authenticated ingress/IAM only, a distinct service,
@@ -103,8 +107,12 @@ to provision, deploy, spend, merge or cut over production.
 3. A separately reviewed staging-only deployment workflow and precise topology
    guard amendment are required before execution. The existing guard bans Cloud
    Run workflows; until that review is merged, retain the ban. Main SHA,
-   immutable container digest, staging environment reviewer and repository-scoped
-   keyless WIF must be verified. Never use historical Cloud Run scripts.
+   immutable container digest and staging environment reviewer must be verified.
+   Dedicated keyless WIF must restrict issuer/audience, immutable repository and
+   owner IDs, exact main ref, staging environment subject, manual dispatch event
+   and exact approved staging workflow ref; deny other refs/workflows/environments
+   and prove denial before granting a scoped deployer identity. Do not reuse the
+   staging secret-probe identity. Never use historical Cloud Run scripts.
 4. Rule 24 remains authoritative. Actual secret cutover, IAM provisioning,
    staging deploy or incurred cost requires separate approval and audit evidence.
    Production GitHub-secrets-to-VPS flow remains unchanged.

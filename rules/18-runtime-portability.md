@@ -150,6 +150,11 @@ explicit decision to defer the functionality:
 1. LiveKit / coturn media (WebRTC).
 2. The Caddy hosting panel (`sudo`, certificate files, Caddyfile apply).
 3. `pg_dump`-based off-site backup scripts for Neon (Neon PITR is the first line of recovery).
+4. Native Linux WeasyPrint heavy-worker report/PDF tasks (managed Linux worker
+   or explicitly deferred nonessential functionality with tested report continuity).
+
+This is a starting inventory, not an exhaustive retirement checklist. Verify
+all dependencies using the full Rule 05 §2.3 gates before termination.
 
 These must remain outside the portable API through authenticated service
 boundaries, never as host-specific in-process code. The target in #953 is
