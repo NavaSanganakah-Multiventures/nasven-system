@@ -24,6 +24,11 @@ export function checkCloudRunPreflight() {
     [{databaseUrl:'postgresql://fixture.invalid/test?sslmode=verify-full&sslrootcert=/tmp/rogue'}, /DATABASE_URL/],
     [{rejectUnauthorized:'false'}, /database TLS verification/],
     [{pgSslMode:'no-verify'}, /database TLS verification/],
+    ...['disable','require','verify-ca'].map(pgSslMode => [{pgSslMode}, /database TLS verification/] as [Partial<CloudRunRuntimeConfig>, RegExp]),
+    ...[0,-1,1.5,NaN].map(poolMax => [{poolMax}, /DATABASE_POOL_MAX/] as [Partial<CloudRunRuntimeConfig>, RegExp]),
+    [{explicitBucket:' nasven-media '}, /R2_BUCKET/],
+    [{service:'preview', explicitBucket:'nasven-media'}, /R2_BUCKET/],
+    [{service:'preview', poolMax:6}, /DATABASE_POOL_MAX/],
     [{poolMax:6}, /DATABASE_POOL_MAX/],
     [{storageDriver:'local'}, /STORAGE_DRIVER/],
     [{explicitBucket:''}, /R2_BUCKET/],
@@ -39,6 +44,7 @@ export function checkCloudRunPreflight() {
     [{explicitOidcIssuer:''}, /OIDC_ISSUER/],
   ];
   for (const [patch, error] of cases) assert.throws(() => assertCloudRunRuntime({...fixture,...patch}), error);
+  assert.doesNotThrow(() => assertCloudRunRuntime({...fixture,service:'nasven-core-api',poolMax:20,explicitBucket:'nasven-media',pgSslMode:'verify-full'}));
   // Nothing about a malformed URL or auth name is included in the error.
   assert.throws(() => assertCloudRunRuntime({...fixture,databaseUrl:'fixture-marker-not-a-url'}), e =>
     e instanceof Error && !e.message.includes('fixture-marker-not-a-url'));

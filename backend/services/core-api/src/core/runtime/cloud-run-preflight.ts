@@ -66,14 +66,15 @@ export function assertCloudRunRuntime(config: CloudRunRuntimeConfig): void {
   if (!config.realDb) invalid.push('USE_REAL_DB');
   if (config.mockFallback) invalid.push('ALLOW_MOCK_FALLBACK');
   if (!strictDatabaseUrl(config.databaseUrl)) invalid.push('DATABASE_URL (verify-full TLS required)');
-  if (config.pgSslMode.toLowerCase() === 'no-verify' || config.rejectUnauthorized.toLowerCase() === 'false') {
+  if ((config.pgSslMode !== '' && config.pgSslMode !== 'verify-full') || config.rejectUnauthorized.toLowerCase() === 'false') {
     invalid.push('database TLS verification');
   }
-  const max = config.service === 'nasven-core-api-staging' ? 5 : 20;
+  const production = config.service === 'nasven-core-api';
+  const max = production ? 20 : 5;
   if (!Number.isInteger(config.poolMax) || config.poolMax < 1 || config.poolMax > max) invalid.push('DATABASE_POOL_MAX');
   if (config.storageDriver !== 'r2') invalid.push('STORAGE_DRIVER');
   if (!config.explicitBucket.trim() ||
-      (config.service === 'nasven-core-api-staging' && config.explicitBucket === 'nasven-media')) {
+      (!production && config.explicitBucket.trim() === 'nasven-media')) {
     invalid.push('R2_BUCKET');
   }
   if (!config.r2IdentityPresent || !config.r2CredentialsPresent) invalid.push('R2 configuration');
