@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 // CI rehearsal only. Do not inherit provider credentials, production DB/URLs,
 // or caller-supplied PORT. The real Hono entry point uses a mock database.
@@ -19,10 +24,26 @@ async function unusedPort(): Promise<number> {
 
 export async function smokeCoreRequestBasedHttp() {
   const port = await unusedPort();
-  const child = spawn(process.execPath, ['--import', 'tsx', 'backend/services/core-api/src/server.ts'], {
+  const root = resolve(__dirname, '../..');
+  const entry = join(root, 'backend/services/core-api/src/server.ts');
+  const loader = pathToFileURL(createRequire(join(root, 'package.json')).resolve('tsx')).href;
+  // loadEnvFiles() looks at cwd. Use an empty isolated directory and absolute
+  // source/loader paths so a developer checkout's .env cannot reach this child.
+  const isolated = await mkdtemp(join(tmpdir(), 'nasven-core-http-'));
+  try {
+    await runSmoke(port, entry, loader, isolated);
+  } finally {
+    await rm(isolated, { recursive: true, force: true });
+  }
+}
+
+async function runSmoke(port: number, entry: string, loader: string, isolated: string) {
+  const child = spawn(process.execPath, ['--import', loader, entry], {
+    cwd: isolated,
     env: {
       PATH: process.env.PATH || '',
-      HOME: process.env.HOME || '',
+      HOME: isolated,
+      TMPDIR: isolated,
       NODE_ENV: 'test',
       PLATFORM: 'cloud-run',
       RUNTIME: 'node-vps',
