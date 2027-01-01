@@ -115,6 +115,7 @@ check('bootstrap subject uses immutable ids', '@$OWNER_ID' in boot and '@$REPO_I
 check('bootstrap drops name-only subject', 'subject/repo:$REPO:environment:' not in boot)
 check('provider condition pins event and workflow', 'assertion.event_name' in boot and 'assertion.workflow_ref' in boot)
 check('workflows preflight before secret access', wf.count('Preflight Google access') >= 2 and 'Preflight Google access' in deploy)
+check('permission probe action exists', "inputs.action == 'probe'" in wf and 'nasven-system-production-permission-probe --data-file=-' in wf)
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)
