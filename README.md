@@ -5,7 +5,7 @@
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**Corporate Identity Number (CIN):** U62011MP2026OPC087708 | **PAN:** AAMCN2157L | **TAN:** BPLN09084F  
+**Corporate Identity Number (CIN):** U62011MP2026OPC087708  
 **Official Email:** info@navasanganakah.com  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
