@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { withZohoRefreshLock, type RefreshTransaction } from '../services/core-api/src/modules/cowork/cowork-zoho-refresh-lock';
+import { createZohoRefreshAdmission, withZohoRefreshLock, type RefreshTransaction } from '../services/core-api/src/modules/cowork/cowork-zoho-refresh-lock';
 
 test('busy grant fails without starting provider work; lock key has no credential', async () => {
   let calls = 0, attempts = 0;
@@ -41,12 +41,30 @@ test('expired budget during database acquisition never starts provider work', as
   assert.equal(await withZohoRefreshLock(delayed,'synthetic',async()=>42,0),42);
 });
 
+test('admission reserves pool headroom and releases slots on success or failure', async () => {
+  const admit=createZohoRefreshAdmission(4);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  let calls=0;
+  const first=admit(async()=>{calls++;await gate;return 1;});
+  const second=admit(async()=>{calls++;await gate;return 2;});
+  try {
+    await assert.rejects(admit(async()=>{calls++;}),{status:503,code:'CONNECTOR_UPSTREAM_ERROR'});
+    assert.equal(calls,2);
+  } finally {release();await Promise.all([first,second]);}
+  await assert.rejects(admit(async()=>{throw new Error('synthetic failure');}),/synthetic failure/);
+  assert.equal(await admit(async()=>42),42);
+  await assert.rejects(createZohoRefreshAdmission(1)(async()=>{calls++;}),{status:503});
+  await assert.rejects(createZohoRefreshAdmission(NaN)(async()=>{calls++;}),{status:503});
+  assert.equal(calls,2);
+});
+
 test('independent PostgreSQL pools serialize one synthetic refresh, re-read generation and release on rollback',
   {skip:process.env.USE_REAL_DB !== 'true'}, async t => {
   assert.equal(process.env.PGHOST,'127.0.0.1','isolated fixture required');
   assert.equal(process.env.PGDATABASE,'nasven_db');
   const {default:pg}=await import('pg');
-  const config={host:'127.0.0.1',port:Number(process.env.PGPORT||5432),
+  const config={max:2,connectionTimeoutMillis:1000,host:'127.0.0.1',port:Number(process.env.PGPORT||5432),
     database:'nasven_db',user:'nasven_user',password:process.env.PGPASSWORD};
   assert.ok(config.password,'isolated fixture required');
   const a=new pg.Pool(config),b=new pg.Pool(config);
@@ -80,13 +98,16 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
   try {
     await a.query('CREATE TABLE '+table+' (generation integer)');
     await a.query('INSERT INTO '+table+' VALUES (0)');
-    first=withZohoRefreshLock(transaction(a),grant,async q=>{
+    const admit=createZohoRefreshAdmission(2);
+    first=admit(()=>withZohoRefreshLock(transaction(a),grant,async q=>{
       calls++;started();await gate;
       await q('UPDATE '+table+' SET generation=1');
       return 1;
-    });
+    }));
     await Promise.race([entering,first.then(()=>{throw new Error('lock work ended before entering');})]);
     try {
+      await assert.rejects(admit(()=>withZohoRefreshLock(transaction(a),randomUUID(),async()=>{calls++;})),{status:503});
+      assert.equal((await a.query('SELECT 1 AS available')).rows[0].available,1);
       await assert.rejects(withZohoRefreshLock(transaction(b),grant,async()=>{calls++;},0),
         {code:'CONNECTOR_UPSTREAM_ERROR'});
       assert.equal(await withZohoRefreshLock(transaction(b),randomUUID(),async()=>42),42);

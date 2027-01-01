@@ -1,10 +1,11 @@
 /** Zoho Books token lifetime, generation-bound refresh and auth retry. */
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 import { CoworkError } from './cowork.types';
 import { getZohoConnection, refreshZohoToken, ZOHO_BOOKS_PROVIDER } from './cowork-connectors';
 import type { ConnectionRow, ZohoTokenBundle } from './cowork-connectors';
-import { withZohoRefreshLock, type RefreshQuery } from './cowork-zoho-refresh-lock';
+import { createZohoRefreshAdmission, withZohoRefreshLock, type RefreshQuery } from './cowork-zoho-refresh-lock';
 
 export interface ZohoAccess {
   token: string;
@@ -12,6 +13,7 @@ export interface ZohoAccess {
   connectionId: string;
 }
 
+const admitRefresh = createZohoRefreshAdmission(env.DB_POOL_MAX);
 const refreshInflight = new Map<string, Promise<ConnectionRow>>();
 
 function accessFor(conn: ConnectionRow): ZohoAccess {
@@ -57,7 +59,7 @@ export async function getZohoAccessToken(userId: string, rejected?: ZohoAccess):
   const key = `${conn.id}:${conn.access_token_encrypted}`;
   let inflight = refreshInflight.get(key);
   if (!inflight) {
-    inflight = withZohoRefreshLock(work => db.transaction(work), conn.id, async q => {
+    inflight = admitRefresh(() => withZohoRefreshLock(work => db.transaction(work), conn.id, async q => {
       // Another replica may have refreshed while this caller was waiting.
       // Read the authoritative generation on the locked transaction connection.
       const row = (await q(
@@ -75,7 +77,7 @@ export async function getZohoAccessToken(userId: string, rejected?: ZohoAccess):
       return saveRefresh(q, row, await refreshZohoToken(
         CryptoEngine.decryptAes256Gcm(row.refresh_token_encrypted)
       ));
-    });
+    }));
     refreshInflight.set(key, inflight);
     const cleanup = () => { if (refreshInflight.get(key) === inflight) refreshInflight.delete(key); };
     inflight.then(cleanup, cleanup);

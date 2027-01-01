@@ -25,15 +25,18 @@ connection and an open transaction across the provider HTTP deadline (15s)
 and the CAS. This is intentional: unlocking before the outbound refresh
 allows concurrent replicas to send duplicate refreshes. Do not move the
 provider call outside the lock without a durable claim/reconciliation protocol.
-Concurrent distinct grant refreshes can still exhaust the pool. Before any
-multi-instance rollout, measure worst-case simultaneous refreshes per replica,
-reserve DB_POOL_MAX headroom for regular requests (including health/auth),
-and ensure the sum of replica pool maxima fits the Neon connection budget.
-Load-test distinct-grant saturation, acquisition timeout, lock latency, normal
-request latency and connection return; keep rollout blocked if regular
-requests starve. If pool limits cannot accommodate the measured peak, a
-bounded per-replica refresh admission limit or durable claim protocol is
-required before increasing concurrency. This is not a production capacity proof.
+A per-process admission guard now limits outstanding refresh operations (including
+lock attempts and waiting) to floor(DB_POOL_MAX / 2). The existing same-generation
+promise can still be shared. Saturated distinct refreshes fail with retryable
+503 before starting a transaction. The slot is released on success or failure.
+The pool configuration must be a safe integer of at least 2; otherwise fresh
+access tokens still work, but refresh fails closed because no headroom can be
+reserved. This guard bounds connection usage from this path, not from other
+database workloads. Before any multi-instance rollout, measure actual pool
+headroom including health/auth and ensure the sum of replica pool maxima fits
+the Neon connection budget. Load-test distinct-grant saturation, acquisition
+timeout, lock latency, normal request latency and connection return; keep rollout
+blocked if regular requests starve. This is not a production capacity proof.
 
 CI: separate mock tests for busy/rollback behavior and a disposable real
 PostgreSQL test with two independent pools. Existing Cowork regressions
