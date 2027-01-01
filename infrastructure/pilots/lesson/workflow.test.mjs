@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { lessonWorkflow, schema } from './workflow.mjs';
+import { quickMLIndia } from './quickml-india.mjs';
 
 test('synthetic lesson survives replica replacement and duplicate tasks', async t => {
   const namespace = 'lesson_' + randomUUID().replaceAll('-','');
@@ -98,4 +99,23 @@ test('synthetic lesson survives replica replacement and duplicate tasks', async 
   await Promise.all([b.reconcile(teacher,retry),b.reconcile(teacher,retry)]);
   assert.equal(lookups,1);
   assert.equal((await b.read(teacher,retry)).stage,'approval');
+
+  // The real adapter has no remote lookup. A lost response must leave the
+  // durable operation recoverable by ID without another provider charge.
+  const stalled = randomUUID();
+  let indiaCalls=0;
+  const makeAdapter = () => quickMLIndia({enabled:true,
+    endpoint:'https://api.catalyst.zoho.in/quickml/v1/project/123/endpoints/predict',
+    orgId:'123', getAccessToken:async()=> 'synthetic-token',
+    transport:async()=>{indiaCalls++; throw new Error('synthetic lost response');}
+  });
+  const original = lessonWorkflow(second,{...providers,...makeAdapter()});
+  await original.submit(teacher,stalled,notes);
+  await assert.rejects(original.run(teacher,stalled),/unconfirmed/);
+  await expire(stalled);
+  const replacement = lessonWorkflow(second,{...providers,...makeAdapter()});
+  assert.equal((await replacement.run(teacher,stalled)).stage,'inference');
+  await assert.rejects(replacement.reconcile(teacher,stalled),/manual reconciliation/);
+  assert.equal((await replacement.read(teacher,stalled)).stage,'inference');
+  assert.equal(indiaCalls,1);
 });

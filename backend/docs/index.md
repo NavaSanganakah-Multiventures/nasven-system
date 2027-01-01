@@ -21,7 +21,7 @@ dev/build config के समय स्वतः mirror होते हैं 
   [Database Schema](./database-schema.md), [Storage](./storage.md),
   [Observability](./observability.md), [Worker](./worker.md)
 - **AI** — [AI Providers](./ai-providers.md), [AI contributor guidance](./ai-system-prompt.md),
-  [AI Staff (ऐतिहासिक)](./ai-staff.md)
+  [AI Staff (ऐतिहासिक)](./ai-staff.md), [Cowork](./cowork.md)
 - **संचालन** — [Disaster Recovery](./disaster-recovery.md),
   [Integrations](./integrations.md), [Public API](./public.md)
 

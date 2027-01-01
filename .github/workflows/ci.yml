@@ -247,6 +247,19 @@ jobs:
       - name: Verify Pururupa OIDC migration and collision safety
         run: npx tsx backend/tests/test-pururupa-oidc-migration.ts
 
+      - name: Verify atomic VartaLekh dashboard account edits
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'true'
+          RUNTIME: node-vps
+          DATABASE_URL: ''
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
+        run: npx tsx backend/tests/test-vartalekh-dashboard-atomic.ts
+
       - name: Run Schema Drift & Symmetry Verifier
         env:
           USE_REAL_DB: 'true'
