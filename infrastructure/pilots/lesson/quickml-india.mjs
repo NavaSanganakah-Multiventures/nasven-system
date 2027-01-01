@@ -46,15 +46,29 @@ async function boundedJson(response) {
   }
 }
 
+function exactObject(value, required, optional = []) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+    required.every(key => Object.hasOwn(value, key)) &&
+    Object.keys(value).every(key => required.includes(key) || optional.includes(key));
+}
+
+function validUsage(value) {
+  const counts = ['prompt_tokens', 'total_tokens', 'completion_tokens'];
+  return exactObject(value, [...counts, 'prompt_tokens_details']) &&
+    counts.every(key => Number.isSafeInteger(value[key]) && value[key] >= 0) &&
+    value.prompt_tokens_details === null;
+}
+
 function draftFrom(result) {
-  const draft = result?.data?.[0]?.data;
-  if (result?.model !== MODEL || !Array.isArray(result.data) ||
-      result.data.length !== 1 || typeof draft !== 'string' ||
-      !draft.trim() || draft.length > 16000 ||
-      'tool_calls' in result || 'tool_calls' in result.data[0] ||
-      'conversation_id' in result || 'conversation_id' in result.data[0]) {
+  // Accept only the single-shot REST text envelope, optionally with documented usage.
+  if (!exactObject(result, ['model', 'data'], ['usage']) || result.model !== MODEL ||
+      !Array.isArray(result.data) || result.data.length !== 1 ||
+      !exactObject(result.data[0], ['data']) ||
+      (Object.hasOwn(result, 'usage') && !validUsage(result.usage))) {
     throw new Error();
   }
+  const draft = result.data[0].data;
+  if (typeof draft !== 'string' || !draft.trim() || draft.length > 16000) throw new Error();
   return draft;
 }
 

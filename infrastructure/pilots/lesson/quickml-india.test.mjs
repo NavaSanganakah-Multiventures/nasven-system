@@ -80,6 +80,29 @@ test('ambiguous response, unexpected model, tool call and oversized body fail cl
   }
 });
 
+test('strict REST text shape accepts documented usage but rejects extension fields', async()=> {
+  const usage={prompt_tokens:11,total_tokens:190,completion_tokens:179,prompt_tokens_details:null};
+  const adapter=quickMLIndia(config({transport:async()=>Response.json({...response(),usage})}));
+  assert.equal(await adapter.quickML('lesson',key),'पाठ का सार');
+  for(const payload of [
+    {...response(),unexpected:true},
+    {...response(),data:[{data:'valid',unexpected:true}]},
+    {...response(),data:[{data:'valid',tool_calls:[]}]},
+    {...response(),usage:{...usage,unexpected:true}},
+    {...response(),usage:{...usage,prompt_tokens:-1}},
+    {...response(),usage:{...usage,total_tokens:'190'}},
+    {...response(),usage:{...usage,prompt_tokens_details:{unexpected:true}}},
+    {...response(),usage:null},
+    {...response(),data:[{data:'valid'}, {data:'another'}]},
+    [response()],
+  ]) {
+    let calls=0;
+    const invalid=quickMLIndia(config({transport:async()=>{calls++;return Response.json(payload);}}));
+    await assert.rejects(invalid.quickML('lesson',key),/unconfirmed/);
+    assert.equal(calls,1);
+  }
+});
+
 test('deadline covers token and transport; late token does not start paid call',async()=>{
   let calls=0, release;
   const lateToken=new Promise(resolve=>{release=resolve;});

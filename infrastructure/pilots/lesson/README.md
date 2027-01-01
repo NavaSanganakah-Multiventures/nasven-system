@@ -42,7 +42,12 @@ teacher or operation IDs. Endpoint configuration fixes model settings; confirm
 actual GLM model identity, no configured tools, output quality, usage,
 privacy/retention and credit-independent cost before live use. The response
 parser intentionally accepts only the documented GLM REST text shape, not
-the distinct SDK envelope. It bounds response bytes and execution time;
+the distinct SDK envelope. The adapter allows the documented model and single
+text item plus optional usage with nonnegative integer token counts and null
+prompt-token details, rejecting extra fields (including unexpected usage metadata).
+If the actual account response differs, review the contract before enabling
+it; this deliberately fails closed and does not establish billing accuracy.
+It bounds response bytes and execution time;
 never retries, follows redirects or surfaces upstream error bodies. If a
 request fails, the workflow retains its inference state, keyed durably by
 its tenant/teacher/request UUIDs in PostgreSQL. The workflow joins these
