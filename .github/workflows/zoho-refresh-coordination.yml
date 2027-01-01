@@ -6,6 +6,7 @@ on:
       - 'backend/services/core-api/src/modules/cowork/cowork-zoho-token.ts'
       - 'backend/services/core-api/src/modules/cowork/cowork-zoho-refresh-lock.ts'
       - 'backend/tests/test-zoho-refresh-lock.ts'
+      - 'backend/shared/database/migrations/0112_zoho_refresh_leases.sql'
       - '.github/workflows/zoho-refresh-coordination.yml'
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - 'backend/services/core-api/src/modules/cowork/cowork-zoho-token.ts'
       - 'backend/services/core-api/src/modules/cowork/cowork-zoho-refresh-lock.ts'
       - 'backend/tests/test-zoho-refresh-lock.ts'
+      - 'backend/shared/database/migrations/0112_zoho_refresh_leases.sql'
       - '.github/workflows/zoho-refresh-coordination.yml'
 permissions:
   contents: read

@@ -61,7 +61,7 @@ export async function getZohoAccessToken(userId: string, rejected?: ZohoAccess):
   if (!inflight) {
     inflight = admitRefresh(() => withZohoRefreshLock(work => db.transaction(work), conn.id, async q => {
       // Another replica may have refreshed while this caller was waiting.
-      // Read the authoritative generation on the locked transaction connection.
+      // Read the current generation under the lease before calling Zoho.
       const row = (await q(
         'SELECT * FROM cowork_connections WHERE user_id = $1 AND provider = $2',
         [userId, ZOHO_BOOKS_PROVIDER]

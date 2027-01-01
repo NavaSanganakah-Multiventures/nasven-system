@@ -7,8 +7,8 @@ test('busy grant fails without starting provider work; lock key has no credentia
   let calls = 0, attempts = 0;
   const busy: RefreshTransaction = async work => work(async (sql, params) => {
     attempts++;
-    assert.match(sql, /pg_try_advisory_xact_lock/);
-    assert.deepEqual(params, ['nasven:cowork:zoho-refresh:synthetic-id']);
+    assert.match(sql, /INSERT INTO cowork_zoho_refresh_leases/);
+    assert.equal(params?.[0], 'synthetic-id');
     return { rows: [{ acquired: false }], rowCount:1, command:'SELECT' };
   });
   await assert.rejects(withZohoRefreshLock(busy, 'synthetic-id', async () => { calls++; }, 0),
@@ -64,7 +64,7 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
   assert.equal(process.env.PGHOST,'127.0.0.1','isolated fixture required');
   assert.equal(process.env.PGDATABASE,'nasven_db');
   const {default:pg}=await import('pg');
-  const config={max:2,connectionTimeoutMillis:1000,host:'127.0.0.1',port:Number(process.env.PGPORT||5432),
+  const config={max:1,connectionTimeoutMillis:1000,host:'127.0.0.1',port:Number(process.env.PGPORT||5432),
     database:'nasven_db',user:'nasven_user',password:process.env.PGPASSWORD};
   assert.ok(config.password,'isolated fixture required');
   const a=new pg.Pool(config),b=new pg.Pool(config);
@@ -96,6 +96,7 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
   let calls=0;
   let first: Promise<number> | undefined;
   try {
+    await a.query((await import('node:fs')).readFileSync('backend/shared/database/migrations/0112_zoho_refresh_leases.sql','utf8'));
     await a.query('CREATE TABLE '+table+' (generation integer)');
     await a.query('INSERT INTO '+table+' VALUES (0)');
     const admit=createZohoRefreshAdmission(2);
@@ -123,6 +124,12 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
       throw new Error('synthetic rollback');
     }),/synthetic rollback/);
     assert.equal(await withZohoRefreshLock(transaction(b),grant,async()=>9),9);
+    await assert.rejects(withZohoRefreshLock(transaction(a),grant,async q=>{
+      await b.query("UPDATE cowork_zoho_refresh_leases SET expires_at=now() WHERE grant_id=$1",[grant]);
+      await withZohoRefreshLock(transaction(b),grant,async()=>42,0);
+      await q('UPDATE '+table+' SET generation=2');
+    }),{status:503});
+    assert.equal((await a.query('SELECT generation FROM '+table)).rows[0].generation,1);
   } finally {
     release();
     await first?.catch(()=>undefined);

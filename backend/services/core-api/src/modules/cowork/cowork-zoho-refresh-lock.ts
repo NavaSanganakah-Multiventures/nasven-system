@@ -1,4 +1,4 @@
-/** Bounded transaction-scoped lock shared by Cowork replicas, per Zoho grant. */
+import { randomUUID } from 'node:crypto';
 import { CoworkError } from './cowork.types';
 import type { DbQueryResult } from '../../core/adapters/db';
 
@@ -19,32 +19,40 @@ export function createZohoRefreshAdmission(poolMax: number) {
 export type RefreshQuery = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
 export type RefreshTransaction = <T>(work: (q: RefreshQuery) => Promise<T>) => Promise<T>;
 
-/** Do not wait with a locked DB connection. The provider call has its own 15s deadline. */
+/** Claim in a short transaction. No pooled connection spans the HTTP call. */
 export async function withZohoRefreshLock<T>(
   transaction: RefreshTransaction, grantId: string,
   work: (q: RefreshQuery) => Promise<T>, waitMs = 18_000
 ): Promise<T> {
-  // Zero means one nonblocking lock attempt, not zero database-query latency.
   const deadline = performance.now() + waitMs;
-  for (let attemptNumber = 0;; attemptNumber++) {
-    if (attemptNumber > 0 && performance.now() >= deadline) throw busyRefresh();
-    const attempt = await transaction(async q => {
-      const result = await q(
-        'SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired',
-        ['nasven:cowork:zoho-refresh:' + grantId]
-      );
-      if (result.rows[0]?.acquired !== true) return { acquired: false } as const;
-      // Pool acquisition/BEGIN/lock query can consume the remaining wait budget.
-      // Never begin provider work after expiry, except the explicit single try.
-      if (waitMs > 0 && performance.now() >= deadline) throw busyRefresh();
-      // The acquired connection is held only across the bounded refresh and CAS.
-      return { acquired: true, value: await work(q) } as const;
-    });
-    if (attempt.acquired) return attempt.value;
-    const remaining = deadline - performance.now();
-    if (remaining <= 0) {
-      throw busyRefresh();
+  const params = [grantId, randomUUID()];
+  do {
+    const claim = await transaction(q => q(
+      `INSERT INTO cowork_zoho_refresh_leases AS l (grant_id, owner_id, expires_at)
+       VALUES ($1, $2, clock_timestamp() + interval '45 seconds')
+       ON CONFLICT (grant_id) DO UPDATE SET owner_id = EXCLUDED.owner_id, expires_at = EXCLUDED.expires_at
+       WHERE l.expires_at <= clock_timestamp() RETURNING true AS acquired`, params));
+    if (claim.rows[0]?.acquired) {
+      try {
+        if (waitMs > 0 && performance.now() >= deadline) throw busyRefresh();
+        // Fence each read and CAS against lease expiry or takeover.
+        const fenced: RefreshQuery = (sql, values) => transaction(async q => {
+          const lease = await q(
+            `SELECT owner_id FROM cowork_zoho_refresh_leases
+             WHERE grant_id = $1 AND owner_id = $2 AND expires_at > clock_timestamp() FOR UPDATE`, params);
+          if (!lease.rows.length) throw busyRefresh();
+          return q(sql, values);
+        });
+        return await work(fenced);
+      } finally {
+        await transaction(q => q(
+          'DELETE FROM cowork_zoho_refresh_leases WHERE grant_id = $1 AND owner_id = $2', params))
+          .catch(() => console.warn('Zoho refresh lease cleanup deferred to expiry'));
+      }
     }
-    await new Promise(resolve => setTimeout(resolve, Math.min(100, remaining)));
-  }
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) break;
+    await new Promise(resolve => setTimeout(resolve, Math.min(250, remaining)));
+  } while (performance.now() < deadline);
+  throw busyRefresh();
 }

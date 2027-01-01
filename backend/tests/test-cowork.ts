@@ -877,7 +877,8 @@ assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParam
     try { await call(); return ''; } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
   };
   db.query = (async (sql: string, params: unknown[] = []) => {
-    if (sql.includes('pg_try_advisory_xact_lock')) { beforeRefreshLock?.(); return { rows: [{acquired:true}], rowCount:1, command:'SELECT' }; }
+    if (sql.includes('cowork_zoho_refresh_leases') && !sql.startsWith('INSERT')) return {rows:[{}],rowCount:1,command:'SELECT'};
+    if (sql.startsWith('INSERT INTO cowork_zoho_refresh_leases')) { beforeRefreshLock?.(); return { rows: [{acquired:true}], rowCount:1, command:'SELECT' }; }
     if (!sql.includes('cowork_connections') || params[0] !== userId) throw new Error('unexpected synthetic query');
     if (sql.startsWith('SELECT')) return { rows: stored ? [{...stored}] : [], rowCount: stored ? 1 : 0, command: 'SELECT' };
     if (sql.startsWith('INSERT') && stored && sql.includes('id = EXCLUDED.id') && sql.includes('scopes = COALESCE(EXCLUDED.scopes, cowork_connections.scopes)')) {
