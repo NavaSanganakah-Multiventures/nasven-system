@@ -129,6 +129,16 @@ test('independent PostgreSQL pools serialize one synthetic refresh, re-read gene
       await withZohoRefreshLock(transaction(b),grant,async()=>42,0);
       await q('UPDATE '+table+' SET generation=2');
     }),{status:503});
+    // A delayed response must neither overwrite a successor nor release its lease.
+    const successor = randomUUID();
+    await assert.rejects(withZohoRefreshLock(transaction(a),grant,async q=>{
+      await b.query('UPDATE cowork_zoho_refresh_leases SET owner_id=$2 WHERE grant_id=$1',[grant,successor]);
+      await q('UPDATE '+table+' SET generation=2');
+    }),{status:503});
+    const retained = await b.query(
+      'DELETE FROM cowork_zoho_refresh_leases WHERE grant_id=$1 AND owner_id=$2 RETURNING owner_id',
+      [grant,successor]);
+    assert.equal(retained.rowCount,1);
     assert.equal((await a.query('SELECT generation FROM '+table)).rows[0].generation,1);
   } finally {
     release();
