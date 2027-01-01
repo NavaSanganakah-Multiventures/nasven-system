@@ -154,6 +154,8 @@ add nasven-system-github-sync-token
 
 - Event outbox के लिए Cloud Scheduler से authenticated tick (#956 का रास्ता)।
 - Schema migration के लिए Cloud Run Job (startup पर migration नहीं चलता)।
-- Heavy worker (WeasyPrint) और LiveKit पर निर्णय।
+- Heavy worker (WeasyPrint) पर निर्णय बाकी। LiveKit keys का Director निर्णय (1 जनवरी 2027): `required:false` (defer) — असली keys बाद में अलग PR/seed से आएँगी; तब तक LiveKit-सुविधाएँ fail-closed रहती हैं।
+- `ADMIN_ALLOWED_IPS` wildcard था, इसलिए seed ने reject किया; असली literal IP/CIDR सूची owner से secure prompt पर लेकर version add करना है।
+- Required vars (`API_PUBLIC_URL`, `OIDC_ISSUER`, `ALLOWED_ORIGINS`, `ACCOUNT_LOGIN_URL`) README defaults से भरे गए (Director अनुमोदित); असली VPS `.env` मिलने पर मिलान करना है।
 - Firebase: केवल FCM। `FIREBASE_SERVICE_ACCOUNT_JSON` Secret Manager में रहेगा।
 - Catalyst QuickML/AppSail: adapter अभी simulated है। असली endpoint और कार्य तय होने पर अलग PR आएगा।

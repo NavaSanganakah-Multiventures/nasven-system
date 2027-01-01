@@ -70,11 +70,11 @@
     },
     {
       "name": "LIVEKIT_API_KEY",
-      "required": true
+      "required": false
     },
     {
       "name": "LIVEKIT_API_SECRET",
-      "required": true
+      "required": false
     },
     {
       "name": "ADMIN_ALLOWED_IPS",
