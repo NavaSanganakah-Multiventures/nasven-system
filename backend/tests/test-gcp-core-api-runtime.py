@@ -110,6 +110,11 @@ check('deploy workflow pins actions by SHA', all(re.fullmatch(r'[0-9a-f]{40}', u
 check('gcp-secrets jobs use access token file', wf.count('auth/access_token_file') >= 2)
 check('deploy job uses access token file', 'auth/access_token_file' in deploy)
 check('access token format requested for token file', wf.count('token_format: access_token') >= 2 and deploy.count('token_format: access_token') >= 1)
+boot = (ROOT / 'infrastructure/gcp/bootstrap.sh').read_text(encoding='utf-8')
+check('bootstrap subject uses immutable ids', '@$OWNER_ID' in boot and '@$REPO_ID' in boot)
+check('bootstrap drops name-only subject', 'subject/repo:$REPO:environment:' not in boot)
+check('provider condition pins event and workflow', 'assertion.event_name' in boot and 'assertion.workflow_ref' in boot)
+check('workflows preflight before secret access', wf.count('Preflight Google access') >= 2 and 'Preflight Google access' in deploy)
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

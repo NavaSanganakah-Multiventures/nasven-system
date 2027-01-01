@@ -16,7 +16,7 @@ Director का निर्णय (1 जनवरी 2027):
 | `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy → `/live`, `/health` smoke test → विफल होने पर पिछली revision पर वापसी |
 | `.github/workflows/gcp-secrets.yml` | `seed-production`, `sync-github-dry-run`, `sync-github-apply` |
 
-कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है। GitHub jobs में gcloud, auth step के impersonated access token को token file (`auth/access_token_file`) से पढ़ता है — gcloud को दोबारा impersonate/refresh नहीं करना पड़ता, जिससे `iam.serviceAccounts.getAccessToken` denied नहीं आता।
+कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है। GitHub jobs में gcloud, auth step के impersonated access token को token file (`auth/access_token_file`) से पढ़ता है — gcloud को दोबारा impersonate/refresh नहीं करना पड़ता, जिससे `iam.serviceAccounts.getAccessToken` denied नहीं आता। यह repo 2026-10-29 को बना है, इसलिए GitHub immutable subject format (`OWNER@ID/REPO@ID`) देता है; bootstrap की `subject()` binding उसी verified format में है।
 
 ## Secret का नाम
 
