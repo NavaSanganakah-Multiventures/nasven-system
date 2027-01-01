@@ -1,7 +1,7 @@
 # NASVEN Architecture Roadmap and Evidence Boundary
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
-**Brand:** NASVEN | **CIN:** U62011MP2026OPC087708 | **PAN:** AAMCN2157L | **TAN:** BPLN09084F  
+**Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  

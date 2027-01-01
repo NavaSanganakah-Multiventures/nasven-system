@@ -495,6 +495,12 @@ jobs:
       - name: Execute Deep Report Access Suite
         env:
           NODE_ENV: test
+          TEST_DEEP_REPORT_POSTGRES: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-deep-report-access.ts
 
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite

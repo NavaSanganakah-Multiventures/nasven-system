@@ -116,10 +116,11 @@ export class DatabaseMigrator {
   /**
    * Returns current status of all migrations (applied vs pending).
    */
-  public async getStatus(): Promise<MigrationStatus[]> {
+  public async getStatus(readOnly = false): Promise<MigrationStatus[]> {
     const allFiles = this.getMigrationFiles();
+    if (readOnly && allFiles.length === 0) throw new Error('Migration manifest unavailable');
     try {
-      await this.initMigrationTable();
+      if (!readOnly) await this.initMigrationTable();
       const res = await db.query(
         'SELECT version, name, execution_time_ms, applied_at FROM _schema_migrations ORDER BY id ASC'
       );
@@ -137,7 +138,8 @@ export class DatabaseMigrator {
           executionTimeMs: applied ? applied.execution_time_ms : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      if (readOnly) throw err;
       // In standby/offline mode, return files as pending
       return allFiles.map((m) => ({
         version: m.version,
