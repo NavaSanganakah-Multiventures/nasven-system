@@ -57,18 +57,21 @@ export class EventDispatcher {
         'Outbox events drained without AI Staff policy execution',
         ['outcome']
       );
-      const events = await EventBus.drainBatch(20);
-      result.claimed = events;
-      if (events > 0) counter.inc({ outcome: 'drained' }, events);
-
-      // Cowork schedules ride this tick on both runtimes (Node interval and
-      // Workers cron call tick()); throttled inside CoworkScheduler.
       try {
-        await CoworkScheduler.tick();
-      } catch (err: any) {
-        logger.error('cowork_scheduler_tick_failed', {
-          error: err?.message || 'unknown error',
-        });
+        const events = await EventBus.drainBatch(20);
+        result.claimed = events;
+        if (events > 0) counter.inc({ outcome: 'drained' }, events);
+      } finally {
+        // Cowork schedules are independent of the retired drain. Attempt their
+        // tick even on drain failure, then propagate the original failure so
+        // external callers can retry rather than reporting a successful drain.
+        try {
+          await CoworkScheduler.tick();
+        } catch (err: any) {
+          logger.error('cowork_scheduler_tick_failed', {
+            error: err?.message || 'unknown error',
+          });
+        }
       }
     } finally {
       this.running = false;

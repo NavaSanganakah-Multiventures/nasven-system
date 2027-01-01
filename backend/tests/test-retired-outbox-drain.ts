@@ -91,3 +91,35 @@ export async function checkRetiredDrainPostgres() {
     }
   }
 }
+
+/** Actual dispatcher, with only the two side-effecting operations stubbed. */
+export async function checkDispatcherRecovery() {
+  const { EventDispatcher } = await import('../services/core-api/src/core/events/event.dispatcher');
+  const { EventBus } = await import('../services/core-api/src/core/events/event.bus');
+  const { CoworkScheduler } = await import('../services/core-api/src/modules/cowork/cowork-scheduler');
+  const savedDrain = EventBus.drainBatch;
+  const savedCowork = CoworkScheduler.tick;
+  const drainFailure = new Error('synthetic drain failure');
+  let coworkCalls = 0;
+  try {
+    EventBus.drainBatch = async () => { throw drainFailure; };
+    CoworkScheduler.tick = async () => { coworkCalls++; return { ran: 0 }; };
+    await assert.rejects(EventDispatcher.tick(), err => err === drainFailure);
+    assert.equal(coworkCalls, 1, 'Cowork tick still attempted after failed drain');
+
+    CoworkScheduler.tick = async () => { coworkCalls++; throw new Error('synthetic cowork failure'); };
+    await assert.rejects(EventDispatcher.tick(), err => err === drainFailure);
+    assert.equal(coworkCalls, 2, 'Cowork failure cannot replace drain failure');
+
+    EventBus.drainBatch = async () => 2;
+    assert.deepEqual(await EventDispatcher.tick(), { claimed: 2, matched: 0, blocked: 0, failed: 0 });
+    assert.equal(coworkCalls, 3, 'legacy Cowork failure does not invalidate completed drain');
+    CoworkScheduler.tick = async () => { coworkCalls++; return { ran: 0 }; };
+    assert.deepEqual(await EventDispatcher.tick(), { claimed: 2, matched: 0, blocked: 0, failed: 0 });
+    assert.equal(coworkCalls, 4, 'running flag releases on every retry');
+    console.log('[PASS] actual dispatcher: independent Cowork tick, original failure, retry releases guard');
+  } finally {
+    EventBus.drainBatch = savedDrain;
+    CoworkScheduler.tick = savedCowork;
+  }
+}
