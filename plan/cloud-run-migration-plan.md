@@ -1,3 +1,5 @@
+> **Historical proposal only.** Track A and the Core deploy examples below are out of scope for the current Core image. Do not run these commands. The startup guard requires R2, verified database TLS, an admin IP allowlist and explicit API and issuer URLs. See [Core startup requirements](../infrastructure/CORE-CLOUD-RUN-PREFLIGHT.md) before preparing a separate staging deployment.
+
 # NASVEN — Detailed Google Cloud Run Migration Plan
 
 > Historical proposal. For current planning see [Stateless compute and resumable workflows](stateless-compute.md). Production remains on VPS.
@@ -493,6 +495,7 @@ gcloud artifacts repositories create nasven \
 gcloud builds submit --tag asia-southeast1-docker.pkg.dev/$PROJECT/nasven/core-api:$(git rev-parse --short HEAD) .
 
 # Deploy core-api
+# Historical example only — incompatible with Core startup requirements
 gcloud run deploy nasven-core-api \
   --image asia-southeast1-docker.pkg.dev/$PROJECT/nasven/core-api:$TAG \
   --region asia-southeast1 \
