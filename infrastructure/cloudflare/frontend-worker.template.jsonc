@@ -52,9 +52,15 @@
   // (Rule 18 §5.2). On a Worker it must be the public HTTPS API, never
   // 127.0.0.1: a Worker has no loopback server, and Cloudflare answers a bare-IP
   // fetch with the plain-text body `error code: 1003`.
+  //
+  // __API_ORIGIN__ is rendered at deploy time from the NASVEN_API_ORIGIN
+  // GitHub repository variable (Settings → Variables → Actions).
+  // Current value: https://nasven-core.cloud.run
+  // When api.nasven.com is ready on Cloud Run, update that one variable —
+  // no code change needed.
   "vars": {
     "NODE_ENV": "production",
-    "NASVEN_API_ORIGIN": "https://api.nasven.com"
+    "NASVEN_API_ORIGIN": "__API_ORIGIN__"
   },
 
   // Cloudflare Worker Previews (Rule 05 §4.3). `wrangler preview` reads this
@@ -64,7 +70,7 @@
   "previews": {
     "vars": {
       "NODE_ENV": "production",
-      "NASVEN_API_ORIGIN": "https://api.nasven.com"
+      "NASVEN_API_ORIGIN": "__API_ORIGIN__"
     }
   }
 }

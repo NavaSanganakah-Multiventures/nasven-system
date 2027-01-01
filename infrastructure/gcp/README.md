@@ -1,6 +1,19 @@
 # Core API → Google Cloud Run (project `nasven`)
 
-**स्थिति:** PARTIAL. Code और workflows तैयार हैं। Google Cloud में resources, secrets का भरा जाना और पहला deploy अभी बाकी है।
+**स्थिति:** ✅ LIVE — Production पर deploy हो चुका है (1 जनवरी 2027)।
+
+| चीज़ | विवरण |
+| --- | --- |
+| Service URL | `https://nasven-core.cloud.run` (base domain, permanent) |
+| run.app URL | `https://nasven-core-api-unvc3vpdja-el.a.run.app` |
+| Latest revision | `nasven-core-api-00002-fcs` |
+| `/health` | `{"status":"UP","platform":"cloud-run","database":"healthy"}` |
+| `api.nasven.com` | अभी VPS पर है — Cloudflare Worker बनने पर Cloud Run पर shift होगा |
+
+**अभी बाकी (अगले steps):**
+- `api.nasven.com` → Cloudflare Worker → Cloud Run (Host header fix के लिए)
+- Cloud Scheduler → outbox tick (min=0 scale-to-zero के लिए)
+- Staging environment secrets भरना
 
 Director का निर्णय (1 जनवरी 2027):
 - अब VPS पर deploy नहीं होगा।

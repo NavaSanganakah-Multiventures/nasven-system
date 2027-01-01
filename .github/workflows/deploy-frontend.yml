@@ -58,6 +58,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           ACCOUNT_RELEASE: ${{ vars.ACCOUNT_TURNSTILE_RELEASE }}
           REQUESTED: ${{ inputs.app }}
+          NASVEN_API_ORIGIN: ${{ vars.NASVEN_API_ORIGIN }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
             echo "::error::Production frontend workflow must run from main."
@@ -81,7 +82,7 @@ jobs:
           fi
           if jq -e 'index("account") != null' <<< "$list" >/dev/null; then
             if [[ "$ACCOUNT_RELEASE" != "verified" ]] ||
-               ! curl -fsS --max-time 10 https://api.nasven.com/api/v2/auth/registration-config |
+               ! curl -fsS --max-time 10 "${NASVEN_API_ORIGIN:-https://nasven-core.cloud.run}/api/v2/auth/registration-config" |
                  jq -e '.success == true and .data.siteKey == "0x4AAAAAAHLPA7PoMtIfak3-"' >/dev/null; then
               echo "::warning::Account release held pending verified Turnstile and live v2 config."
               if [[ "$EVENT_NAME" == workflow_dispatch && "$REQUESTED" == account ]]; then
@@ -135,15 +136,22 @@ jobs:
       - name: Copy the shared OpenNext + wrangler config
         env:
           APP: ${{ matrix.app }}
+          # NASVEN_API_ORIGIN GitHub repository variable से आता है
+          # (Settings → Secrets and variables → Actions → Variables)
+          # अभी: https://nasven-core.cloud.run
+          # api.nasven.com Cloud Run पर ready होने पर वहाँ update करो — code change नहीं
+          API_ORIGIN: ${{ vars.NASVEN_API_ORIGIN }}
         run: |
           cp frontend/cloudflare/open-next.config.ts "frontend/apps/$APP/open-next.config.ts"
           . scripts/frontend/hostname-for.sh
           host="$(hostname_for "$APP")"
           routes="$(routes_json_for "$APP")"
+          origin="${API_ORIGIN:-https://nasven-core.cloud.run}"
           sed -e "s/__APP__/$APP/g" -e "s|__ROUTES__|$routes|g" \
+              -e "s|__API_ORIGIN__|$origin|g" \
             frontend/cloudflare/wrangler.template.jsonc \
             > "frontend/apps/$APP/wrangler.jsonc"
-          echo "--- generated wrangler.jsonc (custom domains: $host) ---"
+          echo "--- generated wrangler.jsonc (custom domains: $host, api: $origin) ---"
           cat "frontend/apps/$APP/wrangler.jsonc"
 
       # next.config rewrites are evaluated at BUILD time, so the API origin must be
@@ -153,7 +161,7 @@ jobs:
       - name: Build the Worker bundle
         working-directory: frontend/apps/${{ matrix.app }}
         env:
-          NASVEN_API_ORIGIN: https://api.nasven.com
+          NASVEN_API_ORIGIN: ${{ vars.NASVEN_API_ORIGIN || 'https://nasven-core.cloud.run' }}
         run: npx opennextjs-cloudflare build
 
       # Hashed build files never change, but the adapter currently serves them
