@@ -28,8 +28,8 @@ function validate(t) {
   const c = spec.containers[0];
   assert.equal(c.image, '__APPROVED_ARTIFACT_IMAGE_BY_DIGEST__');
   assert.deepEqual(c.resources.limits, {cpu: '1', memory: '1Gi'});
-  assert.deepEqual(c.ports, [{containerPort: 3000}]);
-  assert.deepEqual(c.startupProbe.httpGet, {path: '/live', port: 3000});
+  assert.deepEqual(c.ports, [{containerPort: 8080}]);
+  assert.deepEqual(c.startupProbe.httpGet, {path: '/live', port: 8080});
   assert.equal(c.volumeMounts, undefined, 'no local durable vault');
   const env = new Map(c.env.map(e => [e.name, e]));
   assert.equal(env.has("PORT"), false, "Cloud Run injects PORT");
@@ -57,8 +57,8 @@ function validate(t) {
 test('fixed private request-based staged design is unresolved and non-deployable',()=>validate(raw));
 test('reject public access, billing drift, warm instances, live DB, image tag or fallback',()=>{
   for (const change of [
-    t=>t.spec.template.spec.containers[0].ports[0].containerPort=8080,
-    t=>t.spec.template.spec.containers[0].startupProbe.httpGet.port=8080,
+    t=>t.spec.template.spec.containers[0].ports[0].containerPort=3000,
+    t=>t.spec.template.spec.containers[0].startupProbe.httpGet.port=3000,
     t=>t.spec.template.spec.containers[0].env.push({name:"PORT",value:"3000"}),
     t=>t.spec.template.spec.containers[0].env.find(e=>e.name==="PLATFORM").value="vps",
     t=>t.spec.template.spec.containers[0].env.find(e=>e.name==="ADMIN_ALLOWED_IPS").value="",

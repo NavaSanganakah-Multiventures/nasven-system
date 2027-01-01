@@ -12,7 +12,7 @@
 
 ## Proposed private service and credentials
 
-The template specifies 1 vCPU, 1 GiB, concurrency 10, timeout 60s, min 0, service/revision max 3, request-based CPU throttling, no startup boost, internal ingress, enabled IAM invoker checks, and port 3000. No public IAM binding or custom domain. Rendered image, project, identity and pinned secret versions must be separately validated and approved. The staging GitHub deployer, runtime, and caller identities are distinct, least privilege; staging probe identity cannot deploy. WIF must restrict immutable repo/owner IDs, main, staging subject, workflow identity and event. Deny other refs/workflows and no `allUsers` or `allAuthenticatedUsers` invoker grant (including inherited roles). A private IAM token alone does not give NASVEN application authorization; for application Bearer JWT use separate `X-Serverless-Authorization` Google identity token. Test using an approved internal caller in the same project/network; public GitHub hosted runners are not assumed to reach internal ingress.
+The template specifies 1 vCPU, 1 GiB, concurrency 10, timeout 60s, min 0, service/revision max 3, request-based CPU throttling, no startup boost, internal ingress, enabled IAM invoker checks, and port 8080. No public IAM binding or custom domain. Rendered image, project, identity and pinned secret versions must be separately validated and approved. The staging GitHub deployer, runtime, and caller identities are distinct, least privilege; staging probe identity cannot deploy. WIF must restrict immutable repo/owner IDs, main, staging subject, workflow identity and event. Deny other refs/workflows and no `allUsers` or `allAuthenticatedUsers` invoker grant (including inherited roles). A private IAM token alone does not give NASVEN application authorization; for application Bearer JWT use separate `X-Serverless-Authorization` Google identity token. Test using an approved internal caller in the same project/network; public GitHub hosted runners are not assumed to reach internal ingress.
 
 Names in template reflect actual env getters (not confirmed Google secret resources). Rule 24 currently keeps GitHub secrets authoritative. Do not create any secret or copy values until approved Secret Manager pilot, role bindings and cutover strategy. Use staged names/versions and never echo values. Project/region, Artifact Registry, network, service/identity names and budgets are **unverified**. Candidate project `nasven`, region `asia-south1`; verify actual eligibility, WIF role and stage isolation before any spend.
 
@@ -30,7 +30,7 @@ Local offline contract: `node --test infrastructure/pilots/core-cloud-run/stagin
 
 ## Offline checks and staging prerequisites
 
-- Cloud Run injects the reserved PORT from containerPort (3000). Keep the
+- Cloud Run injects the reserved PORT from containerPort (8080). Keep the
   startup probe on that same port. Never supply PORT via the environment list.
 - RUNTIME=node-vps selects Node adapters. Require #956 in the exact image
   and PLATFORM=cloud-run to select externally driven scheduling. Prove no
