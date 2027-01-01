@@ -82,6 +82,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ steps.cfg.outputs.DEPLOYER_SA }}
+          token_format: access_token
 
       - name: Use impersonated token without refresh
         env:
@@ -91,6 +92,14 @@ jobs:
           umask 077
           printf '%s' "$ACCESS_TOKEN" > "$RUNNER_TEMP/gcp-access-token"
           gcloud config set auth/access_token_file "$RUNNER_TEMP/gcp-access-token"
+
+      - name: Preflight Google access (no secret values)
+        env:
+          VARS_RESOURCE: ${{ steps.cfg.outputs.VARS_RESOURCE }}
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/gcp-access-token"
+          gcloud secrets describe "$VARS_RESOURCE" --format='value(name)' >/dev/null
 
       - name: Build and push image
         id: image

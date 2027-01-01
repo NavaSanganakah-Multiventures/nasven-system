@@ -55,18 +55,22 @@ done
 echo "== 4. Workload Identity Federation (GitHub OIDC, this repository only)"
 exists gcloud iam workload-identity-pools describe "$POOL" --location=global ||
   run gcloud iam workload-identity-pools create "$POOL" --location=global --display-name="GitHub"
-CONDITION="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.ref=='refs/heads/main'"
+CONDITION="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.ref=='refs/heads/main' && assertion.event_name=='workflow_dispatch' && assertion.workflow_ref in ['${REPO}/.github/workflows/gcp-secrets.yml@refs/heads/main', '${REPO}/.github/workflows/deploy-core-cloud-run.yml@refs/heads/main']"
+MAP="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment,attribute.ref=assertion.ref"
 if exists gcloud iam workload-identity-pools providers describe "$PROVIDER" --location=global --workload-identity-pool="$POOL"; then
   run gcloud iam workload-identity-pools providers update-oidc "$PROVIDER" --location=global \
-    --workload-identity-pool="$POOL" --attribute-condition="$CONDITION"
+    --workload-identity-pool="$POOL" --attribute-mapping="$MAP" --attribute-condition="$CONDITION"
 else
   run gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" --location=global \
     --workload-identity-pool="$POOL" --issuer-uri="https://token.actions.githubusercontent.com" \
-    --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment,attribute.ref=assertion.ref" \
+    --attribute-mapping="$MAP" \
     --attribute-condition="$CONDITION"
 fi
 POOL_ID="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL"
-subject() { echo "principal://iam.googleapis.com/$POOL_ID/subject/repo:$REPO:environment:$1"; }
+# This repository was created 2026-10-29 (after GitHub's 2026-07-15 cutoff), so
+# its OIDC subject uses the immutable format repo:OWNER@OWNER-ID/REPO@REPO-ID
+# (verified via the GitHub OIDC customization API: use_immutable_subject=true).
+subject() { echo "principal://iam.googleapis.com/$POOL_ID/subject/repo:${REPO%%/*}@$OWNER_ID/${REPO#*/}@$REPO_ID:environment:$1"; }
 bind_wif() { run gcloud iam service-accounts add-iam-policy-binding "$(sa "$1")" \
   --role=roles/iam.workloadIdentityUser --member="$(subject "$2")" --condition=None >/dev/null; }
 bind_wif nasven-core-staging-deploy staging
