@@ -64,41 +64,22 @@ if ! sudo apt update -qq 2>"$APT_LOG"; then
 fi
 sudo apt install -y curl wget git jq build-essential
 
-# 3. Install Node.js 20 LTS (NodeSource) & PM2
-# Ubuntu 24.04 ships nodejs v18 which "Conflicts: npm" — installing both the
-# distribution nodejs AND npm together fails with "held broken packages".
-# NodeSource's nodejs 20 bundles npm, so we PURGE the distribution nodejs
-# first and never mix it with the Ubuntu npm package.
-if ! command -v node &> /dev/null || [ "$(node -v | cut -c2- | cut -d. -f1)" -lt 20 ]; then
-    echo -e "\n[2/9] Installing Node.js 20 LTS (NodeSource)..."
-    echo "Purging distribution nodejs (v18 conflicts with the npm package)..."
-    sudo apt purge -y nodejs nodejs-doc libnode109 2>/dev/null || true
-    if ! curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -; then
-        echo "[WARN] NodeSource setup failed. Falling back to distribution nodejs."
-        sudo apt install -y nodejs
-    else
-        sudo apt install -y nodejs
+# 3. Install Node.js 22 LTS (NodeSource) & PM2.
+# The core Docker/CI runtime is pinned to 22.24.0; host tools and emergency
+# PM2 recovery must use at least that patch in the same LTS line.
+source "$APP_DIR/infrastructure/scripts/node22-runtime.sh"
+if ! node22_runtime_ready; then
+    if ! node22_install_allowed; then
+        echo "[ERROR] Unsupported existing Node runtime; operator must select Node 22.24.0+ (22.x)."
+        exit 1
     fi
+    echo -e "\n[2/9] Installing Node.js 22 LTS (NodeSource)..."
+    # NodeSource bundles npm. Do not fall back to the old distro runtime.
+    node22_configure_repo
+    sudo apt install -y nodejs
 fi
-
-# NodeSource's nodejs bundles npm. Install the distribution npm package only
-# as a rare fallback when node exists but npm is still missing.
-if ! command -v npm &> /dev/null; then
-    echo "npm missing — installing distribution npm package (fallback)..."
-    if ! sudo apt install -y npm; then
-        echo "[WARN] Distribution npm package could not be installed (known Ubuntu conflict)."
-        echo "       NodeSource's nodejs 20 normally bundles npm — re-run the NodeSource install."
-    fi
-fi
-
-NODE_MAJOR="$(node -v | cut -c2- | cut -d. -f1)"
-if [ "$NODE_MAJOR" -lt 20 ]; then
-    echo "=================================================================="
-    echo "🚨 [ERROR] Node.js 20 LTS is required, but the VPS has $(node -v)."
-    echo "   Fix manually, then re-run this script:"
-    echo "   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -"
-    echo "   sudo apt install -y nodejs npm"
-    echo "=================================================================="
+if ! node22_runtime_ready; then
+    echo "[ERROR] Node 22.24.0+ (22.x) and functioning npm are required."
     exit 1
 fi
 echo "✓ Node.js $(node -v) & npm $(npm -v) ready."

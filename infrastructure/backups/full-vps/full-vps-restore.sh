@@ -21,6 +21,8 @@
 #   sudo ./full-vps-restore.sh <bundle> --skip-system --yes
 # ==============================================================================
 set -Eeuo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../../scripts/node22-runtime.sh"
 
 BUNDLE="${1:-}"
 [[ -z "$BUNDLE" || "$BUNDLE" == -h* ]] && { sed -n '2,22p' "$0"; exit 1; }
@@ -103,9 +105,12 @@ if [[ "$DB_ONLY" == "no" ]]; then
     say "      reinstalling ${#PKGS[@]} apt packages recorded on the old VPS"
     apt-get install -y -qq "${PKGS[@]}" >/tmp/nasven-apt.log 2>&1 || warn "some packages failed - /tmp/nasven-apt.log"
   fi
-  if ! command -v node >/dev/null; then
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - >/dev/null 2>&1 && apt-get install -y -qq nodejs >/dev/null 2>&1 || warn "node install failed"
+  if ! node22_runtime_ready; then
+    node22_install_allowed || die "unsupported existing Node runtime; operator must select Node 22.24.0+ (22.x)"
+    node22_configure_repo || die "NodeSource setup failed"
+    apt-get install -y -qq nodejs >/dev/null 2>&1 || die "Node installation failed"
   fi
+  node22_runtime_ready || die "Node 22.24.0+ (22.x) and functioning npm required"
   command -v pm2 >/dev/null || npm install -g pm2 >/dev/null 2>&1 || warn "pm2 install failed"
   command -v caddy >/dev/null || warn "caddy not installed - install it before going live"
   good "prerequisites ready"
@@ -117,6 +122,13 @@ if [[ "$SKIP_SYS" == "no" && "$DB_ONLY" == "no" && -f "$TMP/system.tar.gz" ]]; t
   tar -C / -czf "/var/tmp/etc-before-restore-$(date +%s).tar.gz" etc 2>/dev/null || true
   tar -C / -xpzf "$TMP/system.tar.gz" 2>/dev/null || warn "system layer restore reported errors"
   good "system layer restored (previous /etc saved in /var/tmp)"
+fi
+
+# A restored /usr/local or /etc can reintroduce an older runtime; ensure it
+# is still valid before touching the database/storage or starting services.
+if [[ "$DB_ONLY" == "no" ]]; then
+  hash -r
+  node22_runtime_ready || die "restored system has incompatible Node runtime; fix before continuing"
 fi
 
 # ------------------------------------------------------------ 3. postgres

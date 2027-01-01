@@ -37,6 +37,9 @@ jobs:
       - name: Verify Docker deployment image rollback (mocked)
         run: bash backend/tests/test-docker-image-rollback.sh
 
+      - name: Verify Node22 bootstrap and restore guard
+        run: bash backend/tests/test-node22-runtime.sh
+
       - name: Rehearse isolated Docker Compose image rollback
         run: bash backend/tests/test-docker-image-rollback-real.sh
 
