@@ -72,3 +72,14 @@ test('reject public access, billing drift, warm instances, live DB, image tag or
     t=>t.spec.template.spec.containers[0].env.find(e=>e.name==='STORAGE_DRIVER').value='local',
   ]) { const candidate=structuredClone(raw); change(candidate); assert.throws(()=>validate(candidate)); }
 });
+
+import {checkPrerequisites} from './check-prerequisites.mjs';
+test('block missing runtime dependencies and unsafe admin substitutions',()=>{
+  const external = "env.PLATFORM === 'cloud-run' ? new WorkersSchedulerAdapter() : new NodeSchedulerAdapter()";
+  const guarded = 'assertCloudRunRuntime(config)';
+  assert.throws(()=>checkPrerequisites('', guarded, '192.0.2.1'), /956/);
+  assert.throws(()=>checkPrerequisites(external, '', '192.0.2.1'), /963/);
+  for (const value of ['', undefined, '__APPROVED_STAGE_ADMIN_PERIMETER__', '0.0.0.0/0', '::/0', '192.0.2.1/33', '192.0.2.1,'])
+    assert.throws(()=>checkPrerequisites(external,guarded,value),/ADMIN_ALLOWED_IPS/);
+  checkPrerequisites(external, guarded, '192.0.2.1/32,2001:db8::1/128');
+});

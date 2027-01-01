@@ -44,3 +44,9 @@ Local offline contract: `node --test infrastructure/pilots/core-cloud-run/stagin
   unpaid synthetic sessions within it. Long report generation belongs in
   separate work with its own deadline. Do not extend the synchronous route.
 - CI runs the template tests offline. They do not demonstrate live readiness.
+
+**HOLD until #956 and #963 are both merged.** Before substitution run
+`node infrastructure/pilots/core-cloud-run/check-prerequisites.mjs` on the
+candidate checkout with the proposed ADMIN_ALLOWED_IPS supplied privately.
+Stop on failure. This source check cannot prove image behavior. The isolated
+HTTP scheduler rehearsal and the startup rejection tests must also pass.
