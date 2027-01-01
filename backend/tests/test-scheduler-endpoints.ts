@@ -13,6 +13,8 @@
 
 import { app } from '../services/core-api/src/index';
 import { env } from '../services/core-api/src/core/config/env';
+import { checkModes } from './test-core-request-scheduler';
+import { smokeCoreRequestBasedHttp } from './test-core-request-based-http';
 
 const ENDPOINT = '/api/v1/system/internal/cron/outbox-tick';
 
@@ -50,6 +52,9 @@ async function main() {
     'outbox-tick returns a tick result',
     JSON.stringify(body)
   );
+
+  await checkModes();
+  await smokeCoreRequestBasedHttp();
 
   console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);
   if (failed > 0) process.exit(1);

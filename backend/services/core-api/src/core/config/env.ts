@@ -69,13 +69,13 @@ export const env = {
   RUNTIME: (
     process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
   ) as 'workers' | 'node-vps',
-  // Deployment host (diagnostics/gates only): vps = canonical Linux VPS,
-  // cloud-run = interim Google Cloud Run. Never changes business behaviour.
+  // Host: VPS keeps its interval; request-based Cloud Run requires an authorized external tick.
+  // Platform selects infrastructure behavior only; API/business semantics are unchanged.
   PLATFORM: (process.env.PLATFORM === 'cloud-run' ? 'cloud-run' : 'vps') as
     | 'vps'
     | 'cloud-run',
-  // How often the VPS sweeps the event outbox. Workers ignore this: the cron
-  // trigger (60s minimum) and the queue consumer drive the same job.
+  // How often the VPS sweeps the outbox. Workers and request-based Cloud Run
+  // ignore this: a platform-managed, authenticated trigger drives the job.
   EVENT_DISPATCH_INTERVAL_MS: Number(process.env.EVENT_DISPATCH_INTERVAL_MS || 5000),
   USE_REAL_DB: process.env.USE_REAL_DB === 'true',
   ALLOW_MOCK_FALLBACK: process.env.ALLOW_MOCK_FALLBACK === 'true',
