@@ -109,6 +109,7 @@ check('deploy workflow uses no GitHub secrets', not re.search(r'\$\{\{\s*secrets
 check('deploy workflow pins actions by SHA', all(re.fullmatch(r'[0-9a-f]{40}', u.split('@')[1]) for u in re.findall(r'uses: (\S+)', deploy + wf)))
 check('gcp-secrets jobs use access token file', wf.count('auth/access_token_file') >= 2)
 check('deploy job uses access token file', 'auth/access_token_file' in deploy)
+check('access token format requested for token file', wf.count('token_format: access_token') >= 2 and deploy.count('token_format: access_token') >= 1)
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

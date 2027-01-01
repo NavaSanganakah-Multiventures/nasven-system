@@ -82,6 +82,7 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ steps.cfg.outputs.DEPLOYER_SA }}
+          token_format: access_token
 
       - name: Use impersonated token without refresh
         env:
