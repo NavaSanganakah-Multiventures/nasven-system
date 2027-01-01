@@ -69,10 +69,8 @@ export const env = {
   RUNTIME: (
     process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
   ) as 'workers' | 'node-vps',
-  // Deployment host: vps = current canonical Linux VPS; cloud-run = planned
-  // request-based Cloud Run. Scheduler adapter uses this host setting to
-  // disable Node's interval on Cloud Run; an authorized external tick is required.
-  // No business/API semantics change. Do not enable this setting on VPS.
+  // Host: VPS keeps its interval; request-based Cloud Run requires an authorized external tick.
+  // Platform selects infrastructure behavior only; API/business semantics are unchanged.
   PLATFORM: (process.env.PLATFORM === 'cloud-run' ? 'cloud-run' : 'vps') as
     | 'vps'
     | 'cloud-run',
