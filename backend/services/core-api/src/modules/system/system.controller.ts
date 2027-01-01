@@ -5,7 +5,7 @@
  */
 
 import { Context } from 'hono';
-import { migrator } from '../../core/db/migrator';
+import { getHttpMigrationStatus, applyHttpMigrations } from '../../core/adapters/migrations/http-migrations';
 import { env } from '../../core/config/env';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
@@ -17,7 +17,7 @@ export class SystemController {
    */
   public static async getMigrationStatus(c: Context) {
     try {
-      const status = await migrator.getStatus();
+      const status = await getHttpMigrationStatus();
       const appliedCount = status.filter((m) => m.applied).length;
       const pendingCount = status.length - appliedCount;
 
@@ -72,7 +72,7 @@ export class SystemController {
     }
 
     try {
-      const result = await migrator.applyPending();
+      const result = await applyHttpMigrations();
       return c.json({
         success: true,
         message:

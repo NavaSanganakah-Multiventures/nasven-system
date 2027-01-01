@@ -55,6 +55,11 @@ if (childMode) {
   }, 30);
   shutdown('SIGTERM');
 } else {
+  test('Managed HTTP migration boundary isolates request instances from DDL', async () => {
+    const { checkRequestMigrationBoundary } = await import('./test-core-request-migration-guard');
+    await checkRequestMigrationBoundary();
+  });
+
   test('successful shutdown drains in order, exits zero once and ignores repeated signals', async () => {
     let closeHttp!: (error?: Error) => void;
     const f = fixture({ closeHttp: done => { closeHttp = done; } });
