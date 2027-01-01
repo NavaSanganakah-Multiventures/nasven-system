@@ -15,7 +15,7 @@
 
 1. **Feature freeze का अपवाद:** हैंडऑफ़ के अनुसार नया AI कार्य संस्थापक के स्पष्ट निर्णय पर ही खुलता है। संस्थापक ने यह निर्णय इसी अनुरोध में दिया है। इसे P1 में दिनांक सहित दर्ज किया जाएगा (2027-01-01 का निर्णय)। राजस्व-मार्ग (P0 से P4, P8) QuickML से देरी में नहीं पड़ेगा।
 2. **Merge केवल संस्थापक करेगा।** एजेंट push/PR खोल सकता है, merge नहीं।
-3. **Approval सूची** (बिना इनके आगे नहीं बढ़ना): Cloud Tasks API चालू करना (P3); `production` environment पर deploy (P2, P3, P4, P8); नियम-संशोधन (P1); Catalyst खर्च-सीमा और QuickML endpoint बनाना (P5); असली ग्राहक-डेटा QuickML को भेजना (डिफ़ॉल्ट: नहीं)।
+3. **Approval सूची** (बिना इनके आगे नहीं बढ़ना): Cloud Tasks API चालू करना (P3); `production` environment पर deploy (P2, P3, P4, P6, P7, P8); P6 का feature flag ON करना; P7 में Catalyst service बनाना और CI token जारी करना; नियम-संशोधन (P1); Catalyst खर्च-सीमा और QuickML endpoint बनाना (P5); असली ग्राहक-डेटा QuickML को भेजना (डिफ़ॉल्ट: नहीं)।
 4. **कोई secret नहीं:** इस दस्तावेज़ में, chat में या logs में कोई token/key/मान नहीं। केवल नाम लिखे जाते हैं।
 5. **Constitution §2.4 (रुको और बताओ):** जो नियम इस निर्णय से टकराते हैं (खंड 6) उन्हें PR से, संस्थापक approval के साथ, बदले बिना AppSail का कोई production उपयोग नहीं होगा।
 6. **Portability (Constitution §1.1) बनी रहेगी:** Catalyst पर जाने वाला कोड साधारण container/Node app रहेगा जो Cloud Run/VPS पर भी चले। हर Catalyst-विशिष्ट कॉल adapter के पीछे होगी और Gemini/deterministic fallback रहेगा।
@@ -31,14 +31,14 @@
 | Heavy-worker / Deep Report PDF | **Cloud Run private service (डिफ़ॉल्ट)**। AppSail केवल P3 में benchmark उम्मीदवार | WeasyPrint + fonts + R2 + callback; render समय और RAM अभी UNMEASURED। यदि मापा p95 15 s से कम और peak RAM 1.5 GB से कम हो तो AppSail custom-runtime (Artifact Registry image) तकनीकी रूप से संभव, पर दूसरा platform, दूसरा secret-set और 5-instance सीमा, बचत छोटी। दोनों पर कभी नहीं | गणना: एक PDF लगभग $0.0012 (खंड 1.4), 20 s मान्यता पर। AppSail दर UNVERIFIED | AppSail पर 2048 MB RAM की ऊपरी सीमा, 30 s सीमा, Hindi fonts | `PYTHON_WORKER_URL` खाली करना (job सुरक्षित FAILED) या Cloud Tasks queue pause |
 | Async dispatch | **Cloud Tasks** (API चालू करने के लिए संस्थापक approval) | Cloud Run के request-based billing में response के बाद CPU throttle होती है, इसलिए FastAPI `BackgroundTasks` अविश्वसनीय; Tasks + synchronous execution ही repo-डिज़ाइन में चलता है | गणना: पहले 1,000,000 operations प्रति माह free; उसके बाद $0.40 प्रति 1M operations। कुछ हज़ार tasks = $0 | approval न मिले तो महँगा विकल्प | queue pause; विकल्प: CPU-always worker (instance billing, महँगा) |
 | Scheduler tick | **Cloud Scheduler, 1 job**, OIDC से `/internal/cron/outbox-tick` | in-process `setInterval` min 0 पर container जगा नहीं सकता। Catalyst Cron इंटरनेट से Core को बुलाता, यानी दूसरा platform उसी कार्य के लिए | गणना: प्रति billing account 3 job free, इसलिए $0 | duplicate tick (lease परीक्षण से) | job pause |
-| Schema migration, backup | **Cloud Run Job** | run-to-completion; AppSail 30 s नहीं झेलता | गणना: Jobs instance-based दर (vCPU 0.000018, memory 0.000002 प्रति सेकंड), न्यूनतम 1 मिनट बिल | लंबा job, DB lock | पिछला schema/backup से restore (मौजूदा runbook) |
+| Schema migration, backup | **Cloud Run Job** | run-to-completion; AppSail 30 s नहीं झेलता | गणना: Jobs instance-based दर (vCPU 0.000018, memory 0.000002 प्रति सेकंड), न्यूनतम 1 मिनट बिल | लंबा job, DB lock | पिछला schema/backup से restore (runbook अभी मौजूद नहीं: `infrastructure/gcp/README.md:169` में migration Cloud Run Job "अभी बाकी" है; runbook P3/P4 से पहले बनाना होगा) |
 | Cowork LangGraph | **Cloud Run private service** | लंबा, streaming, stateful; AppSail 30 s काट देगा | अनुमान: अभी अमापा | state/checkpoint की निरंतरता | Oracle host (rollback window तक) |
 | Vishtuti | **Parked** (Oracle पर, निर्णय तक) | अपनी model फ़ाइलें हैं; QuickML पर serve नहीं होतीं | अभी कोई नया खर्च नहीं | model फ़ाइलों का स्थान | यथावत |
 | Gemini/Vertex | **मुख्य inference + fallback + dataset/fine-tune (#950)** | Vertex पर fine-tune प्रलेखित है; QuickML पर LLM fine-tune UNVERIFIED। क्रेडिट लगभग मार्च 2027 तक। चालू करने के लिए `GEMINI_API_KEY` attach (P2) | Google credits; प्रति-कॉल दर इस योजना में नहीं मापी गई | credits समाप्ति | provider chain में अगला adapter |
 | QuickML LLM/RAG | **QuickML (मापन के बाद, सीमित कार्य)**: क्रम = support reply सुझाव, lead scoring सारांश, रिपोर्ट-पाठ मसौदा (गैर-महत्वपूर्ण), फिर NASVEN के अपने सार्वजनिक/गैर-व्यक्तिगत दस्तावेज़ और कंपनी-स्वामित्व के Jyotish संदर्भ ग्रंथों पर RAG। असली उपयोगकर्ता का जन्म-डेटा नहीं (DPA/retention सत्यापन तक) | संस्थापक अपना AI QuickML पर चाहते हैं; IN DC में LLM Serving, RAG, KB उपलब्ध (पेज का IN कॉलम)। प्रति-कॉल मूल्य UNVERIFIED | UNVERIFIED (दर और free tier); मापन-विधि खंड 1.5 | Hindi/Jyotish गुणवत्ता UNVERIFIED; retention UNVERIFIED | flag `AI_QUICKML_ENABLED=false`, Gemini fallback |
 | QuickML पहुँच-पद्धति | **P5 में तय होगी:** (A) Core सीधे QuickML REST को OAuth से बुलाए (मौजूदा `quickml-india.mjs`), या (B) Catalyst के भीतर छोटा AppSail "QuickML gateway" (`POST /v1/infer`, bearer token)। चुनाव प्रमाण से, बराबर हो तो A | AppSail यहीं स्वाभाविक बैठता है: छोटा, stateless, Zoho-native, 30 s से कम। B में Zoho refresh token GCP से बाहर रहता है | A: कोई अतिरिक्त सेवा नहीं। B: AppSail खर्च UNVERIFIED | B में 30 s सीमा (इसलिए `max_tokens` सीमित, p95 लगभग 20 s से कम चाहिए), एक hop अधिक | flag बंद; gateway बंद |
 | Formatter (`formatter.mjs`) | **Core/Cowork के भीतर in-process, AppSail नहीं** | शुद्ध string transform; remote service बनाने से network, auth और खर्च बढ़ता है, लाभ शून्य। हैंडऑफ़ की "AppSail formatter" पंक्ति **Retire/ज़रूरी नहीं** मार्क हो | $0 | कोई नहीं | लागू नहीं |
-| Zoho Books/Mail/Projects OAuth | **अभी Core में यथावत।** बाद में (P9, पहली बिक्री के बाद) Catalyst Connections + AppSail/Functions का मूल्यांकन | Catalyst Connections Zoho tokens स्वयं सँभालता है, पर PR #943 चल रहा है, अभी migration जोखिम | UNVERIFIED | जल्दबाज़ी में migration | यथावत |
+| Zoho Books/Mail/Projects OAuth | **अभी Core में यथावत।** बाद में (P9, पहली बिक्री के बाद) Catalyst Connections + AppSail/Functions का मूल्यांकन | Catalyst Connections Zoho tokens स्वयं सँभालता है, पर PR #943 चल रहा है (हैंडऑफ़ के अनुसार, UNVERIFIED), अभी migration जोखिम | UNVERIFIED | जल्दबाज़ी में migration | यथावत |
 | Zoho Payments / Razorpay | **Core (Cloud Run)** | भुगतान entitlement लॉजिक के साथ ही रहना चाहिए। attach-अंतर P2 में ठीक होगा | गेटवे शुल्क | Zoho Payments के 5 मान अभी attach नहीं (खंड 5) | पिछला revision `nasven-core-api-00002-fcs` |
 | Catalyst Job Scheduling/Cron/Signals/Stratus | **Parked** | कोई आवश्यकता नहीं | शून्य | लागू नहीं | लागू नहीं |
 | SmartBrowz PDF | **उपयोग नहीं** | WeasyPrint worker से दोहराव (एक कार्य, एक platform); Hindi font fidelity जोखिम। केवल तब मूल्यांकन जब worker benchmark विफल हो | UNVERIFIED | Hindi fonts | लागू नहीं |
@@ -112,7 +112,7 @@
 
 ## 2. Catalyst SDK/CLI व्यवस्था
 
-**Install (सत्यापित):** `npm i zcatalyst-cli`। परीक्षित संस्करण 1.30.0। Docs के अनुसार CLI को Node v14 या ऊपर चाहिए; sandbox में Node v24.24.0 और npm 11.4.2 है; Core का लक्ष्य Node 22 है (#900/#901 चल रहे हैं)।
+**Install (सत्यापित):** `npm i zcatalyst-cli`। परीक्षित संस्करण 1.30.0। Docs के अनुसार CLI को Node v14 या ऊपर चाहिए; sandbox में Node v24.24.0 और npm 11.4.2 है; Core का लक्ष्य Node 22 है (#900/#901 चल रहे हैं, हैंडऑफ़ के अनुसार, UNVERIFIED)।
 
 **Sandbox की वर्तमान स्थिति (ईमानदारी से):** CLI `/projects/sandbox/catalyst-cli` में install हुआ, `HOME=/projects/sandbox/catalyst-home` रखा गया क्योंकि `/root` read-only है। `catalyst login --no-localhost --dc in -ni` ने device URL (`https://accounts.zoho.in/oauth/v3/device`) और एक-बार का code छापा और input की प्रतीक्षा की। Code संस्थापक को 5 मिनट में डालना होता है और background process कॉलों के बीच जीवित नहीं रहते, इसलिए login पूरा नहीं हुआ। **छपा हुआ code समाप्त हो चुका है, दोबारा उपयोग न करें।** `catalyst whoami` अभी "not logged in" कहता है। इसलिए Catalyst-account की कोई जानकारी सत्यापित नहीं, सब UNVERIFIED है।
 
@@ -186,7 +186,7 @@ catalyst token:list
 
 ## 4. चरणबद्ध क्रम (P0 से P9)
 
-हर चरण = एक PR, क्रम में। राजस्व-मार्ग: P0, P1, P2, P3, P4, P8। QuickML-मार्ग: P5, P6, P7, जो P1 (नियम-संशोधन) के बाद अलग branch पर समानांतर चलेगा और राजस्व-मार्ग को रोकेगा नहीं। संस्थापक के निर्देश का सम्मान करते हुए P5 को P2 के ठीक बाद अगली प्राथमिकता रखा गया है।
+हर चरण = एक PR, क्रम में। राजस्व-मार्ग: P0, P1, P2, P3, P4, P8। QuickML-मार्ग: P5, P6, P7, जो P1 (नियम-संशोधन) के बाद अलग branch पर समानांतर चलेगा और राजस्व-मार्ग को रोकेगा नहीं। संस्थापक के निर्देश का सम्मान करते हुए P5 को P2 के ठीक बाद अगली प्राथमिकता रखा गया है। P6 को Gemini fallback चाहिए, जो P2 में `GEMINI_API_KEY` attach होने के बाद ही AVAILABLE है, इसलिए P6 की शर्त P2 और P5 दोनों हैं। प्रामाणिक वाक्य: P5 P1 के बाद समानांतर शुरू हो सकता है; "P2 के ठीक बाद" केवल प्राथमिकता-क्रम है; P6 P2 और P5 दोनों पूरे होने से पहले शुरू नहीं होगा।
 
 ```mermaid
 flowchart LR
@@ -198,11 +198,12 @@ flowchart LR
   P1 --> P5[P5 QuickML spike + eval]
   P2 -.next priority.-> P5
   P5 --> P6[P6 real catalyst adapter, flag OFF]
+  P2 --> P6
   P5 -->|only if path B| P7[P7 AppSail gateway]
   P8 --> P9[P9 later: Cowork, Zoho Connections, others]
 ```
 
-ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 -> P5 -> P6 (-> P7 यदि पद्धति B)` (QuickML); `P8 -> P9`।
+ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 -> P5 -> P6 (-> P7 यदि पद्धति B)`, साथ में `P2 -> P6` (QuickML); `P8 -> P9`।
 
 ### P0: Paid report सुरक्षा (platform-neutral, सबसे पहले)
 
@@ -320,8 +321,8 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 - **सेवा से जुड़े secrets (केवल नाम):** DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, MIGRATION_ADMIN_SECRET, PORTAL_ENCRYPTION_KEY, ADMIN_ALLOWED_IPS, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, OIDC_PRIVATE_KEY, INTERNAL_WORKER_SECRET, ADMIN_EMERGENCY_KEY, TURNSTILE_SECRET_KEY, SMTP_USER, SMTP_PASS, RAZORPAY_* (3), ASTROLOGY_RAZORPAY_* (3), ZOHO_PAYMENTS_WEBHOOK_SECRET, COWORK_GITHUB_CLIENT_ID/SECRET, COWORK_LANGGRAPH_SECRET, ZOHO_BOOKS_CLIENT_ID/SECRET, FIREBASE_SERVICE_ACCOUNT_JSON, CLOUDFLARE_API_TOKEN।
 - **जुड़े नहीं, जबकि Secret Manager में हर एक का 1 ENABLED version है** (`versions list` से, कोई मान नहीं पढ़ा): `nasven-system-production-gemini-api-key`, `-catalyst-ai-token`, `-zoho-payments-api-key`, `-zoho-payments-account-id`, `-zoho-payments-client-id`, `-zoho-payments-refresh-token`, `-zoho-payments-signing-key`। साधारण env में नहीं: `PYTHON_WORKER_URL`, `ZOHO_PAYMENTS_ENV`, `CATALYST_PROJECT_ID`, `COWORK_LANGGRAPH_URL`, CRAWL4AI।
 - **Zoho Payments का परिणाम:** `backend/services/core-api/src/modules/payments/zoho.client.ts:30-34` के `zohoConfigured()` को `ZOHO_PAYMENTS_ACCOUNT_ID`, `API_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `REFRESH_TOKEN` पाँचों चाहिए; केवल webhook secret attach है, इसलिए Cloud Run पर Zoho checkout आज **नहीं बनेगा**। `ZOHO_PAYMENTS_ENV` भी सेट नहीं (डिफ़ॉल्ट production)।
-- **Gemini का परिणाम:** `gemini.adapter.ts:23` में उपलब्धता = `GEMINI_API_KEY` ग़ैर-ख़ाली। Attach नहीं, इसलिए Cloud Run पर Gemini **NOT_CONFIGURED**। Cloudflare Workers AI chain में पहला है और उसके `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` attach हैं, इसलिए आज वही एकमात्र cloud adapter है जो चल सकता है (UNVERIFIED: `CLOUDFLARE_AI_MODEL` और असली कॉल)।
-- **Catalyst adapter (सत्यापित):** `catalyst.adapter.ts` की `generateText` (पंक्ति 25 के आसपास) canned string बनाती है, कहीं Catalyst नहीं बुलाया जाता। `isAvailable()` तब true है जब `CATALYST_PROJECT_ID` + `CATALYST_AI_TOKEN` सेट हों या `X_ZOHO_CATALYST_LISTEN_PORT` हो। `suggestReply` में confidence 0.92 और latency 25 हार्डकोडेड हैं। chain में चौथा है; नकली "catalyst" उत्तर असली जैसा दिख सकता है (जोखिम, P6 में ठीक)।
+- **Gemini का परिणाम:** `gemini.adapter.ts:23` में उपलब्धता = `GEMINI_API_KEY` ग़ैर-ख़ाली। Attach नहीं, इसलिए Cloud Run पर Gemini **NOT_CONFIGURED**। Cloudflare Workers AI chain में पहला है और उसका `CLOUDFLARE_API_TOKEN` secret attach है (सत्यापित)। `CLOUDFLARE_ACCOUNT_ID` `core-api-runtime.json` में plain variable है, पर Cloud Run पर सेट है या नहीं यह सत्यापित नहीं है। इसलिए "आज वही एकमात्र cloud adapter है जो चल सकता है" संभावित है, पक्का नहीं (UNVERIFIED: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_MODEL` और असली कॉल; जाँच: `gcloud run services describe` में env नाम)।
+- **Catalyst adapter (सत्यापित):** `catalyst.adapter.ts` की `generateText` (पंक्ति 32 से शुरू) canned string बनाती है, कहीं Catalyst नहीं बुलाया जाता। `isAvailable()` तब true है जब `CATALYST_PROJECT_ID` + `CATALYST_AI_TOKEN` सेट हों या `X_ZOHO_CATALYST_LISTEN_PORT` हो। `suggestReply` में confidence 0.92 और latency 25 हार्डकोडेड हैं। chain में चौथा है; नकली "catalyst" उत्तर असली जैसा दिख सकता है (जोखिम, P6 में ठीक)।
 - **`PYTHON_WORKER_URL`:** डिफ़ॉल्ट `http://127.0.0.1:8000` (`core/config/env.ts:152`)। `jobs.dispatcher.ts` `/internal/jobs/dispatch` पर `X-Internal-Secret` के साथ POST करता है, 3 प्रयास (0, 500, 1500 ms), 10 s timeout, फिर `system_jobs` को FAILED ("Heavy worker unreachable after retries")। इसलिए Cloud Run पर Deep Report job सुरक्षित रूप से पर हमेशा विफल होता है। Dispatcher केवल स्वीकृति तक प्रतीक्षा करता है। Python worker FastAPI `BackgroundTasks` (process-internal, semaphore 2) उपयोग करता है, जो Cloud Run के request-based billing में response के बाद CPU throttle होने से अविश्वसनीय है। इसीलिए Cloud Tasks + synchronous execution।
 - **Scheduler tick:** `POST /internal/cron/outbox-tick` मौजूद (`system.routes.ts:21`)। कोई job नहीं, इसलिए min 0 पर outbox Cloud Run पर tick नहीं करता।
 - **Budget:** billingbudgets API चालू है; budget सूची में केवल project `nasven-pururupa` का Firebase spend cap मिला। `nasven` के लिए कोई budget सत्यापित नहीं (UNVERIFIED; `infrastructure/gcp/README.md` चरण 1.2 संस्थापक से बनवाने को कहता है)।
@@ -399,7 +400,7 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 10. Job function का timeout।
 11. क्या अनलग्न secrets की versions revision 00002 से नई हैं, और क्या उनमें असली मान हैं।
 12. Project `nasven` के लिए budget।
-13. PRs/issues (#943, #950, #953, #960, #962, #964, #969, #917) की live स्थिति (केवल 2027-01-01 के हैंडऑफ़ से; sandbox में `gh` live PR/issue नहीं पढ़ पाता)।
+13. PRs/issues (#900, #901, #943, #950, #953, #960, #962, #964, #969, #917) की live स्थिति (केवल 2027-01-01 के हैंडऑफ़ से; sandbox में `gh` live PR/issue नहीं पढ़ पाता)।
 14. Deep Report का render समय और RAM।
 15. Heavy-worker का वर्तमान स्थान और live VPS स्थिति।
 16. QuickML server-to-server OAuth का scope/flow (self-client refresh token या अन्य)।
@@ -438,5 +439,7 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 - https://docs.catalyst.zoho.com/en/ai-toolkit/ni-cli/install-cli/
 - https://docs.catalyst.zoho.com/en/deployment-and-billing/environments/
 - https://catalyst.zoho.com/pricing.html
-- https://cloud.google.com/run/pricing (Cloud Run की दरें; Cloud Scheduler और Cloud Tasks की दरें भी प्रकाशित Google Cloud मूल्य-पृष्ठों से, उनके अलग URL इस योजना में दर्ज नहीं किए गए)
+- https://cloud.google.com/run/pricing (Cloud Run की दरें)
+- https://cloud.google.com/scheduler/pricing (Cloud Scheduler: प्रति billing account 3 job मुफ़्त, उसके बाद $0.10 प्रति job प्रति 31 दिन)
+- https://cloud.google.com/tasks/pricing (Cloud Tasks: हर महीने पहले 1,000,000 billable operations मुफ़्त, उसके बाद $0.40 प्रति million)
 - Repo: `backend/services/core-api/src/modules/ai/adapters/catalyst.adapter.ts`, `backend/services/core-api/src/modules/payments/zoho.client.ts:28-36`, `infrastructure/pilots/lesson/quickml-india.mjs`, `infrastructure/gcp/README.md`, `plan/stateless-compute.md`, हैंडऑफ़ `03-vps-migration-service-map.md` §12
