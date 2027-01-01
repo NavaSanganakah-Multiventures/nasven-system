@@ -159,6 +159,8 @@ jobs:
           id_token_include_email: true
           create_credentials_file: false
 
+      # /live and /health carry no application auth, so the Google ID token
+      # can use the standard Authorization header for the Cloud Run IAM check.
       - name: Smoke test /live and /health
         env:
           URL: ${{ steps.deploy.outputs.url }}
@@ -169,7 +171,7 @@ jobs:
             ok=0
             for attempt in 1 2 3 4 5 6; do
               code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
-                -H "X-Serverless-Authorization: Bearer $TOKEN" "$URL$path" || true)"
+                -H "Authorization: Bearer $TOKEN" "$URL$path" || true)"
               echo "$path attempt $attempt -> HTTP $code"
               if [[ "$code" == 200 ]]; then ok=1; break; fi
               sleep 10

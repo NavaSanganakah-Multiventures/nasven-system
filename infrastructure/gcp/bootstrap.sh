@@ -85,6 +85,7 @@ cond() { echo "expression=resource.name.startsWith('$(prefix "$1")'),title=nasve
 for pair in staging-deploy:staging-run:staging prod-deploy:prod-run:production; do
   IFS=: read -r d r e <<<"$pair"; deployer="nasven-core-$d"; runtime="nasven-core-$r"
   proj_role "$deployer" roles/run.admin
+  proj_role "$deployer" roles/run.invoker   # explicit for the post-deploy smoke test
   proj_role "$deployer" roles/secretmanager.viewer "$(cond "$e")"
   run gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location="$REGION" \
     --member="serviceAccount:$(sa "$deployer")" --role=roles/artifactregistry.writer >/dev/null
