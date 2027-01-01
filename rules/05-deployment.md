@@ -22,7 +22,7 @@
    deploy runs `infrastructure/scripts/docker-deploy.sh`; `auto-deploy.sh` is
    legacy PM2 and must not be used.
 
-## 2. Fixed Deploy Sequence (Docker on the VPS)
+## 2. Current VPS Deploy Sequence (transition and rollback)
 
 The VPS is a **deploy mirror**, not a development checkout. It runs only the
 Docker Compose backend stack (`api`, `heavy-worker`, `migrate`, `caddy`,
@@ -51,10 +51,10 @@ curl health check                              # /health must be 200/UP
 
 ## 2.1 Legacy Workers Deploy Sequence (`RETIRED` — manual only)
 
-> Since 08-12-2026 production is **VPS Docker only**: Neon is the database and
+> Current transition baseline (08-12-2026) is **VPS Docker**: Neon is the database and
 > every frontend is on Cloudflare. Google Cloud Run is not used in production. Do not deploy
-> the Worker unless you are performing an emergency rollback; §2 is the only
-> production sequence.
+> the Worker unless separately approved for an emergency rollback; §2 is the
+> current production sequence until managed cutover gates in §2.3 pass.
 
 ```
 gh pr merge (Director only)  →  main
@@ -113,11 +113,28 @@ to provision, deploy, spend, merge or cut over production.
    scheduler/queue, scale-to-zero/restart, shared rate limits, restore, logging,
    budget/quota, latency and rollback. An offline or staging PASS is not a
    production release.
-6. The existing VPS remains the **sole production backend** until a separate
-   reviewed production policy, migration/canary plan, restore drill,
-   cost comparison and named Director approvals are in place. No DNS change,
-   production duplicate writes, VPS stop/shutdown or billing change under
-   this staging evaluation policy. Keep Cloudflare frontend topology intact.
+6. The current VPS remains the sole live backend until §2.3 gates pass.
+   No DNS change, production duplicate writes, VPS stop/shutdown or billing
+   change under this staging evaluation policy. Keep Cloudflare frontend topology intact.
+
+## 2.3 Managed production target (PLANNED, gated activation)
+
+VPS-only hosting is no longer the target architecture. Keep one portable Core
+API codebase and migrate service by service; the target is request-based Cloud
+Run for Core with zero minimum instances, separately approved managed jobs,
+storage, data and integrations, and no VPS retained, including for media.
+
+- Before each production activation require a reviewed immutable deployment
+  path and security/topology guard, passing migration history and other CI,
+  isolated staging smoke/load, payment/login tests, backup/restore and rollback
+  proof, cost bounds, named Director approval and monitored canary. Production
+  deployment/DNS/billing changes are independent approvals; no auto-merge or
+  automatic cutover. Only a single active writer per workflow during transition.
+- Retain the previous deployment for the agreed rollback period. Do not retire
+  any VPS or standby host until all DNS, callbacks, jobs, media, files, logs,
+  credentials and traffic dependencies have been removed, restore and monitoring
+  passed, costs compared and the Director explicitly approves final termination
+  and billing closure. A deadline never substitutes for these gates.
 
 ## 3. Zero-Downtime & Rollback
 
@@ -170,11 +187,13 @@ to provision, deploy, spend, merge or cut over production.
    Workers — OpenNext Workers for Next.js apps, static-assets Workers for
    Vite/static apps (e.g. `acharypdt-site` via `deploy-acharypdt-worker.yml`).
    **Cloudflare Pages is banned** for every app in this repo (no `pages deploy`,
-   no Pages projects, no `*.pages.dev` serving). The backend deploys **only**
+   no Pages projects, no `*.pages.dev` serving). The backend currently deploys
    to our VPS in production (`deploy-vps.yml` from `server.ts`); no Cloud Run
-   production or backend Worker deploy workflows may exist. A separately
-   reviewed, narrowly guarded staging-only Core workflow may be proposed
-   under §2.2; the current CI ban remains until that separate amendment. Every app in `frontend/apps/` must have
+   production or backend Worker deploy workflows may exist under the existing
+   guard. The managed target in §2.3 allows future reviewed production paths
+   only after its gates; do not change this guard until a distinct reviewed
+   workflow and precise staging/production checks are ready. A staging-only
+   Core workflow may be proposed under §2.2. Every app in `frontend/apps/` must have
    an automatic deploy path on merge (the push matrix, or a dedicated
    static-assets workflow) — an app that can only be deployed by hand, or
    that falls out of the matrix (e.g. static-export output), is a release

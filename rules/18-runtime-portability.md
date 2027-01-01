@@ -5,10 +5,13 @@
 > runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
 > `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
 >
-> **Direction (08-12-2026):** `node-vps` is the only production runtime. It runs
+> **Current production baseline (08-12-2026):** `node-vps` is the production runtime. It runs
 > on the VPS as a Docker Compose stack via the same `server.ts`; the database is
 > external Neon (`DATABASE_URL`). Cloud Run is not used in production; a
-> separately approved staging-only Core evaluation is PLANNED (Rule 05 §2.2). The `workers` runtime is
+> separately approved staging-only Core evaluation is PLANNED (Rule 05 §2.2).
+> **Target (01-01-2027):** managed hosting and complete VPS retirement under
+> Rule 05 §2.3, starting with request-based Core API on Cloud Run. The Node
+> runtime name is compatibility metadata, not a requirement for a VPS host. The `workers` runtime is
 > **retired but kept buildable** so the code can still be hosted there in an
 > emergency. Moving hosts stays a **configuration change**, never a rewrite.
 
@@ -129,7 +132,8 @@ npm run build:worker    # wrangler deploy --dry-run
 
    Both entries and both adapter sets always exist in `main`. The Workers build
    is kept green so the dormant path never rots, not because it is deployed.
-4. Exactly **one** production code path (`node-vps`), running on the VPS. The
+4. Exactly **one** production code path (`node-vps`), currently running on the VPS;
+   after the approved managed cutover it runs on the validated managed host. The
    code stays portable, but no second production host is deployed today. A
    private staging-only evaluation under Rule 05 §2.2 is not a second
    production. No third application, no forked backend. Two implementations of
