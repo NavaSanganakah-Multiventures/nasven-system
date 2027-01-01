@@ -1,0 +1,85 @@
+name: Cowork graph checkpoint recovery
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/services/heavy-worker/langgraph_cowork/**'
+      - '.github/workflows/cowork-checkpoint-recovery.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/services/heavy-worker/langgraph_cowork/**'
+      - '.github/workflows/cowork-checkpoint-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build existing Cowork runtime
+        run: docker build -t nasven/cowork:ci backend/services/heavy-worker/langgraph_cowork
+      - name: Verify production-mode modules are present (no network)
+        run: |
+          set -euo pipefail
+          COWORK_LANGGRAPH_SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$COWORK_LANGGRAPH_SECRET"
+          export COWORK_LANGGRAPH_SECRET
+          docker run --rm --network none \
+            -e COWORK_LANGGRAPH_ENV=production -e COWORK_LANGGRAPH_SECRET \
+            -e COWORK_SKILL_EXECUTE=0 -e LANGSMITH_TRACING=false \
+            nasven/cowork:ci python -c 'import auth, graph; assert graph.skill_agent is not graph.chat_graph'
+      - name: Build isolated checkpoint test image
+        run: |
+          docker build -f backend/services/heavy-worker/langgraph_cowork/Dockerfile.recovery-test \
+            -t nasven/cowork-recovery:ci backend/services/heavy-worker/langgraph_cowork
+          docker pull postgres:17-alpine
+      - name: Restart graph and HTTP containers with disposable checkpoints
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f cowork-http-a cowork-http-b cowork-http-c cowork-checkpoint-db >/dev/null 2>&1 || true; docker network rm cowork-checkpoint-ci >/dev/null 2>&1 || true' EXIT
+          docker network create --internal cowork-checkpoint-ci
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export POSTGRES_PASSWORD
+          docker run -d --name cowork-checkpoint-db --network cowork-checkpoint-ci \
+            -e POSTGRES_PASSWORD -e POSTGRES_USER=checkpoint_ci -e POSTGRES_DB=checkpoint_ci postgres:17-alpine
+          for attempt in {1..60}; do
+            if docker exec cowork-checkpoint-db pg_isready -h 127.0.0.1 -U checkpoint_ci -d checkpoint_ci >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec cowork-checkpoint-db pg_isready -h 127.0.0.1 -U checkpoint_ci -d checkpoint_ci
+          for phase in prepare resume verify; do
+            docker run --rm --network cowork-checkpoint-ci \
+              -e POSTGRES_PASSWORD -e COWORK_LANGGRAPH_ENV=test \
+              -e COWORK_SKILL_EXECUTE=0 -e LANGGRAPH_STRICT_MSGPACK=true \
+              -e LANGSMITH_TRACING=false -e LANGCHAIN_TRACING_V2=false \
+              nasven/cowork-recovery:ci python /app/test_checkpoint_recovery.py "$phase"
+          done
+          docker run --rm --network none nasven/cowork-recovery:ci \
+            python /app/test_cloud_run_rehearsal.py
+          COWORK_LANGGRAPH_SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$COWORK_LANGGRAPH_SECRET"
+          export COWORK_LANGGRAPH_SECRET
+          for phase in prepare resume verify; do
+            case "$phase" in
+              prepare) name=cowork-http-a; port=8087 ;;
+              resume) name=cowork-http-b; port=9091 ;;
+              verify) name=cowork-http-c; port=8079 ;;
+            esac
+            docker run -d --name "$name" --network cowork-checkpoint-ci \
+              -e PORT="$port" -e POSTGRES_PASSWORD -e COWORK_LANGGRAPH_SECRET \
+              -e COWORK_LANGGRAPH_ENV=test -e COWORK_SKILL_EXECUTE=0 \
+              -e LANGGRAPH_STRICT_MSGPACK=true -e LANGSMITH_TRACING=false \
+              -e LANGCHAIN_TRACING_V2=false \
+              nasven/cowork-recovery:ci python /app/cloud_run_rehearsal.py
+            docker run --rm --network cowork-checkpoint-ci \
+              -e COWORK_LANGGRAPH_SECRET nasven/cowork-recovery:ci \
+              python /app/test_cloud_run_rehearsal.py "$phase"
+            docker rm -f "$name" >/dev/null
+          done

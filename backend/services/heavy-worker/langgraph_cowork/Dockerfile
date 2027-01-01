@@ -19,7 +19,7 @@ ENV PYTHONUNBUFFERED=1 \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY graph.py auth.py security.py langgraph.json ./
+COPY graph.py auth.py security.py chat_usage.py langgraph.json ./
 COPY skills ./skills
 
 # Run unprivileged: nothing here needs root, and a prompt-injected agent

@@ -432,3 +432,26 @@ files created on R2 before the switch are still readable through the R2
 credentials, so roll back only after copying them to the disk vault if you
 need them locally.
 
+
+### Check running image identities before recovery
+
+From a separate reviewed checkout on the VPS, run
+`bash infrastructure/scripts/check-rollback-images.sh /absolute/path/to/deployed-app`
+with the same sudo and Compose project settings as deployment. The check reads
+running identities and local image IDs only. It prints service names, status
+and immutable image IDs. Keep this output internal.
+
+Any BLOCKED result stops release preparation. Check Docker permissions and
+the local store. Recover missing IDs only from trusted exact artifacts under
+Director approval and repeat the check. Never substitute a mutable tag.
+Four OK results are a point-in-time identity check. They do not verify layer
+integrity, retention tags, health, or the previous environment. Reconcile the
+previous .env separately against a trusted backup without printing values.
+Keep Account deployment held until the live registration config matches and
+a real token succeeds once and fails on replay.
+
+For a remote check, dispatch **Inspect VPS rollback images** from main while
+deployments are idle. The runner tests the exact diagnostic script against
+mock Docker before connecting. SSH requires the existing VPS_HOST_KEY_FINGERPRINT
+and accepts only the matching key. If verification fails, confirm the fingerprint
+through the provider console before any retry. This workflow has no repair mode.

@@ -6,16 +6,14 @@
  */
 
 import { ChatMention, CoworkError, CoworkConversationRow } from './cowork.types';
-import { setThreadId } from './cowork.service';
 import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
-  invalidateAssistant,
   langgraphHeaders,
   requireLanggraphBase,
 } from './cowork-langgraph';
-import { stripDuplicateUserTurn } from './cowork-thread';
+import { refreshAssistantAfterRun404, stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { CHAT_REPLY_USAGE_SCOPE, extractUsageFromMessages, isCurrentChatUsageMessage, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
@@ -87,10 +85,8 @@ export async function* streamConversationMessage(
     );
     if (res.status === 404 && attempt === 0) {
       void res.body?.cancel().catch(() => undefined);
-      // Thread or assistant vanished (service restart) - recreate both once.
-      invalidateAssistant(conversation.graph_id);
-      conversation.langgraph_thread_id = null;
-      await setThreadId(conversation.user_id, conversation.id, null);
+      await refreshAssistantAfterRun404(conversation, assistantId);
+      deadline.throwIfAborted();
       continue;
     }
     if (!res.ok || !res.body) {
