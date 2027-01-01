@@ -41,7 +41,7 @@ exists gcloud artifacts repositories describe "$AR_REPO" --location="$REGION" ||
     --location="$REGION" --description="NASVEN System images"
 
 echo "== 3. Service accounts"
-for name in nasven-core-deployer nasven-core-staging-run nasven-core-prod-run \
+for name in nasven-core-staging-deploy nasven-core-prod-deploy nasven-core-staging-run nasven-core-prod-run \
             nasven-secrets-seeder nasven-github-sync; do
   exists gcloud iam service-accounts describe "$(sa "$name")" ||
     run gcloud iam service-accounts create "$name" --display-name="$name"
@@ -64,8 +64,8 @@ POOL_ID="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL"
 subject() { echo "principal://iam.googleapis.com/$POOL_ID/subject/repo:$REPO:environment:$1"; }
 bind_wif() { run gcloud iam service-accounts add-iam-policy-binding "$(sa "$1")" \
   --role=roles/iam.workloadIdentityUser --member="$(subject "$2")" --condition=None >/dev/null; }
-bind_wif nasven-core-deployer staging
-bind_wif nasven-core-deployer production
+bind_wif nasven-core-staging-deploy staging
+bind_wif nasven-core-prod-deploy production
 bind_wif nasven-secrets-seeder secrets-admin
 bind_wif nasven-github-sync secrets-admin
 
@@ -73,13 +73,17 @@ echo "== 5. Roles (least privilege)"
 proj_role() { run gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$(sa "$1")" \
   --role="$2" --condition="${3:-None}" >/dev/null; }
 cond() { echo "expression=resource.name.startsWith('$(prefix "$1")'),title=nasven-system-$1-only"; }
-proj_role nasven-core-deployer roles/run.admin
-proj_role nasven-core-deployer roles/secretmanager.viewer
-run gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location="$REGION" \
-  --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/artifactregistry.writer >/dev/null
-for runtime in nasven-core-staging-run nasven-core-prod-run; do
+# Each deployer may act only as its own runtime account, so a staging token
+# cannot start a revision that reads production secrets. Residual risk:
+# roles/run.admin is project-wide; protect the production environment.
+for pair in staging-deploy:staging-run prod-deploy:prod-run; do
+  deployer="nasven-core-${pair%%:*}"; runtime="nasven-core-${pair##*:}"
+  proj_role "$deployer" roles/run.admin
+  proj_role "$deployer" roles/secretmanager.viewer
+  run gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location="$REGION" \
+    --member="serviceAccount:$(sa "$deployer")" --role=roles/artifactregistry.writer >/dev/null
   run gcloud iam service-accounts add-iam-policy-binding "$(sa "$runtime")" \
-    --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/iam.serviceAccountUser >/dev/null
+    --member="serviceAccount:$(sa "$deployer")" --role=roles/iam.serviceAccountUser >/dev/null
 done
 proj_role nasven-core-staging-run roles/secretmanager.secretAccessor "$(cond staging)"
 proj_role nasven-core-prod-run roles/secretmanager.secretAccessor "$(cond production)"
@@ -99,9 +103,9 @@ done
 make_secret nasven-system-github-sync-token
 run gcloud secrets add-iam-policy-binding nasven-system-github-sync-token \
   --member="serviceAccount:$(sa nasven-github-sync)" --role=roles/secretmanager.secretAccessor >/dev/null
-for env in staging production; do
-  run gcloud secrets add-iam-policy-binding "nasven-system-$env-core-api-vars" \
-    --member="serviceAccount:$(sa nasven-core-deployer)" --role=roles/secretmanager.secretAccessor >/dev/null
+for pair in staging:staging-deploy production:prod-deploy; do
+  run gcloud secrets add-iam-policy-binding "nasven-system-${pair%%:*}-core-api-vars" \
+    --member="serviceAccount:$(sa "nasven-core-${pair##*:}")" --role=roles/secretmanager.secretAccessor >/dev/null
 done
 
 echo

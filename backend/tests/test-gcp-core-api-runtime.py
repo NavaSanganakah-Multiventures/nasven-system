@@ -58,6 +58,10 @@ url = rt.normalize_database_url('postgresql://u:p@h.example/db?sslmode=require&c
 check('database URL gets exactly one verify-full', url.count('sslmode=') == 1 and 'sslmode=verify-full' in url and 'channel_binding=require' in url)
 check('strict IP/CIDR accepted', rt.strict_networks('203.0.113.4, 198.51.100.0/24'))
 check('wildcard IP rejected', not rt.strict_networks('103.21.*'))
+check('zero prefix and netmask rejected like preflight', not rt.strict_networks('0.0.0.0/0') and not rt.strict_networks('10.0.0.0/255.255.255.0'))
+check('IPv6 CIDR accepted', rt.strict_networks('2001:db8::/48'))
+cfgs = {e: rt.settings(data, e)['DEPLOYER_SA'] for e in ('staging', 'production')}
+check('staging and production use separate deployers', cfgs['staging'] != cfgs['production'])
 
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / 'env.yaml'
@@ -80,12 +84,14 @@ check('unknown environment rejected', raises(lambda: rt.environment(data, 'dev')
 calls = []
 store = {'nasven-system-github-sync-token': 'tok', 'nasven-system-production-smtp-pass': 'p',
          'nasven-system-production-database-url': 'postgres://x', 'nasven-system-production-core-api-vars':
-         json.dumps({'TURNSTILE_SITE_KEY': 'site', 'NOT_ALLOWED': 'x'})}
+         json.dumps({'TURNSTILE_SITE_KEY': 'site', 'LIVEKIT_URL': 'wss://x', 'NOT_ALLOWED': 'x'})}
 rep = rt.sync_github(data, True, store.get, lambda cmd, **kw: calls.append((cmd, kw['input'])))
 targets = [c[0][3] for c in calls]
 check('sync maps DATABASE_URL back to NEON_DATABASE_URL', 'NEON_DATABASE_URL' in targets)
 check('sync renames Turnstile site variable', 'ACCOUNT_WIDGET_SITE_ID' in targets)
 check('sync ignores unregistered variable', 'NOT_ALLOWED' not in targets)
+kinds = {c[0][3]: c[0][1] for c in calls}
+check('names GitHub reads from secrets.* sync as secrets', kinds.get('LIVEKIT_URL') == 'secret' and kinds.get('ACCOUNT_WIDGET_SITE_ID') == 'variable')
 check('sync never passes values in argv', all('p' not in c[0] and 'tok' not in c[0] for c in calls))
 dry = []
 rt.sync_github(data, False, store.get, lambda *a, **k: dry.append(a))
@@ -96,6 +102,7 @@ seed_env = set(re.findall(r'^\s{10}([A-Z][A-Z0-9_]*): \$\{\{', wf, re.M))
 wanted = {s.get('github', s['name']) for s in data['protected_env'] if s.get('github', s['name'])}
 check('seed workflow exposes every registry secret', not (wanted - seed_env))
 check('seed workflow exposes required variables present in GitHub', {'R2_ACCOUNT_ID', 'R2_BUCKET'} <= seed_env)
+check('seed reads secret-stored variables from secrets.*', all(re.search(rf'^\s+{n}: \$\{{\{{ secrets\.{n} \}}\}}$', wf, re.M) for n in data['github_secret_variables']))
 deploy = (ROOT / '.github/workflows/deploy-core-cloud-run.yml').read_text(encoding='utf-8')
 check('deploy workflow uses no GitHub secrets', not re.search(r'\$\{\{\s*secrets\.', deploy))
 check('deploy workflow pins actions by SHA', all(re.fullmatch(r'[0-9a-f]{40}', u.split('@')[1]) for u in re.findall(r'uses: (\S+)', deploy + wf)))

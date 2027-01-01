@@ -57,14 +57,13 @@ def vars_resource_id(env):
 def settings(data, env):
     cfg = environment(data, env)
     project, region = data['project'], data['region']
-    sa = data['service_accounts']
     return {
         'PROJECT': project,
         'REGION': region,
         'SERVICE': cfg['service'],
         'IMAGE': f"{region}-docker.pkg.dev/{project}/{data['artifact_repository']}/{data['image']}",
         'RUNTIME_SA': f"{cfg['runtime_sa']}@{project}.iam.gserviceaccount.com",
-        'DEPLOYER_SA': f"{sa['deployer']}@{project}.iam.gserviceaccount.com",
+        'DEPLOYER_SA': f"{cfg['deployer_sa']}@{project}.iam.gserviceaccount.com",
         'PUBLIC': 'true' if cfg['public'] else 'false',
         'MIN_INSTANCES': str(int(cfg['min_instances'])),
         'MAX_INSTANCES': str(int(cfg['max_instances'])),
@@ -149,12 +148,21 @@ def normalize_database_url(value):
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
-def strict_networks(value):
-    entries = [e.strip() for e in value.split(',') if e.strip()]
+def strict_network_entry(entry):
+    """Mirror cloud-run-preflight.ts: literal IP, optional digits-only prefix > 0."""
+    address, _, prefix = entry.partition('/')
     try:
-        return bool(entries) and all(ipaddress.ip_network(e, strict=False) for e in entries)
+        ip = ipaddress.ip_address(address)
     except ValueError:
         return False
+    if '/' not in entry:
+        return True
+    return prefix.isdigit() and 0 < int(prefix) <= ip.max_prefixlen
+
+
+def strict_networks(value):
+    entries = [e.strip() for e in value.split(',') if e.strip()]
+    return bool(entries) and all(strict_network_entry(e) for e in entries)
 
 
 def access(sid):
@@ -225,12 +233,14 @@ def sync_github(data, apply, fetch=access, run=subprocess.run):
     raw = fetch(vars_resource_id('production'))
     values = json.loads(raw) if raw else {}
     rename = data.get('github_variable_names', {})
+    as_secret = set(data.get('github_secret_variables', []))
     allowed = set(data['variables']['required'] + data['variables']['optional'])
     for key in sorted(k for k in values if k in allowed and str(values[k]).strip()):
         target = rename.get(key, key)
-        report['variables'].append(target)
+        kind = 'secret' if key in as_secret else 'variable'
+        report['protected' if kind == 'secret' else 'variables'].append(target)
         if apply:
-            run(['gh', 'variable', 'set', target, '--repo', repo], input=str(values[key]),
+            run(['gh', kind, 'set', target, '--repo', repo], input=str(values[key]),
                 text=True, env=gh_env, check=True, stdout=subprocess.DEVNULL)
     return report
 
