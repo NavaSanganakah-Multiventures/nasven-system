@@ -21,6 +21,12 @@ on:
       - infrastructure/gcp/**
       - .github/workflows/deploy-heavy-worker-cloud-run.yml
       - backend/services/heavy-worker/**
+      - backend/services/core-api/src/modules/jobs/**
+      - backend/services/core-api/src/core/config/env.jobs.ts
+      - backend/services/core-api/src/core/security/google-id-token.ts
+      - backend/tests/job-callback-helper.ts
+      - package.json
+      - package-lock.json
       - backend/tests/test-gcp-core-api-runtime.py
       - backend/tests/test-gcp-wif-condition.py
       - backend/tests/test-gcp-bootstrap-ledger.py
