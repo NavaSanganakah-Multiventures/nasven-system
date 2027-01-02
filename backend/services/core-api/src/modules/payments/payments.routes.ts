@@ -19,6 +19,7 @@ import { createSubscription } from './subscription.service';
 import { getAdminPaymentsOverview } from './billing-overview.service';
 import { zohoConfigured } from './zoho.client';
 import { webhooksRouter } from './webhooks.routes';
+import { adminProductsRouter } from './admin-products.routes';
 import { logger } from '../../core/observability/logger';
 
 /** Gateway failures must leave a trace: status-only errors are undiagnosable. */
@@ -75,6 +76,9 @@ paymentsRouter.get('/products', async (c: Context) => {
     );
   }
 });
+
+// Superadmin product pricing (auth + superadmin + step-up inside the sub-router).
+paymentsRouter.route('/admin/products', adminProductsRouter);
 
 // Public webhooks (own router: each Razorpay account has its own secret).
 paymentsRouter.route('/webhook', webhooksRouter);
