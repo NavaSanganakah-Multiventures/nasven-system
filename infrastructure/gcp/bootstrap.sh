@@ -342,19 +342,41 @@ scheduler_main() {
     core_doc="$(gcloud run services describe "$s_core" --region="$REGION" --format=json)" || die "cannot read Cloud Run service $s_core. Nothing was resumed."
     printf '%s' "$core_doc" | $HELPER scheduler-core-check --env "$ENVN" --url "$core_url" >/dev/null ||
       die "Core service $s_core is not configured for scheduler OIDC (see above). Set the Core variables, redeploy, then retry. Nothing was resumed."
+    # Preflight every job before the first resume: it exists, is PAUSED or ENABLED, and its target
+    # (URI, method, OIDC account, audience, schedule) equals the registry. One mismatch resumes nothing.
+    local job_doc
+    local -a states=()
     for line in "${jobs[@]}"; do
       name="${line%%|*}"
-      exists gcloud scheduler jobs describe "$name" --location="$s_loc" || die "job $name does not exist; run the normal apply first. Nothing was resumed."
+      job_doc="$(gcloud scheduler jobs describe "$name" --location="$s_loc" --format=json 2>/dev/null)" ||
+        die "job $name does not exist or cannot be read; run the normal apply first. Nothing was resumed."
+      printf '%s' "$job_doc" | $HELPER scheduler-job-check --env "$ENVN" --url "$core_url" --name "$name" >/dev/null ||
+        die "job $name does not match the registry (see above). Fix it with the normal apply, then retry. Nothing was resumed."
+      state="$(job_state "$name" "$s_loc")" || die "cannot read the state of $name. Nothing was resumed."
+      case "$state" in PAUSED|ENABLED) ;; *) die "$name is in state '$state'; not resuming. Nothing was resumed." ;; esac
+      states+=("$state")
     done
+    # Resume. A failure part way pauses every job this run resumed (and the failing one) and stops.
+    local -a resumed=()
+    local i=0 p
+    rollback() {
+      echo "ERROR: $1. Pausing the jobs this run resumed so the set is not left half active." >&2
+      for p in "$2" ${resumed[@]+"${resumed[@]}"}; do
+        gcloud scheduler jobs pause "$p" --location="$s_loc" >/dev/null ||
+          echo "ERROR: could not pause $p. Run now: gcloud scheduler jobs pause $p --location=$s_loc" >&2
+      done
+      exit 1
+    }
     for line in "${jobs[@]}"; do
-      name="${line%%|*}"; state="$(job_state "$name" "$s_loc")"
-      case "$state" in
-        PAUSED)
-          run gcloud scheduler jobs resume "$name" --location="$s_loc"
-          [[ "$MODE" != apply || "$(job_state "$name" "$s_loc")" == ENABLED ]] || die "$name is not ENABLED after resume" ;;
-        ENABLED) echo "$name is already ENABLED" ;;
-        *) die "$name is in state '$state'; not resuming" ;;
-      esac
+      name="${line%%|*}"
+      if [[ "${states[$i]}" == PAUSED ]]; then
+        run gcloud scheduler jobs resume "$name" --location="$s_loc" || rollback "resume of $name failed" "$name"
+        [[ "$MODE" != apply || "$(job_state "$name" "$s_loc")" == ENABLED ]] || rollback "$name is not ENABLED after resume" "$name"
+        resumed+=("$name")
+      else
+        echo "$name is already ENABLED"
+      fi
+      i=$((i + 1))
     done
     return 0
   fi

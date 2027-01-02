@@ -18,6 +18,8 @@ Subcommands
   scheduler-settings --env E           Cloud Scheduler settings and JOB=... lines (no secrets)
   scheduler-core-check --env E --url U  (stdin: Core service containers JSON) fail unless Core has
                                        SCHEDULER_AUTH=oidc and the audience and account the jobs use
+  scheduler-job-check --env E --url U --name N  (stdin: one scheduler job JSON) fail unless the job's
+                                       target URI, method, OIDC account, audience and schedule match the registry
   scheduler-audience --env E --url U   validate the Core URL used as OIDC audience, print the Core
                                        variables JSON (SCHEDULER_AUTH, audience, account email)
 """
@@ -229,6 +231,27 @@ def scheduler_jobs(data, env):
     return ['|'.join([j['name'] + suffix, j['schedule'], j['path'], str(int(j['attempt_deadline_seconds'])),
                       str(int(j['max_retry_attempts'])), str(int(j['min_backoff_seconds'])),
                       str(int(j['max_backoff_seconds']))]) for j in sc['jobs']]
+
+
+def scheduler_job_check(data, env, url, name, doc):
+    """Problems (empty list = ok) between one deployed scheduler job (gcloud scheduler jobs describe
+    --format=json) and the registry. Compared exactly: target URI, HTTP method, OIDC service account,
+    OIDC audience and schedule. Only the job's own non-secret fields are read; nothing is printed from the doc."""
+    audience = scheduler_audience(data, env, url)
+    account = scheduler_settings(data, env)['SCHEDULER_SA']
+    line = next((ln.split('|') for ln in scheduler_jobs(data, env) if ln.split('|')[0] == name), None)
+    if line is None:
+        return [f'{name} is not a registry job']
+    try:
+        job = json.loads(doc)
+        target = job['httpTarget']
+        oidc = target['oidcToken']
+        have = {'uri': target['uri'], 'method': target.get('httpMethod', 'POST'),
+                'account': oidc['serviceAccountEmail'], 'audience': oidc['audience'], 'schedule': job['schedule']}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return [f'{name}: the job target could not be read']
+    want = {'uri': audience + line[2], 'method': 'POST', 'account': account, 'audience': audience, 'schedule': line[1]}
+    return [f'{name}: {key} differs from the registry' for key in want if have[key] != want[key]]
 
 
 def environment(data, env):
@@ -553,10 +576,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
                                             'worker-settings', 'worker-render', 'scheduler-settings',
-                                            'scheduler-audience', 'scheduler-core-check'])
+                                            'scheduler-audience', 'scheduler-core-check', 'scheduler-job-check'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
     parser.add_argument('--url')
+    parser.add_argument('--name')
     parser.add_argument('--env-file')
     parser.add_argument('--overwrite', action='store_true')
     parser.add_argument('--apply', action='store_true')
@@ -593,6 +617,13 @@ def main(argv=None):
         if problems:
             raise SystemExit(1)
         print('core scheduler variables ok')
+    elif args.command == 'scheduler-job-check':
+        problems = scheduler_job_check(data, args.env, args.url, args.name or '', sys.stdin.read())
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            raise SystemExit(1)
+        print('scheduler job target ok')
     elif args.command == 'worker-render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('worker-render needs --vars-file and --env-file')

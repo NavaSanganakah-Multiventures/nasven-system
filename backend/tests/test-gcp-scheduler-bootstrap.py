@@ -62,7 +62,13 @@ elif argv[:3] == ['run', 'services', 'add-iam-policy-binding']:
 elif job is not None and argv[2] == 'describe':
     if job not in st['jobs']:
         sys.exit(1)
-    print(st['jobs'][job]['state'])
+    j = st['jobs'][job]
+    if any(a == '--format=json' for a in argv):
+        print(json.dumps({'state': j['state'], 'schedule': j.get('schedule'), 'httpTarget': {
+            'uri': j.get('uri'), 'httpMethod': j.get('method', 'POST'),
+            'oidcToken': {'serviceAccountEmail': j.get('sa'), 'audience': j.get('aud')}}}))
+    else:
+        print(j['state'])
 elif job is not None and argv[2] == 'create':
     st['jobs'][job] = {'state': 'ENABLED', 'schedule': opt('--schedule')}; save()
 elif job is not None and argv[2] == 'pause':
@@ -71,6 +77,8 @@ elif job is not None and argv[2] == 'pause':
     if not cfg.get('pause_noop'):
         st['jobs'][job]['state'] = 'PAUSED'; save()
 elif job is not None and argv[2] == 'resume':
+    if job in cfg.get('resume_fails', []):
+        sys.stderr.write('ERROR: resume failed\\n'); sys.exit(1)
     st['jobs'][job]['state'] = 'ENABLED'; save()
 elif job is not None and argv[2] == 'update':
     st['jobs'][job]['schedule'] = opt('--schedule')
@@ -115,6 +123,19 @@ def core_doc(env, **over):
     return {'spec': {'template': {'spec': {'containers': [{'env': env_list}]}}}}
 
 
+def seed_job(env, name, spec):
+    """A deployed job as the registry wants it (target, account, audience, schedule). `spec` is the state,
+    or a dict with 'state' and field overrides to model drift."""
+    spec = {'state': spec} if isinstance(spec, str) else dict(spec)
+    base = name[:-len(SC['environments'][env]['job_suffix'])] if SC['environments'][env]['job_suffix'] else name
+    reg = next((j for j in SC['jobs'] if j['name'] == base), None)
+    doc = {'schedule': '?'}
+    if reg:
+        doc = {'schedule': reg['schedule'], 'uri': URLS[svc(env)] + reg['path'], 'sa': sa(env), 'aud': URLS[svc(env)]}
+    doc.update(spec)
+    return doc
+
+
 def run(env, *args, apis=True, cores=None, jobs=None, sas=(), flag=True, fake=None, extra_env=None):
     cfg = {'apis': ['cloudscheduler.googleapis.com'] if apis else [],
            'cores': URLS if cores is None else cores,
@@ -127,7 +148,7 @@ def run(env, *args, apis=True, cores=None, jobs=None, sas=(), flag=True, fake=No
         g.write_text(FAKE)
         g.chmod(0o755)
         state = Path(tmp) / 'state.json'
-        state.write_text(json.dumps({'jobs': {k: {'state': v, 'schedule': '?'} for k, v in (jobs or {}).items()},
+        state.write_text(json.dumps({'jobs': {k: seed_job(env, k, v) for k, v in (jobs or {}).items()},
                                      'sas': list(sas), 'lag': {}, 'bind_fail': cfg.pop('bind_fail', 0)}))
         ledger = Path(tmp) / 'ledger'
         ledger.write_text('')
@@ -297,6 +318,31 @@ done, ev, _ = run('production', '--activate', 'apply', extra_env={'ACTIVATE_CONF
 check('--activate honours the same preflight', done.returncode == 1 and not mutating(ev))
 out = subprocess.run(['bash', str(BOOT), '--component', 'core', '--env', 'staging', '--activate'], capture_output=True, text=True)
 check('--activate is refused for other components', out.returncode == 2)
+
+# 9a. Every job target is verified before the first resume (#978 review); a partial resume is rolled back.
+pa = dict(extra_env={'ACTIVATE_CONFIRM': 'production'})
+n0, n1 = names('production')
+for label, drift in (('URI', {'uri': 'https://evil.a.run.app/api/v1/x'}), ('OIDC account', {'sa': 'x@y.iam.gserviceaccount.com'}),
+                     ('audience', {'aud': 'https://other.a.run.app'}), ('schedule', {'schedule': '* * * * *' if REAL[n0] != '* * * * *' else '0 0 1 1 *'}),
+                     ('method', {'method': 'GET'})):
+    for pos, (first, second) in enumerate(((drift, 'PAUSED'), ('PAUSED', drift))):
+        target = {n0: {'state': 'PAUSED', **first} if isinstance(first, dict) else first,
+                  n1: {'state': 'PAUSED', **second} if isinstance(second, dict) else second}
+        for mode in (['--activate'], ['--activate', 'apply']):
+            done, ev, final = run('production', *mode, jobs=target, **pa)
+            check(f'{" ".join(mode)}: drifted {label} on job {pos + 1} resumes nothing (exit 1)',
+                  done.returncode == 1 and not mutating(ev) and all(v['state'] == 'PAUSED' for v in final.values())
+                  and 'does not match the registry' in done.stderr)
+done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'PAUSED', n1: 'PAUSING'}, **pa)
+check('--activate with a job in an unexpected state resumes nothing', done.returncode == 1 and not mutating(ev) and final[n0]['state'] == 'PAUSED')
+done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'PAUSED', n1: 'PAUSED'}, fake={'resume_fails': [n1]}, **pa)
+check('--activate: failure resuming the second job pauses the first again and exits 1',
+      done.returncode == 1 and all(v['state'] == 'PAUSED' for v in final.values()) and 'Pausing the jobs' in done.stderr
+      and [flat(c) for c in mutating(ev)] == [f'scheduler jobs resume {n0} --location={SC["location"]}', f'scheduler jobs resume {n1} --location={SC["location"]}',
+                                              f'scheduler jobs pause {n1} --location={SC["location"]}', f'scheduler jobs pause {n0} --location={SC["location"]}'])
+done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'ENABLED', n1: 'PAUSED'}, fake={'resume_fails': [n1]}, **pa)
+check('--activate rollback never pauses a job that was already ENABLED before the run',
+      done.returncode == 1 and final[n0]['state'] == 'ENABLED' and not any(c[2] == 'pause' and c[3] == n0 for c in mutating(ev)))
 
 # 9b. Activation checks that Core is configured for OIDC before resuming anything.
 act = dict(extra_env={'ACTIVATE_CONFIRM': 'production'}, jobs={n: 'PAUSED' for n in names('production')})

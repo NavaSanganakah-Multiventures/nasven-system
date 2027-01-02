@@ -118,7 +118,7 @@ Order matters. Run only what is approved. Core must already run on Cloud Run.
    ACTIVATE_CONFIRM=production bash infrastructure/gcp/bootstrap.sh --component scheduler --env production --activate apply
    ```
 
-   It also reads the Core service and refuses unless it runs with `SCHEDULER_AUTH=oidc` and the audience and account the jobs use (otherwise every tick would be a 503). It refuses if a job is missing or in an unexpected state, and checks each resumed job is `ENABLED`. For a stepwise start use the manual commands in section 5 (tick first, reconcile after it is healthy). Staging first if it is created; production only after the founder approves.
+   It also reads the Core service and refuses unless it runs with `SCHEDULER_AUTH=oidc` and the audience and account the jobs use (otherwise every tick would be a 503). Before the first resume it reads every job (read-only `describe`) and refuses, resuming nothing, if a job is missing, is not `PAUSED` or `ENABLED`, or its target URI, HTTP method, OIDC service account, audience or schedule differs from the registry (fix it with the normal apply). It checks each resumed job is `ENABLED`. If a resume fails part way, it pauses again every job this run resumed (and the failing one), prints the result and exits 1; a job that was already `ENABLED` is never paused. For a stepwise start use the manual commands in section 5 (tick first, reconcile after it is healthy). Staging first if it is created; production only after the founder approves.
 
 ## 5. Operations
 
