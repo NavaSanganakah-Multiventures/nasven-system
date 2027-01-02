@@ -106,6 +106,37 @@
    change policies or trigger write tools on their own.
 
 
+## 11. Public Core API on Cloud Run (added 2027-01-02)
+
+Status: **PLANNED.** The Core API is deployed on Cloud Run but production
+traffic is not approved to move (Rule 05 §2.2). These conditions apply before
+any cutover and while the service is publicly reachable. They fill a gap: no
+earlier rule named them. Nothing here supersedes §9; it adds to it.
+
+1. **Every route is authenticated and authorized** unless it is on an explicit
+   public list. Tenant isolation (`org_id`) and RBAC are enforced in the Core
+   API itself, never delegated to the edge.
+2. **Admin is a separate protected surface.** `/api/v1/system/*`, `/api/v1/hosting/*`
+   and `/api/v1/subscriptions/admin/*` sit behind their own guard in addition
+   to JWT and role checks (§9), and the admin front end stays on its own host.
+3. **Cloudflare Access token verification.** Where Cloudflare Access fronts a
+   route, the Core API verifies the `Cf-Access-Jwt-Assertion` token itself:
+   signature against the team's published keys, `aud`, issuer and expiry. A
+   header that is merely present proves nothing.
+4. **Direct-origin bypass is closed.** A caller must not reach the Core API by
+   using the Cloud Run service URL (`*.run.app`) to skip Cloudflare. The
+   cutover evidence is either (a) the direct URL refuses traffic that did not
+   pass Cloudflare (ingress restriction or mandatory verified token), or (b) a
+   recorded negative test showing the direct URL is rejected for protected
+   routes. Until then `cf-connecting-ip`, `x-real-ip` and `x-forwarded-for`
+   are forgeable when the origin is reachable directly, so the §9 IP allowlist
+   and rate limits must not be the only control. How the client IP is seen on
+   Cloud Run is UNVERIFIED.
+5. **Files are not proxied through Cloud Run** (Rule 18 §2.1).
+6. **Evidence** for 1 to 4 is a negative test (no token, wrong `aud`, expired,
+   direct URL, cross-tenant id) run against staging, attached to the cutover
+   approval. These conditions are cutover gates, not follow-up tasks.
+
 ## PR-level security review (added 2027-01-02)
 
 Every PR also passes the review checklist in [Rule 28](28-security-gates.md) section B (authn/authz, tenant isolation, SSRF, secret/PII leaks, idempotency and replay, least privilege, workflow security, dependency review and the IAM/WIF diff before cloud changes). This rule is not repeated there.

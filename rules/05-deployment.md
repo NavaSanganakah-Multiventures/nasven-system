@@ -117,7 +117,10 @@ cutover and the service map says **Live**.
    immutable deploy path and Rule 28 gates; passing migration history and CI;
    staging smoke and load evidence; login and payment/webhook replay tests on
    test fixtures; backup/restore and rollback proof; cost bounds and budget
-   alerts; named Director approval; monitored canary. DNS, billing, IAM/WIF and
+   alerts; the public-exposure conditions of
+   [Rule 02 §11](02-security.md) (authentication/RBAC/tenant isolation on every
+   route, separately protected admin, Cloudflare Access token verification,
+   direct-origin bypass closed or verified); named Director approval; monitored canary. DNS, billing, IAM/WIF and
    secret-store changes are independent approvals. Exactly one active writer
    per workflow during transition (no duplicate production writes). Keep the
    previous deployment for the agreed rollback period.

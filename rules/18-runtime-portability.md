@@ -47,6 +47,34 @@ Selection happens in the entry point, once, from `RUNTIME`
 (`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
 controller, service or route.
 
+### 2.1 Storage on a managed Core: private R2, short-lived access (added 2027-01-02)
+
+Status: **PLANNED rule; the code does not follow it yet.**
+
+1. **R2 buckets are private.** No public bucket, no public listing. Access keys
+   are scoped to one bucket (and prefix where the provider allows) and are
+   never shared with the front ends.
+2. **Files do not stream through Cloud Run.** After the Core API has checked
+   authentication and tenant (`org_id`) authorization, it returns a
+   short-lived presigned URL (download: 5 minutes or less; upload: a presigned
+   PUT with size and content-type limits). Cloud Run is billed per request and
+   per second and carries a response-size ceiling; proxying media through it
+   costs money and adds a failure point.
+3. Private-vault files keep the authorization check on every URL issue. The
+   URL is never logged, and a public-zone file may be served from a public
+   cache only through a separate, explicitly public path.
+4. `STORAGE_DRIVER=local` on the VPS keeps the current Core-served path until
+   the VPS is retired (Rule 05 §2.2 item 4).
+
+**Today's gap (recorded, not fixed here):** `storage.controller.ts`
+(`GET /api/v1/storage/files/:file_id` and the public route, around lines
+191 to 198) calls `storageAdapter.getFile()`, which returns the whole file as
+a `Buffer`, and sends it through the Core API even when `STORAGE_DRIVER=r2`.
+`backend/docs/storage.md` describes this as a media proxy. Moving to
+presigned URLs is a code change and an adapter-contract change (Rule 27); it is
+a follow-up PR that must land before the Core API serves production media from
+Cloud Run. This docs PR changes no code.
+
 ## 3. Forbidden outside `core/adapters/` (CI-enforced)
 
 These imports/calls may appear **only** in the adapter folder, the entry files
