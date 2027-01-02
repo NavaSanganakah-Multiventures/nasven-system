@@ -226,8 +226,7 @@ to render it.
 `X-Internal-Secret` is no longer accepted on these two routes. Worker env:
 `WORKER_CALLBACK_AUTH` (default `iam` when `WORKER_RUN_AUTH=iam`),
 `WORKER_CALLBACK_AUDIENCE` (default `CORE_API_URL`), `JOB_CALLBACK_SECRET`.
-PR #978 has its own `google-oidc.ts`; after the branches meet it must reuse
-`google-id-token.ts` so Core keeps one verifier.
+The Cloud Scheduler routes (#978) use the same `google-id-token.ts`, so Core has one verifier.
 
 Tests: `test-job-fencing.ts`, `test-job-callback-auth.ts`,
 `test-job-callback-owner.ts` (offline); `test-worker-callback-replay.ts` with two
@@ -283,12 +282,11 @@ resolvable". Media access for an owner outside the org is still decided by the
 storage access rules.
 
 Stuck jobs: when every queue attempt fails without a callback the row stays
-PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
-body `{"olderThanMinutes": 60}`, minimum 60 by default, `JOB_RECONCILE_MIN_MINUTES`) marks such rows FAILED and clears
-their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. With `JOB_DISPATCH_MODE=cloud-tasks`, `JOB_RECONCILE_SECRET` is required: without it the endpoint answers 403 to everyone (the worker's `INTERNAL_WORKER_SECRET` is never accepted there). The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
+PENDING. `POST /api/v1/jobs/internal/reconcile` (OIDC, or with explicit `SCHEDULER_AUTH=secret` on a VPS the header `X-Internal-Secret` with `JOB_RECONCILE_SECRET`; body `{"olderThanMinutes": 60}`, at most 1 KB) marks such rows FAILED and clears
+their fencing token, so a late callback is rejected. It only touches Cloud Tasks job types that a worker claimed and whose lease ended at least the floor ago (60 minutes by default, `JOB_RECONCILE_MIN_MINUTES`), never a job still waiting in the queue or holding a live lease, and at most 100 rows per call. The worker's `INTERNAL_WORKER_SECRET` is never accepted there. The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
 `infrastructure/gcp/scheduler-runbook.md` but is created paused and not deployed;
 until it is approved and resumed, run the sweep manually. With
-`SCHEDULER_AUTH=oidc` the route takes a Google ID token instead of the secret. Re-dispatching a job id inside Cloud Tasks' name
+`SCHEDULER_AUTH=oidc` the route takes a Google ID token and ignores secrets; an unset or unknown `SCHEDULER_AUTH` denies every call. Re-dispatching a job id inside Cloud Tasks' name
 retention window returns 409 and is treated as success without running.
 
 Modes at a glance:
