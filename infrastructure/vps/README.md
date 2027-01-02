@@ -289,6 +289,19 @@ removing volumes, then verifies actual image identity and health. The failed
 deployment remains a failure even if restoration succeeds. Failed restoration
 requires operator recovery. The first PM2 cutover behavior is unchanged.
 
+**IMPLEMENTED — fail-clean previous-image preflight:** On an existing stack the
+health/immutable-image capture runs before chmod or modification of .env,
+build, migration or container recreation. Verify every running image ID can be
+inspected exactly before tagging; report the service and missing/mismatched
+digest and refuse rollout if any image cannot be retained. Existing-stack
+Docker unavailability also refuses (never attempts host bootstrap).
+A missing old image is not repaired by this safeguard. Do not use a mutable
+tag, rebuild, pull, export a container, prune, restart or bypass the lock to
+guess an old image. An operator must first verify Docker daemon/store context,
+running service IDs and exact local image identities read-only; recover only a
+trusted previously retained artifact with matching immutable identity under
+separate approval. Keep currently healthy containers running.
+
 **PARTIAL — rollback boundary:** This restores images, not the prior Compose
 configuration, environment/secrets, vault contents, or database schema.
 Migrations run once and must be compatible with the previous release; no

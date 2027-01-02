@@ -15,6 +15,10 @@ log() { echo "[rollback-fixture] $*"; }
 sudo docker compose version
 cleanup() {
     "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
+    if [[ -f "$TMP/retag.yml" ]]; then
+        sudo docker compose -p "$PROJECT-retag" -f "$TMP/retag.yml" down --remove-orphans >/dev/null 2>&1 || true
+        sudo docker image rm "$PROJECT/retag:latest" >/dev/null 2>&1 || true
+    fi
     for service in "${ROLLBACK_SERVICES[@]}"; do
         sudo docker image rm "$PROJECT/$service:latest" "$PROJECT/$service:old" >/dev/null 2>&1 || true
         if [[ -n "${PREVIOUS_TAGS[$service]:-}" ]]; then
@@ -70,3 +74,61 @@ done
 ! wait_api || { echo "Expected unhealthy synthetic candidate"; exit 1; }
 restore_running_images
 echo "Real isolated Docker Compose image identity + synthetic health restoration: PASS"
+
+# Reproduce the observed same-content BuildKit retag, not forced deletion.
+# Older engine stores may omit provenance/index metadata; report that explicitly.
+sudo docker version --format 'Fixture Docker Engine: {{.Server.Version}}'
+build_retag() {
+    sudo docker build --network none --progress=plain --provenance=mode=max -t "$PROJECT/retag:latest" --build-arg FIXTURE="$PROJECT-retag" "$TMP" > "$1" 2>&1
+}
+digest_from_log() {
+    sed -nE "s/.*exporting $1 sha256:([a-f0-9]{64}).*/\\1/p" "$2" | tail -1
+}
+if ! build_retag "$TMP/first.log"; then
+    echo "Same-content provenance fixture build unavailable; actual disappearance not tested."
+    exit 0
+fi
+printf 'services:\n  api:\n    image: %s/retag:latest\n    network_mode: none\n' "$PROJECT" > "$TMP/retag.yml"
+RETAG_COMPOSE=(sudo docker compose -p "$PROJECT-retag" -f "$TMP/retag.yml")
+"${RETAG_COMPOSE[@]}" up -d --no-build --pull never
+(
+    COMPOSE=("${RETAG_COMPOSE[@]}")
+    ROLLBACK_SERVICES=(api)
+    old_container=$("${COMPOSE[@]}" ps -q --filter status=running api)
+    old_id=$(running_image_id api)
+    [[ "$(sudo docker image inspect --format '{{.Id}}' "$old_id")" == "$old_id" ]]
+    sleep 1
+    build_retag "$TMP/second.log"
+    same_payload=true
+    for kind in manifest config 'manifest list'; do
+        first=$(digest_from_log "$kind" "$TMP/first.log")
+        second=$(digest_from_log "$kind" "$TMP/second.log")
+        # Attestation metadata can change the index without changing the payload.
+        if [[ "$kind" != 'manifest list' && ( -z "$first" || "$first" != "$second" ) ]]; then
+            same_payload=false
+        fi
+        if [[ -z "$first" || -z "$second" ]]; then
+            echo "Retag $kind digest comparison unavailable"
+        elif [[ "$first" == "$second" ]]; then
+            echo "Retag $kind digest unchanged"
+        else
+            echo "Retag $kind digest changed"
+        fi
+    done
+    "${COMPOSE[@]}" up -d --no-build --pull never
+    current_container=$("${COMPOSE[@]}" ps -q --filter status=running api)
+    if [[ "$current_container" == "$old_container" && "$(running_image_id api)" == "$old_id" ]]; then
+        if ! sudo docker image inspect --format '{{.Id}}' "$old_id" >/dev/null 2>&1; then
+            ! capture_running_images || { echo "Unavailable image accepted"; exit 1; }
+            if [[ "$same_payload" == true ]]; then
+                echo "Actual same-content retag missing prior image refusal: PASS"
+            else
+                echo "Missing prior image refused. Identical content could not be established."
+            fi
+        else
+            echo "Retag retained old running container and its inspectable image; disappearance not reproduced."
+        fi
+    else
+        echo "Retag recreated or changed container identity; disappearance not reproduced."
+    fi
+)

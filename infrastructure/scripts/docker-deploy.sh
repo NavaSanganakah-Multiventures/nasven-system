@@ -33,7 +33,6 @@ if [ ! -f .env ]; then
     log "ERROR: $APP_DIR/.env is missing. Run infrastructure/scripts/setup-vps.sh once."
     exit 1
 fi
-chmod 600 .env
 
 upsert_env() {
     local key="$1" value="$2"
@@ -55,33 +54,6 @@ if not replaced:
 path.write_text("\n".join(out) + "\n")
 PY
 }
-
-if [ -n "${NASVEN_DATABASE_URL:-}" ]; then
-    upsert_env DATABASE_URL "$NASVEN_DATABASE_URL"
-    log "DATABASE_URL updated from CI secret."
-fi
-if [ -n "${NASVEN_TUNNEL_TOKEN:-}" ]; then
-    upsert_env TUNNEL_TOKEN "$NASVEN_TUNNEL_TOKEN"
-    log "TUNNEL_TOKEN updated from CI secret."
-fi
-if [ -n "${NASVEN_APP_SECRETS_B64:-}" ]; then
-    bash "$APP_DIR/infrastructure/scripts/sync-vps-env.sh"
-    log "Application secrets merged into .env from CI."
-fi
-
-if ! grep -q '^DATABASE_URL=' .env; then
-    log "ERROR: DATABASE_URL is not set. Refusing to start the stack against an unknown database."
-    exit 1
-fi
-if ! grep -q '^TUNNEL_TOKEN=' .env; then
-    log "WARN: TUNNEL_TOKEN is not set; public api.nasven.com will stay offline."
-fi
-
-# --- Docker installation (idempotent) --------------------------------------
-if ! sudo docker compose version >/dev/null 2>&1; then
-    log "Installing Docker..."
-    bash "$APP_DIR/infrastructure/scripts/system/0013_install_docker.sh"
-fi
 
 wait_api() {
     for _ in $(seq 1 40); do
@@ -129,12 +101,44 @@ FIRST_CUTOVER=0
 if [ ! -f "$LOCK_FILE" ]; then
     FIRST_CUTOVER=1
 else
-    # Fail closed before build/migration if this release has no known-good
-    # running stack. An emergency recovery needs a separate operator decision.
+    # Existing-stack preflight must run BEFORE changing persisted .env or
+    # building/migrating. A missing rollback artifact requires operator recovery.
+    if ! sudo docker compose version >/dev/null 2>&1; then
+        log "ERROR: Docker Compose unavailable for existing stack; refusing rollout."
+        exit 1
+    fi
     if ! wait_api || ! wait_worker || ! wait_public || ! capture_running_images; then
         log "ERROR: No verified previous Docker stack; refusing rollout."
         exit 1
     fi
+fi
+
+chmod 600 .env
+if [ -n "${NASVEN_DATABASE_URL:-}" ]; then
+    upsert_env DATABASE_URL "$NASVEN_DATABASE_URL"
+    log "DATABASE_URL updated from CI secret."
+fi
+if [ -n "${NASVEN_TUNNEL_TOKEN:-}" ]; then
+    upsert_env TUNNEL_TOKEN "$NASVEN_TUNNEL_TOKEN"
+    log "TUNNEL_TOKEN updated from CI secret."
+fi
+if [ -n "${NASVEN_APP_SECRETS_B64:-}" ]; then
+    bash "$APP_DIR/infrastructure/scripts/sync-vps-env.sh"
+    log "Application secrets merged into .env from CI."
+fi
+
+if ! grep -q '^DATABASE_URL=' .env; then
+    log "ERROR: DATABASE_URL is not set. Refusing to start the stack against an unknown database."
+    exit 1
+fi
+if ! grep -q '^TUNNEL_TOKEN=' .env; then
+    log "WARN: TUNNEL_TOKEN is not set; public api.nasven.com will stay offline."
+fi
+
+# First-time PM2 cutover retains the existing one-time Docker installation.
+if [ "$FIRST_CUTOVER" -eq 1 ] && ! sudo docker compose version >/dev/null 2>&1; then
+    log "Installing Docker..."
+    bash "$APP_DIR/infrastructure/scripts/system/0013_install_docker.sh"
 fi
 
 # --- Build first (host services still serving) ------------------------------
