@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
 import { canAccessPrivateRecord } from './storage.access';
+import { isUuid } from '../../core/mesh/contact-resolver';
 import { sniffMimeType, contentDispositionFor } from './mime-sniff';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -165,6 +166,9 @@ export class StorageController {
     const user = c.get('user');
 
     try {
+      if (!isUuid(fileId)) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'File not found' } }, 404);
+      }
       const res = await db.query(
         'SELECT * FROM media_files WHERE id = $1',
         [fileId]
@@ -205,6 +209,9 @@ export class StorageController {
     const user = c.get('user');
 
     try {
+      if (!isUuid(fileId)) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'File not found' } }, 404);
+      }
       const res = await db.query(
         'SELECT * FROM media_files WHERE id = $1',
         [fileId]
