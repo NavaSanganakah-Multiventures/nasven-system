@@ -25,6 +25,18 @@ def _require_upload(uploaded: bool, storage_key: str) -> None:
         raise UploadFailed(f"Upload to object storage failed for {storage_key}")
 
 
+def _discard_local(file_path: Path, uploaded: bool) -> None:
+    """After a successful upload R2 is the only copy. The local file holds personal data and,
+    on Cloud Run, sits in memory for the life of the instance, so it is removed.
+    Without an upload (VPS vault) the local file is the stored report and stays,
+    unless an upload is required (Cloud Run): then a failed upload is retried from scratch."""
+    if uploaded:
+        try:
+            file_path.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("Could not remove %s: %s", file_path.name, exc)
+
+
 def _safe_token(raw: Any, fallback: str = "unknown") -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw or "").strip())
     return (cleaned or fallback)[:64]
@@ -94,6 +106,7 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
 
     storage_key = f"private/invoices/{file_name}"
     uploaded = upload_file(file_path, storage_key)
+    _discard_local(file_path, uploaded or config.WORKER_REQUIRE_UPLOAD)
     _require_upload(uploaded, storage_key)
 
     return {
@@ -150,6 +163,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         engine = "weasyprint"
     except Exception as exc:
         logger.exception("Astrology PDF rendering failed for job %s", job_id)
+        file_path.unlink(missing_ok=True)  # never leave a partial report behind
         # The previous ReportLab fallback could not shape Devanagari and emitted
         # a one-line "PDF" that still looked successful. A visible FAILED job is
         # safer than serving a broken horoscope.
@@ -158,6 +172,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     file_size = os.path.getsize(str(file_path))
     storage_key = f"{zone}/astrology_reports/{file_name}"
     uploaded = upload_file(file_path, storage_key)
+    _discard_local(file_path, uploaded or config.WORKER_REQUIRE_UPLOAD)
     _require_upload(uploaded, storage_key)
 
     return {
