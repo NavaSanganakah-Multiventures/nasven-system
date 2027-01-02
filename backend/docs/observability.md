@@ -31,6 +31,7 @@
 | `nasven_process_memory_bytes` | gauge | `type` (`rss`, `heap_used`) | Process memory |
 | `nasven_webhook_attempts_total` | counter | `outcome` (`success`, `retryable_failure`, `permanent_failure`) | Webhook delivery attempts |
 | `nasven_webhook_deliveries_total` | counter | `outcome` (`success`, `failed`) | Webhook deliveries by final result |
+| `nasven_scheduler_auth_total` | counter | `outcome` (`ok`, `secret_missing`, `secret_denied`, `oidc_missing`, `oidc_malformed`, `oidc_denied`, `oidc_jwks_unavailable`, `too_large`) | Cloud Scheduler endpoint auth results (outbox-tick, jobs reconcile) |
 
 `/metrics` itself is excluded from request metrics to keep the series clean.
 

@@ -1,0 +1,279 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Scheduler caller authentication: Google OIDC (in-app) and shared secret,
+ * overlapping ticks, and reconcile safety. No network, no database: the JWKS
+ * fetch is injected and db.query / the outbox are stubbed.
+ */
+(process.env as Record<string, string | undefined>).NODE_ENV ||= 'test';
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+import { app } from '../services/core-api/src/index';
+import { env } from '../services/core-api/src/core/config/env';
+import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
+import { db } from '../services/core-api/src/core/db/pool';
+import { setSchedulerJwksFetch } from '../services/core-api/src/middlewares/scheduler-auth.middleware';
+import { resetGoogleOidcCache, type JwksFetch } from '../services/core-api/src/core/security/google-oidc';
+import { EventBus } from '../services/core-api/src/core/events/event.bus';
+import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
+import { failStalePendingJobs } from '../services/core-api/src/modules/jobs/jobs.reconcile';
+
+// Runtime-generated fixture, never a literal secret.
+const WSEC = `w-${crypto.randomBytes(16).toString('hex')}`;
+
+const TICK = '/api/v1/system/internal/cron/outbox-tick';
+const RECON = '/api/v1/jobs/internal/reconcile';
+const AUD = 'https://core.example.test';
+const SA = 'scheduler@proj.iam.gserviceaccount.com';
+let passed = 0;
+let failed = 0;
+function check(ok: boolean, name: string, detail = '') {
+  if (ok) { console.log(`[PASS] ${name}`); passed++; } else { console.error(`[FAIL] ${name} ${detail}`); failed++; }
+}
+
+const pair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+let served: Array<Record<string, unknown>> = [];
+let fetches = 0;
+const jwk = (k: crypto.KeyObject, kid: string) => ({ ...k.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' });
+const fakeFetch: JwksFetch = async () => {
+  fetches++;
+  return { ok: true, json: async () => ({ keys: served }) };
+};
+function token(over: Record<string, unknown> = {}, opt: { key?: crypto.KeyObject; kid?: string; alg?: jwt.Algorithm } = {}) {
+  const claims = { iss: 'https://accounts.google.com', aud: AUD, email: SA, email_verified: true, ...over };
+  return jwt.sign(claims, (opt.key || pair.privateKey) as any, {
+    algorithm: opt.alg || 'RS256', keyid: opt.kid || 'k1', ...('exp' in over ? {} : { expiresIn: '5m' }),
+  } as jwt.SignOptions);
+}
+const post = (path: string, headers: Record<string, string> = {}, body?: string, method = 'POST') =>
+  app.request(path, { method, headers, body });
+const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+let queries = 0;
+let ticks = 0;
+const origQuery = db.query.bind(db);
+const origDrain = EventBus.drainBatch;
+const origCowork = CoworkScheduler.tick;
+(db as any).query = async (...a: unknown[]) => { queries++; return { rows: [], rowCount: 0, command: 'UPDATE' }; };
+(EventBus as any).drainBatch = async () => { ticks++; await new Promise((r) => setTimeout(r, 40)); return 3; };
+(CoworkScheduler as any).tick = async () => undefined;
+setSchedulerJwksFetch(fakeFetch);
+
+async function oidc() {
+  process.env.SCHEDULER_AUTH = 'oidc';
+  process.env.SCHEDULER_OIDC_AUDIENCE = AUD;
+  process.env.SCHEDULER_INVOKER_SA = SA;
+  process.env.INTERNAL_WORKER_SECRET = WSEC;
+  served = [jwk(pair.publicKey, 'k1')];
+  resetGoogleOidcCache();
+
+  let r = await post(TICK, bearer(token()));
+  const b = (await r.json()) as any;
+  check(r.status === 200 && b.success === true, 'oidc: valid token reaches the tick', `status ${r.status}`);
+  r = await post(RECON, bearer(token()));
+  check(r.status === 200, 'oidc: valid token reaches reconcile', `status ${r.status}`);
+
+  const denied: Array<[string, Record<string, string>, number]> = [
+    ['wrong audience', bearer(token({ aud: 'https://evil.test' })), 403],
+    ['wrong issuer', bearer(token({ iss: 'https://evil.test' })), 403],
+    ['wrong email', bearer(token({ email: 'other@proj.iam.gserviceaccount.com' })), 403],
+    ['email_verified false', bearer(token({ email_verified: false })), 403],
+    ['email_verified missing', bearer(token({ email_verified: undefined })), 403],
+    ['expired', bearer(token({ exp: Math.floor(Date.now() / 1000) - 3600 })), 403],
+    ['signed by a different key', bearer(token({}, { key: other.privateKey })), 403],
+    ['unknown kid', bearer(token({}, { kid: 'nope' })), 403],
+    ['token without exp', bearer(jwt.sign({ iss: 'https://accounts.google.com', aud: AUD, email: SA, email_verified: true }, pair.privateKey as any, { algorithm: 'RS256', keyid: 'k1' })), 403],
+    ['HS256 confusion', bearer(token({}, { key: crypto.createSecretKey(Buffer.from('s')) as any, alg: 'HS256' })), 401],
+    ['alg none', bearer(`${Buffer.from('{"alg":"none","kid":"k1"}').toString('base64url')}.${Buffer.from(`{"iss":"https://accounts.google.com","aud":"${AUD}","email":"${SA}","email_verified":true}`).toString('base64url')}.sig`), 401],
+    ['malformed token', bearer('not.a.jwt'), 401],
+    ['missing header', {}, 401],
+    ['non-bearer scheme', { Authorization: `Basic ${token()}` }, 401],
+    ['secret header only (ignored)', { 'X-Internal-Secret': WSEC }, 401],
+  ];
+  queries = 0; ticks = 0;
+  for (const [name, h, want] of denied) {
+    for (const path of [TICK, RECON]) {
+      const res = await post(path, h);
+      const text = await res.text();
+      check(res.status === want && !/jwt|signature|audience|issuer|email/i.test(text), `oidc denies ${name} on ${path.split('/').pop()}`, `status ${res.status} ${text}`);
+    }
+  }
+  check(queries === 0 && ticks === 0, 'oidc: denied calls touch no data and run no handler', `q=${queries} t=${ticks}`);
+
+  process.env.SCHEDULER_OIDC_AUDIENCE = '';
+  resetGoogleOidcCache();
+  check((await post(TICK, bearer(token({ aud: '' })))).status === 403, 'oidc: empty configured audience denies');
+  process.env.SCHEDULER_OIDC_AUDIENCE = AUD;
+  process.env.SCHEDULER_INVOKER_SA = '';
+  check((await post(TICK, bearer(token({ email: '' })))).status === 403, 'oidc: empty configured SA denies');
+  process.env.SCHEDULER_INVOKER_SA = SA;
+
+  // Unknown kid refetch is rate limited.
+  resetGoogleOidcCache();
+  fetches = 0;
+  await post(TICK, bearer(token()));
+  await post(TICK, bearer(token({}, { kid: 'a' })));
+  await post(TICK, bearer(token({}, { kid: 'b' })));
+  check(fetches === 1, 'oidc: unknown kid does not trigger repeated JWKS refetch', `fetches ${fetches}`);
+  await jwks();
+}
+
+async function jwks() {
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  const slow: JwksFetch = async () => {
+    fetches++;
+    await new Promise((r) => setTimeout(r, 30));
+    return { ok: true, json: async () => ({ keys: served }) };
+  };
+  try {
+    // Cold cache: concurrent bad-kid requests share one fetch.
+    setSchedulerJwksFetch(slow);
+    resetGoogleOidcCache();
+    fetches = 0;
+    const rs = await Promise.all(Array.from({ length: 10 }, (_, i) => post(TICK, bearer(token({}, { kid: `bad${i}` })))));
+    check(fetches === 1, 'jwks: cold cache with 10 concurrent bad-kid requests makes one fetch', `fetches ${fetches}`);
+    check(rs.every((r) => r.status === 403), 'jwks: unknown kids are denied with 403', rs.map((r) => r.status).join());
+    fetches = 0;
+    for (let i = 0; i < 5; i++) await post(TICK, bearer(token({}, { kid: `more${i}` })));
+    check(fetches === 0, 'jwks: warm cache unknown kids do not refetch within the window', `fetches ${fetches}`);
+
+    // Outage: 503, generic body, negatively cached, no handler, retried after the window.
+    let fail = true;
+    const outage: JwksFetch = async () => {
+      fetches++;
+      if (fail) throw new Error('network down');
+      return { ok: true, json: async () => ({ keys: served }) };
+    };
+    setSchedulerJwksFetch(outage);
+    resetGoogleOidcCache();
+    fetches = 0; ticks = 0;
+    const first = await post(TICK, bearer(token()));
+    const text = await first.text();
+    check(first.status === 503 && !/network|jwt|key/i.test(text), 'jwks: fetch failure returns generic 503', `status ${first.status} ${text}`);
+    for (let i = 0; i < 5; i++) await post(TICK, bearer(token({}, { kid: `x${i}` })));
+    check(fetches === 1 && ticks === 0, 'jwks: failed fetch is negatively cached and runs no handler', `fetches ${fetches} ticks ${ticks}`);
+    fail = false;
+    clock += 61_000;
+    check((await post(TICK, bearer(token()))).status === 200 && fetches === 2, 'jwks: recovers after the refetch window');
+
+    // Stale cache plus failing refresh: 503, throttled.
+    clock += 2 * 60 * 60 * 1000;
+    fail = true; fetches = 0;
+    const s1 = await post(TICK, bearer(token()));
+    for (let i = 0; i < 3; i++) await post(TICK, bearer(token()));
+    check(s1.status === 503 && fetches === 1, 'jwks: stale cache with failed refresh is 503 and throttled', `status ${s1.status} fetches ${fetches}`);
+
+    // 200 with an empty key list fails closed as unavailable.
+    setSchedulerJwksFetch(async () => ({ ok: true, json: async () => ({ keys: [] }) }));
+    resetGoogleOidcCache();
+    check((await post(TICK, bearer(token()))).status === 503, 'jwks: empty key list fails closed with 503');
+    const notOk: JwksFetch = async () => ({ ok: false, json: async () => ({}) });
+    setSchedulerJwksFetch(notOk);
+    resetGoogleOidcCache();
+    check((await post(TICK, bearer(token()))).status === 503, 'jwks: non-200 response fails closed with 503');
+  } finally {
+    Date.now = realNow;
+    setSchedulerJwksFetch(fakeFetch);
+    resetGoogleOidcCache();
+  }
+}
+
+async function secretMode() {
+  process.env.SCHEDULER_AUTH = '';
+  process.env.INTERNAL_WORKER_SECRET = WSEC;
+  const good = { 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET };
+  check((await post(TICK, good)).status === 200, 'secret: correct secret accepted on tick');
+  check((await post(RECON, good)).status === 200, 'secret: correct secret accepted on reconcile');
+  queries = 0; ticks = 0;
+  for (const path of [TICK, RECON]) {
+    check((await post(path, { 'X-Internal-Secret': 'wrong' })).status === 403, `secret: wrong secret 403 on ${path.split('/').pop()}`);
+    check((await post(path)).status === 401, `secret: missing secret 401 on ${path.split('/').pop()}`);
+    check((await post(path, bearer(token()))).status === 401, `secret: bearer token ignored on ${path.split('/').pop()}`);
+  }
+  check(queries === 0 && ticks === 0, 'secret: denied calls touch no data');
+  process.env.INTERNAL_WORKER_SECRET = '';
+  // env resolves an empty secret to a dev default, so test the comparator directly.
+  check(CryptoEngine.safeSecretEqual('anything', '') === false && CryptoEngine.safeSecretEqual('', '') === false, 'secret: empty expected secret never matches');
+  process.env.INTERNAL_WORKER_SECRET = WSEC;
+
+  // Unrecognised SCHEDULER_AUTH falls back to secret mode with a single warning.
+  const warns: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (m?: unknown) => { warns.push(String(m)); };
+  try {
+    process.env.SCHEDULER_AUTH = 'odic';
+    const good2 = { 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET };
+    check((await post(TICK, good2)).status === 200 && (await post(TICK, bearer(token()))).status === 401, 'unknown SCHEDULER_AUTH falls back to secret mode');
+    const w = warns.filter((x) => x.includes('scheduler.auth_mode_unrecognised'));
+    check(w.length === 1 && !w[0].includes('odic') && !w[0].includes(WSEC), 'unknown SCHEDULER_AUTH logs one warning without values', `warns ${w.length}`);
+  } finally {
+    console.warn = origWarn;
+    process.env.SCHEDULER_AUTH = '';
+  }
+}
+
+async function shape() {
+  const good = { 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET };
+  for (const m of ['GET', 'PUT', 'DELETE']) {
+    for (const path of [TICK, RECON]) {
+      const r = await post(path, good, undefined, m);
+      check(r.status === 404 || r.status === 405, `${m} rejected on ${path.split('/').pop()}`, `status ${r.status}`);
+    }
+  }
+  queries = 0;
+  const big = 'x'.repeat(5000);
+  const r = await post(RECON, { ...good, 'Content-Length': String(big.length) }, big);
+  check(r.status === 413 && queries === 0, 'oversized body rejected before handler', `status ${r.status}`);
+  check((await post(TICK, { ...good, 'Content-Length': String(big.length) }, big)).status === 413, 'oversized body rejected on tick');
+  check((await post(RECON, { ...good, 'Content-Length': '-1' })).status === 413, 'bogus Content-Length rejected');
+}
+
+async function overlap() {
+  const good = { 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET };
+  ticks = 0;
+  const [a, b] = await Promise.all([post(TICK, good), post(TICK, good)]);
+  const claims = [((await a.json()) as any).data.claimed, ((await b.json()) as any).data.claimed].sort();
+  check(ticks === 1 && claims[0] === 0 && claims[1] === 3, 'overlapping ticks: one drains, the other is skipped', `drains ${ticks} claimed ${claims}`);
+
+  (EventBus as any).drainBatch = async () => { throw new Error('db password=hunter2 down'); };
+  const f = await post(TICK, good);
+  const text = await f.text();
+  check(f.status === 500 && !/hunter2|password/.test(text), 'failing tick returns generic 500', `status ${f.status} ${text}`);
+  const again = await post(TICK, good);
+  check(again.status === 500, 'running flag is released after a failed tick');
+  (EventBus as any).drainBatch = origDrain;
+}
+
+async function reconcile() {
+  let seen: unknown[] = [];
+  let sql = '';
+  await failStalePendingJobs(async (s, p = []) => { sql = s; seen = p; return { rows: [], rowCount: 0, command: 'UPDATE' } as any; }, 15);
+  check(/status = 'PENDING'/.test(sql) && /created_at < CURRENT_TIMESTAMP - make_interval/.test(sql) && seen[0] === 15, 'reconcile SQL only targets PENDING rows older than threshold');
+  const good = { 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET, 'Content-Type': 'application/json' };
+  let params: unknown[] = [];
+  (db as any).query = async (_s: string, p: unknown[]) => { params = p; return { rows: [], rowCount: 0, command: 'UPDATE' }; };
+  await post(RECON, good, JSON.stringify({ olderThanMinutes: 1 }));
+  check(params[0] === 15, 'olderThanMinutes=1 is clamped to 15', `got ${params[0]}`);
+  await post(RECON, good);
+  check(params[0] === 30, 'empty body uses the 30 minute default', `got ${params[0]}`);
+}
+
+async function main() {
+  try {
+    await oidc();
+    await secretMode();
+    await shape();
+    await overlap();
+    await reconcile();
+  } finally {
+    (db as any).query = origQuery;
+    (EventBus as any).drainBatch = origDrain;
+    (CoworkScheduler as any).tick = origCowork;
+    setSchedulerJwksFetch(undefined);
+  }
+  console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+main().catch((e) => { console.error('[FAIL] suite crashed', e); process.exit(1); });

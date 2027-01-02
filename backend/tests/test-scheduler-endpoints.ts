@@ -3,7 +3,7 @@
  * Integration Test: Scheduler-Driven Internal Endpoints
  *
  * Verifies the Cloud Run bridge:
- * 1. `POST /api/v1/system/internal/cron/outbox-tick` rejects a missing or wrong
+ * 1. `POST /api/v1/system/internal/cron/outbox-tick` rejects a missing (401) or wrong (403)
  *    `X-Internal-Secret` with 403.
  * 2. The same endpoint accepts the shared secret and returns a tick result.
  *
@@ -33,7 +33,7 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 async function main() {
   const missing = await app.request(ENDPOINT, { method: 'POST' });
-  assert(missing.status === 403, 'outbox-tick rejects a missing secret', `status ${missing.status}`);
+  assert(missing.status === 401, 'outbox-tick rejects a missing secret', `status ${missing.status}`);
 
   const wrong = await app.request(ENDPOINT, {
     method: 'POST',

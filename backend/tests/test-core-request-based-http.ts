@@ -81,7 +81,7 @@ async function runSmoke(port: number, entry: string, loader: string, isolated: s
     const denied = await fetch(base + '/api/v1/system/internal/cron/outbox-tick', {
       method: 'POST', signal: AbortSignal.timeout(2000),
     });
-    assert.equal(denied.status, 403, 'An unauthenticated tick must be denied');
+    assert.equal(denied.status, 401, 'An unauthenticated tick must be denied');
     // Allow the previous five-second Node interval to have fired, if retained.
     await new Promise(resolve => setTimeout(resolve, 5500));
     assert.match(output, /in-process timer disabled; external trigger required/);
