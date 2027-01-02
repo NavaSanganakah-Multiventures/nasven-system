@@ -13,6 +13,7 @@ import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { requireRazorpayId } from './payment-ids';
 import { paymentCoversOrder } from './payment-amount';
 import { recordBillingReceipt } from './billing-receipt';
+import { DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 
 export interface CreateOrderInput {
@@ -62,6 +63,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
   let amountPaise: number;
   let currency: string;
   let productName: string;
+  let reportUnits = DEFAULT_REPORT_UNITS;
 
   if (input.direct) {
     // Server-resolved amount (caller read it from its own row). The catalogue
@@ -75,7 +77,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
     }
   } else {
     const product = await db.query(
-      `SELECT product_code, name, amount_paise, currency
+      `SELECT product_code, name, amount_paise, currency, notes
          FROM payment_products
         WHERE product_code = $1 AND status = 'ACTIVE'
         LIMIT 1`,
@@ -88,14 +90,15 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
     amountPaise = Number(row.amount_paise);
     currency = String(row.currency);
     productName = String(row.name);
+    reportUnits = reportUnitsFromNotes(row.notes);
   }
 
   const receipt = newReceipt();
 
   const inserted = await db.query(
     `INSERT INTO razorpay_orders
-       (org_id, user_id, product_kind, product_ref, amount_paise, currency, receipt, notes)
-     VALUES ($1, $2, 'one_time', $3, $4, $5, $6, $7::jsonb)
+       (org_id, user_id, product_kind, product_ref, amount_paise, currency, receipt, notes, entitlement_units_total)
+     VALUES ($1, $2, 'one_time', $3, $4, $5, $6, $7::jsonb, $8)
      RETURNING id`,
     [
       input.orgId ?? null,
@@ -105,6 +108,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
       currency,
       receipt,
       JSON.stringify(input.notes ?? {}),
+      reportUnits,
     ]
   );
   const orderRef = String(inserted.rows[0].id);
@@ -120,20 +124,13 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
   } catch (error) {
     // Do not leave a CREATED row behind when Razorpay refused the order.
     await db
-      .query(
-        `UPDATE razorpay_orders
-            SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
-          WHERE id = $1`,
-        [orderRef]
-      )
+      .query(`UPDATE razorpay_orders SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [orderRef])
       .catch(() => undefined);
     throw error;
   }
 
   await db.query(
-    `UPDATE razorpay_orders
-        SET razorpay_order_id = $2, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1`,
+    `UPDATE razorpay_orders SET razorpay_order_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
     [orderRef, remote.id]
   );
 

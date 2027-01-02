@@ -8,6 +8,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { grantPlanToUser } from './entitlement.service';
 import { recordBillingReceipt } from './billing-receipt';
+import { DEFAULT_REPORT_UNITS as DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
 import { verifyZohoCallbackSignature, zohoConfigured, zohoPayments } from './zoho.client';
 
 export interface ZohoCreatedSession {
@@ -40,14 +41,14 @@ async function provisionZohoSession(params: {
   description: string;
   amountPaise: number;
   currency: string;
-  notes?: Record<string, unknown>;
+  notes?: Record<string, unknown>; reportUnits?: number;
   metaData: Array<{ key: string; value: string }>;
 }): Promise<ZohoCreatedSession> {
   const referenceNumber = newRef(params.kind === 'plan' ? 'zsub' : 'zord');
   const inserted = await db.query<{ id: string }>(
     `INSERT INTO zoho_payment_sessions
-       (org_id, user_id, product_kind, product_ref, plan_code, amount_paise, currency, reference_number, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+       (org_id, user_id, product_kind, product_ref, plan_code, amount_paise, currency, reference_number, notes, entitlement_units_total)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
      RETURNING id`,
     [
       params.orgId ?? null,
@@ -58,7 +59,7 @@ async function provisionZohoSession(params: {
       params.amountPaise,
       params.currency,
       referenceNumber,
-      JSON.stringify(params.notes ?? {}),
+      JSON.stringify(params.notes ?? {}), params.reportUnits ?? DEFAULT_REPORT_UNITS,
     ]
   );
   const rowId = inserted.rows[0].id;
@@ -128,7 +129,7 @@ export async function createZohoReportSession(input: { userId: string; orgId?: s
   if (!zohoConfigured()) throw new Error('Zoho Payments is not configured');
 
   const prodRes = await db.query(
-    `SELECT product_code, name, description, amount_paise, currency FROM payment_products WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
+    `SELECT product_code, name, description, amount_paise, currency, notes FROM payment_products WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
     [input.productCode]
   );
   const product = prodRes.rows[0];
@@ -144,6 +145,7 @@ export async function createZohoReportSession(input: { userId: string; orgId?: s
     description: String(product.description || product.name),
     amountPaise: Number(product.amount_paise),
     currency: String(product.currency || 'INR'),
+    reportUnits: reportUnitsFromNotes(product.notes),
     metaData: [
       { key: 'product_code', value: input.productCode },
       { key: 'user_id', value: input.userId },

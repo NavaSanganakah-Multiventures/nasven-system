@@ -14,6 +14,11 @@
  *    "2 of 3" and both insert. The lock is the smallest safe fix: it needs no
  *    schema change, is released on COMMIT/ROLLBACK and only serializes creators
  *    of the same organization.
+ *  - Paid types consume one report unit (payments/entitlement.units.ts) in the
+ *    same transaction. Lock order is: org quota advisory lock, quota count,
+ *    payment row lock (FOR UPDATE SKIP LOCKED), INSERT. A refund webhook locks
+ *    only the payment row, so the order cannot deadlock. No unit left => 402.
+ *    A DB-verified superadmin consumes nothing and has NULL entitlement columns.
  *  - The worker/queue is called after COMMIT. A retry is idempotent because the
  *    Cloud Task is named job-<jobId>; a row whose dispatch fails is marked FAILED
  *    by dispatchJobToWorker.
@@ -21,6 +26,7 @@
 import type { DbQueryResult } from '../../core/adapters/db';
 import { db } from '../../core/db/pool';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
+import { consumeReportUnit } from '../payments/entitlement.units';
 import { resolveReportTenant } from '../astrology/report-tenant';
 import { dispatchJobToWorker } from './jobs.dispatcher';
 import { getDispatchMode } from '../../core/config/env.jobs';
@@ -51,6 +57,8 @@ export interface CreateJobDeps {
 export type CreateJobResult =
   | { ok: true; jobId: string; orgId: string; payload: Record<string, unknown>; dispatched: boolean }
   | { ok: false; status: 400 | 401 | 402 | 403 | 413 | 429 | 503; code: string; message: string };
+
+const UNITS_EXHAUSTED = 'इस भुगतान की दोनों रिपोर्टें बन चुकी हैं। नई रिपोर्ट के लिए कृपया नया भुगतान करें।';
 
 const fail = (status: 400 | 401 | 402 | 403 | 413 | 429 | 503, code: string, message: string): CreateJobResult => ({
   status, code, message, ok: false,
@@ -99,20 +107,26 @@ export async function createReportJob(
     return fail(413, 'PAYLOAD_TOO_LARGE', 'Job payload exceeds the size limit');
   }
 
+  const owner: string = userId;
   const created = await deps.transaction(async q => {
     if (QUOTA_JOB_TYPES.includes(jobType)) {
       await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`system_jobs_quota:${orgId}`]);
       const quota = await checkJobQuota(q, orgId, userId, jobType);
       if (quota) return quota;
     }
+    const unit = paid && !superAdmin ? await consumeReportUnit(q, owner) : null;
+    if (paid && !superAdmin && !unit) return { code: 'PAYMENT_REQUIRED' as const, message: UNITS_EXHAUSTED };
     const res = await q(
-      `INSERT INTO system_jobs (org_id, job_type, payload, status)
-       VALUES ($1, $2, $3, 'PENDING') RETURNING id`,
-      [orgId, jobType, JSON.stringify(payload)]
+      `INSERT INTO system_jobs (org_id, job_type, payload, status, entitlement_source, entitlement_order_id)
+       VALUES ($1, $2, $3, 'PENDING', $4, $5) RETURNING id`,
+      [orgId, jobType, JSON.stringify(payload), unit?.source ?? null, unit?.orderId ?? null]
     );
     return { jobId: res.rows[0].id as string };
   });
-  if ('code' in created) return fail(429, created.code, created.message);
+  if ('code' in created) {
+    const { code, message } = created as { code: string; message: string };
+    return code === 'PAYMENT_REQUIRED' ? fail(402, code, message) : fail(429, code, message);
+  }
 
   const dispatched = await deps.dispatch({ jobId: created.jobId, orgId, jobType, payload });
   return { ok: true, jobId: created.jobId, orgId, payload, dispatched };
