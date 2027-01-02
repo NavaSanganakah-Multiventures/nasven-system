@@ -28,6 +28,8 @@ async function main() {
   const workerUrl = `http://127.0.0.1:${port}`;
   process.env.PYTHON_WORKER_URL = workerUrl;
   process.env.INTERNAL_WORKER_SECRET = 'test-internal-secret';
+  const taskWorkerUrl = 'https://worker.example.run.app';
+  process.env.CLOUD_TASKS_WORKER_URL = `${taskWorkerUrl}/`;
   process.env.GCP_PROJECT = 'proj-x';
   process.env.CLOUD_TASKS_LOCATION = 'asia-south1';
   process.env.CLOUD_TASKS_QUEUE = 'q-jobs';
@@ -62,9 +64,9 @@ async function main() {
     const task = req.body.task;
     assert.equal(req.url, 'https://cloudtasks.googleapis.com/v2/projects/proj-x/locations/asia-south1/queues/q-jobs/tasks');
     assert.equal(task.name, 'projects/proj-x/locations/asia-south1/queues/q-jobs/tasks/job-job-1');
-    assert.equal(task.httpRequest.url, `${workerUrl}/internal/jobs/run`);
+    assert.equal(task.httpRequest.url, `${taskWorkerUrl}/internal/jobs/run`, 'target is CLOUD_TASKS_WORKER_URL, not PYTHON_WORKER_URL');
     assert.equal(task.httpRequest.oidcToken.serviceAccountEmail, 'invoker@proj-x.iam.gserviceaccount.com');
-    assert.equal(task.httpRequest.oidcToken.audience, workerUrl);
+    assert.equal(task.httpRequest.oidcToken.audience, taskWorkerUrl);
     assert.equal(task.dispatchDeadline, '300s');
     const serialized = JSON.stringify(req);
     assert.ok(!serialized.includes('test-internal-secret'));
@@ -77,6 +79,22 @@ async function main() {
     return new Response('{}', { status });
   }) as typeof fetch;
 
+  await check('cloud-tasks needs an https CLOUD_TASKS_WORKER_URL; PYTHON_WORKER_URL is never used', async () => {
+    const seen: any[] = [];
+    const deps = { fetchFn: okFetch(200, seen), getToken: async () => 't' };
+    for (const bad of ['', workerUrl, 'ftp://x.example']) {
+      process.env.CLOUD_TASKS_WORKER_URL = bad;
+      assert.equal(await enqueueCloudTask(job, deps), false, `rejects "${bad}"`);
+    }
+    assert.equal(seen.length, 0);
+    process.env.CLOUD_TASKS_WORKER_URL = `${taskWorkerUrl}/`;
+  });
+  await check('kill switch: direct mode keeps using PYTHON_WORKER_URL while the cloud-tasks URL is set', async () => {
+    delete process.env.JOB_DISPATCH_MODE;
+    const before = directHits;
+    assert.equal(await dispatchJobToWorker({ ...job, jobId: 'job-direct' }), true);
+    assert.equal(directHits, before + 1);
+  });
   await check('enqueue sends bearer token and treats 200 as success', async () => {
     const seen: any[] = [];
     assert.equal(await enqueueCloudTask(job, { fetchFn: okFetch(200, seen), getToken: async () => 'tok' }), true);
@@ -116,7 +134,7 @@ async function main() {
     assert.equal(updates.length, 1);
     assert.match(updates[0][0], /status = 'FAILED'/);
     assert.deepEqual(updates[0][1], ['job-fail', 'Job queue unavailable after retries']);
-    assert.equal(directHits, 1);
+    assert.equal(directHits, 2, "the queue path sent nothing to the direct endpoint");
   });
 
   server.close();

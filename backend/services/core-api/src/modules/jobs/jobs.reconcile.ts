@@ -6,14 +6,18 @@
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { getReconcileSecret } from '../../core/config/env.jobs';
 import { CryptoEngine } from '../../core/security/crypto';
 import type { DbQueryResult } from '../../core/adapters/db';
 
 type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
 
 export const STALE_MINUTES_DEFAULT = 30;
-/** Worker timeout is 300 s and the queue retries for a few minutes; never sweep younger jobs. */
-export const STALE_MINUTES_MIN = 15;
+/**
+ * Never sweep younger jobs. The slowest retry chain is 3 attempts x 300 s
+ * dispatch deadline plus backoff (about 15.5 minutes), so the floor stays above it.
+ */
+export const STALE_MINUTES_MIN = 20;
 
 export function staleMinutes(raw: unknown): number {
   const n = Number(raw);
@@ -32,14 +36,21 @@ export async function failStalePendingJobs(query: Query, minutes: number): Promi
   return res.rows.map((r: { id: string }) => r.id);
 }
 
-/** POST /api/v1/jobs/internal/reconcile, guarded by X-Internal-Secret (for a scheduler or an operator). */
+/**
+ * POST /api/v1/jobs/internal/reconcile, guarded by X-Internal-Secret (for a scheduler or an operator).
+ * With JOB_RECONCILE_SECRET set, only that secret is accepted, so the worker's own
+ * secret (which the worker holds) can no longer sweep jobs across organizations.
+ */
 export async function reconcileStaleJobs(c: Context) {
-  if (!CryptoEngine.safeSecretEqual(c.req.header('X-Internal-Secret'), env.INTERNAL_WORKER_SECRET)) {
+  const expected = getReconcileSecret() || env.INTERNAL_WORKER_SECRET;
+  if (!CryptoEngine.safeSecretEqual(c.req.header('X-Internal-Secret'), expected)) {
+    console.warn('[JOBS] reconcile rejected: bad secret');
     return c.json({ success: false, error: 'Unauthorized internal call' }, 403);
   }
   try {
     const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
     const ids = await failStalePendingJobs((sql, params) => db.query(sql, params), staleMinutes(body?.olderThanMinutes));
+    console.info(`[JOBS] reconcile failed ${ids.length} stale job(s) older than the sweep threshold`);
     return c.json({ success: true, failed: ids.length, jobIds: ids });
   } catch (err: any) {
     console.error('[JOBS] reconcile failed:', err?.message);

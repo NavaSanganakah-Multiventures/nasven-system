@@ -5,10 +5,10 @@
  * The task name is job-<jobId>, so a repeated enqueue returns 409 ALREADY_EXISTS
  * and counts as success. The task carries no shared secret: Cloud Tasks attaches
  * an OIDC token for the invoker service account and the worker's Cloud Run IAM
- * authenticates it. Tokens and payloads are never logged.
+ * authenticates it. Tokens and payloads are never logged. The target is
+ * CLOUD_TASKS_WORKER_URL (not PYTHON_WORKER_URL, which stays the VPS worker).
  */
 
-import { env } from '../../core/config/env';
 import { getCloudTasksConfig } from '../../core/config/env.jobs';
 import type { WorkerJob } from './jobs.dispatcher';
 
@@ -35,7 +35,7 @@ async function metadataToken(fetchFn: typeof fetch): Promise<string> {
 /** Build the Cloud Tasks REST request for one job (exported for tests). */
 export function buildTaskRequest(job: WorkerJob) {
   const cfg = getCloudTasksConfig();
-  const workerUrl = env.PYTHON_WORKER_URL.replace(/\/+$/, '');
+  const workerUrl = cfg.workerUrl;
   const parent = `projects/${cfg.project}/locations/${cfg.location}/queues/${cfg.queue}`;
   return {
     url: `https://cloudtasks.googleapis.com/v2/${parent}/tasks`,
@@ -59,8 +59,8 @@ export function buildTaskRequest(job: WorkerJob) {
 export async function enqueueCloudTask(job: WorkerJob, deps: CloudTasksDeps = {}): Promise<boolean> {
   const fetchFn = deps.fetchFn ?? fetch;
   const cfg = getCloudTasksConfig();
-  if (!cfg.project || !cfg.invokerServiceAccount) {
-    console.warn('[JOBS] cloud-tasks mode needs GCP_PROJECT and CLOUD_TASKS_INVOKER_SA');
+  if (!cfg.project || !cfg.invokerServiceAccount || !/^https:\/\/[^/\s]+$/.test(cfg.workerUrl)) {
+    console.warn('[JOBS] cloud-tasks mode needs GCP_PROJECT, CLOUD_TASKS_INVOKER_SA and an https CLOUD_TASKS_WORKER_URL');
     return false;
   }
   try {

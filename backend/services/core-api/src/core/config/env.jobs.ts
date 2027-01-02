@@ -6,6 +6,9 @@
  * JOB_DISPATCH_MODE:
  *   direct       (default) Core calls the worker's /internal/jobs/dispatch over HTTP.
  *   cloud-tasks  Core enqueues a Cloud Task that calls the worker's /internal/jobs/run.
+ * CLOUD_TASKS_WORKER_URL is the https URL of the private worker and is used only
+ * in cloud-tasks mode. PYTHON_WORKER_URL keeps the VPS worker, so switching the
+ * mode back to direct needs no URL change (kill switch).
  * Any other value falls back to direct. Values are read on every call so tests
  * and operators can switch modes without a module reload.
  */
@@ -17,6 +20,7 @@ export interface CloudTasksConfig {
   location: string;
   queue: string;
   invokerServiceAccount: string;
+  workerUrl: string;
 }
 
 export function getDispatchMode(): JobDispatchMode {
@@ -31,5 +35,33 @@ export function getCloudTasksConfig(): CloudTasksConfig {
     location: read('CLOUD_TASKS_LOCATION') || 'asia-south1',
     queue: read('CLOUD_TASKS_QUEUE') || 'nasven-heavy-jobs',
     invokerServiceAccount: read('CLOUD_TASKS_INVOKER_SA'),
+    workerUrl: read('CLOUD_TASKS_WORKER_URL').replace(/\/+$/, ''),
   };
+}
+
+export interface JobQuotaConfig {
+  userActive: number;
+  orgActive: number;
+  userPerHour: number;
+  orgPerHour: number;
+}
+
+function positiveInt(name: string, fallback: number): number {
+  const n = Number((process.env[name] || '').trim());
+  return Number.isInteger(n) && n >= 1 && n <= 100_000 ? n : fallback;
+}
+
+/** Per-user and per-organization job limits (pending at once, created per hour). */
+export function getJobQuotaConfig(): JobQuotaConfig {
+  return {
+    userActive: positiveInt('JOB_QUOTA_USER_ACTIVE', 3),
+    orgActive: positiveInt('JOB_QUOTA_ORG_ACTIVE', 10),
+    userPerHour: positiveInt('JOB_QUOTA_USER_PER_HOUR', 20),
+    orgPerHour: positiveInt('JOB_QUOTA_ORG_PER_HOUR', 100),
+  };
+}
+
+/** Dedicated secret for the reconcile endpoint; empty means it falls back to the worker secret. */
+export function getReconcileSecret(): string {
+  return (process.env.JOB_RECONCILE_SECRET || '').trim();
 }

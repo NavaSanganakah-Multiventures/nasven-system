@@ -11,6 +11,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { dispatchJobToWorker } from './jobs.dispatcher';
 import { buildJobPayload, dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
 import { finalizeWorkerCallback } from './jobs.callback';
+import { checkJobQuota } from './jobs.quota';
 
 export class JobsController {
   public static async listJobs(c: Context) {
@@ -76,6 +77,14 @@ export class JobsController {
           { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Job payload exceeds the size limit' } },
           413
         );
+      }
+
+      // Per-user and per-org limits for the unprivileged job types (jobs.quota.ts).
+      const quotaError = await checkJobQuota(
+        (sql, params) => db.query(sql, params), orgId, typeof user?.userId === 'string' ? user.userId : null, jobType
+      );
+      if (quotaError) {
+        return c.json({ success: false, error: { code: quotaError.code, message: quotaError.message } }, 429);
       }
 
       // 1. Insert initial job record in PostgreSQL
