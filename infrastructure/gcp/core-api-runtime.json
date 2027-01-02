@@ -214,6 +214,18 @@
     {
       "name": "JOB_CALLBACK_SECRET",
       "github": null
+    },
+    {
+      "name": "QUICKML_CLIENT_ID",
+      "github": null
+    },
+    {
+      "name": "QUICKML_CLIENT_SECRET",
+      "github": null
+    },
+    {
+      "name": "QUICKML_REFRESH_TOKEN",
+      "github": null
     }
   ],
   "variables": {
@@ -238,6 +250,18 @@
       "SMTP_FROM_EMAIL",
       "ZOHO_PAYMENTS_ENV",
       "CATALYST_PROJECT_ID",
+      "AI_QUICKML_ENABLED",
+      "QUICKML_ORG_ID",
+      "QUICKML_PROJECT_ID",
+      "QUICKML_ENDPOINT_URL",
+      "QUICKML_API_DOMAIN",
+      "QUICKML_EXPIRES_AT",
+      "QUICKML_SYSTEM_PROMPT_SHA256",
+      "QUICKML_MONTHLY_CAP_INR",
+      "QUICKML_DAILY_TOKENS",
+      "QUICKML_DAILY_CALLS",
+      "QUICKML_USER_DAILY_CALLS",
+      "QUICKML_ORG_DAILY_CALLS",
       "CLOUDFLARE_ACCOUNT_ID",
       "CLOUDFLARE_AI_MODEL",
       "LIVEKIT_URL",

@@ -287,5 +287,23 @@ check('scheduler registry and section carry no secret literal', not re.search(r'
 runbook = ROOT / 'infrastructure/gcp/scheduler-runbook.md'
 check('scheduler runbook exists with kill switch', runbook.exists() and 'gcloud scheduler jobs pause' in runbook.read_text(encoding='utf-8'))
 
+qm_secrets = {'QUICKML_CLIENT_ID', 'QUICKML_CLIENT_SECRET', 'QUICKML_REFRESH_TOKEN'}
+qm_vars = {'AI_QUICKML_ENABLED', 'QUICKML_ORG_ID', 'QUICKML_PROJECT_ID', 'QUICKML_ENDPOINT_URL', 'QUICKML_API_DOMAIN',
+           'QUICKML_EXPIRES_AT', 'QUICKML_SYSTEM_PROMPT_SHA256', 'QUICKML_MONTHLY_CAP_INR', 'QUICKML_DAILY_TOKENS', 'QUICKML_DAILY_CALLS',
+           'QUICKML_USER_DAILY_CALLS', 'QUICKML_ORG_DAILY_CALLS'}
+qm_entries = {s['name']: s for s in data['protected_env'] if s['name'] in qm_secrets}
+check('QuickML secrets are registered and optional', set(qm_entries) == qm_secrets and not any(s.get('required') for s in qm_entries.values()))
+check('QuickML secrets are never read from GitHub', all(s.get('github', 'x') is None for s in qm_entries.values()))
+check('QuickML variables are registered as optional', qm_vars <= set(data['variables']['optional']) and not qm_vars & set(data['variables']['required']))
+check('QuickML secret names are not accepted as variables', all(raises(lambda n=n: rt.validate_vars(data, json.dumps({**bad, n: 'x'}))) for n in qm_secrets))
+check('QuickML flag is not a GitHub secret variable', not (qm_vars & set(data['github_secret_variables'])))
+qm_written = {}
+qm_source = {'NEON_DATABASE_URL': 'postgres://u:p@h/db?sslmode=require', 'QUICKML_CLIENT_SECRET': 'never', 'QUICKML_REFRESH_TOKEN': 'never',
+             'QUICKML_CLIENT_ID': 'never', 'AI_QUICKML_ENABLED': 'true'}
+rt.seed(data, 'production', False, qm_source.get, lambda sid: None, lambda sid, v: qm_written.__setitem__(sid, v))
+check('seed never copies QuickML secrets from GitHub', not any('quickml' in k for k in qm_written))
+check('QuickML secrets are optional at deploy time', all(n in rt.render(data, 'staging', good_vars, only_required)[2] for n in qm_secrets))
+check('enabling the flag is not possible through unregistered names', raises(lambda: rt.validate_vars(data, json.dumps({**bad, 'QUICKML_UNKNOWN': '1'}))))
+
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

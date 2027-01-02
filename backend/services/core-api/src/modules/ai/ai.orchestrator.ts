@@ -27,6 +27,7 @@ export type { AiCapability, AiCapabilityState };
 export interface AiGatewayConfig {
   defaultProvider: 'auto' | AiProviderName;
   priorityChain: AiProviderName[];
+  /** @deprecated (this and catalystCurrentUsage) Read-only and not enforced (updates are ignored). QuickML caps live in the PG ledger. */
   catalystDailyQuotaLimit: number;
   catalystCurrentUsage: number;
   lastQuotaResetDate: string;
@@ -92,9 +93,7 @@ export class AiOrchestrator {
         this.config.priorityChain.push('deterministic');
       }
     }
-    if (typeof partial.catalystDailyQuotaLimit === 'number') {
-      this.config.catalystDailyQuotaLimit = partial.catalystDailyQuotaLimit;
-    }
+    // catalystDailyQuotaLimit is deprecated and read-only: it never capped QuickML spend, so updates are ignored.
     return this.getConfig();
   }
 
@@ -135,18 +134,11 @@ export class AiOrchestrator {
           : originalReq.temperature,
     };
     const chain = this.getEffectiveChain(requestedProvider);
+    const explicitCatalyst = requestedProvider === 'catalyst' || this.config.defaultProvider === 'catalyst';
     let lastError: Error | null = null;
     let attemptedProviders: string[] = [];
 
     for (const providerName of chain) {
-      // Check Catalyst quota limit
-      if (providerName === 'catalyst') {
-        if (this.config.catalystCurrentUsage >= this.config.catalystDailyQuotaLimit) {
-          console.warn('[AI-ORCHESTRATOR] Catalyst daily free quota exhausted. Auto-bypassing to next provider.');
-          continue;
-        }
-      }
-
       const adapter = this.adapters.get(providerName);
       if (!adapter) continue;
 
@@ -157,11 +149,11 @@ export class AiOrchestrator {
         }
 
         attemptedProviders.push(providerName);
-        const result = await adapter.generateText(req);
-
-        if (providerName === 'catalyst') {
-          this.config.catalystCurrentUsage++;
-        }
+        // Metered QuickML is used only on an explicit request and only with a
+        // named caller; its spend is capped by the durable ledger, not by memory.
+        const result = await adapter.generateText(
+          providerName === 'catalyst' && !explicitCatalyst ? { ...req, caller: undefined } : req
+        );
 
         if (attemptedProviders.length > 1) {
           result.fallbackOccurred = true;
@@ -187,10 +179,6 @@ export class AiOrchestrator {
     const chain = this.getEffectiveChain(requestedProvider);
 
     for (const providerName of chain) {
-      if (providerName === 'catalyst' && this.config.catalystCurrentUsage >= this.config.catalystDailyQuotaLimit) {
-        continue;
-      }
-
       const adapter = this.adapters.get(providerName);
       if (!adapter) continue;
 
@@ -199,7 +187,6 @@ export class AiOrchestrator {
         if (!isAvail && providerName !== 'deterministic') continue;
 
         const result = await adapter.suggestReply(req);
-        if (providerName === 'catalyst') this.config.catalystCurrentUsage++;
         return result;
       } catch (err: any) {
         console.warn(`[AI-ORCHESTRATOR] SuggestReply failed for ${providerName}:`, err.message);
@@ -217,10 +204,6 @@ export class AiOrchestrator {
     const chain = this.getEffectiveChain(requestedProvider);
 
     for (const providerName of chain) {
-      if (providerName === 'catalyst' && this.config.catalystCurrentUsage >= this.config.catalystDailyQuotaLimit) {
-        continue;
-      }
-
       const adapter = this.adapters.get(providerName);
       if (!adapter) continue;
 
@@ -229,7 +212,6 @@ export class AiOrchestrator {
         if (!isAvail && providerName !== 'deterministic') continue;
 
         const result = await adapter.analyzeLead(req);
-        if (providerName === 'catalyst') this.config.catalystCurrentUsage++;
         return result;
       } catch (err: any) {
         console.warn(`[AI-ORCHESTRATOR] AnalyzeLead failed for ${providerName}:`, err.message);
