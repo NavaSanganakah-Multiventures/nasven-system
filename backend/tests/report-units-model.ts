@@ -82,7 +82,6 @@ export class World {
     return this.pays.find((x) => x.table === table && x.gatewayId === v);
   }
 
-  // eslint-disable-next-line complexity
   private async exec(sql: string, p: unknown[], held: Map<string, () => void> | null): Promise<any> {
     const q = sql.replace(/\s+/g, ' ').trim();
     const now = this.clock++;

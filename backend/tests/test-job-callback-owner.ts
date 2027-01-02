@@ -35,6 +35,7 @@ function fake(payload: Record<string, unknown>, members: string[], status = 'PEN
       state.media.push(row);
       return rows([row]);
     }
+    if (/UPDATE system_jobs SET entitlement_returned_at/.test(sql)) return rows([]); // no unit on this job
     if (/UPDATE system_jobs/.test(sql)) {
       state.job = { ...state.job, status: params[0], result: JSON.parse(params[1] as string),
         output_file_id: params[2], error_message: params[3] };

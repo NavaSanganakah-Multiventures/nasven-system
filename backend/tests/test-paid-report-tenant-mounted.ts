@@ -78,6 +78,7 @@ async function main() {
     if (q.includes('FROM astrology_api_usage')) return { rows: [{ count: '0' }] };
     if (q.includes('FROM payment_products')) return { rows: [{ x: 1 }] };
     if (q.includes('FROM razorpay_orders')) return { rows: paid.has(p[0]) ? [{ id: 'o' }] : [] };
+    if (q.startsWith('UPDATE razorpay_orders') && q.includes('+ 1')) return { rows: [{ id: 'o' }] };
     if (q.includes('INSERT INTO system_jobs')) {
       const job = { id: ids(), org_id: p[0], job_type: p[1], payload: JSON.parse(p[2]), status: 'PENDING', result: {} };
       jobs.push(job);

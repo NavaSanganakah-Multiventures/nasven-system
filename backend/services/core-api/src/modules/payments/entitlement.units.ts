@@ -80,3 +80,56 @@ export async function consumeReportUnit(
   }
   return null;
 }
+
+const TABLE_OF: Record<string, string> = { razorpay: 'razorpay_orders', zoho: 'zoho_payment_sessions' };
+
+/**
+ * Gives back the unit of a FAILED job, exactly once. The marker UPDATE is the
+ * idempotency guard: only the call that sets entitlement_returned_at goes on to
+ * decrement, so repeated or racing calls return nothing. COMPLETED jobs never
+ * match. Run it on the same handle/transaction that wrote FAILED.
+ */
+export async function returnReportUnit(q: Query, jobId: string): Promise<boolean> {
+  const marked = await q(
+    `UPDATE system_jobs SET entitlement_returned_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND status = 'FAILED' AND entitlement_order_id IS NOT NULL AND entitlement_returned_at IS NULL
+      RETURNING entitlement_source, entitlement_order_id`,
+    [jobId]
+  );
+  const row = marked.rows[0];
+  const table = row ? TABLE_OF[String(row.entitlement_source)] : undefined;
+  if (!row || !table) return false;
+  await q(
+    `UPDATE ${table}
+        SET entitlement_units_used = GREATEST(entitlement_units_used - 1, 0), updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1`,
+    [row.entitlement_order_id]
+  );
+  return true;
+}
+
+/**
+ * Undo returnReportUnit() for a FAILED job that a valid worker token now turns
+ * COMPLETED. `job` is the row the caller already holds locked. The unit is taken
+ * again from the SAME payment, only if it is still PAID, not refunded and has a
+ * unit left; only then is the return marker cleared. False means the caller must
+ * keep the job FAILED: nothing was written, so no free PDF can come out of a
+ * returned unit.
+ */
+export async function reconsumeReportUnit(
+  q: Query,
+  job: { id: string; entitlement_source: unknown; entitlement_order_id: unknown }
+): Promise<boolean> {
+  const table = TABLE_OF[String(job.entitlement_source)];
+  if (!table || !job.entitlement_order_id) return false;
+  const taken = await q(
+    `UPDATE ${table}
+        SET entitlement_units_used = entitlement_units_used + 1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND status = 'PAID' AND refunded_at IS NULL AND entitlement_units_used < entitlement_units_total
+      RETURNING id`,
+    [job.entitlement_order_id]
+  );
+  if (!taken.rows[0]) return false;
+  await q('UPDATE system_jobs SET entitlement_returned_at = NULL WHERE id = $1 AND entitlement_returned_at IS NOT NULL', [job.id]);
+  return true;
+}

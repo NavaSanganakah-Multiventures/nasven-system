@@ -64,7 +64,8 @@ test('two PostgreSQL sessions publish once, preserve completion and rollback par
     await q(`CREATE TABLE system_jobs (id uuid PRIMARY KEY, org_id uuid, job_type text, payload jsonb, status text,
       result jsonb, output_file_id uuid, error_message text CHECK(error_message != 'synthetic failure'),
       claim_token text, lease_expires_at timestamptz, attempt int NOT NULL DEFAULT 0,
-      output_sha256 char(64), output_size bigint, updated_at timestamptz)`);
+      output_sha256 char(64), output_size bigint, updated_at timestamptz,
+      entitlement_source varchar(20), entitlement_order_id uuid, entitlement_returned_at timestamptz)`);
     await q('CREATE TABLE organization_members(org_id uuid,user_id uuid)');
     await q('CREATE TABLE users(id uuid PRIMARY KEY)');
     await q('INSERT INTO users VALUES ($1),($2)', [user,outsider]);

@@ -1,9 +1,9 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * P0b concurrency: consumeReportUnit() against a real PostgreSQL (row locks,
- * FOR UPDATE SKIP LOCKED, CHECK used <= total). 30 parallel claims over two pools
- * on ONE payment with 2 units must never hand out more than 2, and the rows must
- * agree with the claims. Works only in a throwaway schema created and dropped here.
+ * blocking FOR UPDATE, CHECK used <= total). 30 parallel claims over two pools
+ * on ONE payment with 2 units hand out exactly 2 (the waiting requests queue on the
+ * row lock, none gets a false refusal) and the rows agree with the claims. Works only in a throwaway schema created and dropped here.
  *   - DATABASE_URL unset locally: prints SKIP and exits 0.
  *   - DATABASE_URL unset with CI=true: FAILS, so CI can never pass silently.
  *
@@ -25,7 +25,7 @@ async function main() {
     return;
   }
   const { Pool } = (await import('pg')).default ?? (await import('pg'));
-  const { consumeReportUnit } = await import('../services/core-api/src/modules/payments/entitlement.units.ts');
+  const { consumeReportUnit, returnReportUnit } = await import('../services/core-api/src/modules/payments/entitlement.units.ts');
 
   const schema = `ru_${randomBytes(6).toString('hex')}`;
   const admin = new Pool({ connectionString: url, max: 1 });
@@ -36,18 +36,41 @@ async function main() {
     CHECK (entitlement_units_used >= 0 AND entitlement_units_used <= entitlement_units_total)`;
   await admin.query(`CREATE TABLE ${schema}.razorpay_orders (${cols})`);
   await admin.query(`CREATE TABLE ${schema}.zoho_payment_sessions (${cols}, product_kind text NOT NULL DEFAULT 'astrology_report')`);
+  await admin.query(`CREATE TABLE ${schema}.system_jobs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), status text NOT NULL,
+    entitlement_source text, entitlement_order_id uuid, entitlement_returned_at timestamptz)`);
   const pools = [1, 2].map(() => new Pool({ connectionString: url, max: 10, options: `-c search_path=${schema}` }));
   const claim = async (i: number, user: string) => {
     const client = await pools[i % 2].connect();
     try {
       await client.query('BEGIN');
-      const out = await consumeReportUnit((s, p) => client.query(s, p), user);
+      const out = await consumeReportUnit((s, p) => client.query(s, p) as never, user);
       await client.query('COMMIT');
       return out;
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
-    } finally {
+  
+    // 3. A FAILED job gives its unit back exactly once, even with 10 racing returns; COMPLETED never does.
+    const u3 = randomUUID();
+    const ord = (await admin.query(`INSERT INTO ${schema}.razorpay_orders (user_id, product_ref, entitlement_units_used) VALUES ($1, $2, 2) RETURNING id`, [u3, product])).rows[0].id;
+    const job = async (status: string) => (await admin.query(
+      `INSERT INTO ${schema}.system_jobs (status, entitlement_source, entitlement_order_id) VALUES ($1, 'razorpay', $2) RETURNING id`, [status, ord])).rows[0].id;
+    const [failedJob, doneJob] = [await job('FAILED'), await job('COMPLETED')];
+    const back = await Promise.all(Array.from({ length: 10 }, async (_, i) => {
+      const client = await pools[i % 2].connect();
+      try {
+        await client.query('BEGIN');
+        const ok = await returnReportUnit((s, p) => client.query(s, p) as never, failedJob);
+        await client.query('COMMIT');
+        return ok;
+      } finally { client.release(); }
+    }));
+    assert.equal(back.filter(Boolean).length, 1, 'exactly one racing return wins');
+    assert.equal(await used('razorpay_orders', u3), 1);
+    assert.equal(await returnReportUnit((s, p) => pools[0].query(s, p) as never, doneJob), false, 'COMPLETED never returns');
+    assert.equal(await used('razorpay_orders', u3), 1);
+    console.log('[PASS] unit returned exactly once under 10 racing returns; COMPLETED returns nothing');
+  } finally {
       client.release();
     }
   };
@@ -61,13 +84,10 @@ async function main() {
     await admin.query(`INSERT INTO ${schema}.razorpay_orders (user_id, product_ref) VALUES ($1, $2)`, [u1, product]);
     const r1 = await Promise.all(Array.from({ length: 30 }, (_, i) => claim(i, u1)));
     const got = r1.filter(Boolean).length;
-    assert.ok(got >= 1 && got <= 2, `at most 2 units handed out, got ${got}`);
-    assert.equal(await used('razorpay_orders', u1), got, 'rows agree with claims');
-    // Losers of the SKIP LOCKED race may have been refused; a sequential retry gets the rest, then nothing.
-    while (await claim(0, u1)) { /* drain */ }
-    assert.equal(await used('razorpay_orders', u1), 2);
+    assert.equal(got, 2, `exactly 2 units handed out, got ${got}`);
+    assert.equal(await used('razorpay_orders', u1), 2, 'rows agree with claims');
     assert.equal(await claim(0, u1), null);
-    console.log('[PASS] 30 parallel claims on one order: never more than 2 units, 3rd is refused');
+    console.log('[PASS] 30 parallel claims on one order: exactly 2 units, the rest are refused');
 
     // 2. Zoho session, refunded order and another user's order.
     const [u2, other] = [randomUUID(), randomUUID()];

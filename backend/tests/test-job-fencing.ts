@@ -46,6 +46,7 @@ class Store {
     if (/INSERT INTO media_files/.test(sql)) {
       const row = { id: randomUUID(), storage_key: p[5] }; this.media.push(row); return rows([row]);
     }
+    if (/^UPDATE system_jobs SET entitlement_returned_at/.test(sql)) return rows([]); // no unit on this job
     if (/^UPDATE system_jobs SET status = \$1/.test(sql)) {
       Object.assign(j, { status: p[0], result: JSON.parse(p[1] as string), output_file_id: p[2], error_message: p[3],
         output_sha256: p[5], output_size: p[6], lease_expires_at: null });

@@ -53,6 +53,7 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   delete process.env.JOB_RECONCILE_MIN_MINUTES;
   let seen: { sql: string; params: unknown[] } | null = null;
   const ids = await failStalePendingJobs(async (sql, params = []) => {
+    if (/entitlement_returned_at/.test(sql)) return { rows: [], rowCount: 0, command: 'UPDATE' } as any; // unit return: no paid job here
     seen = { sql, params };
     return { rows: [{ id: 'a' }, { id: 'b' }], rowCount: 2, command: 'UPDATE' } as any;
   }, 30);

@@ -24,10 +24,14 @@ async function main() {
   const origQuery = db.query.bind(db);
   (db as any).query = async (sql: string, params: unknown[] = []) => {
     if (sql.includes('FROM payment_products')) return { rows: configured ? [{ x: 1 }] : [] };
+    if (sql.includes('SELECT id, created_at FROM razorpay_orders')) return { rows: paid ? [{ id: 'o1', created_at: new Date() }] : [] };
     if (sql.includes('FROM razorpay_orders')) return { rows: paid ? [{ id: 'o1' }] : [] };
     if (sql.includes('FROM organization_members')) return { rows: [{ x: 1 }] };
     if (sql.includes('is_superadmin')) return { rows: [{ is_superadmin: false }] };
     if (/^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) writes.push(sql.replace(/\s+/g, ' ').trim());
+    if (sql.includes('UPDATE razorpay_orders') && sql.includes('+ 1')) return { rows: [{ id: 'o1' }] };
+    if (sql.includes('UPDATE system_jobs SET entitlement_returned_at')) return { rows: [{ entitlement_source: 'razorpay', entitlement_order_id: 'o1' }] };
+    if (sql.includes("UPDATE system_jobs") && sql.includes("'FAILED'")) return { rows: [{ id: 'job-1' }] };
     if (sql.includes('INSERT INTO system_jobs')) return { rows: [{ id: 'job-1' }] };
     return { rows: [] };
   };
@@ -52,11 +56,12 @@ async function main() {
     assert.match(json.error.message, /retry/i);
     assert.equal(json.data.status, 'FAILED');
     assert.ok(writes.some((w) => w.startsWith('UPDATE system_jobs') && w.includes("'FAILED'")), 'job marked FAILED');
-    assert.ok(
-      writes.every((w) => /system_jobs|calculation_history|api_usage/i.test(w)),
-      `no payment/entitlement writes: ${writes.join(' | ')}`
-    );
-    console.log('[PASS] worker down: job FAILED, retry message, no payment writes');
+    // The only payment-table writes are the unit taken for the job and its return (net zero).
+    const unitWrites = writes.filter((w) => !/system_jobs|calculation_history|api_usage/i.test(w));
+    assert.equal(unitWrites.length, 2, `only unit take and return: ${writes.join(' | ')}`);
+    assert.ok(unitWrites[0].includes('entitlement_units_used + 1') && unitWrites[1].includes('GREATEST(entitlement_units_used - 1, 0)'));
+    assert.ok(writes.some((w) => w.startsWith('UPDATE system_jobs SET entitlement_returned_at')), 'unit returned for the FAILED job');
+    console.log('[PASS] worker down: job FAILED, retry message, unit taken and returned');
 
     writes = [];
     paid = false;
