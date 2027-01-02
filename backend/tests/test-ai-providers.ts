@@ -12,12 +12,15 @@
  * 6. With no provider configured, text generation still answers via the
  *    deterministic adapter (the product never hard-fails on AI).
  * 7. The capability endpoint is mounted and requires authentication.
+ * 8. Catalyst stays fail-closed: credentials or an AppSail port never enable a
+ *    simulated answer, a made-up confidence, or any network call.
  *
  * No network, no database: the unreachable node is a closed local port.
  */
 
 import { app } from '../services/core-api/src/index';
 import { AiOrchestrator } from '../services/core-api/src/modules/ai/ai.orchestrator';
+import { CatalystAiAdapter } from '../services/core-api/src/modules/ai/adapters/catalyst.adapter';
 
 let passed = 0;
 let failed = 0;
@@ -127,6 +130,60 @@ async function testDeterministicFallback() {
   assert(typeof result.text === 'string' && result.text.length > 0, 'The fallback still returns text');
 }
 
+async function testCatalystFailClosed() {
+  console.log('\n--- 6. Catalyst is fail-closed: credentials never enable canned answers ---');
+  clearLocalEnv();
+  clearCloudKeys();
+  // Every signal the old adapter treated as "available": token, project, AppSail port.
+  process.env.CATALYST_AI_TOKEN = 'test-placeholder-token';
+  process.env.CATALYST_PROJECT_ID = 'test-placeholder-project';
+  process.env.X_ZOHO_CATALYST_LISTEN_PORT = '9000';
+  const realFetch = globalThis.fetch;
+  let networkCalls = 0;
+  globalThis.fetch = (async () => {
+    networkCalls++;
+    throw new Error('network must not be used');
+  }) as typeof fetch;
+
+  try {
+    const adapter = new CatalystAiAdapter();
+    assert((await adapter.isAvailable()) === false, 'Adapter is unavailable even with token, project and AppSail port');
+
+    for (const [label, call] of [
+      ['generateText', () => adapter.generateText({ prompt: 'hello' })],
+      ['suggestReply', () => adapter.suggestReply({ ticketSubject: 's', customerMessage: 'm' })],
+      ['analyzeLead', () => adapter.analyzeLead({ notes: 'urgent enterprise school' })],
+    ] as const) {
+      let error = '';
+      let value: unknown = null;
+      try {
+        value = await call();
+      } catch (err) {
+        error = (err as Error).message;
+      }
+      assert(value === null && /NOT_CONFIGURED/.test(error), `${label} throws instead of returning a simulated answer`, error);
+    }
+
+    const orchestrator = AiOrchestrator.getInstance();
+    const catalyst = (await orchestrator.getCapabilities()).find((c) => c.provider === 'catalyst');
+    assert(catalyst?.state === 'NOT_CONFIGURED', 'Capability report shows catalyst NOT_CONFIGURED', catalyst?.state);
+
+    const before = orchestrator.getConfig().catalystCurrentUsage;
+    const gen = await orchestrator.generateText({ prompt: 'hello' }, 'catalyst');
+    const reply = await orchestrator.suggestReply({ ticketSubject: 's', customerMessage: 'm' } as never, 'catalyst');
+    const lead = await orchestrator.analyzeLead({ notes: 'urgent enterprise school' } as never, 'catalyst');
+    assert(gen.provider !== 'catalyst' && !/Zoho Catalyst AI Engine/.test(gen.text), 'Explicit catalyst request never returns catalyst text', gen.provider);
+    assert(reply.provider !== 'catalyst' && reply.confidence !== 0.92, 'suggestReply never returns the old catalyst answer or confidence 0.92', reply.provider);
+    assert(lead.provider !== 'catalyst', 'analyzeLead never returns a catalyst-labelled score', lead.provider);
+    assert(orchestrator.getConfig().catalystCurrentUsage === before, 'No Catalyst usage is counted');
+    assert(networkCalls === 0, 'No network call is made', String(networkCalls));
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.X_ZOHO_CATALYST_LISTEN_PORT;
+    clearCloudKeys();
+  }
+}
+
 async function testRoutes() {
   console.log('\n--- 5. Capability endpoint is mounted and guarded ---');
   const anonymous = await app.request('/api/v1/ai/capabilities');
@@ -141,6 +198,7 @@ async function run() {
   await testChainOrder();
   await testDeterministicFallback();
   await testRoutes();
+  await testCatalystFailClosed();
 
   console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);
   if (failed > 0) process.exit(1);

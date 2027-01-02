@@ -1,7 +1,9 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Zoho Catalyst AI / Zia Adapter
- * Utilizes Catalyst free-tier AI quota & services.
+ * FAIL-CLOSED STUB: no real Catalyst/QuickML call exists yet, so this adapter
+ * is never available and never returns a simulated answer. The real adapter
+ * (behind AI_QUICKML_ENABLED, with eval and a hard cost cap) is a later PR.
  */
 
 import {
@@ -14,72 +16,30 @@ import {
   AiReplyRequest,
   AiReplyResult,
 } from './ai.interface';
-import { integrations } from '../../../core/config/env.integrations';
+
+export const CATALYST_NOT_IMPLEMENTED =
+  'Catalyst AI is NOT_CONFIGURED: no real QuickML client is implemented (fail-closed)';
 
 export class CatalystAiAdapter implements AiProviderAdapter {
   public readonly name: AiProviderName = 'catalyst';
-  private get projectId(): string { return integrations.catalystProjectId(); }
-  private get apiToken(): string { return integrations.catalystApiToken(); }
 
+  /**
+   * Credentials or an AppSail port do not make this available: there is no
+   * client to call. Stays false until a real, flag-guarded adapter replaces it.
+   */
   public async isAvailable(): Promise<boolean> {
-    // Available if explicitly configured or running inside Catalyst AppSail
-    return Boolean(
-      (this.projectId && this.apiToken) ||
-      integrations.catalystListenPort()
-    );
+    return false;
   }
 
-  public async generateText(req: AiGenerateRequest): Promise<AiGenerateResult> {
-    const start = Date.now();
-    const isAvail = await this.isAvailable();
-    if (!isAvail) {
-      throw new Error('Catalyst AI credentials or AppSail runtime not detected. Quota exhausted.');
-    }
-
-    // Catalyst REST API proxy or simulated Zia inference
-    const model = req.model || 'catalyst-zia-v2';
-    const text = `[Zoho Catalyst AI Engine]: Processed request for "${req.prompt.slice(0, 80)}". Solution generated via Catalyst Construe.`;
-
-    return {
-      text,
-      provider: 'catalyst',
-      model,
-      latencyMs: Date.now() - start,
-    };
+  public async generateText(_req: AiGenerateRequest): Promise<AiGenerateResult> {
+    throw new Error(CATALYST_NOT_IMPLEMENTED);
   }
 
-  public async suggestReply(req: AiReplyRequest): Promise<AiReplyResult> {
-    const isAvail = await this.isAvailable();
-    if (!isAvail) {
-      throw new Error('Catalyst AI unavailable');
-    }
-
-    return {
-      suggestedReply: `Namaste! Thank you for contacting Nasven Support regarding "${req.ticketSubject}". We have logged your request: "${req.customerMessage.slice(0, 70)}". A dedicated technician will respond within 2 hours.`,
-      confidence: 0.92,
-      provider: 'catalyst',
-      latencyMs: 25,
-    };
+  public async suggestReply(_req: AiReplyRequest): Promise<AiReplyResult> {
+    throw new Error(CATALYST_NOT_IMPLEMENTED);
   }
 
-  public async analyzeLead(req: AiLeadRequest): Promise<AiLeadResult> {
-    const isAvail = await this.isAvailable();
-    if (!isAvail) {
-      throw new Error('Catalyst AI unavailable');
-    }
-
-    const text = (req.notes || req.leadText || '').toLowerCase();
-    let score = 50;
-    if (text.includes('urgent') || text.includes('enterprise') || text.includes('school')) {
-      score += 35;
-    }
-
-    return {
-      leadScore: Math.min(score, 100),
-      qualityTier: score >= 80 ? 'HOT' : score >= 60 ? 'WARM' : 'COLD',
-      recommendedNextStep: score >= 80 ? 'Assign priority enterprise sales rep' : 'Send product walkthrough email',
-      provider: 'catalyst',
-      latencyMs: 30,
-    };
+  public async analyzeLead(_req: AiLeadRequest): Promise<AiLeadResult> {
+    throw new Error(CATALYST_NOT_IMPLEMENTED);
   }
 }
