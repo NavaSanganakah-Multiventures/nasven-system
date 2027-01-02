@@ -24,8 +24,8 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 - Additive migrations only; never edit applied migrations
   (`rules/04-database-migrations.md`).
 - Frontends always on **Cloudflare Workers only** (OpenNext or static-assets)
-  — **Cloudflare Pages is banned**; the backend deploys only to our VPS
-  (`rules/05-deployment.md` §4, enforced by `check-frontend-topology.ts`).
+  — **Cloudflare Pages is banned**; the backend deploy target is Cloud Run through `deploy-core-cloud-run.yml`, while production traffic stays on the VPS until cutover is approved
+  (`rules/05-deployment.md` §2.2 and §4, enforced by `check-frontend-topology.ts`).
 - **Stop-and-inform:** if a task contradicts the rules, matches no rule, or is
   unclear — make no changes and inform Sir first (`rules/08-ai-governance.md` §1).
 - **API contract changes:** follow `rules/27-api-versioning-and-contracts.md`;
@@ -48,12 +48,14 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **One Runtime, One Host — VPS Docker (Portable by Rule):**
+4. **One Runtime, One Active Production Host (currently the VPS; managed-first target, amended 2027-01-02) — Portable by Rule:**
    - **Production runtime:** the Hono app via `server.ts` (`RUNTIME=node-vps`) in the Docker Compose stack on our own Linux VPS (`api.nasven.com`).
-   - **Not used:** Google Cloud Run. The code stays portable, but only the VPS is deployed today.
+   - ~~**Not used:** Google Cloud Run. The code stays portable, but only the VPS is deployed today.~~
+     **Superseded 2027-01-02** (Director decision; Rule 05 §2.2, `infrastructure/SERVICE-MAP.md`): the Core API is deployed and smoke-tested on Cloud Run (`nasven-core-api`, **Tested**), but **production traffic is still served by the VPS** until the Director approves cutover. Never state that production is on Cloud Run before the service map says Live.
    - **Retired:** the backend Cloudflare Worker (`worker.ts`) is manual-only legacy. It must still build (`build:worker`) so the dormant adapters stay portable, but it is not a deployment target and must not claim `api.nasven.com`.
    - **Portability law:** both entries must build on every PR (`build:node` + `build:worker`). Moving hosts is a configuration change, never an application rewrite.
-   - Banned regardless of host: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
+   - Banned regardless of host: AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
+   - ~~Banned: Catalyst AppSail.~~ **Superseded 2027-01-02** (Director routing decision): Catalyst AppSail is allowed only as a criteria-based limited exception. A task qualifies only if it passes every criterion in `infrastructure/SERVICE-MAP.md` §2 (p95 below about 10 s with a 30 s hard ceiling, memory below 2 GB, stateless, idempotent, no streaming or long-running work, measured test first, Rule 28 security gates) and the Director approves (creating the Catalyst Production environment is itself an approval step). The task is removed from its old platform, not duplicated. Catalyst QuickML is allowed for our own AI only as a measured pilot behind a default-OFF flag with Gemini fallback. Today nothing runs on AppSail in production.
 5. **Dual-Zone Storage Behind One Adapter (VPS disk default, R2 opt-in):**
    - Storage is accessed only through `core/adapters/storage.adapter.ts`. Production defaults to the VPS vault (`/var/nasven/storage`, `STORAGE_DRIVER=local`); Cloudflare R2 (`STORAGE_DRIVER=r2`) is opt-in for media/public downloads.
    - `node:fs` on Workers is a **virtual, per-request** filesystem — writes do not persist. It is never used for durable storage.

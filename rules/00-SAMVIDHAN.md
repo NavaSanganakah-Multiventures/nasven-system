@@ -28,12 +28,26 @@
    host a production PostgreSQL. Storage stays on the VPS disk vault by default
    (Cloudflare R2 is opt-in via `STORAGE_DRIVER`). The backend Cloudflare Worker
    (`worker.ts`) is **retired** (manual-only legacy, no production domain, no
-   cron); Google Cloud Run is not used in production. **Every frontend** is
+   cron); ~~Google Cloud Run is not used in production~~ (**superseded
+   2027-01-02**, see the amendment under this item). **Every frontend** is
    deployed to **Cloudflare Workers** (OpenNext for Next.js apps,
    static-assets Worker for Vite/static apps) — **Cloudflare Pages is banned**
    for this repo's frontends, and no frontend is built, served or
    process-managed on the VPS. Enforced by CI (`check-frontend-topology.ts`,
    Rule 05 §4).
+
+   **Amendment 2027-01-02 (Director; full record in
+   `infrastructure/SERVICE-MAP.md` §6, gates in Rule 05 §2.2).** The target is
+   managed-first with staged gates. The Core API (`nasven-core-api`, Cloud
+   Run, asia-south1) is deployed and smoke-tested (**Tested**). **Production
+   traffic is still served by the VPS** until the Director approves cutover;
+   nothing here says production is on Cloud Run. Routing: Cloud Run for the
+   Core API and heavy work; Catalyst AppSail only for short, stateless Python/
+   Node tasks that pass the service-map criteria and Director approval; Catalyst
+   QuickML only for our own AI behind a default-OFF flag with Gemini fallback.
+   AWS Lambda, Firebase Functions and Vercel stay banned. Zero lock-in
+   (item 1) and Rule 18 portability are unchanged. Supersedes the "Cloud Run is
+   not used in production" sentence only.
 3. **The database is PostgreSQL everywhere.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.
@@ -41,7 +55,9 @@
    dumps, certificates. These never live only inside a vendor's dashboard.
 5. What the API container does not run stays on the VPS and is reached over HTTP
    only: LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and
-   native Linux WeasyPrint heavy worker tasks.
+   native Linux WeasyPrint heavy worker tasks. *(Amended 2027-01-02: this is
+   the current dependency boundary, not a permanent requirement; see Rule 18 §6
+   and Rule 05 §2.2.)*
 6. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
    unconfigured and must never be a dependency of core functionality.
 

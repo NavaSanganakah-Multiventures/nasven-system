@@ -5,7 +5,12 @@
 1. **The VPS runs the backend only** — a Docker Compose stack (`api`,
    `heavy-worker`, `migrate`, `caddy`, `cloudflared`) built from the same
    `server.ts` (`RUNTIME=node-vps`). Compose is the production process manager;
-   PM2 is legacy/rollback only. Google Cloud Run is not used.
+   PM2 is legacy/rollback only. ~~Google Cloud Run is not used.~~
+   **Superseded 2027-01-02** (Director decision; Rule 05 §2.2): the Core API is
+   deployed and smoke-tested on Cloud Run (`nasven-core-api`), but production
+   traffic is still served by this VPS until the Director approves cutover. The
+   VPS is the current production host and the rollback target, not a permanent
+   requirement. Per-service state: `infrastructure/SERVICE-MAP.md`.
 2. **The database is external Neon PostgreSQL** (`DATABASE_URL`, TLS). The VPS
    does not host a production PostgreSQL; the optional `local-db` compose
    profile is for deliberate offline/debug use only.

@@ -24,6 +24,9 @@
 
 ## 2. Fixed Deploy Sequence (Docker on the VPS)
 
+> Amended 2027-01-02: this is the sequence for current production traffic and
+> for rollback. The managed-first target and its cutover gates are in §2.2.
+
 The VPS is a **deploy mirror**, not a development checkout. It runs only the
 Docker Compose backend stack (`api`, `heavy-worker`, `migrate`, `caddy`,
 `cloudflared`); frontends are never built or served there.
@@ -52,9 +55,12 @@ curl health check                              # /health must be 200/UP
 ## 2.1 Legacy Workers Deploy Sequence (`RETIRED` — manual only)
 
 > Since 08-12-2026 production is **VPS Docker only**: Neon is the database and
-> every frontend is on Cloudflare. Google Cloud Run is not used. Do not deploy
-> the Worker unless you are performing an emergency rollback; §2 is the only
-> production sequence.
+> every frontend is on Cloudflare. ~~Google Cloud Run is not used.~~
+> **Superseded 2027-01-02** for the Cloud Run statement (Director decision, see
+> §2.2): the Core API is deployed and smoke-tested on Cloud Run, but production
+> traffic is still served by the VPS until the Director approves cutover. Do not
+> deploy the Worker unless you are performing an emergency rollback; §2 is the
+> production sequence **until the §2.2 cutover gates pass**.
 
 ```
 gh pr merge (Director only)  →  main
@@ -83,6 +89,51 @@ curl https://api.nasven.com/health   (must be 200/UP)
    are likewise blocked in `config.vars` and never pushed to the Worker.
 4. Queue bindings are NOT used (`wrangler.jsonc` stays queue-free per PR #271);
    background scheduling uses Cron Triggers + idempotent PostgreSQL outbox ticks.
+
+## 2.2 Managed-first target, platform routing and cutover gates (amended 2027-01-02)
+
+**Status: PARTIAL.** Verified state on 2027-01-02: Cloud Run has one service,
+`nasven-core-api` (asia-south1), deployed and smoke-tested (**Tested**, not
+Live). Cloud Scheduler has 0 jobs and the Cloud Tasks API is disabled.
+Production traffic for `api.nasven.com` is still on the VPS. Per-service state
+and evidence are only in [`infrastructure/SERVICE-MAP.md`](../infrastructure/SERVICE-MAP.md).
+Do not write "production is on Cloud Run" anywhere until the Director approves
+cutover and the service map says **Live**.
+
+1. **Target (Director, 2027-01-01 / 2027-01-02):** managed-first. The Core API
+   runs on request-based Cloud Run. Heavy work also runs on Cloud Run
+   (services or Jobs). Other short Python/Node work may run on Catalyst AppSail
+   **only** if it passes the AppSail criteria in the service map (p95 below
+   about 10 s with a hard 30 s ceiling, memory below 2 GB, stateless,
+   idempotent, measured test first, Rule 28 security gates, Director approval).
+   Catalyst QuickML is for our own AI through the adapter: a measured pilot
+   behind a default-OFF flag, with Gemini as fallback. A task runs on one
+   platform only; moving it removes it from the old one.
+2. **Production stays on the VPS until cutover is approved.** The VPS deploy
+   path (§2, `deploy-vps.yml`) remains the rollback path (gated by the
+   repository variable `VPS_DEPLOY_ENABLED`; its current value is unverified).
+   No permanent VPS is a design requirement, and no deadline replaces the gates.
+3. **Cutover gates (all required, each a separate approval).** A reviewed
+   immutable deploy path and Rule 28 gates; passing migration history and CI;
+   staging smoke and load evidence; login and payment/webhook replay tests on
+   test fixtures; backup/restore and rollback proof; cost bounds and budget
+   alerts; named Director approval; monitored canary. DNS, billing, IAM/WIF and
+   secret-store changes are independent approvals. Exactly one active writer
+   per workflow during transition (no duplicate production writes). Keep the
+   previous deployment for the agreed rollback period.
+4. **VPS retirement** requires every DNS record, callback, job, media path,
+   file, log, credential and traffic dependency to be removed or replaced, restore
+   and monitoring to pass, costs compared, and explicit Director approval of
+   termination. The VPS-hosted LiveKit/coturn media, Caddy panel, `pg_dump`
+   backups and WeasyPrint worker (Rule 18 §6) stay until each has a verified
+   managed replacement or a recorded Director deferral.
+5. **What this section does not authorize:** no IAM, WIF, Secret Manager, spend,
+   Cloud Tasks/Scheduler enablement, DNS, production deployment, Catalyst
+   Production environment, QuickML endpoint, VPS retirement or real customer
+   data to a new platform. Each is its own Director approval recorded in its PR.
+6. Rule 24 secrets authority and Rule 18 portability are unchanged.
+   Lineage: the gated-cutover and VPS-retirement wording comes from PR #960
+   (governance proposal, not merged). This section supersedes that proposal.
 
 ## 3. Zero-Downtime & Rollback
 
@@ -137,8 +188,10 @@ curl https://api.nasven.com/health   (must be 200/UP)
    **Cloudflare Pages is banned** for every app in this repo (no `pages deploy`,
    no Pages projects, no `*.pages.dev` serving). The Core API deploys **only** to Google Cloud
    Run through `deploy-core-cloud-run.yml` (Director, 2027-01-01; setup in
-   `infrastructure/gcp/README.md`). `deploy-vps.yml` is an emergency rollback
-   path gated by the repository variable `VPS_DEPLOY_ENABLED`. ~~No other Cloud
+   `infrastructure/gcp/README.md`); this names the reviewed deploy workflow, not
+   the production traffic location, which stays on the VPS until the §2.2
+   cutover is approved. `deploy-vps.yml` is the rollback path gated by the
+   repository variable `VPS_DEPLOY_ENABLED`. ~~No other Cloud
    Run or backend Worker deploy workflow may exist.~~ **Superseded 2027-01-02** for
    Cloud Run only (see the allowlist below; PR #979); the backend-Worker ban is
    unchanged. Every app in `frontend/apps/` must have
