@@ -4,6 +4,7 @@ Heavy PDF Generation Task Runner
 Renders sovereign GST Invoices, Scholar Certificates, and Vedic Reports.
 """
 
+import hashlib
 import logging
 import os
 import re
@@ -41,7 +42,15 @@ def _safe_token(raw: Any, fallback: str = "unknown") -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw or "").strip())
     return (cleaned or fallback)[:64]
 
-def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+def _sha256_file(file_path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(file_path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def generate_invoice_pdf(job_id: str, payload: Dict[str, Any], attempt: int = 1) -> Dict[str, Any]:
     """
     Renders official tax invoice PDF and saves to private storage vault.
     """
@@ -55,8 +64,9 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
     # Ensure storage target directory exists
     vault_dir = Path(STORAGE_VAULT_PATH) / "private" / "invoices"
     vault_dir.mkdir(parents=True, exist_ok=True)
-    # Job id, not a timestamp: a retried job overwrites the same object.
-    file_name = f"invoice_{invoice_id}_{_safe_token(job_id, 'job')}.pdf"
+    # Job id and claim attempt: a new attempt never overwrites the object of another one.
+    # Core rebuilds this name (jobs.callback-guard.ts) and rejects any other storage key.
+    file_name = f"invoice_{invoice_id}_{_safe_token(job_id, 'job')}_a{int(attempt)}.pdf"
     file_path = vault_dir / file_name
 
     # Check if reportlab is installed
@@ -105,6 +115,8 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
         file_size = len(raw_content)
 
     storage_key = f"private/invoices/{file_name}"
+    sha256 = _sha256_file(file_path)
+    file_size = os.path.getsize(str(file_path))
     uploaded = upload_file(file_path, storage_key)
     _discard_local(file_path, uploaded or config.WORKER_REQUIRE_UPLOAD)
     _require_upload(uploaded, storage_key)
@@ -113,6 +125,7 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
         "file_path": str(file_path),
         "file_name": file_name,
         "file_size": file_size,
+        "sha256": sha256,
         "invoice_id": invoice_id,
         "customer_name": customer_name,
         "storage_key": storage_key,
@@ -139,7 +152,7 @@ def _render_horoscope_pdf(html_content: str, file_path: Path) -> None:
         if not rendered.read(5).startswith(b"%PDF-"):
             raise RuntimeError("WeasyPrint output is not a valid PDF document")
 
-def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any], attempt: int = 1) -> Dict[str, Any]:
     """
     Renders comprehensive Vedic Astrology Janma Patrika / Horoscope Report PDF.
     Uses WeasyPrint + Pango for authentic Devanagari text shaping, the North
@@ -154,7 +167,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     zone = "public" if is_public_report else "private"
     vault_dir = Path(STORAGE_VAULT_PATH) / zone / "astrology_reports"
     vault_dir.mkdir(parents=True, exist_ok=True)
-    file_name = f"horoscope_{safe_job_id}.pdf"
+    file_name = f"horoscope_{safe_job_id}_a{int(attempt)}.pdf"
     file_path = vault_dir / file_name
 
     try:
@@ -171,6 +184,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
 
     file_size = os.path.getsize(str(file_path))
     storage_key = f"{zone}/astrology_reports/{file_name}"
+    sha256 = _sha256_file(file_path)
     uploaded = upload_file(file_path, storage_key)
     _discard_local(file_path, uploaded or config.WORKER_REQUIRE_UPLOAD)
     _require_upload(uploaded, storage_key)
@@ -179,6 +193,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         "file_path": str(file_path),
         "file_name": file_name,
         "file_size": file_size,
+        "sha256": sha256,
         "native_name": native_name,
         "storage_key": storage_key,
         "is_public": is_public_report,

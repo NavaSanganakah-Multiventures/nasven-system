@@ -26,8 +26,8 @@ class UploadFailed(RuntimeError):
     pass
 
 
-def _fake_pdf(job_id, payload):
-    runs.append(job_id)
+def _fake_pdf(job_id, payload, attempt=1):
+    runs.append((job_id, attempt))
     if payload.get("boom"):
         raise RuntimeError("render failed")
     if payload.get("upload_fails"):
@@ -60,6 +60,20 @@ async def _fake_notify(**kwargs):
 
 
 main.notify_core_api = _fake_notify
+claim_state = {"state": "CLAIMED", "raise": False}
+claim_calls = []
+
+
+async def _fake_claim(job_id):
+    claim_calls.append(job_id)
+    if claim_state["raise"]:
+        raise main.ClaimUnavailable("core down")
+    if claim_state["state"] == "CLAIMED":
+        return {"state": "CLAIMED", "claimToken": "tok-" + str(len(claim_calls)), "attempt": len(claim_calls)}
+    return {"state": claim_state["state"]}
+
+
+main.claim_job = _fake_claim
 client = TestClient(main.app)
 SECRET = {"X-Internal-Secret": "test-run-secret-0123456789"}
 AUD = "https://worker.example.run.app"
@@ -98,6 +112,7 @@ def check(cond, label):
 
 
 check(client.post("/internal/jobs/run", json=BODY).status_code == 403, "rejects without auth")
+check(claim_calls == [], "unauthenticated calls never claim")
 for label, headers in {
     "a forged queue header alone": {"X-CloudTasks-QueueName": "nasven-jobs"},
     "the internal secret in iam mode": SECRET,
@@ -124,6 +139,7 @@ check(calls == [] and runs == [], "rejected calls run nothing")
 
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["status"] == "COMPLETED", "valid Core ID token: 200 and COMPLETED callback")
+check(calls[-1]["claim_token"].startswith("tok-") and calls[-1]["attempt"] == runs[-1][1], "callback carries the claim token and the attempt the job rendered with")
 
 r = client.post("/internal/jobs/run", json={**BODY, "jobId": "j2", "payload": {"boom": True}}, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["status"] == "FAILED", "job failure with delivered callback: 200")
@@ -137,6 +153,25 @@ check(r.status_code == 503 and len(calls) == before, "upload failure: 503 and no
 r = client.post("/internal/jobs/dispatch", json={**BODY, "payload": {"upload_fails": True}}, headers=SECRET)
 check(r.status_code == 202, "dispatch path accepts the job as before")
 
+# Claim handling: duplicate or late deliveries render and upload nothing.
+for state in ("COMPLETED", "FAILED", "NOT_FOUND"):
+    claim_state["state"] = state
+    runs_before, calls_before = len(runs), len(calls)
+    r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
+    check(r.status_code == 200 and len(runs) == runs_before and len(calls) == calls_before,
+          f"job already {state} in Core: 200, no render, no callback")
+claim_state["raise"] = True
+claim_state["state"] = "CLAIMED"
+runs_before = len(runs)
+check(client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 503 and len(runs) == runs_before,
+      "claim unavailable: 503 and nothing rendered")
+claim_state["raise"] = False
+for unsafe in ("BULK_IMPORT", "OCR_EXTRACT"):
+    runs_before = len(runs)
+    r = client.post("/internal/jobs/run", json={**BODY, "jobType": unsafe}, headers=TASKS)
+    check(r.status_code == 200 and len(runs) == runs_before and calls[-1]["status"] == "FAILED",
+          f"{unsafe} is refused on the queue path")
+
 deliver["ok"] = False
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 503, "callback not delivered (COMPLETED): 503 so Tasks retries")
@@ -147,7 +182,14 @@ deliver["ok"] = True
 before = len(calls)
 r1 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 r2 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
-check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before + 2, "duplicate delivery is safe")
+check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before + 2, "two claimed deliveries both finish")
+claim_state["state"] = "COMPLETED"
+before, runs_before = len(calls), len(runs)
+r1 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
+r2 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
+check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before and len(runs) == runs_before,
+      "duplicate delivery after COMPLETED renders and reports nothing")
+claim_state["state"] = "CLAIMED"
 
 config.WORKER_OIDC_AUDIENCE = ""
 check(
@@ -160,6 +202,7 @@ check(client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code ==
 check(client.post("/internal/jobs/run", json=BODY, headers=SECRET).status_code == 200, "secret mode accepts the internal secret")
 
 main.JOB_TIMEOUT_SECONDS = 0.05
+claim_state["state"] = "CLAIMED"
 config.WORKER_RUN_AUTH = "iam"
 
 
@@ -173,6 +216,7 @@ async def _slow(*args, **kwargs):
 main._execute_heavy_job_inner = _slow
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["error_message"] == "Job timed out", "timeout reports FAILED, 200")
+check(calls[-1]["claim_token"].startswith("tok-") and calls[-1]["attempt"] >= 1, "timeout FAILED callback carries the claim")
 
 # The real verifier wrapper: transport errors are transient, other errors are rejections.
 from google.auth import exceptions as gexc  # noqa: E402

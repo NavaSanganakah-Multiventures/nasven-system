@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from .auth import require_internal_secret, require_run_auth
 from .config import HOST, JOB_TIMEOUT_SECONDS, PORT
-from .services.callback import notify_core_api
+from .services.callback import ClaimUnavailable, claim_job, notify_core_api
 from .tasks.data_tasks import (
     process_bulk_import,
     process_ocr_extract,
@@ -53,31 +53,60 @@ class JobDispatchRequest(BaseModel):
     jobType: str
     payload: Optional[Dict[str, Any]] = None
 
+# Not idempotent: a crashed attempt is re-claimed after its lease and would run twice.
+# Core refuses them in queue mode too; the run endpoint never executes them.
+_QUEUE_UNSAFE = ("BULK_IMPORT", "OCR_EXTRACT")
+
+
+async def _claim(job_id: str) -> Optional[Dict[str, Any]]:
+    """Claim the job. None means skip it (already COMPLETED/FAILED or unknown).
+    Raises ClaimUnavailable when another attempt holds the lease or Core cannot be asked."""
+    claim = await claim_job(job_id)
+    if claim["state"] == "CLAIMED":
+        return claim
+    if claim["state"] == "LEASE_HELD":
+        raise ClaimUnavailable("another attempt holds the lease")
+    logger.info(f"Job {job_id} is {claim['state']}; nothing to run")
+    return None
+
+
 async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]):
     """Concurrency-bounded entry point used by the dispatch endpoint."""
     async with _JOB_CONCURRENCY:
-        await _execute_heavy_job_inner(job_id, org_id, job_type, payload)
+        try:
+            claim = await _claim(job_id)
+        except ClaimUnavailable as exc:
+            logger.error(f"Job {job_id} not started: {exc}")
+            return
+        if claim:
+            await _execute_heavy_job_inner(job_id, org_id, job_type, payload, claim=claim)
 
 
 async def _execute_heavy_job_inner(
-    job_id: str, org_id: str, job_type: str, payload: Dict[str, Any], retry_transient: bool = False
+    job_id: str, org_id: str, job_type: str, payload: Dict[str, Any], retry_transient: bool = False,
+    claim: Optional[Dict[str, Any]] = None,
 ) -> bool:
     """
     Executes CPU-heavy operations and notifies Node.js Core API upon conclusion.
     Returns True when the Core API acknowledged the final status. With
     retry_transient (run endpoint only), an UploadFailed sends no callback and
     returns False so the queue retries; the dispatch path keeps FAILED.
+    The claim (token and attempt from Core) is sent back with the callback; Core
+    rejects a callback whose claim is no longer current.
     """
     logger.info(f"Starting async processing for job {job_id} (type: {job_type})")
+    fence = {"claim_token": (claim or {}).get("claimToken", ""), "attempt": (claim or {}).get("attempt", 0)}
     try:
+        if retry_transient and job_type in _QUEUE_UNSAFE:
+            raise ValueError(f"{job_type} is not idempotent and cannot run from the queue")
         if job_type in ("PDF_INVOICE", "PDF_REPORT"):
-            result = await asyncio.to_thread(generate_invoice_pdf, job_id, payload)
+            result = await asyncio.to_thread(generate_invoice_pdf, job_id, payload, fence["attempt"])
         elif job_type == "BULK_IMPORT":
             result = await asyncio.to_thread(process_bulk_import, job_id, payload)
         elif job_type == "OCR_EXTRACT":
             result = await asyncio.to_thread(process_ocr_extract, job_id, payload)
         elif job_type in ("ASTROLOGY_REPORT", "ASTROLOGY_DEEP_REPORT"):
-            result = await asyncio.to_thread(generate_astrology_report_pdf, job_id, payload)
+            result = await asyncio.to_thread(generate_astrology_report_pdf, job_id, payload, fence["attempt"])
         else:
             # Never echo arbitrary payloads back as a "successful" generic job
             # (audit 2026-12-13): unknown types fail visibly.
@@ -88,6 +117,7 @@ async def _execute_heavy_job_inner(
             status="COMPLETED",
             result=result,
             output_file_id=result.get("file_id"),
+            **fence,
         )
         logger.info(f"Job {job_id} completed successfully.")
         return bool(delivered)
@@ -99,6 +129,7 @@ async def _execute_heavy_job_inner(
             job_id=job_id,
             status="FAILED",
             error_message=str(exc),
+            **fence,
         ))
 
 @app.get("/health", status_code=status.HTTP_200_OK)
@@ -144,24 +175,40 @@ async def run_job(request: JobDispatchRequest):
     failures are not retried; 503 only when the callback was not delivered, so
     the queue retries. An object-store upload failure is treated as transient
     (no callback, 503). Other execution errors are deterministic: FAILED, 200.
-    Re-delivery is safe for astrology and invoice jobs (object keys are per job)
-    and Core ignores callbacks after completion. Bulk import and OCR are not
-    idempotent. Authentication is app/auth.py (Google ID token in iam mode). On timeout the worker thread cannot be cancelled and may still
-    finish after FAILED is reported.
+    Every delivery first claims the job from Core. A COMPLETED or FAILED job is
+    skipped (nothing rendered, nothing uploaded), a live lease by another attempt
+    answers 503, and a new claim gets a new attempt number, so its object key and
+    fencing token differ from any earlier attempt. Bulk import and OCR are not
+    idempotent and are refused here. Authentication is app/auth.py (Google ID token
+    in iam mode). On timeout the worker thread cannot be cancelled and may still
+    finish; its later upload targets its own attempt key and Core rejects its
+    callback once FAILED was reported with a newer claim or after reconcile.
     """
+    claim: Optional[Dict[str, Any]] = None
     try:
         async with _JOB_CONCURRENCY:
+            try:
+                claim = await _claim(request.jobId)
+            except ClaimUnavailable as exc:
+                logger.error(f"Job {request.jobId} not claimed: {exc}")
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Job claim not available"
+                )
+            if claim is None:
+                # COMPLETED, FAILED or unknown in Core: a duplicate or late delivery renders nothing.
+                return {"success": True, "jobId": request.jobId, "skipped": True}
             delivered = await asyncio.wait_for(
                 _execute_heavy_job_inner(
                     request.jobId, request.orgId, request.jobType, request.payload or {},
-                    retry_transient=True,
+                    retry_transient=True, claim=claim,
                 ),
                 timeout=JOB_TIMEOUT_SECONDS,
             )
     except asyncio.TimeoutError:
         logger.error(f"Job {request.jobId} exceeded {JOB_TIMEOUT_SECONDS}s")
         delivered = bool(await notify_core_api(
-            job_id=request.jobId, status="FAILED", error_message="Job timed out"
+            job_id=request.jobId, status="FAILED", error_message="Job timed out",
+            claim_token=claim["claimToken"], attempt=claim["attempt"],
         ))
     if not delivered:
         raise HTTPException(

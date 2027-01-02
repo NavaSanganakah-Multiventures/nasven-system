@@ -80,3 +80,14 @@ WORKER_OIDC_AUDIENCE = os.getenv("WORKER_OIDC_AUDIENCE", "").strip().rstrip("/")
 WORKER_EXPECTED_INVOKER_SA = os.getenv("WORKER_EXPECTED_INVOKER_SA", "").strip()
 # Cloud Run disk is ephemeral: a job whose upload did not happen must not be reported as done.
 WORKER_REQUIRE_UPLOAD = os.getenv("WORKER_REQUIRE_UPLOAD", "false").strip().lower() == "true"
+
+# Worker -> Core claim and callback authentication (Core: JOB_CALLBACK_AUTH).
+# Always a per-job HMAC (key JOB_CALLBACK_SECRET, else INTERNAL_WORKER_SECRET). In iam mode
+# (default when WORKER_RUN_AUTH=iam) the request also carries a Google ID token of this
+# service's runtime account, audience = Core URL.
+CALLBACK_SECRET = os.getenv("JOB_CALLBACK_SECRET", "").strip()
+WORKER_CALLBACK_AUTH = (
+    os.getenv("WORKER_CALLBACK_AUTH", "").strip().lower()
+    or ("iam" if WORKER_RUN_AUTH == "iam" else "secret")
+)
+CALLBACK_AUDIENCE = (os.getenv("WORKER_CALLBACK_AUDIENCE", "").strip() or CORE_API_URL).rstrip("/")

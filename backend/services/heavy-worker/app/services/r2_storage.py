@@ -55,16 +55,37 @@ def _get_client():
     return _client
 
 
+def _exists(client, storage_key: str) -> bool:
+    from botocore.exceptions import ClientError
+
+    try:
+        client.head_object(Bucket=R2_BUCKET, Key=storage_key)
+        return True
+    except ClientError as exc:
+        if str(exc.response.get("Error", {}).get("Code")) in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+
+
 def upload_file(
     local_path: Path,
     storage_key: str,
     content_type: str = "application/pdf",
 ) -> bool:
-    """Upload and return True on success. Never raises."""
+    """Upload a NEW object and return True on success. Never raises.
+
+    A committed object is immutable: when the key already exists nothing is written
+    and False is returned. Keys are unique per job attempt (see pdf_tasks), so an
+    existing key means a conflict, never a legitimate overwrite.
+    """
     if not r2_enabled():
         return False
     try:
-        _get_client().upload_file(
+        client = _get_client()
+        if _exists(client, storage_key):
+            logger.error("[R2] refusing to overwrite existing object %s", storage_key)
+            return False
+        client.upload_file(
             str(local_path),
             R2_BUCKET,
             storage_key,
