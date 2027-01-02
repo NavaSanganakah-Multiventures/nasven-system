@@ -39,6 +39,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Default user is root so the VPS bind mount keeps working unchanged. The Cloud
+# Run deploy workflow builds with --build-arg WORKER_USER=nasven (uid 10001).
+ARG WORKER_USER=root
+RUN useradd --system --uid 10001 --no-create-home nasven \
+    && mkdir -p /var/nasven/storage \
+    && chown -R nasven:nasven /var/nasven/storage
+
 # Copy application source
 COPY app ./app
 
@@ -46,6 +53,8 @@ COPY app ./app
 ENV PORT=8000
 
 EXPOSE 8000
+
+USER ${WORKER_USER}
 
 # Respect Cloud Run's injected PORT env var, defaulting to 8000 for VPS/local
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

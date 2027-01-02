@@ -4,12 +4,30 @@ on:
     branches: [main]
     paths:
       - 'backend/services/core-api/src/modules/jobs/**'
+      - 'backend/services/core-api/src/core/config/env.jobs.ts'
+      - 'backend/services/core-api/src/core/security/google-id-token.ts'
+      - 'backend/services/core-api/src/modules/astrology/report-tenant.ts'
+      - 'backend/services/core-api/src/modules/storage/storage.access.ts'
+      - 'backend/shared/database/migrations/**'
+      - 'backend/tests/job-callback-helper.ts'
+      - 'backend/scripts/ci/start-test-postgres.sh'
+      - 'package.json'
+      - 'package-lock.json'
       - 'backend/tests/test-worker-callback-replay.ts'
       - '.github/workflows/worker-callback-replay.yml'
   push:
     branches: [main]
     paths:
       - 'backend/services/core-api/src/modules/jobs/**'
+      - 'backend/services/core-api/src/core/config/env.jobs.ts'
+      - 'backend/services/core-api/src/core/security/google-id-token.ts'
+      - 'backend/services/core-api/src/modules/astrology/report-tenant.ts'
+      - 'backend/services/core-api/src/modules/storage/storage.access.ts'
+      - 'backend/shared/database/migrations/**'
+      - 'backend/tests/job-callback-helper.ts'
+      - 'backend/scripts/ci/start-test-postgres.sh'
+      - 'package.json'
+      - 'package-lock.json'
       - 'backend/tests/test-worker-callback-replay.ts'
       - '.github/workflows/worker-callback-replay.yml'
 permissions:

@@ -111,11 +111,126 @@ check('gcp-secrets jobs use access token file', wf.count('auth/access_token_file
 check('deploy job uses access token file', 'auth/access_token_file' in deploy)
 check('access token format requested for token file', wf.count('token_format: access_token') >= 2 and deploy.count('token_format: access_token') >= 1)
 boot = (ROOT / 'infrastructure/gcp/bootstrap.sh').read_text(encoding='utf-8')
-check('bootstrap subject uses immutable ids', '@$OWNER_ID' in boot and '@$REPO_ID' in boot)
-check('bootstrap drops name-only subject', 'subject/repo:$REPO:environment:' not in boot)
-check('provider condition pins event and workflow', 'assertion.event_name' in boot and 'assertion.workflow_ref' in boot)
+wifspec = importlib.util.spec_from_file_location('wifp', ROOT / 'infrastructure/gcp/wif_policy.py')
+wifp = importlib.util.module_from_spec(wifspec)
+wifspec.loader.exec_module(wifp)
+wif_condition = wifp.condition(data)
+check('bootstrap binds per workflow scope, not the environment subject', 'attribute.deploy_scope' in boot and 'principal://' not in boot and 'subject/repo:' not in boot)
+check('provider condition pins immutable ids, event and workflow', all(c in wif_condition for c in ("assertion.repository_id=='1438677555'", "assertion.repository_owner_id=='287885080'", 'assertion.event_name==', 'assertion.workflow_ref in [')))
 check('workflows preflight before secret access', wf.count('Preflight Google access') >= 2 and 'Preflight Google access' in deploy)
 check('permission probe action exists', "inputs.action == 'probe'" in wf and 'nasven-system-production-permission-probe --data-file=-' in wf)
+
+# Heavy worker (Cloud Run + Cloud Tasks) registry
+import copy
+hw = data['heavy_worker']
+core_accounts = {e[k] for e in data['environments'].values() for k in ('runtime_sa', 'deployer_sa')} | set(data['service_accounts'].values())
+check('core vars accept dispatch variables', {'JOB_DISPATCH_MODE', 'GCP_PROJECT', 'CLOUD_TASKS_LOCATION', 'CLOUD_TASKS_QUEUE', 'CLOUD_TASKS_INVOKER_SA', 'PYTHON_WORKER_URL'} <= set(data['variables']['optional']))
+check('core vars keep INTERNAL_WORKER_SECRET protected', 'INTERNAL_WORKER_SECRET' in {s['name'] for s in data['protected_env']})
+check('worker has no public flag in any environment', all('public' not in c and not c.get('allow_unauthenticated') for c in hw['environments'].values()))
+check('worker scales from zero to at most 3', all(c['min_instances'] == 0 and 1 <= c['max_instances'] <= 3 for c in hw['environments'].values()))
+check('worker concurrency 1 and timeout 300', all(c['concurrency'] == 1 and c['timeout_seconds'] == 300 for c in hw['environments'].values()))
+check('worker sizing is 2 vCPU and 4Gi', hw['cpu'] == 2 and hw['memory'] == '4Gi')
+check('worker accounts are distinct from Core accounts', all({c['runtime_sa'], c['deployer_sa']}.isdisjoint(core_accounts) for c in hw['environments'].values()))
+check('worker accounts differ between environments', len({c[k] for c in hw['environments'].values() for k in ('runtime_sa', 'deployer_sa')}) == 4)
+check('worker queue is enqueued by the Core runtime account of the same env', all(c['core_runtime_sa'] == data['environments'][e]['runtime_sa'] for e, c in hw['environments'].items()))
+check('worker run endpoint uses IAM auth and R2 storage', hw['fixed_env']['WORKER_RUN_AUTH'] == 'iam' and hw['fixed_env']['STORAGE_DRIVER'] == 'r2')
+check('worker requires a successful upload', hw['fixed_env']['WORKER_REQUIRE_UPLOAD'] == 'true')
+check('worker job timeout is below the request timeout', int(hw['fixed_env']['JOB_TIMEOUT_SECONDS']) < 300)
+check('queue limits match the plan', hw['queue_limits'] == {'max_attempts': 3, 'min_backoff_seconds': 10, 'max_backoff_seconds': 60, 'max_concurrent_dispatches': 2, 'max_dispatches_per_second': 1})
+ws = rt.worker_settings(data, 'production')
+check('worker settings are env specific', ws['SERVICE'] == 'nasven-heavy-worker' and rt.worker_settings(data, 'staging')['QUEUE'] == 'nasven-jobs-staging')
+check('worker image lives in the shared repository', ws['IMAGE'].endswith('/nasven/heavy-worker'))
+check('worker secrets come from the Core registry', set(hw['protected_env']) <= {s['name'] for s in data['protected_env']})
+check('unknown worker environment rejected', raises(lambda: rt.worker_settings(data, 'dev')))
+
+
+def broken(mutate):
+    clone = copy.deepcopy(data)
+    mutate(clone)
+    return raises(lambda: rt.validate_heavy_worker(clone))
+
+
+check('validator rejects a public worker', broken(lambda d: d['heavy_worker']['environments']['production'].update(public=True)))
+check('validator rejects allow_unauthenticated', broken(lambda d: d['heavy_worker']['environments']['staging'].update(allow_unauthenticated=True)))
+check('validator rejects min instances above zero', broken(lambda d: d['heavy_worker']['environments']['staging'].update(min_instances=1)))
+check('validator rejects max instances above 3', broken(lambda d: d['heavy_worker']['environments']['staging'].update(max_instances=4)))
+check('validator rejects Core service account reuse', broken(lambda d: d['heavy_worker']['environments']['staging'].update(runtime_sa='nasven-core-staging-run')))
+check('validator rejects malformed account name', broken(lambda d: d['heavy_worker']['environments']['staging'].update(deployer_sa='Bad_Name')))
+check('validator rejects secret auth mode', broken(lambda d: d['heavy_worker']['fixed_env'].update(WORKER_RUN_AUTH='secret')))
+check('validator rejects a worker without required upload', broken(lambda d: d['heavy_worker']['fixed_env'].update(WORKER_REQUIRE_UPLOAD='false')))
+check('validator rejects job timeout at the request timeout', broken(lambda d: d['heavy_worker']['fixed_env'].update(JOB_TIMEOUT_SECONDS='300')))
+check('validator rejects unknown worker secret', broken(lambda d: d['heavy_worker']['protected_env'].append('NOT_REGISTERED')))
+
+good_worker = json.dumps({'CORE_API_URL': 'https://api.example.test', 'R2_ACCOUNT_ID': 'acct', 'R2_BUCKET': 'nasven-stage-media', 'R2_ENDPOINT': ' '})
+w_env, w_refs = rt.worker_render(data, 'staging', good_worker, all_versions)
+check('worker env keeps fixed values and drops blanks', w_env['WORKER_RUN_AUTH'] == 'iam' and 'R2_ENDPOINT' not in w_env and w_env['R2_BUCKET'] == 'nasven-stage-media')
+check('worker env pins the invoker account per environment (ID token email)', w_env['WORKER_EXPECTED_INVOKER_SA'] == 'nasven-core-staging-run@nasven.iam.gserviceaccount.com' and rt.worker_render(data, 'production', good_worker, all_versions)[0]['WORKER_EXPECTED_INVOKER_SA'] == 'nasven-core-prod-run@nasven.iam.gserviceaccount.com')
+check('worker env no longer relies on the public queue header', 'WORKER_EXPECTED_QUEUE' not in w_env)
+check('worker vars accept the OIDC audience URL only as https', rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'WORKER_OIDC_AUDIENCE': 'https://w.example.run.app'}))['WORKER_OIDC_AUDIENCE'] == 'https://w.example.run.app' and raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'WORKER_OIDC_AUDIENCE': 'http://w.example'}))))
+check('reconcile secret is optional and kept out of GitHub sync', [x for x in data['protected_env'] if x['name'] == 'JOB_RECONCILE_SECRET'][0].get('github', 'x') is None and not [x for x in data['protected_env'] if x['name'] == 'JOB_RECONCILE_SECRET'][0].get('required'))
+check('core vars accept the worker URL and quota variables', {'CLOUD_TASKS_WORKER_URL', 'JOB_QUOTA_USER_ACTIVE', 'JOB_QUOTA_ORG_ACTIVE', 'JOB_QUOTA_USER_PER_HOUR', 'JOB_QUOTA_ORG_PER_HOUR'} <= set(data['variables']['optional']))
+check('worker secret refs are pinned versions', w_refs.split(',') == [f'{n}=nasven-system-staging-{n.lower().replace("_", "-")}:3' for n in hw['protected_env']])
+check('worker refs exclude Core-only secrets', 'JWT_ACCESS_SECRET' not in w_refs and 'DATABASE_URL' not in w_refs)
+check('worker render blocks when a secret has no version', raises(lambda: rt.worker_render(data, 'staging', good_worker, lambda sid: None)))
+check('worker vars reject unknown names', raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'DATABASE_URL': 'x'}))))
+check('worker vars reject http Core URL', raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'CORE_API_URL': 'http://x'}))))
+check('worker vars require R2 settings', raises(lambda: rt.validate_worker_vars(data, json.dumps({'CORE_API_URL': 'https://x.example'}))))
+
+hwf = (ROOT / '.github/workflows/deploy-heavy-worker-cloud-run.yml').read_text(encoding='utf-8')
+check('worker workflow pins actions by SHA', all(re.fullmatch(r'[0-9a-f]{40}', u.split('@')[1]) for u in re.findall(r'uses: (\S+)', hwf)))
+check('worker workflow uses no GitHub secrets', not re.search(r'\$\{\{\s*secrets\.', hwf))
+check('worker workflow never makes the service public or edits its IAM policy', '--allow-unauthenticated' not in hwf and 'add-iam-policy-binding' not in hwf and 'set-iam-policy' not in hwf)
+check('worker workflow fails when the policy has a public member', 'get-iam-policy' in hwf and 'allUsers' in hwf and 'allAuthenticatedUsers' in hwf)
+check('worker workflow tests a no-traffic candidate before moving traffic', '--no-traffic --tag candidate' in hwf and hwf.index('Smoke test') < hwf.index('Move traffic to the tested revision') < hwf.index('Roll traffic back'))
+check('worker workflow deploys by digest', 'RepoDigests' in hwf and '--image "$IMAGE_REF"' in hwf)
+check('worker workflow deploys only from dispatch on main', "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" in hwf)
+check('worker workflow rejects unauthenticated requests in smoke test', 'unauthenticated' in hwf and '401' in hwf)
+check('worker workflow rolls back on failure', 'update-traffic' in hwf and 'if: failure()' in hwf)
+check('worker workflow runs the offline worker tests', all(t in hwf for t in ('test-job-dispatch-cloud-tasks.ts', 'test-job-callback-owner.ts', 'test_run_endpoint.py')))
+check('WIF condition allows the worker workflow', 'deploy-heavy-worker-cloud-run.yml@refs/heads/main' in wif_condition)
+check('bootstrap gates Cloud Tasks API behind a flag', 'ENABLE_CLOUD_TASKS_API' in boot and re.search(r'(?m)^\s*run gcloud services enable cloudtasks\.googleapis\.com$', boot) is not None)
+check('bootstrap gives the worker deployer no project-wide invoker', 'proj_role "$w_dep" roles/run.invoker' not in boot)
+check('bootstrap never grants allUsers', 'allUsers' not in boot)
+worker_section = boot[boot.index('if [[ "$COMPONENT" == worker ]]'):]
+worker_code = '\n'.join(l for l in worker_section.splitlines() if not l.lstrip().startswith('#'))
+check('bootstrap gives the worker deployer neither run.admin nor run.developer', 'roles/run.admin' not in worker_code and 'run.developer' not in worker_code)
+perms = re.search(r'WORKER_ROLE_PERMS=(\S+)', boot).group(1).split(',')
+check('worker deployer role has no invoke, IAM policy write or delete permission', not [p for p in perms if p in ('run.routes.invoke', 'run.services.setIamPolicy', 'run.services.delete', 'run.revisions.delete') or p.endswith('.setIamPolicy') or p.endswith('.delete')])
+check('worker deployer role is bound on the one worker service resource, not the project', 'run services add-iam-policy-binding "$w_svc"' in worker_section and '--role="projects/$PROJECT/roles/$WORKER_ROLE"' in worker_section and 'proj_role "$w_dep"' not in worker_section)
+check('worker deployer role cannot create services', 'run.services.create' not in perms)
+
+# Callback identity rendering (FEAT-003 needs JOB_CALLBACK_AUDIENCE and JOB_CALLBACK_WORKER_SA in Core).
+ct_vars = {**json.loads(good_vars), 'JOB_DISPATCH_MODE': 'cloud-tasks', 'JOB_CALLBACK_AUDIENCE': 'https://core.example.test/'}
+ev, _, _ = rt.render(data, 'staging', json.dumps(ct_vars), all_versions)
+check('cloud-tasks render derives the worker SA from the registry', ev['JOB_CALLBACK_WORKER_SA'] == 'nasven-worker-staging-run@nasven.iam.gserviceaccount.com')
+check('cloud-tasks render keeps the audience without a trailing slash', ev['JOB_CALLBACK_AUDIENCE'] == 'https://core.example.test')
+ev, _, _ = rt.render(data, 'production', json.dumps(ct_vars), all_versions)
+check('production uses the production worker SA', ev['JOB_CALLBACK_WORKER_SA'].startswith('nasven-worker-prod-run@'))
+check('cloud-tasks render needs an https audience', raises(lambda: rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUDIENCE': ''}), all_versions))
+      and raises(lambda: rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUDIENCE': 'http://core.example.test'}), all_versions)))
+check('cloud-tasks render refuses another worker SA', raises(lambda: rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_WORKER_SA': 'other@nasven.iam.gserviceaccount.com'}), all_versions)))
+ev, _, _ = rt.render(data, 'staging', good_vars, all_versions)
+check('VPS dispatch renders no callback identity', 'JOB_CALLBACK_WORKER_SA' not in ev)
+# Review v1 #1: secret callback mode under cloud-tasks dispatch would drop the ID token check.
+check('cloud-tasks render refuses JOB_CALLBACK_AUTH=secret', raises(lambda: rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'secret', 'JOB_CALLBACK_AUDIENCE': ''}), all_versions)))
+check('cloud-tasks render accepts an explicit JOB_CALLBACK_AUTH=iam', 'JOB_CALLBACK_WORKER_SA' in rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'iam'}), all_versions)[0])
+ev, _, _ = rt.render(data, 'staging', json.dumps({**json.loads(good_vars), 'JOB_CALLBACK_AUTH': 'secret'}), all_versions)
+check('VPS dispatch may keep secret callback mode', 'JOB_CALLBACK_WORKER_SA' not in ev)
+
+# Review v1 #3 and #4: separate callback and reconcile keys, mandatory with Cloud Tasks.
+def without(*names):
+    return lambda sid: None if any(rt.resource_id('staging', n) == sid for n in names) else '1'
+check('cloud-tasks render needs JOB_RECONCILE_SECRET', raises(lambda: rt.render(
+    data, 'staging', json.dumps(ct_vars), without('JOB_RECONCILE_SECRET'))))
+check('cloud-tasks render needs JOB_CALLBACK_SECRET', raises(lambda: rt.render(
+    data, 'staging', json.dumps(ct_vars), without('JOB_CALLBACK_SECRET'))))
+check('VPS dispatch still renders without the separate keys', bool(rt.render(
+    data, 'staging', good_vars, without('JOB_RECONCILE_SECRET', 'JOB_CALLBACK_SECRET'))))
+check('JOB_CALLBACK_SECRET is a Core registry secret, optional and kept out of GitHub sync', [x for x in data['protected_env'] if x['name'] == 'JOB_CALLBACK_SECRET'] == [{'name': 'JOB_CALLBACK_SECRET', 'github': None}])
+check('worker receives JOB_CALLBACK_SECRET through the registry', 'JOB_CALLBACK_SECRET' in hw['protected_env'])
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

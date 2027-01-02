@@ -20,6 +20,8 @@ on:
       - .github/workflows/deploy-core-cloud-run.yml
       - .github/workflows/gcp-secrets.yml
       - backend/tests/test-gcp-core-api-runtime.py
+      - backend/tests/test-gcp-wif-condition.py
+      - backend/tests/test-gcp-bootstrap-ledger.py
 
 permissions: {}
 
@@ -39,6 +41,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -IB backend/tests/test-gcp-core-api-runtime.py
+      - run: python3 -IB backend/tests/test-gcp-wif-condition.py
+      - run: python3 -IB backend/tests/test-gcp-bootstrap-ledger.py
       - run: bash -n infrastructure/gcp/bootstrap.sh
 
   deploy:

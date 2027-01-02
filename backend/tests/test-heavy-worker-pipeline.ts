@@ -9,6 +9,7 @@
  * 6. Verification of updated database record.
  */
 
+import { claim as claimJob, signedPost } from './job-callback-helper';
 import { app } from '../services/core-api/src/index';
 import { env } from '../services/core-api/src/core/config/env';
 
@@ -92,7 +93,7 @@ async function run() {
   const statusJson = await statusRes.json();
   assert(statusRes.status === 200 && statusJson.success, 'GET /jobs/:job_id returned 200 OK');
   assert(statusJson.data?.id === jobId, 'Job ID matches query');
-  assert(statusJson.data?.job_type === 'PDF_INVOICE', 'Job type is PDF_INVOICE');
+  assert(statusJson.data?.type === 'PDF_INVOICE', 'Job type is PDF_INVOICE');
   assert(statusJson.data?.status === 'PENDING', 'Database status confirmed as PENDING');
 
   // 4. List organization jobs
@@ -104,43 +105,24 @@ async function run() {
   assert(listRes.status === 200 && listJson.success, 'GET /jobs returned 200 OK');
   assert(Array.isArray(listJson.data) && listJson.data.length >= 1, 'Found at least 1 job for tenant');
 
-  // 5. Worker callback unauthorized without secret
+  // 5. Worker callback unauthorized without a signature
   const unauthRes = await app.request('/api/v1/jobs/internal/callback', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jobId, status: 'COMPLETED' }),
   });
-  assert(unauthRes.status === 403, 'Callback without secret rejected (403)');
+  assert(unauthRes.status === 403, 'Callback without signature rejected (403)');
 
-  // 6. Worker callback with invalid secret rejected
-  const badSecretRes = await app.request('/api/v1/jobs/internal/callback', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Internal-Secret': 'wrong-secret',
-    },
-    body: JSON.stringify({ jobId, status: 'COMPLETED' }),
-  });
-  assert(badSecretRes.status === 403, 'Callback with wrong secret rejected (403)');
+  // 6. Worker callback signed with the wrong key rejected
+  const badSecretRes = await signedPost(app, 'callback', { jobId, status: 'COMPLETED' }, '', 'wrong-key');
+  assert(badSecretRes.status === 403, 'Callback with wrong key rejected (403)');
 
-  // 7. Worker callback with valid secret succeeds
-  const callbackRes = await app.request('/api/v1/jobs/internal/callback', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
-    },
-    body: JSON.stringify({
-      jobId,
-      status: 'COMPLETED',
-      result: {
-        file_path: `/var/nasven/storage/private/invoices/invoice_${stamp}.pdf`,
-        file_size: 4096,
-        invoice_id: `INV-${stamp}`,
-        pages: 2,
-      },
-    }),
-  });
+  // 7. Claim, then a valid signed callback succeeds
+  const claimed = (await claimJob(app, jobId)).body;
+  const callbackRes = await signedPost(app, 'callback', {
+    jobId, status: 'COMPLETED', claimToken: claimed.claimToken, attempt: claimed.attempt,
+    result: { file_size: 4096, invoice_id: `INV-${stamp}`, pages: 2 },
+  }, claimed.claimToken);
   const callbackJson = await callbackRes.json();
   assert(callbackRes.status === 200 && callbackJson.success, 'Valid worker callback succeeded (200)');
 

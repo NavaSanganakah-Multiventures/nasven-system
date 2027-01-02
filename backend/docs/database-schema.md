@@ -253,6 +253,27 @@ Indexes: `idx_billing_invoices_org_created`, `idx_billing_invoices_org_status`, 
 | `is_verified` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` | Handshake verified flag |
 | `last_tested_at` | `TIMESTAMPTZ` | NULLABLE | Timestamp of last successful test ping |
 
+### `system_jobs` (Heavy Worker Jobs)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `UUID` | PRIMARY KEY | Job id (also the Cloud Task name `job-<id>`) |
+| `org_id` | `UUID` | NOT NULL FK `organizations(id)` ON DELETE CASCADE | Owning Organization |
+| `job_type` | `VARCHAR(80)` | NOT NULL | `PDF_INVOICE`, `PDF_REPORT`, `ASTROLOGY_*`, ... |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT `'PENDING'` | `PENDING` / `FAILED` / `COMPLETED` (`COMPLETED` is terminal) |
+| `payload` | `JSONB` | NOT NULL DEFAULT `'{}'` | Server-built payload (`ownerUserId`, `isPublicReport`) |
+| `result` | `JSONB` | NOT NULL DEFAULT `'{}'` | Worker result (storage key, file name) |
+| `output_file_id` | `UUID` | NULL FK `media_files(id)` ON DELETE SET NULL | Registered output, set once |
+| `error_message` | `TEXT` | NULL | Failure reason |
+| `claim_token` | `TEXT` | NULL | Fencing token of the current worker attempt (migration 0112). Cleared by the reconciler |
+| `lease_expires_at` | `TIMESTAMPTZ` | NULL | End of the current claim lease. A live lease blocks a second claim |
+| `attempt` | `INTEGER` | NOT NULL DEFAULT `0` | Claim counter. It is part of the output object key, so an attempt never overwrites another |
+| `output_sha256` | `CHAR(64)` | NULL | SHA-256 of the output PDF reported by the worker, recorded once |
+| `output_size` | `BIGINT` | NULL | Size in bytes of the output PDF |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
+
+Indexes: `idx_jobs_org_created`, `idx_jobs_status_type`. Migration `0112_system_jobs_claim_fencing.sql` only adds the five nullable or defaulted columns.
+
 ---
 
 ## 3. Maintenance Routine (`cleanup-cron.sql`)

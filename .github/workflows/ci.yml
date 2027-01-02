@@ -505,6 +505,9 @@ jobs:
           npx tsx backend/tests/test-storage-private-access.ts
           npx tsx backend/tests/test-deep-report-worker-down.ts
           npx tsx backend/tests/test-paid-report-tenant-mounted.ts
+          npx tsx backend/tests/test-job-create-mounted.ts
+          npx tsx backend/tests/test-job-fencing.ts
+          npx tsx backend/tests/test-job-callback-auth.ts
 
       - name: Execute Deep Report Access Suite
         env:
@@ -803,3 +806,47 @@ jobs:
       - name: Remove test database
         if: always() && env.CI_PG_PASSWORD != ''
         run: docker stop nasven-ci-db
+
+  job-quota-concurrency:
+    name: Job Quota Concurrency (PostgreSQL service container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      # Disposable database inside this job's VM. Trust auth, no credentials, not
+      # published outside the runner network.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: nasven_ci
+          POSTGRES_DB: nasven_quota
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nasven_ci -d nasven_quota"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22.24.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.24.0'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts --legacy-peer-deps
+
+      # 20 parallel requests over two connection pools, limit 3: exactly 3 admitted.
+      # With CI=true the test fails instead of skipping when DATABASE_URL is missing.
+      - name: Verify atomic job quota (check and insert in one transaction)
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
+        run: npx tsx backend/tests/test-job-quota-concurrency.ts

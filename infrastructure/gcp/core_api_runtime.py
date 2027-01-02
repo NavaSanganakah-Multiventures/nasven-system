@@ -12,6 +12,9 @@ Subcommands
                print the --set-secrets value pinned to numeric versions
   seed         --env E [--overwrite]   copy GitHub-provided env values into Secret Manager
   sync-github  [--apply]               copy production Secret Manager values into GitHub
+  worker-settings --env E              heavy worker service settings as KEY=value lines
+  worker-render   --env E --vars-file F --env-file OUT
+               validate the worker JSON, write its env-vars YAML, print pinned --set-secrets
 """
 import argparse
 import ipaddress
@@ -25,6 +28,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 MANIFEST = Path(__file__).with_name('core-api-runtime.json')
 NAME_RE = re.compile(r'^[A-Z][A-Z0-9_]*$')
+# Optional for the VPS path, mandatory with Cloud Tasks: separate keys, so the worker's
+# INTERNAL_WORKER_SECRET can neither sign callbacks nor sweep jobs.
+CLOUD_TASKS_REQUIRED = {'JOB_CALLBACK_SECRET', 'JOB_RECONCILE_SECRET'}
 RESERVED = {'PORT', 'K_SERVICE', 'K_REVISION', 'K_CONFIGURATION', 'DATABASE_POOL_MAX'}
 
 
@@ -37,7 +43,58 @@ def load(path=MANIFEST):
         raise SystemExit('Manifest names must be unique UPPER_SNAKE names')
     if RESERVED & set(every):
         raise SystemExit('Manifest must not set Cloud Run reserved names')
+    if 'heavy_worker' in data:
+        validate_heavy_worker(data)
     return data
+
+
+SA_RE = re.compile(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$')
+SERVICE_RE = re.compile(r'^[a-z][a-z0-9-]{0,48}[a-z0-9]$')
+
+
+def validate_heavy_worker(data):
+    """Guard rails for the private heavy worker: no public access, bounded scale, own identities."""
+    hw = data['heavy_worker']
+    core_sas = {e['runtime_sa'] for e in data['environments'].values()}
+    core_sas |= {e['deployer_sa'] for e in data['environments'].values()}
+    core_sas |= set(data['service_accounts'].values())
+    names = [s for s in hw['protected_env']]
+    known = {s['name'] for s in data['protected_env']}
+    if not set(names) <= known:
+        raise SystemExit('heavy_worker.protected_env must be Core registry secrets')
+    if set(hw['protected_env']) & (set(hw['variables']['required']) | set(hw['variables']['optional'])):
+        raise SystemExit('heavy_worker protected_env and variables must not overlap')
+    if set(hw['fixed_env']) & (set(hw['protected_env']) | set(hw['variables']['required']) | set(hw['variables']['optional']) | RESERVED):
+        raise SystemExit('heavy_worker fixed_env collides with secrets, variables or reserved names')
+    if hw['fixed_env'].get('WORKER_RUN_AUTH') != 'iam' or hw['fixed_env'].get('STORAGE_DRIVER') != 'r2':
+        raise SystemExit('heavy_worker must run with WORKER_RUN_AUTH=iam and STORAGE_DRIVER=r2')
+    if hw['fixed_env'].get('WORKER_REQUIRE_UPLOAD') != 'true':
+        raise SystemExit('heavy_worker must run with WORKER_REQUIRE_UPLOAD=true (Cloud Run disk is ephemeral)')
+    if int(hw['fixed_env']['JOB_TIMEOUT_SECONDS']) >= min(e['timeout_seconds'] for e in hw['environments'].values()):
+        raise SystemExit('JOB_TIMEOUT_SECONDS must stay below the Cloud Run timeout')
+    if set(hw['environments']) != set(data['environments']):
+        raise SystemExit('heavy_worker environments must match the Core environments')
+    seen = set()
+    for env, cfg in hw['environments'].items():
+        if 'public' in cfg or cfg.get('allow_unauthenticated'):
+            raise SystemExit('heavy_worker is private: no public flag is allowed')
+        if int(cfg['min_instances']) != 0 or not 1 <= int(cfg['max_instances']) <= 3:
+            raise SystemExit('heavy_worker needs min_instances 0 and max_instances between 1 and 3')
+        if not 1 <= int(cfg['concurrency']) <= 2 or int(cfg['timeout_seconds']) > 300:
+            raise SystemExit('heavy_worker concurrency must be 1 or 2 and timeout at most 300')
+        own = {cfg['runtime_sa'], cfg['deployer_sa']}
+        if len(own) != 2 or own & core_sas or own & seen:
+            raise SystemExit('heavy_worker service accounts must be distinct from Core and each other')
+        seen |= own
+        if not all(SA_RE.match(n) for n in own) or not SERVICE_RE.match(cfg['service']) or not SERVICE_RE.match(cfg['queue']):
+            raise SystemExit('heavy_worker service, queue or service account name is malformed')
+        if cfg['core_runtime_sa'] != data['environments'][env]['runtime_sa']:
+            raise SystemExit('heavy_worker core_runtime_sa must be the Core runtime account of the same environment')
+        if cfg['service'] == data['environments'][env]['service']:
+            raise SystemExit('heavy_worker service must differ from the Core service')
+    limits = hw['queue_limits']
+    if not 1 <= int(limits['max_attempts']) <= 5 or int(limits['max_concurrent_dispatches']) > int(hw['environments']['production']['max_instances']):
+        raise SystemExit('heavy_worker queue limits are out of range')
 
 
 def environment(data, env):
@@ -71,6 +128,84 @@ def settings(data, env):
         'TIMEOUT': str(int(cfg['timeout_seconds'])),
         'VARS_RESOURCE': vars_resource_id(env),
     }
+
+
+def worker_vars_resource_id(env):
+    return f'nasven-system-{env}-heavy-worker-vars'
+
+
+def worker_settings(data, env):
+    hw = data['heavy_worker']
+    cfg = hw['environments'].get(env)
+    if cfg is None:
+        raise SystemExit(f'Unknown environment: {env}')
+    project, region = data['project'], data['region']
+    return {
+        'PROJECT': project,
+        'REGION': region,
+        'SERVICE': cfg['service'],
+        'IMAGE': f"{region}-docker.pkg.dev/{project}/{data['artifact_repository']}/{hw['image']}",
+        'SOURCE_DIR': hw['source_dir'],
+        'RUNTIME_SA': f"{cfg['runtime_sa']}@{project}.iam.gserviceaccount.com",
+        'DEPLOYER_SA': f"{cfg['deployer_sa']}@{project}.iam.gserviceaccount.com",
+        'CORE_RUNTIME_SA': f"{cfg['core_runtime_sa']}@{project}.iam.gserviceaccount.com",
+        'QUEUE': cfg['queue'],
+        'CPU': str(int(hw['cpu'])),
+        'MEMORY': hw['memory'],
+        'MIN_INSTANCES': str(int(cfg['min_instances'])),
+        'MAX_INSTANCES': str(int(cfg['max_instances'])),
+        'CONCURRENCY': str(int(cfg['concurrency'])),
+        'TIMEOUT': str(int(cfg['timeout_seconds'])),
+        'VARS_RESOURCE': worker_vars_resource_id(env),
+    }
+
+
+def validate_worker_vars(data, raw):
+    hw = data['heavy_worker']
+    try:
+        values = json.loads(raw)
+    except ValueError as exc:
+        raise SystemExit('heavy-worker-vars is not valid JSON') from exc
+    if not isinstance(values, dict):
+        raise SystemExit('heavy-worker-vars must be a JSON object')
+    allowed = set(hw['variables']['required'] + hw['variables']['optional'])
+    unknown = sorted(set(values) - allowed)
+    if unknown:
+        raise SystemExit('heavy-worker-vars has names outside the registry: ' + ', '.join(unknown))
+    if any(not isinstance(v, str) for v in values.values()):
+        raise SystemExit('heavy-worker-vars values must be strings')
+    values = {k: v.strip() for k, v in values.items() if v.strip()}
+    missing = [k for k in hw['variables']['required'] if k not in values]
+    if missing:
+        raise SystemExit('heavy-worker-vars is missing required names: ' + ', '.join(missing))
+    for name in ('CORE_API_URL', 'WORKER_OIDC_AUDIENCE'):
+        if name in values:
+            url = urlsplit(values[name])
+            if url.scheme != 'https' or not url.hostname or url.username or url.password:
+                raise SystemExit(f'{name} must be a plain https URL')
+    return values
+
+
+def worker_render(data, env, raw_vars, resolve=None):
+    resolve = resolve or latest_version
+    hw = data['heavy_worker']
+    worker_settings(data, env)
+    env_vars = dict(hw['fixed_env'])
+    env_vars.update(validate_worker_vars(data, raw_vars))
+    # iam mode: the only account whose Google ID token /internal/jobs/run accepts.
+    # The audience (service URL) is WORKER_OIDC_AUDIENCE from the worker vars.
+    env_vars['WORKER_EXPECTED_INVOKER_SA'] = f"{hw['environments'][env]['core_runtime_sa']}@{data['project']}.iam.gserviceaccount.com"
+    refs, missing = [], []
+    for name in hw['protected_env']:
+        sid = resource_id(env, name)
+        version = resolve(sid)
+        if version:
+            refs.append(f'{name}={sid}:{version}')
+        else:
+            missing.append(name)
+    if missing:
+        raise SystemExit('Secret Manager has no enabled version for worker secrets: ' + ', '.join(missing))
+    return env_vars, ','.join(refs)
 
 
 def validate_vars(data, raw):
@@ -109,19 +244,47 @@ def latest_version(sid):
     return name if name.isdigit() else None
 
 
+def callback_settings(data, env, values):
+    """Worker callback identity for Core, only with Cloud Tasks dispatch (iam auth is the only mode allowed).
+
+    JOB_CALLBACK_WORKER_SA is the registry worker runtime account of the same
+    environment, so it cannot be mistyped or point at another identity; another
+    value in core-api-vars is refused. JOB_CALLBACK_AUDIENCE is the Core URL the
+    worker calls (its CORE_API_URL). Cloud Run fixes that URL only after the first
+    deploy, so it stays an operator value, and it is required here.
+    """
+    if values.get('JOB_DISPATCH_MODE') != 'cloud-tasks':
+        return {}
+    if values.get('JOB_CALLBACK_AUTH', 'iam') != 'iam':
+        raise SystemExit('JOB_CALLBACK_AUTH must be iam (or unset) when JOB_DISPATCH_MODE=cloud-tasks; secret mode drops the ID token check')
+    worker = data.get('heavy_worker', {}).get('environments', {}).get(env)
+    if not worker:
+        raise SystemExit('cloud-tasks dispatch needs the heavy_worker registry section')
+    sa = f"{worker['runtime_sa']}@{data['project']}.iam.gserviceaccount.com"
+    if values.get('JOB_CALLBACK_WORKER_SA', sa) != sa:
+        raise SystemExit('JOB_CALLBACK_WORKER_SA must be the registry worker runtime account; remove it from core-api-vars')
+    audience = values.get('JOB_CALLBACK_AUDIENCE', '')
+    url = urlsplit(audience)
+    if url.scheme != 'https' or not url.hostname or url.username or url.password or url.path not in ('', '/'):
+        raise SystemExit('JOB_CALLBACK_AUDIENCE must be the plain https Core service URL when JOB_DISPATCH_MODE=cloud-tasks')
+    return {'JOB_CALLBACK_WORKER_SA': sa, 'JOB_CALLBACK_AUDIENCE': audience.rstrip('/')}
+
+
 def render(data, env, raw_vars, resolve=latest_version):
     cfg = environment(data, env)
     values = validate_vars(data, raw_vars)
     env_vars = dict(data['fixed_env'])
     env_vars['DATABASE_POOL_MAX'] = str(int(cfg['pool_max']))
     env_vars.update(values)
+    env_vars.update(callback_settings(data, env, values))
     refs, missing, skipped = [], [], []
+    queue_required = CLOUD_TASKS_REQUIRED if values.get('JOB_DISPATCH_MODE') == 'cloud-tasks' else set()
     for item in data['protected_env']:
         sid = resource_id(env, item['name'])
         version = resolve(sid)
         if version:
             refs.append(f"{item['name']}={sid}:{version}")
-        elif item.get('required'):
+        elif item.get('required') or item['name'] in queue_required:
             missing.append(item['name'])
         else:
             skipped.append(item['name'])
@@ -254,7 +417,8 @@ def print_report(report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github'])
+    parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
+                                            'worker-settings', 'worker-render'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
     parser.add_argument('--env-file')
@@ -275,6 +439,15 @@ def main(argv=None):
         env_vars, refs, skipped = render(data, args.env, Path(args.vars_file).read_text(encoding='utf-8'))
         write_env_file(args.env_file, env_vars)
         print(f'optional secrets not set ({len(skipped)}): ' + (', '.join(skipped) or '-'), file=sys.stderr)
+        print(refs)
+    elif args.command == 'worker-settings':
+        for key, value in worker_settings(data, args.env).items():
+            print(f'{key}={value}')
+    elif args.command == 'worker-render':
+        if not args.vars_file or not args.env_file:
+            raise SystemExit('worker-render needs --vars-file and --env-file')
+        env_vars, refs = worker_render(data, args.env, Path(args.vars_file).read_text(encoding='utf-8'))
+        write_env_file(args.env_file, env_vars)
         print(refs)
     elif args.command == 'seed':
         print_report(seed(data, args.env, args.overwrite))
