@@ -16,6 +16,8 @@ Subcommands
   worker-render   --env E --vars-file F --env-file OUT
                validate the worker JSON, write its env-vars YAML, print pinned --set-secrets
   scheduler-settings --env E           Cloud Scheduler settings and JOB=... lines (no secrets)
+  scheduler-audience --env E --url U   validate the Core URL used as OIDC audience, print the Core
+                                       variables JSON (SCHEDULER_AUTH, audience, account email)
 """
 import argparse
 import ipaddress
@@ -168,6 +170,31 @@ def scheduler_settings(data, env):
         'DEFAULT_ENABLED': 'true' if cfg.get('default_enabled') else 'false',
     }
     return out
+
+
+AUDIENCE_RE = re.compile(r'^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$')
+
+
+def scheduler_audience(data, env, url):
+    """The exact OIDC audience: the https origin of this environment's Core service, nothing else.
+
+    No path, query, fragment, credentials or trailing slash, because Core compares the string exactly
+    (SCHEDULER_OIDC_AUDIENCE). Empty or malformed input fails; nothing is guessed or defaulted."""
+    if not isinstance(url, str) or url != url.strip() or not url:
+        raise SystemExit('scheduler audience is empty or has surrounding whitespace')
+    if not AUDIENCE_RE.match(url):
+        raise SystemExit('scheduler audience must be an https origin without path, query or trailing slash')
+    scheduler_settings(data, env)
+    return url
+
+
+def scheduler_core_vars(data, env, url):
+    """The non-secret Core variables a scheduler-driven Core needs (same names env.scheduler.ts reads)."""
+    return {
+        'SCHEDULER_AUTH': 'oidc',
+        'SCHEDULER_OIDC_AUDIENCE': scheduler_audience(data, env, url),
+        'SCHEDULER_INVOKER_SA': scheduler_settings(data, env)['SCHEDULER_SA'],
+    }
 
 
 def scheduler_jobs(data, env):
@@ -500,9 +527,11 @@ def print_report(report):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
-                                            'worker-settings', 'worker-render', 'scheduler-settings'])
+                                            'worker-settings', 'worker-render', 'scheduler-settings',
+                                            'scheduler-audience'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
+    parser.add_argument('--url')
     parser.add_argument('--env-file')
     parser.add_argument('--overwrite', action='store_true')
     parser.add_argument('--apply', action='store_true')
@@ -530,6 +559,8 @@ def main(argv=None):
             print(f'{key}={value}')
         for line in scheduler_jobs(data, args.env):
             print(f'JOB={line}')
+    elif args.command == 'scheduler-audience':
+        print(json.dumps(scheduler_core_vars(data, args.env, args.url), indent=2))
     elif args.command == 'worker-render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('worker-render needs --vars-file and --env-file')
