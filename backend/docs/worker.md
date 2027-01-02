@@ -283,7 +283,7 @@ storage access rules.
 
 Stuck jobs: when every queue attempt fails without a callback the row stays
 PENDING. `POST /api/v1/jobs/internal/reconcile` (OIDC, or with explicit `SCHEDULER_AUTH=secret` on a VPS the header `X-Internal-Secret` with `JOB_RECONCILE_SECRET`; body `{"olderThanMinutes": 60}`, at most 1 KB) marks such rows FAILED and clears
-their fencing token, so a late callback is rejected. It only touches Cloud Tasks job types that a worker claimed and whose lease ended at least the floor ago (60 minutes by default, `JOB_RECONCILE_MIN_MINUTES`), never a job still waiting in the queue or holding a live lease, and at most 100 rows per call. The worker's `INTERNAL_WORKER_SECRET` is never accepted there. The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
+their fencing token, so a late callback is rejected. It only touches Cloud Tasks job types that a worker claimed and whose lease ended at least the floor ago (60 minutes by default, `JOB_RECONCILE_MIN_MINUTES`), never a job holding a live lease, and at most 100 rows per call. A row with no claim token (never claimed, or released) is failed only when untouched for the floor plus 120 minutes (180 by default), so a lost task stops counting as active quota. The worker's `INTERNAL_WORKER_SECRET` is never accepted there. The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
 `infrastructure/gcp/scheduler-runbook.md` but is created paused and not deployed;
 until it is approved and resumed, run the sweep manually. With
 `SCHEDULER_AUTH=oidc` the route takes a Google ID token and ignores secrets; an unset or unknown `SCHEDULER_AUTH` denies every call. Re-dispatching a job id inside Cloud Tasks' name

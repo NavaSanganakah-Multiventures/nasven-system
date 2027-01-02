@@ -20,7 +20,7 @@ import { EventBus } from '../services/core-api/src/core/events/event.bus';
 import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
 import { checkSchedulerAuthAtStartup } from '../services/core-api/src/core/config/env.scheduler';
 import { metrics } from '../services/core-api/src/core/observability/metrics.registry';
-import { failStalePendingJobs, RECONCILE_BATCH_LIMIT } from '../services/core-api/src/modules/jobs/jobs.reconcile';
+import { failStalePendingJobs, ORPHAN_EXTRA_MINUTES, RECONCILE_BATCH_LIMIT } from '../services/core-api/src/modules/jobs/jobs.reconcile';
 
 const TICK = '/api/v1/system/internal/cron/outbox-tick';
 const RECON = '/api/v1/jobs/internal/reconcile';
@@ -356,12 +356,14 @@ async function reconcile() {
   let seen: unknown[] = [];
   let sql = '';
   await failStalePendingJobs(async (s, p = []) => { sql = s; seen = p; return { rows: [], rowCount: 0, command: 'UPDATE' } as any; }, 15);
-  check(/status = 'PENDING'/.test(sql) && /claim_token IS NOT NULL/.test(sql) && /lease_expires_at < CURRENT_TIMESTAMP - make_interval/.test(sql) && seen[0] === 15,
-    'reconcile SQL only targets claimed PENDING rows whose lease expired before the floor');
+  check(/status = 'PENDING'/.test(sql) && /claim_token IS NOT NULL AND lease_expires_at < CURRENT_TIMESTAMP - make_interval/.test(sql) && seen[0] === 15,
+    'reconcile SQL targets claimed PENDING rows whose lease expired before the floor');
+  check(/claim_token IS NULL AND updated_at < CURRENT_TIMESTAMP - make_interval\(mins => \$1::int \+ \$3::int\)/.test(sql) && seen[2] === ORPHAN_EXTRA_MINUTES && ORPHAN_EXTRA_MINUTES >= 60,
+    'reconcile SQL fails never-claimed rows only after the floor plus a long horizon, counted from the last update', JSON.stringify(seen));
   check(/job_type = ANY\(\$2::text\[\]\)/.test(sql) && Array.isArray(seen[1]) && (seen[1] as string[]).includes('PDF_REPORT') && !(seen[1] as string[]).includes('BULK_IMPORT') && !(seen[1] as string[]).includes('OCR_EXTRACT'),
     'reconcile only targets Cloud Tasks job types', JSON.stringify(seen[1]));
   check(new RegExp(`LIMIT ${RECONCILE_BATCH_LIMIT}\\b`).test(sql) && RECONCILE_BATCH_LIMIT === 100 && /FOR UPDATE SKIP LOCKED/.test(sql), 'reconcile batch is capped at 100 and skips locked rows');
-  check(/j\.claim_token = stale\.claim_token/.test(sql) && /claim_token = NULL/.test(sql), 'reconcile only fails the row whose fencing token it selected, and clears it');
+  check(/j\.claim_token IS NOT DISTINCT FROM stale\.claim_token/.test(sql) && /claim_token = NULL/.test(sql), 'reconcile only fails the row whose fencing token it selected, and clears it');
   check(!/created_at/.test(sql), 'reconcile does not fail rows by creation age (queue wait)');
   const good = { 'X-Internal-Secret': RECON_SECRET, 'Content-Type': 'application/json' };
   let params: unknown[] = [];

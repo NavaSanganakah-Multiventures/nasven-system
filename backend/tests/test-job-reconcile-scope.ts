@@ -1,8 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Reconcile scope against a real PostgreSQL (#978 review): the sweep fails only Cloud Tasks job
- * types whose worker claim expired at least the floor ago, never a job still waiting in the
- * queue or holding a live lease, and at most 100 rows per call.
+ * types whose worker claim expired at least the floor ago, or that were never claimed and untouched for
+ * floor + ORPHAN_EXTRA_MINUTES, never a job still waiting in the queue or holding a live lease, and at most 100 rows per call.
  *
  * Needs a disposable PostgreSQL: DATABASE_URL=postgres://user@host:5432/db. Works only in its
  * own throwaway schema on a minimal system_jobs table, so it needs no migrations.
@@ -40,11 +40,12 @@ async function main() {
       created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
     const orgA = randomUUID();
     const orgB = randomUUID();
-    const add = async (org: string, type: string, claimed: boolean, leaseAgoMin: number | null, createdAgoMin = 600) => {
+    const add = async (org: string, type: string, claimed: boolean, leaseAgoMin: number | null, createdAgoMin = 30) => {
       const id = randomUUID();
       await pool.query(
-        `INSERT INTO system_jobs (id, org_id, job_type, claim_token, lease_expires_at, attempt, created_at)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP - make_interval(mins => $5::int), 1, CURRENT_TIMESTAMP - make_interval(mins => $6::int))`,
+        `INSERT INTO system_jobs (id, org_id, job_type, claim_token, lease_expires_at, attempt, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP - make_interval(mins => $5::int), 1, CURRENT_TIMESTAMP - make_interval(mins => $6::int),
+                 CURRENT_TIMESTAMP - make_interval(mins => $6::int))`,
         [id, org, type, claimed ? 'tok-' + id : null, leaseAgoMin ?? 0, createdAgoMin]
       );
       if (leaseAgoMin === null) await pool.query('UPDATE system_jobs SET lease_expires_at = NULL WHERE id = $1', [id]);
@@ -53,7 +54,10 @@ async function main() {
     const status = async (id: string) => (await pool.query('SELECT status, claim_token FROM system_jobs WHERE id = $1', [id])).rows[0];
     const q = (sql: string, params?: unknown[]) => pool.query(sql, params) as any;
 
-    const queued = await add(orgA, 'PDF_REPORT', false, null);            // old, never claimed: still in the queue
+    const queued = await add(orgA, 'PDF_REPORT', false, null, 150);       // never claimed, 150 min old: still in the queue or retrying
+    const orphan = await add(orgA, 'PDF_REPORT', false, null, 240);       // never claimed, 240 min old (floor 60 + 120 + margin): its task is gone
+    const orphanReleased = await add(orgB, 'ASTROLOGY_REPORT', false, null, 240); // claim released long ago, no retry came
+    const orphanUnsafe = await add(orgA, 'BULK_IMPORT', false, null, 240);  // not a Cloud Tasks type, never swept
     const live = await add(orgA, 'PDF_REPORT', true, -5);                  // lease ends in 5 minutes
     const recent = await add(orgA, 'PDF_REPORT', true, 30);                // lease ended 30 min ago: retry chain may be running
     const stale = await add(orgA, 'PDF_REPORT', true, 90);                 // lease ended 90 min ago
@@ -62,8 +66,8 @@ async function main() {
     const unknownType = await add(orgA, 'SOMETHING_ELSE', true, 90);
 
     const failed = await failStalePendingJobs(q, 60);
-    assert.deepEqual(new Set(failed), new Set([stale, staleOtherOrg]), 'only expired, claimed, Cloud Tasks jobs past the floor are failed');
-    for (const id of [queued, live, recent, unsafeType, unknownType]) assert.equal((await status(id)).status, 'PENDING', 'untouched job stays PENDING');
+    assert.deepEqual(new Set(failed), new Set([stale, staleOtherOrg, orphan, orphanReleased]), 'only expired claims and long-orphaned Cloud Tasks jobs are failed');
+    for (const id of [queued, live, recent, unsafeType, unknownType, orphanUnsafe]) assert.equal((await status(id)).status, 'PENDING', 'untouched job stays PENDING');
     const done = await status(stale);
     assert.equal(done.status, 'FAILED');
     assert.equal(done.claim_token, null, 'fencing token is cleared so a late callback is rejected');
