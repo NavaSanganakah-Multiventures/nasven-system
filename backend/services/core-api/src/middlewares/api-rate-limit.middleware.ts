@@ -10,13 +10,15 @@
  * - The two Cloud Scheduler routes are exempt by exact path. On Cloud Run the
  *   socket peer may be one shared Google front-end address, which would put every
  *   caller in one bucket and let anyone 429 the scheduler. They are not open:
- *   scheduler-auth.middleware.ts answers 405/413/401 before any key fetch or data work.
+ *   scheduler-abuse-guard.ts bounds pre-auth work (shape screen, per-instance budget for
+ *   failed verifications, capped JWKS fetches) and never uses the client IP (UNVERIFIED).
  * - In-memory Map with lazy request-time pruning; no timers, so the same
  *   file runs on the VPS pool and on Workers isolates unchanged (Rule 18).
  */
 
 import type { Context, Next } from 'hono';
 import { extractClientIp } from '../core/security/ip-guard';
+import { SCHEDULER_PATHS } from './scheduler-abuse-guard';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 240;
@@ -33,13 +35,8 @@ const exemptPrefixes = [
 
 const buckets = new Map<string, { count: number; windowStart: number }>();
 
-const exemptPaths = new Set([
-  '/api/v1/system/internal/cron/outbox-tick',
-  '/api/v1/jobs/internal/reconcile',
-]);
-
 function isExempt(path: string): boolean {
-  return exemptPaths.has(path) || exemptPrefixes.some((prefix) => path.startsWith(prefix));
+  return SCHEDULER_PATHS.has(path) || exemptPrefixes.some((prefix) => path.startsWith(prefix));
 }
 
 function pruneStaleBuckets(now: number): void {

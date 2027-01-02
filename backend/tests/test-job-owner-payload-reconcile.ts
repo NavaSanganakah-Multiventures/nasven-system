@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildJobPayload } from '../services/core-api/src/modules/jobs/jobs.policy';
-import { failStalePendingJobs, staleMinutes } from '../services/core-api/src/modules/jobs/jobs.reconcile';
+import { failStalePendingJobs, RECONCILE_JOB_TYPES, staleMinutes } from '../services/core-api/src/modules/jobs/jobs.reconcile';
 
 const CALLER = '22222222-2222-4222-8222-222222222222';
 
@@ -58,8 +58,10 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   }, 30);
   assert.deepEqual(ids, ['a', 'b']);
   assert.match(seen!.sql, /status = 'PENDING'/);
-  assert.match(seen!.sql, /created_at </);
-  assert.deepEqual(seen!.params, [30]);
+  assert.match(seen!.sql, /claim_token IS NOT NULL/);
+  assert.match(seen!.sql, /lease_expires_at < CURRENT_TIMESTAMP - make_interval/);
+  assert.doesNotMatch(seen!.sql, /created_at/, 'queue wait must not fail a job');
+  assert.deepEqual(seen!.params, [30, RECONCILE_JOB_TYPES]);
 });
 
 function fakeContext(secret: string | undefined) {
@@ -81,13 +83,17 @@ async function guard(secret: string | undefined): Promise<any> {
   return passed ? 'next' : res;
 }
 
+const dedicatedProbe = crypto.randomBytes(8).toString('hex');
+
 test('reconcile route rejects a missing or wrong secret and never reaches the handler', async () => {
   const { env } = await import('../services/core-api/src/core/config/env');
   delete process.env.JOB_RECONCILE_SECRET;
   delete process.env.SCHEDULER_AUTH;
+  assert.equal((await guard(dedicatedProbe)).status, 503, 'no explicit mode: denied');
+  process.env.SCHEDULER_AUTH = 'secret';
   assert.equal((await guard(undefined)).status, 401);
   assert.equal((await guard('wrong')).status, 403);
-  assert.equal(await guard(env.INTERNAL_WORKER_SECRET), 'next', 'worker secret works until a dedicated secret is set');
+  assert.equal((await guard(env.INTERNAL_WORKER_SECRET)).status, 403, 'worker secret is never accepted, even with no dedicated secret');
   // With a dedicated secret, the worker's own secret no longer works.
   const dedicated = crypto.randomBytes(24).toString('hex');
   process.env.JOB_RECONCILE_SECRET = dedicated;
@@ -96,6 +102,7 @@ test('reconcile route rejects a missing or wrong secret and never reaches the ha
     assert.equal(await guard(dedicated), 'next');
   } finally {
     delete process.env.JOB_RECONCILE_SECRET;
+    delete process.env.SCHEDULER_AUTH;
   }
 });
 
@@ -103,10 +110,12 @@ test('cloud-tasks mode refuses reconcile without JOB_RECONCILE_SECRET, even with
   const { env } = await import('../services/core-api/src/core/config/env');
   delete process.env.JOB_RECONCILE_SECRET;
   process.env.JOB_DISPATCH_MODE = 'cloud-tasks';
+  process.env.SCHEDULER_AUTH = 'secret';
   try {
     assert.equal((await guard(env.INTERNAL_WORKER_SECRET)).status, 403);
     assert.equal((await guard(undefined)).status, 401);
   } finally {
     delete process.env.JOB_DISPATCH_MODE;
+    delete process.env.SCHEDULER_AUTH;
   }
 });

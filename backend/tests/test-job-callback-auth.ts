@@ -10,7 +10,7 @@ import jwt from 'jsonwebtoken';
 import { Hono } from 'hono';
 import { workerCallback, workerClaim, workerRelease, type InternalDeps } from '../services/core-api/src/modules/jobs/jobs.internal';
 import { signCallback, SIGNATURE_HEADER } from '../services/core-api/src/modules/jobs/jobs.callback-auth';
-import { GoogleKeysUnavailable, resetGoogleKeyCache, verifyGoogleIdToken } from '../services/core-api/src/core/security/google-id-token';
+import { GoogleKeysUnavailable, GoogleTokenMalformed, resetGoogleKeyCache, verifyGoogleIdToken } from '../services/core-api/src/core/security/google-id-token';
 
 const SECRET = randomBytes(24).toString('hex');
 process.env.JOB_CALLBACK_SECRET = SECRET;
@@ -177,7 +177,13 @@ test('Google ID token verifier: signature, issuer, audience, expiry, email, algo
   await reject('unknown kid', jwt.sign({ aud: AUD }, privateKey, { algorithm: 'RS256', keyid: 'nope' }));
   await reject('HS256 with the public key as secret', jwt.sign({ iss: 'accounts.google.com', aud: AUD, email: WORKER_SA, email_verified: true },
     jwk.n!, { algorithm: 'HS256', keyid: 'k1' }));
+  await reject('no exp claim', jwt.sign({ iss: 'https://accounts.google.com', aud: AUD, email: WORKER_SA, email_verified: true }, privateKey, { algorithm: 'RS256', keyid: 'k1', noTimestamp: true }));
   await reject('alg none', `${Buffer.from('{"alg":"none","kid":"k1"}').toString('base64url')}.${Buffer.from(JSON.stringify({ aud: AUD })).toString('base64url')}.`);
+  resetGoogleKeyCache();
+  await assert.rejects(verifyGoogleIdToken(mint({}), '', deps), /audience/, 'an empty audience is refused');
+  await assert.rejects(verifyGoogleIdToken(jwt.sign({ aud: AUD }, jwk.n!, { algorithm: 'HS256', keyid: 'k1' }), AUD, deps), GoogleTokenMalformed, 'non RS256 is reported as malformed');
+  resetGoogleKeyCache();
+  await assert.rejects(verifyGoogleIdToken(mint({}), AUD, { ...deps, fetchFn: (async () => new Response(JSON.stringify({ keys: [] }), { status: 200 })) as typeof fetch }), GoogleKeysUnavailable, 'an empty key list is unavailable, not a verdict');
   resetGoogleKeyCache();
   await assert.rejects(verifyGoogleIdToken(mint({}), AUD, { ...deps, fetchFn: (async () => new Response('x', { status: 500 })) as typeof fetch }), GoogleKeysUnavailable);
   resetGoogleKeyCache();

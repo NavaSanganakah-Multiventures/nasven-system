@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -49,6 +50,10 @@ async function runSmoke(port: number, entry: string, loader: string, isolated: s
       RUNTIME: 'node-vps',
       PORT: String(port),
       USE_REAL_DB: 'false',
+      // Cloud Run needs explicit OIDC with an exact audience and service account; anything else answers 503.
+      SCHEDULER_AUTH: 'oidc',
+      SCHEDULER_OIDC_AUDIENCE: 'https://core.example.test',
+      SCHEDULER_INVOKER_SA: 'scheduler@proj.iam.gserviceaccount.com',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -82,6 +87,10 @@ async function runSmoke(port: number, entry: string, loader: string, isolated: s
       method: 'POST', signal: AbortSignal.timeout(2000),
     });
     assert.equal(denied.status, 401, 'An unauthenticated tick must be denied');
+    const withSecret = await fetch(base + '/api/v1/system/internal/cron/outbox-tick', {
+      method: 'POST', headers: { 'X-Internal-Secret': randomBytes(16).toString('hex') }, signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(withSecret.status, 401, 'A secret header is ignored in oidc mode');
     // Allow the previous five-second Node interval to have fired, if retained.
     await new Promise(resolve => setTimeout(resolve, 5500));
     assert.match(output, /in-process timer disabled; external trigger required/);

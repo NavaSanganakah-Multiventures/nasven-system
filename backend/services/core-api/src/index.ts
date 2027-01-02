@@ -7,6 +7,7 @@
 
 import { Hono, type Context, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { SCHEDULER_PATHS } from './middlewares/scheduler-abuse-guard';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { observabilityMiddleware } from './middlewares/observability.middleware';
 import { metricsHandler } from './core/observability/metrics.handler';
@@ -48,6 +49,8 @@ app.use('*', apiRateLimitMiddleware);
 // the 25 MB storage upload was size-checked only after full buffering).
 // Storage uploads get a larger cap; everything else 10 MB.
 app.use('*', (c, next) => {
+  // The two scheduler routes bound their body themselves (1 KB, 413) after auth: scheduler-auth.middleware.ts.
+  if (SCHEDULER_PATHS.has(c.req.path)) return next();
   const maxSize = c.req.path.startsWith('/api/v1/storage/') ? 30 * 1024 * 1024 : 10 * 1024 * 1024;
   return bodyLimit({ maxSize })(c, next);
 });
