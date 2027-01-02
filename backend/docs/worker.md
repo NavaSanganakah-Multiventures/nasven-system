@@ -238,7 +238,7 @@ only); worker `test_run_endpoint.py`, `test_pdf_keys.py`, `test_callback_client.
 > `JOB_DISPATCH_MODE=cloud-tasks` only (not deployed): a durable queue, object
 > keys per job for astrology and invoice jobs, owner-based registration and a
 > stale-PENDING sweep now exist in code. Still missing: idempotency for bulk
-> import and OCR, and any automatic scheduler for the sweep. The direct (VPS)
+> import and OCR, and a deployed automatic scheduler for the sweep (the job is defined, paused). The direct (VPS)
 > path is unchanged: it still accepts background work after HTTP 202 and has
 > none of these guarantees. Do not cut over or retire the VPS based on the
 > callback test alone.
@@ -285,8 +285,10 @@ storage access rules.
 Stuck jobs: when every queue attempt fails without a callback the row stays
 PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
 body `{"olderThanMinutes": 30}`, minimum 20) marks such rows FAILED and clears
-their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. With `JOB_DISPATCH_MODE=cloud-tasks`, `JOB_RECONCILE_SECRET` is required: without it the endpoint answers 403 to everyone (the worker's `INTERNAL_WORKER_SECRET` is never accepted there). No scheduler is provisioned; run it
-manually or attach one later. Re-dispatching a job id inside Cloud Tasks' name
+their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. With `JOB_DISPATCH_MODE=cloud-tasks`, `JOB_RECONCILE_SECRET` is required: without it the endpoint answers 403 to everyone (the worker's `INTERNAL_WORKER_SECRET` is never accepted there). The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
+`infrastructure/gcp/scheduler-runbook.md` but is created paused and not deployed;
+until it is approved and resumed, run the sweep manually. With
+`SCHEDULER_AUTH=oidc` the route takes a Google ID token instead of the secret. Re-dispatching a job id inside Cloud Tasks' name
 retention window returns 409 and is treated as success without running.
 
 Modes at a glance:

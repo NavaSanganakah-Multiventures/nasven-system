@@ -15,6 +15,7 @@ Subcommands
   worker-settings --env E              heavy worker service settings as KEY=value lines
   worker-render   --env E --vars-file F --env-file OUT
                validate the worker JSON, write its env-vars YAML, print pinned --set-secrets
+  scheduler-settings --env E           Cloud Scheduler settings and JOB=... lines (no secrets)
 """
 import argparse
 import ipaddress
@@ -45,6 +46,8 @@ def load(path=MANIFEST):
         raise SystemExit('Manifest must not set Cloud Run reserved names')
     if 'heavy_worker' in data:
         validate_heavy_worker(data)
+    if 'scheduler' in data:
+        validate_scheduler(data)
     return data
 
 
@@ -95,6 +98,85 @@ def validate_heavy_worker(data):
     limits = hw['queue_limits']
     if not 1 <= int(limits['max_attempts']) <= 5 or int(limits['max_concurrent_dispatches']) > int(hw['environments']['production']['max_instances']):
         raise SystemExit('heavy_worker queue limits are out of range')
+
+
+CRON_RE = re.compile(r'^[0-9*/,-]+( [0-9*/,-]+){4}$')
+JOB_RE = re.compile(r'^[a-z][a-z0-9-]{2,48}[a-z0-9]$')
+PATH_RE = re.compile(r'^/api/v1/[a-z0-9/_-]+$')
+
+
+def validate_scheduler(data):
+    """Guard rails for Cloud Scheduler: internal paths, bounded retries, free-tier job count, no stored audience."""
+    sc = data['scheduler']
+    if sc.get('audience') != 'core_service_url':
+        raise SystemExit('scheduler audience must be derived from the Core service URL (audience: core_service_url)')
+    if sc['location'] != data['region']:
+        raise SystemExit('scheduler location must equal the registry region')
+    if set(sc['environments']) != set(data['environments']):
+        raise SystemExit('scheduler environments must match the Core environments')
+    jobs = sc['jobs']
+    if not jobs or len({j['name'] for j in jobs}) != len(jobs):
+        raise SystemExit('scheduler jobs must be non-empty with unique names')
+    for job in jobs:
+        if not JOB_RE.match(job['name']):
+            raise SystemExit('scheduler job name is malformed')
+        if len(job['schedule']) > 40 or not CRON_RE.match(job['schedule']):
+            raise SystemExit('scheduler job schedule must be a bounded five-field cron string')
+        path = job['path']
+        if not PATH_RE.match(path) or 'internal' not in path or '..' in path:
+            raise SystemExit('scheduler job path must be an internal /api/v1/ route')
+        if not 15 <= int(job['attempt_deadline_seconds']) <= 60:
+            raise SystemExit('scheduler attempt deadline must be between 15 and 60 seconds')
+        if not 0 <= int(job['max_retry_attempts']) <= 3:
+            raise SystemExit('scheduler max_retry_attempts must be between 0 and 3')
+        if not 1 <= int(job['min_backoff_seconds']) <= int(job['max_backoff_seconds']) <= 300:
+            raise SystemExit('scheduler backoff must satisfy 1 <= min <= max <= 300 seconds')
+    enabled = [e for e, c in sc['environments'].items() if c.get('default_enabled')]
+    if len(enabled) * len(jobs) > int(sc['max_free_jobs']) or int(sc['max_free_jobs']) > 3:
+        raise SystemExit('scheduler jobs created by default must stay within the 3 free jobs')
+    core_sas = {e['runtime_sa'] for e in data['environments'].values()}
+    core_sas |= {e['deployer_sa'] for e in data['environments'].values()}
+    core_sas |= set(data['service_accounts'].values())
+    if 'heavy_worker' in data:
+        for cfg in data['heavy_worker']['environments'].values():
+            core_sas |= {cfg['runtime_sa'], cfg['deployer_sa']}
+    seen = set()
+    for cfg in sc['environments'].values():
+        sa = cfg['service_account']
+        if not SA_RE.match(sa) or sa in core_sas or sa in seen:
+            raise SystemExit('scheduler service account must be well formed and distinct from every other account')
+        seen.add(sa)
+        if cfg['job_suffix'] not in ('', '-staging') or len(jobs[0]['name'] + cfg['job_suffix']) > 50:
+            raise SystemExit('scheduler job_suffix is malformed')
+    suffixes = [c['job_suffix'] for c in sc['environments'].values()]
+    if len(set(suffixes)) != len(suffixes):
+        raise SystemExit('scheduler environments need distinct job names')
+
+
+def scheduler_settings(data, env):
+    sc = data['scheduler']
+    cfg = sc['environments'].get(env)
+    if cfg is None:
+        raise SystemExit(f'Unknown environment: {env}')
+    project = data['project']
+    out = {
+        'PROJECT': project,
+        'LOCATION': sc['location'],
+        'TIME_ZONE': sc['time_zone'],
+        'CORE_SERVICE': data['environments'][env]['service'],
+        'SCHEDULER_SA': f"{cfg['service_account']}@{project}.iam.gserviceaccount.com",
+        'DEFAULT_ENABLED': 'true' if cfg.get('default_enabled') else 'false',
+    }
+    return out
+
+
+def scheduler_jobs(data, env):
+    """One pipe separated line per job: name|schedule|path|deadline|retries|min_backoff|max_backoff."""
+    sc = data['scheduler']
+    suffix = sc['environments'][env]['job_suffix']
+    return ['|'.join([j['name'] + suffix, j['schedule'], j['path'], str(int(j['attempt_deadline_seconds'])),
+                      str(int(j['max_retry_attempts'])), str(int(j['min_backoff_seconds'])),
+                      str(int(j['max_backoff_seconds']))]) for j in sc['jobs']]
 
 
 def environment(data, env):
@@ -418,7 +500,7 @@ def print_report(report):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
-                                            'worker-settings', 'worker-render'])
+                                            'worker-settings', 'worker-render', 'scheduler-settings'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
     parser.add_argument('--env-file')
@@ -443,6 +525,11 @@ def main(argv=None):
     elif args.command == 'worker-settings':
         for key, value in worker_settings(data, args.env).items():
             print(f'{key}={value}')
+    elif args.command == 'scheduler-settings':
+        for key, value in scheduler_settings(data, args.env).items():
+            print(f'{key}={value}')
+        for line in scheduler_jobs(data, args.env):
+            print(f'JOB={line}')
     elif args.command == 'worker-render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('worker-render needs --vars-file and --env-file')

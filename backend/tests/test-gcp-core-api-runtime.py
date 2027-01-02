@@ -232,5 +232,60 @@ check('VPS dispatch still renders without the separate keys', bool(rt.render(
 check('JOB_CALLBACK_SECRET is a Core registry secret, optional and kept out of GitHub sync', [x for x in data['protected_env'] if x['name'] == 'JOB_CALLBACK_SECRET'] == [{'name': 'JOB_CALLBACK_SECRET', 'github': None}])
 check('worker receives JOB_CALLBACK_SECRET through the registry', 'JOB_CALLBACK_SECRET' in hw['protected_env'])
 
+# Cloud Scheduler (two OIDC jobs, repo only)
+sc = data['scheduler']
+sch_sas = {c['service_account'] for c in sc['environments'].values()}
+other_sas = core_accounts | {c[k] for c in hw['environments'].values() for k in ('runtime_sa', 'deployer_sa')}
+
+
+def sbroken(mutate):
+    clone = copy.deepcopy(data)
+    mutate(clone)
+    return raises(lambda: rt.validate_scheduler(clone))
+
+
+check('core vars accept scheduler variables', {'SCHEDULER_AUTH', 'SCHEDULER_OIDC_AUDIENCE', 'SCHEDULER_INVOKER_SA'} <= set(data['variables']['optional']))
+check('scheduler manifest is valid', not sbroken(lambda d: None))
+check('scheduler has the two planned jobs', [j['name'] for j in sc['jobs']] == ['nasven-outbox-tick', 'nasven-job-reconcile'])
+check('scheduler schedules are every 1 and 5 minutes', [j['schedule'] for j in sc['jobs']] == ['* * * * *', '*/5 * * * *'])
+check('scheduler targets only internal Core paths', all(j['path'].startswith('/api/v1/') and 'internal' in j['path'] for j in sc['jobs']))
+check('scheduler runs in the registry region', sc['location'] == data['region'] == 'asia-south1')
+check('scheduler accounts are distinct from Core and worker accounts', not sch_sas & other_sas and len(sch_sas) == 2)
+check('default jobs fit the 3 free jobs', sum(len(sc['jobs']) for c in sc['environments'].values() if c['default_enabled']) <= 3)
+check('staging scheduler is opt-in', sc['environments']['staging']['default_enabled'] is False)
+check('scheduler audience is derived, never stored', sc['audience'] == 'core_service_url' and 'http' not in json.dumps(sc))
+check('scheduler job names differ per environment', rt.scheduler_jobs(data, 'production')[0].split('|')[0] == 'nasven-outbox-tick' and rt.scheduler_jobs(data, 'staging')[0].split('|')[0] == 'nasven-outbox-tick-staging')
+check('scheduler settings are env specific', rt.scheduler_settings(data, 'production')['CORE_SERVICE'] == 'nasven-core-api' and rt.scheduler_settings(data, 'staging')['SCHEDULER_SA'].startswith('nasven-scheduler-staging@'))
+check('unknown scheduler environment rejected', raises(lambda: rt.scheduler_settings(data, 'dev')))
+check('validator rejects a fourth default job', sbroken(lambda d: d['scheduler']['jobs'].append({**d['scheduler']['jobs'][0], 'name': 'nasven-extra-job'}) or d['scheduler']['jobs'].append({**d['scheduler']['jobs'][0], 'name': 'nasven-extra-two'})))
+check('validator rejects malformed scheduler account', sbroken(lambda d: d['scheduler']['environments']['production'].update(service_account='Bad_Name')))
+check('validator rejects Core account reuse by scheduler', sbroken(lambda d: d['scheduler']['environments']['production'].update(service_account='nasven-core-prod-run')))
+check('validator rejects a public path', sbroken(lambda d: d['scheduler']['jobs'][0].update(path='/api/v1/auth/login')))
+check('validator rejects a path outside /api/v1/', sbroken(lambda d: d['scheduler']['jobs'][0].update(path='/internal/tick')))
+check('validator rejects a bad cron string', sbroken(lambda d: d['scheduler']['jobs'][0].update(schedule='every minute')))
+check('validator rejects unbounded retries', sbroken(lambda d: d['scheduler']['jobs'][1].update(max_retry_attempts=9)))
+check('validator rejects a long attempt deadline', sbroken(lambda d: d['scheduler']['jobs'][0].update(attempt_deadline_seconds=900)))
+check('validator rejects a missing audience rule', sbroken(lambda d: d['scheduler'].pop('audience')))
+check('validator rejects a stored audience URL', sbroken(lambda d: d['scheduler'].update(audience='https://api.example.test')))
+check('validator rejects another region', sbroken(lambda d: d['scheduler'].update(location='us-central1')))
+check('scheduler vars validate without a secret', rt.validate_vars(data, json.dumps({**json.loads(good_vars), 'SCHEDULER_AUTH': 'oidc', 'SCHEDULER_OIDC_AUDIENCE': 'https://core.example.test', 'SCHEDULER_INVOKER_SA': 'nasven-scheduler-prod@nasven.iam.gserviceaccount.com'}))['SCHEDULER_AUTH'] == 'oidc')
+
+sec8 = boot.split('== 8. Cloud Scheduler', 1)[1].split('== GitHub repository variables', 1)[0] if '== 8. Cloud Scheduler' in boot else ''
+check('bootstrap has a Cloud Scheduler section', bool(sec8) and 'gcloud scheduler jobs create http' in sec8 and 'gcloud scheduler jobs update http' in sec8)
+check('scheduler section describes before create', 'gcloud scheduler jobs describe' in sec8 and 'gcloud iam service-accounts describe' in sec8)
+check('scheduler jobs use POST with OIDC and Core URL audience', '--http-method=POST' in sec8 and '--oidc-service-account-email' in sec8 and '--oidc-token-audience="$core_url"' in sec8)
+check('scheduler invoker grant keeps its plan line visible', sec8.count('runq gcloud run services add-iam-policy-binding') == 2 and not re.search(r'^\s*run gcloud run services add-iam-policy-binding', sec8, re.M) and 'runq() { echo "+ $*";' in sec8)
+check('scheduler jobs are created paused', 'gcloud scheduler jobs pause' in sec8)
+check('scheduler URL comes from Cloud Run, not a literal', 'gcloud run services describe' in sec8 and 'run.app' not in sec8)
+check('scheduler account gets only run.invoker', set(re.findall(r'--role=(\S+)', sec8)) == {'roles/run.invoker'} and 'proj_role' not in sec8 and 'serviceAccountUser' not in sec8)
+check('scheduler account gets no keys', 'keys create' not in sec8 and 'allUsers' not in sec8)
+check('scheduler section never enables an API', 'services enable' not in sec8)
+check('scheduler section has no secret reference', not re.search(r'MIGRATION_ADMIN_SECRET|INTERNAL_WORKER_SECRET|secrets (create|versions)|PRIVATE KEY', sec8))
+check('bootstrap never references the migration secret for the scheduler', 'MIGRATION_ADMIN_SECRET' not in boot)
+check('staging scheduler is gated by a flag', 'ENABLE_STAGING_SCHEDULER' in boot)
+check('scheduler registry and section carry no secret literal', not re.search(r'eyJ|-----BEGIN|AIza|ya29\.|[A-Za-z0-9_-]{40,}', json.dumps(sc) + sec8))
+runbook = ROOT / 'infrastructure/gcp/scheduler-runbook.md'
+check('scheduler runbook exists with kill switch', runbook.exists() and 'gcloud scheduler jobs pause' in runbook.read_text(encoding='utf-8'))
+
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

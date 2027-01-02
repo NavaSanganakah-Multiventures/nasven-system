@@ -12,7 +12,7 @@
 
 **अभी बाकी (अगले steps):**
 - `api.nasven.com` → Cloudflare Worker → Cloud Run (Host header fix के लिए)
-- Cloud Scheduler → outbox tick (min=0 scale-to-zero के लिए)
+- ~~Cloud Scheduler → outbox tick (min=0 scale-to-zero के लिए)~~ **Superseded:** दो OIDC jobs (outbox tick, job reconcile) का registry, `bootstrap.sh` section 8 और runbook तैयार है (deploy नहीं हुआ), देखें `scheduler-runbook.md`।
 - Staging environment secrets भरना
 
 Director का निर्णय (1 जनवरी 2027):
@@ -172,7 +172,7 @@ add nasven-system-github-sync-token
 
 ## अभी बाकी (अगले PR)
 
-- Event outbox के लिए Cloud Scheduler से authenticated tick (#956 का रास्ता)।
+- ~~Event outbox के लिए Cloud Scheduler से authenticated tick (#956 का रास्ता)।~~ **Superseded:** OIDC-authenticated Cloud Scheduler jobs (paused बनते हैं, deploy नहीं हुए) `scheduler-runbook.md` और `bootstrap.sh` section 8 में हैं।
 - Schema migration के लिए Cloud Run Job (startup पर migration नहीं चलता)।
 - ~~Heavy worker (WeasyPrint) पर निर्णय बाकी।~~ **Superseded 2027-01-02:** worker का private Cloud Run + Cloud Tasks रास्ता code और runbook में तैयार है (deploy नहीं हुआ), देखें `heavy-worker-runbook.md`। LiveKit keys का Director निर्णय (1 जनवरी 2027): `required:false` (defer) — असली keys बाद में अलग PR/seed से आएँगी; तब तक LiveKit-सुविधाएँ fail-closed रहती हैं।
 - `ADMIN_ALLOWED_IPS` wildcard था, इसलिए seed ने reject किया; असली literal IP/CIDR सूची owner से secure prompt पर लेकर version add करना है।

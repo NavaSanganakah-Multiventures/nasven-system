@@ -11,7 +11,11 @@
 #   core       Core deployer and runtime accounts, WIF binding, secrets of that environment.
 #              --env production also covers the shared seeder and GitHub-sync identities.
 #   worker     Heavy worker accounts, Cloud Tasks queue, worker IAM (run core first).
-#   scheduler  Reserved for the Cloud Scheduler work (#978). Defines nothing yet.
+#   scheduler  Cloud Scheduler: one keyless account per environment with roles/run.invoker on
+#              that environment's Core service only, and PAUSED OIDC HTTP jobs. The Scheduler API
+#              is not enabled here. Staging jobs are opt-in (they exceed the 3 free jobs per
+#              billing account): ENABLE_STAGING_SCHEDULER=1. Resuming a job is a separate
+#              approved step (scheduler-runbook.md).
 # Initial bootstrap versus daily deploy: this script never creates a Cloud Run
 # service and never gives a deployer a project-wide Cloud Run role. The founder
 # creates each service once (heavy-worker-runbook.md, "Create the service once"),
@@ -38,11 +42,6 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "$COMPONENT" == core || "$COMPONENT" == worker || "$COMPONENT" == scheduler ]] || { usage; exit 2; }
 [[ "$ENVN" == staging || "$ENVN" == production ]] || { usage; exit 2; }
-
-if [[ "$COMPONENT" == scheduler ]]; then
-  echo "scheduler: nothing is defined on this branch (reserved for #978). No changes made."
-  exit 0
-fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HELPER="python3 $HERE/core_api_runtime.py"
@@ -266,6 +265,51 @@ print(d['$2'])"; }
   else
     echo "note: $C_SERVICE does not exist yet; re-run apply to grant run.invoker on it to $w_run"
   fi
+fi
+
+if [[ "$COMPONENT" == scheduler ]]; then
+  echo "== 8. Cloud Scheduler: scheduler account, run.invoker on Core only, PAUSED OIDC jobs"
+  # Like run, but the command output (the policy dump) is hidden while the plan line stays visible.
+  runq() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@" >/dev/null; fi; }
+  SCH() { $HELPER scheduler-settings --env "$1" | sed -n "s/^$2=//p"; }
+  for senv in "$ENVN"; do
+    if [[ "$(SCH "$senv" DEFAULT_ENABLED)" != true && "${ENABLE_STAGING_SCHEDULER:-0}" != 1 ]]; then
+      echo "skip: $senv scheduler jobs (set ENABLE_STAGING_SCHEDULER=1; exceeds the 3 free jobs)"
+      continue
+    fi
+    s_sa="$(SCH "$senv" SCHEDULER_SA)"; s_core="$(SCH "$senv" CORE_SERVICE)"
+    s_loc="$(SCH "$senv" LOCATION)"; s_tz="$(SCH "$senv" TIME_ZONE)"
+    # No keys and no project roles: the only grant is run.invoker on the Core service.
+    exists gcloud iam service-accounts describe "$s_sa" ||
+      run gcloud iam service-accounts create "${s_sa%%@*}" --display-name="${s_sa%%@*}"
+    # Audience and target are the Core service URL, read from Cloud Run (never hard-coded).
+    core_url="$(gcloud run services describe "$s_core" --region="$REGION" --format='value(status.url)' 2>/dev/null || true)"
+    if [[ -n "$core_url" ]]; then
+      runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
+        --member="serviceAccount:$s_sa" --role=roles/run.invoker
+    elif [[ "$MODE" == plan ]]; then
+      core_url="https://<url-of-$s_core>"
+      echo "note: $s_core not readable in plan; the URL below is a placeholder"
+      runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
+        --member="serviceAccount:$s_sa" --role=roles/run.invoker
+    else
+      echo "note: $s_core not deployed yet; deploy Core, then re-run apply to create $senv scheduler jobs"
+      continue
+    fi
+    while IFS='|' read -r -u 3 j_name j_cron j_path j_deadline j_retry j_min j_max; do
+      args=(--location="$s_loc" --schedule="$j_cron" --time-zone="$s_tz" --uri="${core_url}${j_path}" \
+        --http-method=POST --oidc-service-account-email="$s_sa" --oidc-token-audience="$core_url" \
+        --attempt-deadline="${j_deadline}s" --max-retry-attempts="$j_retry" \
+        --min-backoff="${j_min}s" --max-backoff="${j_max}s")
+      if exists gcloud scheduler jobs describe "$j_name" --location="$s_loc"; then
+        # Update converges settings and keeps the current paused or enabled state.
+        run gcloud scheduler jobs update http "$j_name" "${args[@]}"
+      else
+        run gcloud scheduler jobs create http "$j_name" "${args[@]}"
+        run gcloud scheduler jobs pause "$j_name" --location="$s_loc"
+      fi
+    done 3< <($HELPER scheduler-settings --env "$senv" | sed -n 's/^JOB=//p')
+  done
 fi
 
 echo
