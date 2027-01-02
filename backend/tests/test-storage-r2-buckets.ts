@@ -171,6 +171,17 @@ async function main() {
     env.R2_PUBLIC_BUCKET = 'fixture-public';
     console.log('[PASS] no public URL without a distinct public bucket');
 
+    // 5c. is_public row with a public/ key but no public bucket: 503, not 500, no internal detail.
+    env.R2_PUBLIC_BUCKET = '';
+    const noPub = await appAs(owner).request(`/files/${F_PUB}`, { redirect: 'manual' });
+    assert.equal(noPub.status, 503);
+    assert.equal(noPub.headers.get('location'), null);
+    const noPubText = await noPub.text();
+    assert.equal(JSON.parse(noPubText).error.code, 'PUBLIC_STORAGE_UNAVAILABLE');
+    assert.ok(!/fixture|R2_|Error/.test(noPubText), 'no internal detail in the 503 body');
+    env.R2_PUBLIC_BUCKET = 'fixture-public';
+    console.log('[PASS] public row without a public bucket reads as 503, not 500');
+
     // 6. public upload without a public bucket: clear 503, nothing stored.
     env.R2_PUBLIC_BUCKET = '';
     const form = new FormData();

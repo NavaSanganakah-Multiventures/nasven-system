@@ -171,8 +171,20 @@ def run(args, env, client=None, out=print):
     os.ftruncate(fd, 0)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
-    bad_prefixes = ("error_", "conflict_", "verify_failed", "zone_skipped_symlink")
-    failed = [e for e in entries if e["status"].startswith(bad_prefixes)]
+    # A missing zone is a failure by default: a wrong --vault path or an incomplete restore
+    # must not look like a finished migration. --allow-missing-zone accepts a deliberately
+    # absent zone (e.g. a school with no public files) but never an empty result.
+    bad_prefixes = ["error_", "conflict_", "verify_failed", "zone_skipped_symlink"]
+    if not getattr(args, "allow_missing_zone", False):
+        bad_prefixes.append("zone_skipped_missing")
+    failed = [e for e in entries if e["status"].startswith(tuple(bad_prefixes))]
+    missing = [e["key"] for e in entries if e["status"] == "zone_skipped_missing"]
+    if len(missing) == len(ZONES):
+        out("ERROR: neither public/ nor private/ exists in the vault; wrong --vault path?")
+        failed.append({"status": "error_no_zones"})
+    elif not any(e["size"] is not None for e in entries):
+        out("ERROR: no files found in the vault zones; nothing to migrate")
+        failed.append({"status": "error_no_files"})
     counts = {}
     for e in entries:
         counts[e["status"]] = counts.get(e["status"], 0) + 1
@@ -200,6 +212,7 @@ def main(argv=None, env=None, client=None):
     parser.add_argument("--vault", default=env.get("STORAGE_VAULT_PATH", ""), help="vault folder (default: STORAGE_VAULT_PATH)")
     parser.add_argument("--apply", action="store_true", help="really copy (default is a dry run with no network)")
     parser.add_argument("--dry-run", action="store_true", help="explicit dry run (this is the default)")
+    parser.add_argument("--allow-missing-zone", action="store_true", help="accept one absent public/ or private/ folder (still fails if both are absent or no files are found)")
     parser.add_argument("--manifest", default="vault-to-r2-manifest.json", help="manifest output path")
     parser.add_argument("--compare-keys", metavar="FILE", help="read-only: compare vault files with storage_key values exported from the DB")
     args = parser.parse_args(argv)

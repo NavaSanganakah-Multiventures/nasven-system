@@ -139,7 +139,24 @@ check('pre-existing 0644 manifest is tightened to 0600', stat.S_IMODE(zm.stat().
 (zv / 'private').unlink()
 zcode = v2r.run(Args(str(zv), str(zm), False), env, Boom(), lambda s: None)
 check('missing zone is recorded as zone_skipped_missing (not silent)',
-      {e['key']: e['status'] for e in json.loads(zm.read_text())['entries']}.get('private') == 'zone_skipped_missing' and zcode == 0)
+      {e['key']: e['status'] for e in json.loads(zm.read_text())['entries']}.get('private') == 'zone_skipped_missing')
+check('one missing zone exits 1 by default (wrong path / partial restore)', zcode == 1)
+class AllowArgs(Args):
+    allow_missing_zone = True
+zcode = v2r.run(AllowArgs(str(zv), str(zm), False), env, Boom(), lambda s: None)
+check('--allow-missing-zone accepts one absent zone (exit 0)', zcode == 0)
+# Both zones absent, or zones without files: error even with the flag.
+wv = tmp / 'wrongvault'
+(wv / 'other').mkdir(parents=True)
+wl = []
+check('both zones missing exits 1 with a clear error, even with the flag',
+      v2r.run(AllowArgs(str(wv), str(tmp / 'w.json'), False), env, Boom(), wl.append) == 1 and any('ERROR' in l and 'wrong --vault' in l for l in wl))
+ev = tmp / 'emptyvault'
+(ev / 'public').mkdir(parents=True)
+(ev / 'private').mkdir()
+el = []
+check('zones present but zero files exits 1 with a clear error',
+      v2r.run(Args(str(ev), str(tmp / 'e.json'), False), env, Boom(), el.append) == 1 and any('no files found' in l for l in el))
 
 # Misconfiguration.
 def exits(e, apply=False):

@@ -13,6 +13,7 @@
 
 import type { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
+import { PublicBucketNotConfiguredError } from '../../core/adapters/storage/errors';
 
 export function privateReadRedirect(
   c: Context,
@@ -22,10 +23,22 @@ export function privateReadRedirect(
   const publicUrl = record.is_public ? storageAdapter.getPublicUrl(record.storage_key) : null;
   if (publicUrl) return c.redirect(publicUrl, 302);
 
-  const signed = storageAdapter.presignGet(record.storage_key, {
-    contentDisposition,
-    contentType: record.mime_type,
-  });
+  let signed;
+  try {
+    signed = storageAdapter.presignGet(record.storage_key, {
+      contentDisposition,
+      contentType: record.mime_type,
+    });
+  } catch (error) {
+    // A public/ key with no public bucket fails closed like uploads; no internal detail.
+    if (error instanceof PublicBucketNotConfiguredError) {
+      return c.json(
+        { success: false, error: { code: 'PUBLIC_STORAGE_UNAVAILABLE', message: 'Public file storage is not configured' } },
+        503
+      );
+    }
+    throw error;
+  }
   if (!signed) return null;
 
   c.header('Cache-Control', 'private, no-store');

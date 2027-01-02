@@ -15,6 +15,8 @@ export interface CloudRunRuntimeConfig {
   explicitBucket: string;
   /** Optional: unset means public uploads fail closed. */
   publicBucket?: string;
+  /** Optional: the public bucket's domain. Requires `publicBucket` and https. */
+  publicBaseUrl?: string;
   singleBucketTransitional?: boolean;
   r2Endpoint: string;
   r2IdentityPresent: boolean;
@@ -86,6 +88,8 @@ export function assertCloudRunRuntime(config: CloudRunRuntimeConfig): void {
        (!production && publicBucket === 'nasven-media'))) {
     invalid.push('R2_PUBLIC_BUCKET');
   }
+  const publicBaseUrl = (config.publicBaseUrl ?? '').trim();
+  if (publicBaseUrl && (!publicBucket || !httpsUrl(publicBaseUrl))) invalid.push('R2_PUBLIC_BASE_URL');
   if (config.singleBucketTransitional) invalid.push('R2_SINGLE_BUCKET_TRANSITIONAL');
   if (!config.r2IdentityPresent || !config.r2CredentialsPresent) invalid.push('R2 configuration');
   if (config.r2Endpoint && !httpsUrl(config.r2Endpoint)) invalid.push('R2_ENDPOINT');

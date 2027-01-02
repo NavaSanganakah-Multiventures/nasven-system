@@ -22,7 +22,7 @@ assertCloudRunRuntime({
   databaseUrl: env.DATABASE_URL, poolMax: env.DB_POOL_MAX,
   pgSslMode: process.env.PGSSLMODE || '', rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED || '',
   storageDriver: env.STORAGE_DRIVER, explicitBucket: process.env.R2_BUCKET || '',
-  publicBucket: env.R2_PUBLIC_BUCKET, singleBucketTransitional: env.R2_SINGLE_BUCKET_TRANSITIONAL,
+  publicBucket: env.R2_PUBLIC_BUCKET, publicBaseUrl: env.R2_PUBLIC_BASE_URL, singleBucketTransitional: env.R2_SINGLE_BUCKET_TRANSITIONAL,
   r2Endpoint: env.R2_ENDPOINT, r2IdentityPresent: Boolean(env.R2_ACCOUNT_ID || env.R2_ENDPOINT),
   r2CredentialsPresent: Boolean(env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY),
   adminAllowedIps: env.ADMIN_ALLOWED_IPS, explicitApiUrl: process.env.API_PUBLIC_URL || '',
