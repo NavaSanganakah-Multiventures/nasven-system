@@ -223,10 +223,13 @@ cutover and the service map says **Live**.
    the guard also self-checks the policy on every CI run.
 
    **Record of this change (Rule lifecycle):** reason, PR #977 adds the heavy
-   worker workflow and the old blanket sentence would fail its CI; effective
-   2027-01-02; approval, the Director's merge of this PR; supersedes only the
-   sentence struck above (split out of PR #979). The #977 workflow is not declared
-   Built or Live here.
+   worker workflow and the old blanket sentence would fail its CI; evidence,
+   `rules/05` §2.2 targets separate Cloud Run services/Jobs and
+   `infrastructure/SERVICE-MAP.md` lists #977 as Proposed; effective
+   2027-01-02; approval, the Director's merge of PR #982 (split out of PR #979);
+   supersedes only the sentence struck above. The #977 workflow, the PR #960
+   wording and the #978 stacked-on-#977 prerequisite are not declared here as
+   Built or Live.
 
 ## 5. Release Communication
 
