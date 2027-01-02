@@ -1,6 +1,8 @@
 # Cloud Run — Track A (historical experiment)
 
-**Status: DEPRECATED as a production deployment runbook.** This is retained engineering history, not an active production route. The current contract is the VPS Docker backend, external Neon PostgreSQL and Cloudflare Worker frontends ([Rule 00](../../rules/00-SAMVIDHAN.md), [Rule 05](../../rules/05-deployment.md), [deployment portability](../DEPLOYMENT-PORTABILITY.md)).
+**Superseded 2027-01-02 by [infrastructure/gcp/README.md](../gcp/README.md)** (the Core API Cloud Run runbook, with Workload Identity Federation and Secret Manager) and the [Service Map](../SERVICE-MAP.md). The Track A scripts in this directory (`deploy-track-a.sh`, `bootstrap-github-actions.sh`, `cutover-domain.sh`) are **not** the production bootstrap and must not be run as current instructions; the reviewed path is `deploy-core-cloud-run.yml`. This file is the only place where these old commands remain, as history.
+
+**Status: DEPRECATED as a production deployment runbook.** This is retained engineering history, not an active production route. ~~The current contract is the VPS Docker backend, external Neon PostgreSQL and Cloudflare Worker frontends~~ (superseded wording: production traffic is on the VPS until Director-approved cutover, Rule 05 §2.2; see [Rule 00](../../rules/00-SAMVIDHAN.md), [Rule 05](../../rules/05-deployment.md), [deployment portability](../DEPLOYMENT-PORTABILITY.md)).
 
 For the proposed VPS credential delivery model, use the [Secret Manager migration plan](../SECRET-MANAGER-MIGRATION.md). The historical role grants and secret commands below are outside that plan.
 

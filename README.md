@@ -1,6 +1,6 @@
 # NASVEN SOVEREIGN SYSTEM — MASTER ENTERPRISE REPOSITORY
 
-> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). Production remains on VPS.
+> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). **Current state (2027-01-02):** production traffic is still served by the VPS. The Core API is deployed and smoke-tested on Cloud Run (**Tested**) but cutover is not approved. Per-service status: [Service Map](infrastructure/SERVICE-MAP.md).
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
