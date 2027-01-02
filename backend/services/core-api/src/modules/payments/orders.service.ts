@@ -227,7 +227,7 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   await db.query(
     `UPDATE razorpay_orders
         SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status <> 'PAID'`,
+      WHERE id = $1 AND status NOT IN ('PAID', 'REFUNDED')`,
     [row.id]
   );
 

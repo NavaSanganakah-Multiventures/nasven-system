@@ -882,7 +882,7 @@ jobs:
         run: npx tsx backend/tests/test-job-reconcile-scope.ts
 
       # Report units: parallel claims on one paid order never exceed its 2 units.
-      - name: Verify atomic report unit claim (FOR UPDATE SKIP LOCKED)
+      - name: Verify atomic report unit claim and return (blocking FOR UPDATE)
         env:
           NODE_ENV: test
           DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota

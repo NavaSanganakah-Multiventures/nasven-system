@@ -22,6 +22,7 @@ import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { paymentCoversOrder } from './payment-amount';
 import { razorpayWebhookSecret, type RazorpayAccount } from './razorpay.client';
 import { applySubscriptionEvent } from './subscription.service';
+import { handleRazorpayRefund } from './refund.service';
 
 export interface WebhookOutcome {
   accepted: boolean;
@@ -45,10 +46,14 @@ interface RazorpayWebhookBody {
   event?: string;
   payload?: {
     payment?: { entity?: RazorpayPaymentEntity };
+    refund?: { entity?: Record<string, unknown> };
     order?: { entity?: { id?: string; receipt?: string; amount_paid?: number; currency?: string } };
     subscription?: { entity?: Record<string, unknown> };
   };
 }
+
+// A REFUNDED order is never flipped back to PAID by a late or out-of-order paid event
+// (guard: status NOT IN ('PAID', 'REFUNDED') in markOrderPaid and recordPayment).
 
 /** `order.paid` may arrive without a captured payment entity. */
 async function markOrderPaid(
@@ -72,7 +77,7 @@ async function markOrderPaid(
   await db.query(
     `UPDATE razorpay_orders
         SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status <> 'PAID'`,
+      WHERE id = $1 AND status NOT IN ('PAID', 'REFUNDED')`,
     [row.id]
   );
 }
@@ -133,7 +138,7 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
     if (!check.ok) throw new Error(check.reason ?? 'Webhook payment does not cover order');
     await db.query(
       `UPDATE razorpay_orders SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND status <> 'PAID'`,
+        WHERE id = $1 AND status NOT IN ('PAID', 'REFUNDED')`,
       [row.id]
     );
   }
@@ -198,6 +203,8 @@ export async function handleRazorpayWebhook(
     } else if (event === 'order.paid') {
       await recordPayment(body.payload?.payment?.entity ?? {});
       await markOrderPaid(body.payload?.order?.entity);
+    } else if (event === 'refund.processed' || event === 'payment.refunded') {
+      await handleRazorpayRefund(body.payload as Parameters<typeof handleRazorpayRefund>[0]);
     } else if (event.startsWith('subscription.')) {
       await applySubscriptionEvent(event, body.payload?.subscription?.entity ?? {});
     }

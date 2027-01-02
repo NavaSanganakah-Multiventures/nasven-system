@@ -271,7 +271,7 @@ Indexes: `idx_billing_invoices_org_created`, `idx_billing_invoices_org_status`, 
 | `output_size` | `BIGINT` | NULL | Size in bytes of the output PDF |
 | `entitlement_source` | `VARCHAR(20)` | NULL | `razorpay` or `zoho`: which payment paid for this job (migration 0115). NULL for unpaid jobs and superadmin jobs |
 | `entitlement_order_id` | `UUID` | NULL | `razorpay_orders.id` or `zoho_payment_sessions.id` that paid for this job. No FK, because it points at one of two tables |
-| `entitlement_returned_at` | `TIMESTAMPTZ` | NULL | Idempotent marker that the unit was given back (reserved) |
+| `entitlement_returned_at` | `TIMESTAMPTZ` | NULL | Idempotent marker that the unit was given back (set once by returnReportUnit, cleared when a late success re-takes the unit) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
 
