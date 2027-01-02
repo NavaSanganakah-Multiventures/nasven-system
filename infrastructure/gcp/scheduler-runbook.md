@@ -2,7 +2,7 @@
 
 Status (2027-01-02): **Built, not Deployed.** Nothing in this file has been run against Google Cloud. Every command below is for a later session and each one marked **[FOUNDER APPROVAL]** must wait for an explicit yes from the founder.
 
-API compatibility: internal. No public route or request changes. Both routes already existed and stay internal. Auth is now fail closed: `SCHEDULER_AUTH` must be `oidc` (Cloud Run and anywhere else) or an explicit `secret` (VPS only). An unset, empty or unrecognised value answers every call with a generic 503. Secret mode uses one secret per route (`SCHEDULER_TICK_SECRET` for the tick, `JOB_RECONCILE_SECRET` for reconcile). `INTERNAL_WORKER_SECRET` is never accepted on these routes, because the worker holds it. Response changes: a request with no `X-Internal-Secret` header gets 401 (it was 403), and a VPS that relied on the implicit secret default must now set `SCHEDULER_AUTH=secret` and `SCHEDULER_TICK_SECRET`. The VPS timer is in-process and is not affected.
+API compatibility: internal. No public route or request changes. Both routes already existed and stay internal. Auth is now fail closed: `SCHEDULER_AUTH` must be `oidc` (Cloud Run and anywhere else) or an explicit `secret` (VPS only). An unset, empty or unrecognised value answers every call with a generic 503. Secret mode uses one secret per route (`SCHEDULER_TICK_SECRET` for the tick, `JOB_RECONCILE_SECRET` for reconcile). `INTERNAL_WORKER_SECRET` is never accepted on these routes, because the worker holds it. Response changes: a request with no `X-Internal-Secret` header gets 401 (it was 403), and a VPS that relied on the implicit secret default must now set `SCHEDULER_AUTH=secret` and `SCHEDULER_TICK_SECRET`. The VPS timer is in-process and is not affected. It is switched with `IN_PROCESS_SCHEDULER` (default `on`; section 5, Cutover).
 
 Registry: `infrastructure/gcp/core-api-runtime.json` (`scheduler`). Infra: `infrastructure/gcp/bootstrap.sh --component scheduler` (section 8). Code: `backend/services/core-api/src/middlewares/scheduler-auth.middleware.ts`, `middlewares/scheduler-abuse-guard.ts`, `core/security/google-id-token.ts` (the one shared verifier, also used for the worker callback), `core/config/env.scheduler.ts`. Related: `heavy-worker-runbook.md`, `backend/docs/worker.md` (stale PENDING sweep), `infrastructure/CORE-REQUEST-BASED-STAGING.md`.
 
@@ -132,6 +132,23 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 ```
 
 Healthy: state `ENABLED`, `lastAttemptTime` within the last minute (tick) or five minutes (reconcile), no `status.code` error. In Core metrics watch `nasven_scheduler_auth_total`: `ok` should grow, `oidc_denied` or `oidc_missing` growth means a wrong audience, wrong account or secret mode, and `oidc_jwks_unavailable` growth means Core cannot reach Google's key endpoint.
+
+### Cutover: one writer (`IN_PROCESS_SCHEDULER`)
+
+Exactly one side may run the outbox tick. Cloud Run never starts the in-process timer (`PLATFORM=cloud-run`, `K_SERVICE` or `CLOUD_RUN_JOB`; `IN_PROCESS_SCHEDULER=on` is ignored there with a warning). The VPS Core keeps it by default: an unset, empty or whitespace-only `IN_PROCESS_SCHEDULER` counts as absent and leaves the timer on (`default_on`, no warning). Any other value except `on` or `off` (case and surrounding spaces ignored) turns the timer off and logs `scheduler.in_process_unrecognised` (fail closed, never two writers). To stop the VPS timer, set exactly `off`.
+
+**[FOUNDER APPROVAL]** Order at cutover, only after real traffic is on Cloud Run and the gates are green:
+
+0. Before anything else confirm both jobs are `PAUSED` (`gcloud scheduler jobs list --location asia-south1 --format='table(name.basename(),state)'`). They are created paused. An `ENABLED` job would tick next to the VPS timer and duplicate work: pause it first.
+1. VPS Core: add `IN_PROCESS_SCHEDULER=off` to the `.env` next to `docker-compose.yml` (the `api` service reads it through `env_file`), then recreate the container (`docker compose up -d api`; a plain `restart` does not re-read `.env`). Confirm the log line `in-process timer disabled`. From this moment nothing drains the outbox: a backlog that grows is expected (it only stays steady when it is already empty), not a failure. Keep this gap short, a few minutes, and do steps 2 and 3 straight away. If it runs longer than about 15 minutes, do the rollback below instead of waiting.
+2. Run one tick by hand to start draining and check it: `gcloud scheduler jobs run nasven-outbox-tick --location asia-south1` (a paused job can be run), then read the health query in the next section. Expected: status 200, outcome `ok`. Confirm no event is processed twice.
+3. Only then `gcloud scheduler jobs resume nasven-outbox-tick --location asia-south1`, then the reconcile job. Check the backlog falls.
+
+Reverse (rollback): pause both jobs first (`gcloud scheduler jobs pause` on `nasven-outbox-tick` and `nasven-job-reconcile`), wait for any running tick to finish, then set `IN_PROCESS_SCHEDULER=on` (or remove the line) in the VPS `.env` and recreate the `api` container. Never resume the jobs while the VPS timer is on.
+
+### Deploying a new Core revision
+
+`deploy-core-cloud-run.yml` deploys without traffic, smoke-tests the tagged candidate and moves traffic only on `promote=10|100` (see `README.md`). Rollback is one command: `gcloud run services update-traffic nasven-core-api --region asia-south1 --to-revisions <previous>=100`.
 
 ### Rollback
 

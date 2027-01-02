@@ -30,6 +30,7 @@
       "service": "nasven-core-api",
       "runtime_sa": "nasven-core-prod-run",
       "public": true,
+      "expected_issuer": "https://api.nasven.com",
       "min_instances": 0,
       "max_instances": 4,
       "concurrency": 20,
@@ -305,7 +306,8 @@
       "SCHEDULER_OIDC_AUDIENCE",
       "SCHEDULER_INVOKER_SA",
       "SCHEDULER_INVOKER_SUB",
-      "JOB_RECONCILE_MIN_MINUTES"
+      "JOB_RECONCILE_MIN_MINUTES",
+      "IN_PROCESS_SCHEDULER"
     ]
   },
   "github_variable_names": {

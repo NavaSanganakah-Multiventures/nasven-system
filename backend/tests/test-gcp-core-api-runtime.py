@@ -305,5 +305,24 @@ check('seed never copies QuickML secrets from GitHub', not any('quickml' in k fo
 check('QuickML secrets are optional at deploy time', all(n in rt.render(data, 'staging', good_vars, only_required)[2] for n in qm_secrets))
 check('enabling the flag is not possible through unregistered names', raises(lambda: rt.validate_vars(data, json.dumps({**bad, 'QUICKML_UNKNOWN': '1'}))))
 
+# C0: scheduler switch, LiveKit Cloud URL, LiveKit and job secrets attach only when an enabled version exists.
+check('IN_PROCESS_SCHEDULER is a registered optional variable', 'IN_PROCESS_SCHEDULER' in data['variables']['optional'])
+check('IN_PROCESS_SCHEDULER=off and unset are accepted on Cloud Run', all(
+    rt.validate_vars(data, json.dumps({**bad, **extra}))['R2_BUCKET'] for extra in ({}, {'IN_PROCESS_SCHEDULER': 'off'}, {'IN_PROCESS_SCHEDULER': ' OFF '})))
+check('IN_PROCESS_SCHEDULER=on or an unknown value is refused on Cloud Run', all(
+    raises(lambda v=v: rt.validate_vars(data, json.dumps({**bad, 'IN_PROCESS_SCHEDULER': v}))) for v in ('on', 'maybe', '1')))
+check('IN_PROCESS_SCHEDULER is never a secret or a GitHub-synced name', 'IN_PROCESS_SCHEDULER' not in {s['name'] for s in data['protected_env']} | set(data['github_secret_variables']))
+lk_vars = {**json.loads(good_vars), 'LIVEKIT_URL': 'wss://nasven-test.livekit.cloud'}
+check('LiveKit Cloud URL is accepted and rendered unchanged', rt.render(data, 'production', json.dumps(lk_vars), all_versions)[0]['LIVEKIT_URL'] == 'wss://nasven-test.livekit.cloud')
+lk_secrets = ('LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'JOB_CALLBACK_SECRET', 'JOB_RECONCILE_SECRET')
+_, lk_refs, lk_skipped = rt.render(data, 'production', json.dumps(lk_vars), all_versions)
+check('LiveKit and job secrets attach when an enabled version exists', all(f'{n}=nasven-system-production-{n.lower().replace("_", "-")}:3' in lk_refs for n in lk_secrets))
+_, lk_refs2, lk_skipped2 = rt.render(data, 'staging', json.dumps(lk_vars), without(*lk_secrets))
+check('LiveKit and job secrets are skipped, not fatal, without an enabled version', all(n in lk_skipped2 and n not in lk_refs2 for n in lk_secrets))
+check('production smoke issuer comes from the registry, staging has none', rt.settings(data, 'production')['ISSUER'] == 'https://api.nasven.com' and rt.settings(data, 'staging')['ISSUER'] == '')
+_issuer_data = json.loads(json.dumps(data))
+_issuer_data['environments']['production']['expected_issuer'] = 'http://api.example.test/x'
+check('a non-https or pathful expected issuer is refused', raises(lambda: rt.settings(_issuer_data, 'production')))
+
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

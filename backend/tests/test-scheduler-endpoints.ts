@@ -14,7 +14,7 @@
 import { randomBytes } from 'node:crypto';
 import { app } from '../services/core-api/src/index';
 import { env } from '../services/core-api/src/core/config/env';
-import { checkModes } from './test-core-request-scheduler';
+import { checkModes, checkInProcessSwitch } from './test-core-request-scheduler';
 import { smokeCoreRequestBasedHttp } from './test-core-request-based-http';
 
 const ENDPOINT = '/api/v1/system/internal/cron/outbox-tick';
@@ -62,6 +62,7 @@ async function main() {
   );
 
   await checkModes();
+  await checkInProcessSwitch();
   await smokeCoreRequestBasedHttp();
 
   console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);

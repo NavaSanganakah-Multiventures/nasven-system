@@ -312,6 +312,9 @@ def vars_resource_id(env):
 def settings(data, env):
     cfg = environment(data, env)
     project, region = data['project'], data['region']
+    issuer = cfg.get('expected_issuer', '')
+    if issuer and not AUDIENCE_RE.match(issuer):
+        raise SystemExit('expected_issuer must be a plain https origin')
     return {
         'PROJECT': project,
         'REGION': region,
@@ -325,6 +328,8 @@ def settings(data, env):
         'CONCURRENCY': str(int(cfg['concurrency'])),
         'TIMEOUT': str(int(cfg['timeout_seconds'])),
         'VARS_RESOURCE': vars_resource_id(env),
+        # Smoke test compares the discovery issuer with this; empty skips the check (no value registered).
+        'ISSUER': issuer,
     }
 
 
@@ -428,6 +433,9 @@ def validate_vars(data, raw):
         url = urlsplit(values[key])
         if url.scheme != 'https' or not url.hostname or url.username or url.password:
             raise SystemExit(f'{key} must be a plain https URL')
+    # Cloud Run never runs the in-process timer (Cloud Scheduler is the only clock); `on` would mislead.
+    if values.get('IN_PROCESS_SCHEDULER', 'off').lower() != 'off':
+        raise SystemExit('IN_PROCESS_SCHEDULER must be off (or unset) on Cloud Run; only the VPS uses on')
     return values
 
 
