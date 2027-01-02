@@ -66,7 +66,7 @@
    sudo find /var/nasven/storage -type f | wc -l
    sudo wg show; sudo ls /etc/ssl/nasven; sudo ufw status
    ```
-   ये कमांड UNVERIFIED का बड़ा हिस्सा बंद करते हैं (V04, V06, V08 से V11, V13, V14, V16 से V20, V29)। केवल देखते हैं, कुछ नहीं बदलते।
+   ये कमांड UNVERIFIED का बड़ा हिस्सा बंद करते हैं (V04, V06, V08 से V11, V13, V14, V16 से V20)। केवल देखते हैं, कुछ नहीं बदलते। **V29 इनसे बंद नहीं होता:** `VPS_DEPLOY_ENABLED` GitHub Actions का repository variable है (`.github/workflows/deploy-vps.yml:21-24,32`), host commands उसे नहीं दिखा सकते। उसका मान Director GitHub Settings, Secrets and variables, Actions, Variables में खुद देखे (या Director की अनुमति से `gh variable list`) और संस्थापक को केवल `true` या `false` बताए। rollback images का host पक्ष `docker ps` से केवल आंशिक दिखता है; पूरा पक्ष B11 से पहले `vps-image-audit.yml` (चरण 5) से जाँचा जाता है।
 3. **Cloudflare:** dashboard में DNS (`api` का record और प्रकार), Workers routes, Access, R2 buckets देखें। `cloudflare-inspect.yml` इस batch में **नहीं**: repo public रहेगी (संस्थापक निर्णय), उसका log सार्वजनिक है और वह DNS `content` तथा origin की जाँच छापता है (`.github/workflows/cloudflare-inspect.yml:57-90`); dashboard ही।
 4. **Payment dashboards:** Razorpay और Zoho Payments में webhook URL की सूची (स्क्रीनशॉट में secret न आए)।
 5. **GitHub Actions workflows: कौन-सा क्या देता है**
@@ -217,7 +217,7 @@
 | B12c | Prometheus हटाना (V14); helper (V15) **N/A, हटा** | नया Cloud Monitoring uptime alert सिद्ध (पुराना monitor नहीं रहा, इसलिए जल्दी) |
 | B12d | Cowork (V21): **Oracle हटा (N/A)**; संस्थापक तय करे Cloud Run पर लाना या स्थगित। लाना हो तो runtime का निर्णय, Neon checkpoint, private Cloud Run | **अवरुद्ध** जब तक निर्णय/runtime न हो; synthetic thread, approval/resume, दोहरा tool-effect शून्य; Oracle rollback लागू नहीं |
 | B12e | Vishtuti (V22): **N/A (Oracle हटा)**; model बचा है या नहीं अज्ञात | Q7 का निर्णय |
-| B12f | **Calling stack retire** (V16 से V19, संस्थापक निर्णय 2027-01-02): पहले `LIVEKIT_URL` खाली और consultation-call endpoint fail-closed (C5 code PR, UI छिपाना); फिर DNS `livekit.` record और Caddy block, ports (7880, 7881, 3478, 5349, 50000-60000 UDP, 51820, 8088) बंद, coturn/LiveKit/Asterisk stop, WireGuard peers down, `nasven-system-*-livekit-*` और ARI secrets revoke/destroy | Gate: call endpoint 503, UI में call नहीं, ports बंद (बाहर से जाँच), DNS record नहीं, किसी secret का उपयोग नहीं। Rollback: stop की गई सेवाएँ window तक config से फिर चालू (वापसी नई योजना से); call recordings मिलीं तो delete से पहले संस्थापक को सूची |
+| B12f | **Calling stack retire** (V16 से V19, संस्थापक निर्णय 2027-01-02): **पूर्व-शर्त:** C5 code PR deploy और सत्यापित हो (`/consultations/:id/call/token` तय switch से 404/503, UI छिपाना; `LIVEKIT_URL` खाली करना switch नहीं है, और secret हटने से मिलने वाला 500 भरोसेमंद बंदी नहीं)। उसके बाद ही; फिर DNS `livekit.` record और Caddy block, ports (7880, 7881, 3478, 5349, 50000-60000 UDP, 51820, 8088) बंद, coturn/LiveKit/Asterisk stop, WireGuard peers down, `nasven-system-*-livekit-*` और ARI secrets revoke/destroy | Gate: call endpoint C5 के switch से बंद (प्रतिक्रिया बाहर से जाँची), UI में call नहीं, ports बंद (बाहर से जाँच), DNS record नहीं, किसी secret का उपयोग नहीं। Rollback: stop की गई सेवाएँ window तक config से फिर चालू (वापसी नई योजना से); call recordings मिलीं तो delete से पहले संस्थापक को सूची |
 | B12g | Scraper (V20) | स्थगित, या isolated Cloud Run Job + egress deny |
 
 ### B13. Secrets rotation और VPS पहुँच revoke
