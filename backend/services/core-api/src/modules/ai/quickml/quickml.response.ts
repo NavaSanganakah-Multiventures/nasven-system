@@ -5,6 +5,7 @@
  * Anything else is malformed (null), so spend is never settled from guessed numbers.
  */
 
+import { readBodyBytesLimited } from './quickml.http';
 import { QUICKML_DISCLAIMER } from '../prompts/quickml-jyotish-system';
 
 const MAX_RESPONSE_CHARS = 64 * 1024;
@@ -55,25 +56,7 @@ export function withDisclaimer(text: string): string {
   return trimmed.endsWith(QUICKML_DISCLAIMER) ? trimmed : `${trimmed}\n\n${QUICKML_DISCLAIMER}`;
 }
 
-/** Reads the body up to a hard byte limit; null when it is larger or unreadable. */
-export async function readBodyLimited(res: Response): Promise<string | null> {
-  if (!res.body) return null;
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return null;
-  }
-  return Buffer.concat(chunks).toString('utf8');
+/** Reads the predict body up to a hard byte limit; null when it is larger or unreadable. */
+export function readBodyLimited(res: Response): Promise<string | null> {
+  return readBodyBytesLimited(res, MAX_RESPONSE_BYTES);
 }

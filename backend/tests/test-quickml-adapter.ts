@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { AiOrchestrator } from '../services/core-api/src/modules/ai/ai.orchestrator';
 import { CatalystAiAdapter } from '../services/core-api/src/modules/ai/adapters/catalyst.adapter';
 import { QuickMlAdapter } from '../services/core-api/src/modules/ai/adapters/quickml.adapter';
+import { readBodyBytesLimited } from '../services/core-api/src/modules/ai/quickml/quickml.http';
 import { QuickMlTokenCache } from '../services/core-api/src/modules/ai/quickml/quickml.auth';
 import { QUICKML_TOKENS_PER_CHAR, loadQuickMlConfig } from '../services/core-api/src/modules/ai/quickml/quickml.config';
 import {
@@ -499,6 +500,81 @@ async function testReviewFixes() {
   globalThis.fetch = realFetch;
 }
 
+/** Stream of `count` chunks of `size` bytes; pulls are counted and lazy (no read-ahead). */
+function countedStream(count: number, size: number, stats: { pulled: number; cancelled: boolean }) {
+  let i = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (i >= count) { controller.close(); return; }
+      i++;
+      stats.pulled += size;
+      controller.enqueue(new Uint8Array(size).fill(0x61));
+    },
+    cancel() { stats.cancelled = true; },
+  }, new CountQueuingStrategy({ highWaterMark: 0 }));
+}
+
+async function testBoundedStreaming() {
+  console.log('\n--- 11. Bounded byte reads while streaming (token and predict) ---');
+  setValidEnv();
+  const config = loadQuickMlConfig()!;
+  const LIMIT = 16 * 1024;
+  const CHUNK = 1024;
+
+  // (a) oversized streaming body stops right after the limit
+  let stats = { pulled: 0, cancelled: false };
+  let out = await readBodyBytesLimited(new Response(countedStream(1000, CHUNK, stats)), LIMIT);
+  assert(out === null && stats.cancelled, 'Oversized stream is rejected and the reader is cancelled');
+  assert(stats.pulled <= LIMIT + CHUNK, 'Bytes read stay within limit plus one chunk', String(stats.pulled));
+  stats = { pulled: 0, cancelled: false };
+  globalThis.fetch = (async () => new Response(countedStream(1000, CHUNK, stats), { status: 200 })) as unknown as typeof fetch;
+  let rejected = false;
+  try { await new QuickMlTokenCache().getToken(config); } catch { rejected = true; }
+  assert(rejected && stats.cancelled && stats.pulled <= LIMIT + CHUNK, 'Token response is bounded while streaming', String(stats.pulled));
+  stats = { pulled: 0, cancelled: false };
+  globalThis.fetch = (async () => new Response(countedStream(1000, CHUNK, stats), { status: 500 })) as unknown as typeof fetch;
+  rejected = false;
+  try { await new QuickMlTokenCache().getToken(config); } catch { rejected = true; }
+  assert(rejected && stats.pulled === 0, 'Error status token response is not read');
+
+  // (b) a large Content-Length is rejected before any read
+  stats = { pulled: 0, cancelled: false };
+  out = await readBodyBytesLimited(new Response(countedStream(1000, CHUNK, stats), { headers: { 'content-length': String(LIMIT + 1) } }), LIMIT);
+  assert(out === null && stats.pulled === 0, 'Large Content-Length is rejected before reading', String(stats.pulled));
+  stats = { pulled: 0, cancelled: false };
+  globalThis.fetch = (async () => new Response(countedStream(1000, CHUNK, stats), { status: 200, headers: { 'content-length': '9999999' } })) as unknown as typeof fetch;
+  rejected = false;
+  try { await new QuickMlTokenCache().getToken(config); } catch { rejected = true; }
+  assert(rejected && stats.pulled === 0, 'Token response with large Content-Length is not read');
+  out = await readBodyBytesLimited(new Response('x', { headers: { 'content-length': 'abc' } }), LIMIT);
+  assert(out === null, 'Invalid Content-Length is rejected');
+
+  // predict response: 64 KiB chars limit means 256 KiB bytes
+  stats = { pulled: 0, cancelled: false };
+  const m = mockFetch({ predict: () => new Response(countedStream(10_000, 4096, stats), { status: 200 }) });
+  globalThis.fetch = m.impl;
+  const r = await tryGen(build().adapter);
+  assert(!r.value && stats.cancelled && stats.pulled <= 256 * 1024 + 4096, 'Predict response is bounded while streaming', String(stats.pulled));
+
+  // (c) bytes are counted, not characters: Devanagari is 3 bytes per character
+  const deva = (n: number) => JSON.stringify({ access_token: ACCESS, note: 'अ'.repeat(n) });
+  assert(deva(6000).length < LIMIT && Buffer.byteLength(deva(6000)) > LIMIT, 'Fixture: fewer characters than the limit, more bytes');
+  globalThis.fetch = (async () => new Response(deva(6000), { status: 200 })) as unknown as typeof fetch;
+  rejected = false;
+  try { await new QuickMlTokenCache().getToken(config); } catch { rejected = true; }
+  assert(rejected, 'Multi-byte body over the byte limit is rejected');
+  assert(await readBodyBytesLimited(new Response('अ'.repeat(5)), 15) === 'अ'.repeat(5), 'Exactly at the byte limit is accepted');
+  assert(await readBodyBytesLimited(new Response('अ'.repeat(5)), 14) === null, 'One byte over the limit is rejected');
+  globalThis.fetch = (async () => new Response(deva(5000), { status: 200 })) as unknown as typeof fetch;
+  assert(await new QuickMlTokenCache().getToken(config) === ACCESS, 'Multi-byte body under the byte limit is accepted');
+
+  // (d) a normal small response is unchanged
+  globalThis.fetch = mockFetch().impl;
+  const ok = await tryGen(build().adapter);
+  assert(ok.value?.text.startsWith('उत्तर') === true && ok.value?.tokensUsed === 150, 'Normal small response works as before');
+  globalThis.fetch = realFetch;
+}
+
 async function run() {
   console.log('\n===== RUNNING QUICKML ADAPTER SUITE =====\n');
   try {
@@ -511,6 +587,7 @@ async function run() {
     await testInjectionAndPii();
     await testNoLeakage();
     await testReviewFixes();
+    await testBoundedStreaming();
     testPrompt();
   } finally {
     globalThis.fetch = realFetch;

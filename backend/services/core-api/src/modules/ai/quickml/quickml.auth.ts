@@ -6,6 +6,7 @@
  * never logged; errors are generic.
  */
 
+import { readBodyBytesLimited } from './quickml.http';
 import { QUICKML_ACCOUNTS_HOST, QUICKML_TOKEN_URL, type QuickMlConfig } from './quickml.config';
 
 const TOKEN_TTL_MS = 55 * 60 * 1000;
@@ -56,8 +57,12 @@ export class QuickMlTokenCache {
     } catch {
       throw new Error('QuickML token request failed');
     }
-    const text = await res.text().catch(() => '');
-    if (!res.ok || text.length > MAX_BODY_BYTES) throw new Error('QuickML token request rejected');
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new Error('QuickML token request rejected');
+    }
+    const text = await readBodyBytesLimited(res, MAX_BODY_BYTES);
+    if (text === null) throw new Error('QuickML token request rejected');
     let parsed: { access_token?: unknown };
     try {
       parsed = JSON.parse(text);
