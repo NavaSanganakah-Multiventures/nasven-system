@@ -92,13 +92,40 @@ async function main() {
     await assertOnce(s, `${table} reconcile`);
     pass(`${table}: ${N} parallel reconcile sweeps return the unit exactly once`);
 
-    // All three paths racing on one job.
+    // All three paths racing on one job. The job keeps its claim token and its lease ended 3 hours ago
+    // (ageOut), so the claimed branch of the sweep predicate matches. The sweep is spied on: it must SELECT
+    // the job, and it must then try the fenced UPDATE with the selected token, while the other paths run.
     s = await setup(table);
     await ageOut(s.job);
-    await w.q(`UPDATE system_jobs SET lease_expires_at = NULL WHERE id = $1`, [s.job]);
-    await Promise.all([failingDispatch(s), ...Array.from({ length: 3 }, () => failCb(s)), ...Array.from({ length: 3 }, sweep)]);
+    const row = (await w.q('SELECT claim_token, lease_expires_at < CURRENT_TIMESTAMP - INTERVAL \'2 hours\' AS stale FROM system_jobs WHERE id = $1', [s.job])).rows[0];
+    assert.equal(row.claim_token, s.claim, 'mixed fixture: the claim token is kept');
+    assert.equal(row.stale, true, 'mixed fixture: the lease expired past the reconcile floor');
+    const SWEEPS = 3;
+    let seen = 0;
+    let attempts = 0;
+    let release!: () => void;
+    const everySweepSaw = new Promise<void>((r) => { release = r; });
+    const spyQuery = async (sql: string, params?: unknown[]) => {
+      const res = await w.db.query(sql, params);
+      if (/^\s*SELECT id, claim_token FROM system_jobs/.test(sql) && (res.rows as Array<{ id: string }>).some((r) => r.id === s.job)) {
+        if (++seen === SWEEPS) release();
+        await everySweepSaw; // hold every sweep at its SELECT until all of them saw the job
+      }
+      return res;
+    };
+    const spyTx = (work: any) => tx((q: any) => work(async (sql: string, params?: unknown[]) => {
+      if (/^\s*UPDATE system_jobs SET status = 'FAILED'/.test(sql) && params?.[3] === s.job && params?.[4] === s.claim) attempts++;
+      return q(sql, params);
+    }));
+    const sweepers = Array.from({ length: SWEEPS }, () => failStalePendingJobs(spyQuery as never, 30, spyTx as never));
+    await everySweepSaw;
+    const swept2 = await Promise.all([failingDispatch(s), ...Array.from({ length: 3 }, () => failCb(s)), ...sweepers]);
+    const failedBySweep = (swept2.slice(-SWEEPS) as string[][]).flat().filter((id) => id === s.job).length;
+    assert.equal(seen, SWEEPS, 'every sweep selected the job');
+    assert.equal(attempts, SWEEPS, 'every sweep tried the fenced UPDATE for the job with its claim token');
+    assert.ok(failedBySweep <= 1, 'at most one sweep fails the job');
     await assertOnce(s, `${table} mixed`);
-    pass(`${table}: callback, dispatch failure and reconcile racing on one job return the unit exactly once`);
+    pass(`${table}: callback, dispatch failure and a reconcile sweep that selected and tried the job race; the unit returns exactly once`);
   }
 }
 
