@@ -66,7 +66,8 @@ elif job is not None and argv[2] == 'describe':
     if any(a == '--format=json' for a in argv):
         print(json.dumps({'state': j['state'], 'schedule': j.get('schedule'), 'httpTarget': {
             'uri': j.get('uri'), 'httpMethod': j.get('method', 'POST'),
-            'oidcToken': {'serviceAccountEmail': j.get('sa'), 'audience': j.get('aud')}}}))
+            'oidcToken': {'serviceAccountEmail': j.get('sa'), 'audience': j.get('aud')}},
+            'attemptDeadline': j.get('deadline'), 'retryConfig': j.get('retry')}))
     else:
         print(j['state'])
 elif job is not None and argv[2] == 'create':
@@ -123,6 +124,15 @@ def core_doc(env, **over):
     return {'spec': {'template': {'spec': {'containers': [{'env': env_list}]}}}}
 
 
+def registry_retry(reg, **over):
+    """retryConfig as gcloud prints it (proto JSON: durations are strings, zero values are omitted)."""
+    cfg = {'retryCount': reg['max_retry_attempts'], 'minBackoffDuration': f"{reg['min_backoff_seconds']}s",
+           'maxBackoffDuration': f"{reg['max_backoff_seconds']}s", 'maxRetryDuration': f"{reg['max_retry_duration_seconds']}s",
+           'maxDoublings': reg['max_doublings']}
+    cfg.update(over)
+    return {k: v for k, v in cfg.items() if v is not None and v != 0}
+
+
 def seed_job(env, name, spec):
     """A deployed job as the registry wants it (target, account, audience, schedule). `spec` is the state,
     or a dict with 'state' and field overrides to model drift."""
@@ -131,7 +141,8 @@ def seed_job(env, name, spec):
     reg = next((j for j in SC['jobs'] if j['name'] == base), None)
     doc = {'schedule': '?'}
     if reg:
-        doc = {'schedule': reg['schedule'], 'uri': URLS[svc(env)] + reg['path'], 'sa': sa(env), 'aud': URLS[svc(env)]}
+        doc = {'schedule': reg['schedule'], 'uri': URLS[svc(env)] + reg['path'], 'sa': sa(env), 'aud': URLS[svc(env)],
+               'deadline': f"{reg['attempt_deadline_seconds']}s", 'retry': registry_retry(reg)}
     doc.update(spec)
     return doc
 
@@ -324,7 +335,16 @@ pa = dict(extra_env={'ACTIVATE_CONFIRM': 'production'})
 n0, n1 = names('production')
 for label, drift in (('URI', {'uri': 'https://evil.a.run.app/api/v1/x'}), ('OIDC account', {'sa': 'x@y.iam.gserviceaccount.com'}),
                      ('audience', {'aud': 'https://other.a.run.app'}), ('schedule', {'schedule': '* * * * *' if REAL[n0] != '* * * * *' else '0 0 1 1 *'}),
-                     ('method', {'method': 'GET'})):
+                     ('method', {'method': 'GET'}),
+                     ('attempt deadline', {'deadline': '180s'}),
+                     ('attempt deadline (missing)', {'deadline': None}),
+                     ('retry count', {'retry': registry_retry(SC['jobs'][0], retryCount=3)}),
+                     ('min backoff', {'retry': registry_retry(SC['jobs'][0], minBackoffDuration='60s')}),
+                     ('max backoff', {'retry': registry_retry(SC['jobs'][0], maxBackoffDuration='3600s')}),
+                     ('max retry duration', {'retry': registry_retry(SC['jobs'][0], maxRetryDuration='600s')}),
+                     ('max doublings', {'retry': registry_retry(SC['jobs'][0], maxDoublings=5)}),
+                     ('retry policy (missing)', {'retry': None}),
+                     ('retry policy (unreadable duration)', {'retry': registry_retry(SC['jobs'][0], minBackoffDuration='soon')})):
     for pos, (first, second) in enumerate(((drift, 'PAUSED'), ('PAUSED', drift))):
         target = {n0: {'state': 'PAUSED', **first} if isinstance(first, dict) else first,
                   n1: {'state': 'PAUSED', **second} if isinstance(second, dict) else second}
@@ -333,6 +353,11 @@ for label, drift in (('URI', {'uri': 'https://evil.a.run.app/api/v1/x'}), ('OIDC
             check(f'{" ".join(mode)}: drifted {label} on job {pos + 1} resumes nothing (exit 1)',
                   done.returncode == 1 and not mutating(ev) and all(v['state'] == 'PAUSED' for v in final.values())
                   and 'does not match the registry' in done.stderr)
+done, ev, final = run('production', '--activate', jobs={n0: 'PAUSED', n1: {'state': 'PAUSED', 'retry': registry_retry(SC['jobs'][1], retryCount=0)}}, **pa)
+check('an omitted retryCount (zero) on a job that must retry is drift', done.returncode == 1 and 'does not match the registry' in done.stderr)
+done, ev, final = run('production', '--activate', jobs={n0: {'state': 'PAUSED', 'deadline': f"{SC['jobs'][0]['attempt_deadline_seconds']}.000s"},
+                                                        n1: {'state': 'PAUSED', 'retry': registry_retry(SC['jobs'][1], minBackoffDuration=f"{SC['jobs'][1]['min_backoff_seconds']}.0s")}}, **pa)
+check('equal durations in another spelling (30.000s) are not drift', done.returncode == 0)
 done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'PAUSED', n1: 'PAUSING'}, **pa)
 check('--activate with a job in an unexpected state resumes nothing', done.returncode == 1 and not mutating(ev) and final[n0]['state'] == 'PAUSED')
 done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'PAUSED', n1: 'PAUSED'}, fake={'resume_fails': [n1]}, **pa)
@@ -343,6 +368,17 @@ check('--activate: failure resuming the second job pauses the first again and ex
 done, ev, final = run('production', '--activate', 'apply', jobs={n0: 'ENABLED', n1: 'PAUSED'}, fake={'resume_fails': [n1]}, **pa)
 check('--activate rollback never pauses a job that was already ENABLED before the run',
       done.returncode == 1 and final[n0]['state'] == 'ENABLED' and not any(c[2] == 'pause' and c[3] == n0 for c in mutating(ev)))
+
+# 9a2. Create and update send exactly the registry's deadline and retry policy (what scheduler-job-check compares).
+for label, seeded in (('create', None), ('update', {n: 'PAUSED' for n in names('production')})):
+    done, ev, _ = run('production', 'apply', jobs=seeded, sas=[sa('production')])
+    writes = [c for c in mutating(ev) if c[:2] == ['scheduler', 'jobs'] and c[2] in ('create', 'update') and opt(c, '--attempt-deadline')]
+    check(f'{label}: every job gets the registry deadline and retry policy',
+          done.returncode == 0 and len(writes) == len(SC['jobs']) * (2 if seeded is None else 1) and all(
+              opt(c, '--attempt-deadline') == f"{reg['attempt_deadline_seconds']}s" and opt(c, '--max-retry-attempts') == str(reg['max_retry_attempts'])
+              and opt(c, '--min-backoff') == f"{reg['min_backoff_seconds']}s" and opt(c, '--max-backoff') == f"{reg['max_backoff_seconds']}s"
+              and opt(c, '--max-retry-duration') == f"{reg['max_retry_duration_seconds']}s" and opt(c, '--max-doublings') == str(reg['max_doublings'])
+              for c in writes for reg in [SC['jobs'][names('production').index(job_of(c))]]))
 
 # 9b. Activation checks that Core is configured for OIDC before resuming anything.
 act = dict(extra_env={'ACTIVATE_CONFIRM': 'production'}, jobs={n: 'PAUSED' for n in names('production')})

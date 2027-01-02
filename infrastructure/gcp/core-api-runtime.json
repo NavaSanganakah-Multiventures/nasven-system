@@ -381,7 +381,9 @@
         "attempt_deadline_seconds": 30,
         "max_retry_attempts": 0,
         "min_backoff_seconds": 5,
-        "max_backoff_seconds": 30
+        "max_backoff_seconds": 30,
+        "max_retry_duration_seconds": 0,
+        "max_doublings": 0
       },
       {
         "name": "nasven-job-reconcile",
@@ -390,7 +392,9 @@
         "attempt_deadline_seconds": 30,
         "max_retry_attempts": 1,
         "min_backoff_seconds": 5,
-        "max_backoff_seconds": 30
+        "max_backoff_seconds": 30,
+        "max_retry_duration_seconds": 0,
+        "max_doublings": 0
       }
     ],
     "environments": {

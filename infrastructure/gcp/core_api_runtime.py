@@ -19,7 +19,8 @@ Subcommands
   scheduler-core-check --env E --url U  (stdin: Core service containers JSON) fail unless Core has
                                        SCHEDULER_AUTH=oidc and the audience and account the jobs use
   scheduler-job-check --env E --url U --name N  (stdin: one scheduler job JSON) fail unless the job's
-                                       target URI, method, OIDC account, audience and schedule match the registry
+                                       target URI, method, OIDC account, audience, schedule,
+                                       attempt deadline and retry policy match the registry
   scheduler-audience --env E --url U   validate the Core URL used as OIDC audience, print the Core
                                        variables JSON (SCHEDULER_AUTH, audience, account email)
 """
@@ -30,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -137,6 +139,10 @@ def validate_scheduler(data):
             raise SystemExit('scheduler max_retry_attempts must be between 0 and 3')
         if not 1 <= int(job['min_backoff_seconds']) <= int(job['max_backoff_seconds']) <= 300:
             raise SystemExit('scheduler backoff must satisfy 1 <= min <= max <= 300 seconds')
+        if not 0 <= int(job['max_retry_duration_seconds']) <= 3600:
+            raise SystemExit('scheduler max_retry_duration_seconds must be between 0 (no limit) and 3600')
+        if not 0 <= int(job['max_doublings']) <= 16:
+            raise SystemExit('scheduler max_doublings must be between 0 and 16')
     enabled = [e for e, c in sc['environments'].items() if c.get('default_enabled')]
     if len(enabled) * len(jobs) > int(sc['max_free_jobs']) or int(sc['max_free_jobs']) > 3:
         raise SystemExit('scheduler jobs created by default must stay within the 3 free jobs')
@@ -225,18 +231,42 @@ def scheduler_core_check(data, env, url, doc):
 
 
 def scheduler_jobs(data, env):
-    """One pipe separated line per job: name|schedule|path|deadline|retries|min_backoff|max_backoff."""
+    """One pipe separated line per job:
+    name|schedule|path|deadline|retries|min_backoff|max_backoff|max_retry_duration|max_doublings."""
     sc = data['scheduler']
     suffix = sc['environments'][env]['job_suffix']
     return ['|'.join([j['name'] + suffix, j['schedule'], j['path'], str(int(j['attempt_deadline_seconds'])),
                       str(int(j['max_retry_attempts'])), str(int(j['min_backoff_seconds'])),
-                      str(int(j['max_backoff_seconds']))]) for j in sc['jobs']]
+                      str(int(j['max_backoff_seconds'])), str(int(j['max_retry_duration_seconds'])),
+                      str(int(j['max_doublings']))]) for j in sc['jobs']]
+
+
+def _seconds(value, absent=None):
+    """A Cloud Scheduler Duration as gcloud prints it ("180s", "0.5s") in whole or fractional seconds.
+    Proto JSON omits a zero value, so `absent` stands for the missing field. Anything else is unreadable."""
+    if value is None:
+        if absent is None:
+            raise ValueError('missing duration')
+        return absent
+    if not isinstance(value, str) or not re.fullmatch(r'\d{1,9}(\.\d{1,9})?s', value):
+        raise ValueError('malformed duration')
+    return Fraction(value[:-1])
+
+
+def _count(value):
+    """An integer field; proto JSON omits zero, so a missing field is 0. Booleans and strings are unreadable."""
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError('malformed integer')
+    return value
 
 
 def scheduler_job_check(data, env, url, name, doc):
     """Problems (empty list = ok) between one deployed scheduler job (gcloud scheduler jobs describe
     --format=json) and the registry. Compared exactly: target URI, HTTP method, OIDC service account,
-    OIDC audience and schedule. Only the job's own non-secret fields are read; nothing is printed from the doc."""
+    OIDC audience, schedule, attempt deadline and the whole retry policy (count, min and max backoff,
+    max retry duration, max doublings), with durations normalised to seconds. Only the job's own non-secret fields are read; nothing is printed from the doc."""
     audience = scheduler_audience(data, env, url)
     account = scheduler_settings(data, env)['SCHEDULER_SA']
     line = next((ln.split('|') for ln in scheduler_jobs(data, env) if ln.split('|')[0] == name), None)
@@ -247,10 +277,21 @@ def scheduler_job_check(data, env, url, name, doc):
         target = job['httpTarget']
         oidc = target['oidcToken']
         have = {'uri': target['uri'], 'method': target.get('httpMethod', 'POST'),
-                'account': oidc['serviceAccountEmail'], 'audience': oidc['audience'], 'schedule': job['schedule']}
-    except (ValueError, KeyError, TypeError, AttributeError):
+                'account': oidc['serviceAccountEmail'], 'audience': oidc['audience'], 'schedule': job['schedule'],
+                'attempt deadline': _seconds(job.get('attemptDeadline'))}
+        retry = job.get('retryConfig')
+        if not isinstance(retry, dict):
+            raise ValueError('missing retry policy')
+        have.update({'retry count': _count(retry.get('retryCount')),
+                     'min backoff': _seconds(retry.get('minBackoffDuration')),
+                     'max backoff': _seconds(retry.get('maxBackoffDuration')),
+                     'max retry duration': _seconds(retry.get('maxRetryDuration'), absent=Fraction(0)),
+                     'max doublings': _count(retry.get('maxDoublings'))})
+    except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
         return [f'{name}: the job target could not be read']
-    want = {'uri': audience + line[2], 'method': 'POST', 'account': account, 'audience': audience, 'schedule': line[1]}
+    want = {'uri': audience + line[2], 'method': 'POST', 'account': account, 'audience': audience, 'schedule': line[1],
+            'attempt deadline': Fraction(line[3]), 'retry count': int(line[4]), 'min backoff': Fraction(line[5]),
+            'max backoff': Fraction(line[6]), 'max retry duration': Fraction(line[7]), 'max doublings': int(line[8])}
     return [f'{name}: {key} differs from the registry' for key in want if have[key] != want[key]]
 
 

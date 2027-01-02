@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildJobPayload } from '../services/core-api/src/modules/jobs/jobs.policy';
-import { failStalePendingJobs, RECONCILE_JOB_TYPES, staleMinutes } from '../services/core-api/src/modules/jobs/jobs.reconcile';
+import { failStalePendingJobs, ORPHAN_EXTRA_MINUTES, RECONCILE_JOB_TYPES, staleMinutes } from '../services/core-api/src/modules/jobs/jobs.reconcile';
 
 const CALLER = '22222222-2222-4222-8222-222222222222';
 
@@ -61,7 +61,9 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   assert.match(seen!.sql, /claim_token IS NOT NULL/);
   assert.match(seen!.sql, /lease_expires_at < CURRENT_TIMESTAMP - make_interval/);
   assert.doesNotMatch(seen!.sql, /created_at/, 'queue wait must not fail a job');
-  assert.deepEqual(seen!.params, [30, RECONCILE_JOB_TYPES]);
+  assert.match(seen!.sql, /claim_token IS NULL AND updated_at < CURRENT_TIMESTAMP - make_interval\(mins => \$1::int \+ \$3::int\)/);
+  assert.equal(ORPHAN_EXTRA_MINUTES, 120);
+  assert.deepEqual(seen!.params, [30, RECONCILE_JOB_TYPES, ORPHAN_EXTRA_MINUTES]);
 });
 
 function fakeContext(secret: string | undefined) {

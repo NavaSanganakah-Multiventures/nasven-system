@@ -343,7 +343,7 @@ scheduler_main() {
     printf '%s' "$core_doc" | $HELPER scheduler-core-check --env "$ENVN" --url "$core_url" >/dev/null ||
       die "Core service $s_core is not configured for scheduler OIDC (see above). Set the Core variables, redeploy, then retry. Nothing was resumed."
     # Preflight every job before the first resume: it exists, is PAUSED or ENABLED, and its target
-    # (URI, method, OIDC account, audience, schedule) equals the registry. One mismatch resumes nothing.
+    # (URI, method, OIDC account, audience, schedule, attempt deadline, retry policy) equals the registry. One mismatch resumes nothing.
     local job_doc
     local -a states=()
     for line in "${jobs[@]}"; do
@@ -402,14 +402,15 @@ scheduler_main() {
   done
 
   echo "-- jobs (created PAUSED, update keeps the current state)"
-  local j_name j_cron j_path j_deadline j_retry j_min j_max before common want
+  local j_name j_cron j_path j_deadline j_retry j_min j_max j_rdur j_dbl before common want
   local -A expect=()
   for line in "${jobs[@]}"; do
-    IFS='|' read -r j_name j_cron j_path j_deadline j_retry j_min j_max <<<"$line"
+    IFS='|' read -r j_name j_cron j_path j_deadline j_retry j_min j_max j_rdur j_dbl <<<"$line"
     common=(--location="$s_loc" --time-zone="$s_tz" --uri="${core_url}${j_path}" \
       --http-method=POST --oidc-service-account-email="$s_sa" --oidc-token-audience="$core_url" \
       --attempt-deadline="${j_deadline}s" --max-retry-attempts="$j_retry" \
-      --min-backoff="${j_min}s" --max-backoff="${j_max}s")
+      --min-backoff="${j_min}s" --max-backoff="${j_max}s" \
+      --max-retry-duration="${j_rdur}s" --max-doublings="$j_dbl")
     if exists gcloud scheduler jobs describe "$j_name" --location="$s_loc"; then
       # Update converges settings. It must keep the current paused or enabled state; verify that.
       before="$(job_state "$j_name" "$s_loc")"
