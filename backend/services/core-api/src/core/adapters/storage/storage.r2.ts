@@ -6,17 +6,34 @@
  * same as the local vault and the Workers binding adapter, so media rows remain
  * valid when the deployment moves between disk, R2 and Workers.
  *
- * Public objects can be served directly from `R2_PUBLIC_BASE_URL` (custom
- * domain or r2.dev). Private objects always stream through the authenticated
- * core API; no public URL is ever returned for the private zone.
+ * Two buckets, chosen by the key's zone prefix:
+ *  - `public/...`  -> `R2_PUBLIC_BUCKET`, served from `R2_PUBLIC_BASE_URL`.
+ *  - everything else -> `R2_BUCKET` (private, no public access). Reads go
+ *    through a short-lived presigned GET; the API never proxies the bytes.
+ * Without `R2_PUBLIC_BUCKET`, public keys fail closed (no silent fallback to
+ * the private bucket) unless `R2_SINGLE_BUCKET_TRANSITIONAL=true` (VPS only).
  */
 
 import { env } from '../../config/env';
 import type { StorageAdapterContract, StorageUploadResult } from './index';
-import { r2ObjectUrl, sha256Hex, signR2Request } from './r2-signer';
+import { PublicBucketNotConfiguredError } from './errors';
+import { presignR2GetUrl, r2ObjectUrl, sha256Hex, signR2Request } from './r2-signer';
 import type { R2Credentials } from './r2-signer';
 
-function credentials(): R2Credentials {
+/** The bucket that owns a key. Exported for tests. */
+export function bucketForKey(storageKey: string): string {
+  if (!storageKey.startsWith('public/')) return env.R2_BUCKET;
+  if (env.R2_PUBLIC_BUCKET) {
+    if (env.R2_PUBLIC_BUCKET === env.R2_BUCKET) {
+      throw new Error('[NASVEN-STORAGE] R2_PUBLIC_BUCKET must differ from R2_BUCKET');
+    }
+    return env.R2_PUBLIC_BUCKET;
+  }
+  if (env.R2_SINGLE_BUCKET_TRANSITIONAL) return env.R2_BUCKET;
+  throw new PublicBucketNotConfiguredError();
+}
+
+function credentials(storageKey: string): R2Credentials {
   const missing: string[] = [];
   if (!env.R2_ACCOUNT_ID && !env.R2_ENDPOINT) {
     missing.push('R2_ACCOUNT_ID (or R2_ENDPOINT)');
@@ -33,7 +50,7 @@ function credentials(): R2Credentials {
     accountId: env.R2_ACCOUNT_ID,
     accessKeyId: env.R2_ACCESS_KEY_ID,
     secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-    bucket: env.R2_BUCKET,
+    bucket: bucketForKey(storageKey),
     endpoint: env.R2_ENDPOINT || undefined,
   };
 }
@@ -49,9 +66,9 @@ export class R2StorageAdapter implements StorageAdapterContract {
     orgId: string,
     isPublic = false
   ): Promise<StorageUploadResult> {
-    const creds = credentials();
     const zone = isPublic ? 'public' : 'private';
     const storageKey = `${zone}/${orgId}/${Date.now()}_${safeName(fileName)}`;
+    const creds = credentials(storageKey);
     const url = r2ObjectUrl(creds, storageKey);
     const payloadHash = sha256Hex(new Uint8Array(fileBuffer));
 
@@ -86,7 +103,7 @@ export class R2StorageAdapter implements StorageAdapterContract {
   }
 
   public async getFile(storageKey: string): Promise<Buffer> {
-    const creds = credentials();
+    const creds = credentials(storageKey);
     const url = r2ObjectUrl(creds, storageKey);
     const headers = signR2Request({ method: 'GET', storageKey, credentials: creds });
 
@@ -100,7 +117,7 @@ export class R2StorageAdapter implements StorageAdapterContract {
   }
 
   public async deleteFile(storageKey: string): Promise<boolean> {
-    const creds = credentials();
+    const creds = credentials(storageKey);
     const url = r2ObjectUrl(creds, storageKey);
     const headers = signR2Request({ method: 'DELETE', storageKey, credentials: creds });
 
@@ -112,6 +129,23 @@ export class R2StorageAdapter implements StorageAdapterContract {
       );
     }
     return true;
+  }
+
+  /**
+   * Short-lived presigned GET for the object's own bucket (max 5 minutes).
+   * The URL is a bearer credential and must never be logged.
+   */
+  public presignGet(
+    storageKey: string,
+    options: { contentDisposition?: string; contentType?: string; expiresSeconds?: number } = {}
+  ): { url: string; expiresAt: Date } {
+    return presignR2GetUrl({
+      storageKey,
+      credentials: credentials(storageKey),
+      expiresSeconds: options.expiresSeconds,
+      responseContentDisposition: options.contentDisposition,
+      responseContentType: options.contentType,
+    });
   }
 
   /** Direct CDN/R2 URL for public objects; null means "stream via API". */

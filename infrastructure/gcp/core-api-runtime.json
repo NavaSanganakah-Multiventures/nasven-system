@@ -241,6 +241,7 @@
     "optional": [
       "CLIENT_PORTAL_URL",
       "R2_ENDPOINT",
+      "R2_PUBLIC_BUCKET",
       "R2_PUBLIC_BASE_URL",
       "TURNSTILE_SITE_KEY",
       "TURNSTILE_HOSTNAMES",
@@ -357,6 +358,7 @@
       ],
       "optional": [
         "R2_ENDPOINT",
+        "R2_PUBLIC_BUCKET",
         "R2_PUBLIC_BASE_URL",
         "WORKER_OIDC_AUDIENCE"
       ]

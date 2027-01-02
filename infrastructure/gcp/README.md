@@ -102,7 +102,17 @@ add nasven-system-production-r2-access-key-id      # core-api media bucket क�
 add nasven-system-production-r2-secret-access-key
 ```
 
-Core API के लिए Cloudflare R2 में अलग bucket और अलग API token बनाएँ, जिसे सिर्फ़ उसी bucket का Object Read & Write अधिकार हो। Cloud Run की disk स्थायी नहीं है, इसलिए storage का R2 पर होना अनिवार्य है।
+Core API के लिए Cloudflare R2 में **दो buckets** और एक API token बनाएँ। Cloud Run की disk स्थायी नहीं है, इसलिए storage का R2 पर होना अनिवार्य है।
+
+| Bucket | variable | सेटिंग |
+| --- | --- | --- |
+| private (उदा. `nasven-private`) | `R2_BUCKET` | public access **बंद**: r2.dev subdomain disabled, कोई custom domain नहीं। `private/` keys यहीं। पढ़ना केवल 5 मिनट तक के presigned URL से |
+| public (उदा. `nasven-public`) | `R2_PUBLIC_BUCKET` | केवल custom domain जुड़ा (उदा. `files.nasven.com`), जो `R2_PUBLIC_BASE_URL` है। केवल `public/` keys। r2.dev बंद |
+
+- API token: दोनों buckets पर **Object Read & Write**, और कुछ नहीं (Admin, bucket बनाना/हटाना, account-wide अधिकार नहीं)। Token केवल इन दो buckets तक सीमित करें।
+- `R2_PUBLIC_BUCKET` वैकल्पिक है। न हो तो public upload साफ़ त्रुटि (503) देता है और private काम चलता रहता है। `R2_PUBLIC_BASE_URL` बिना `R2_PUBLIC_BUCKET` के स्वीकार नहीं होता, और `R2_PUBLIC_BUCKET` का मान `R2_BUCKET` के बराबर नहीं हो सकता।
+- Browser से presigned URL सीधे खोलने (fetch/XHR) के लिए private bucket पर CORS चाहिए: `AllowedMethods: ["GET"]`, `AllowedOrigins`: केवल `ALLOWED_ORIGINS` वाले domains, `AllowedHeaders: []`। केवल नया tab/`<a>` से खोलने पर CORS ज़रूरी नहीं।
+- Heavy worker के `heavy-worker-vars` में भी वही `R2_BUCKET` और (public रिपोर्ट चाहिए तो) `R2_PUBLIC_BUCKET` रखें।
 
 ### 5. Variables JSON देखें और पूरा करें
 
@@ -115,7 +125,9 @@ Core API के लिए Cloudflare R2 में अलग bucket और अल
   "ALLOWED_ORIGINS": "https://astrology.nasven.com,https://account.nasven.com",
   "ACCOUNT_LOGIN_URL": "https://account.nasven.com/login",
   "R2_ACCOUNT_ID": "<cloudflare account id>",
-  "R2_BUCKET": "<core-api media bucket>"
+  "R2_BUCKET": "<private bucket>",
+  "R2_PUBLIC_BUCKET": "<public bucket, वैकल्पिक>",
+  "R2_PUBLIC_BASE_URL": "https://files.nasven.com"
 }
 ```
 

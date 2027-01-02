@@ -33,6 +33,9 @@ export function checkCloudRunPreflight() {
     [{storageDriver:'local'}, /STORAGE_DRIVER/],
     [{explicitBucket:''}, /R2_BUCKET/],
     [{explicitBucket:'nasven-media'}, /R2_BUCKET/],
+    [{publicBucket:'fixture-staging'}, /R2_PUBLIC_BUCKET/],
+    [{publicBucket:'nasven-media'}, /R2_PUBLIC_BUCKET/],
+    [{singleBucketTransitional:true}, /R2_SINGLE_BUCKET_TRANSITIONAL/],
     [{r2CredentialsPresent:false}, /R2 configuration/],
     [{r2Endpoint:'http://fixture.invalid'}, /R2_ENDPOINT/],
     [{adminAllowedIps:[]}, /ADMIN_ALLOWED_IPS/],
@@ -44,6 +47,7 @@ export function checkCloudRunPreflight() {
     [{explicitOidcIssuer:''}, /OIDC_ISSUER/],
   ];
   for (const [patch, error] of cases) assert.throws(() => assertCloudRunRuntime({...fixture,...patch}), error);
+  assert.doesNotThrow(() => assertCloudRunRuntime({...fixture,publicBucket:'fixture-staging-public'}));
   assert.doesNotThrow(() => assertCloudRunRuntime({...fixture,service:'nasven-core-api',poolMax:20,explicitBucket:'nasven-media',pgSslMode:'verify-full'}));
   // Nothing about a malformed URL or auth name is included in the error.
   assert.throws(() => assertCloudRunRuntime({...fixture,databaseUrl:'fixture-marker-not-a-url'}), e =>

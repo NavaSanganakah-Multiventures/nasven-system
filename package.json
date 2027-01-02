@@ -44,6 +44,7 @@
     "test:astrology-consultations": "tsx backend/tests/test-astrology-consultations.ts",
     "test:telephony-livekit": "tsx backend/tests/test-telephony-livekit.ts",
     "test:storage-private-access": "tsx backend/tests/test-storage-private-access.ts",
+    "test:storage-r2-buckets": "tsx backend/tests/test-storage-r2-buckets.ts",
     "test:deep-report-worker-down": "tsx backend/tests/test-deep-report-worker-down.ts",
     "test:paid-report-tenant": "tsx backend/tests/test-paid-report-tenant-mounted.ts",
     "test:admin-product-pricing": "tsx backend/tests/test-admin-product-pricing.ts",

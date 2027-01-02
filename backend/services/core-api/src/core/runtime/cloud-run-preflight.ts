@@ -13,6 +13,9 @@ export interface CloudRunRuntimeConfig {
   rejectUnauthorized: string;
   storageDriver: string;
   explicitBucket: string;
+  /** Optional: unset means public uploads fail closed. */
+  publicBucket?: string;
+  singleBucketTransitional?: boolean;
   r2Endpoint: string;
   r2IdentityPresent: boolean;
   r2CredentialsPresent: boolean;
@@ -77,6 +80,13 @@ export function assertCloudRunRuntime(config: CloudRunRuntimeConfig): void {
       (!production && config.explicitBucket.trim() === 'nasven-media')) {
     invalid.push('R2_BUCKET');
   }
+  const publicBucket = (config.publicBucket ?? '').trim();
+  if (publicBucket &&
+      (publicBucket === config.explicitBucket.trim() ||
+       (!production && publicBucket === 'nasven-media'))) {
+    invalid.push('R2_PUBLIC_BUCKET');
+  }
+  if (config.singleBucketTransitional) invalid.push('R2_SINGLE_BUCKET_TRANSITIONAL');
   if (!config.r2IdentityPresent || !config.r2CredentialsPresent) invalid.push('R2 configuration');
   if (config.r2Endpoint && !httpsUrl(config.r2Endpoint)) invalid.push('R2_ENDPOINT');
   if (!config.adminAllowedIps.length || !config.adminAllowedIps.every(strictNetworkEntry)) invalid.push('ADMIN_ALLOWED_IPS');

@@ -149,13 +149,13 @@
 
 **Approval:** Director, और Q4 का आकार मिलने के बाद। **समय:** आकार पर निर्भर (UNVERIFIED); 50 GB मानें तो copy कुछ घंटे। **Downtime:** अंतिम delta के समय लिखना कुछ मिनट रोकना।
 
-- पहले (read-only): B0 से फ़ाइल संख्या और आकार; private/public prefix का अनुपात; R2 bucket में अलग bucket और scoped token (`infrastructure/gcp/README.md:104`)।
+- पहले (read-only): B0 से फ़ाइल संख्या और आकार; private/public prefix का अनुपात। **दो buckets** बनाएँ: private (`R2_BUCKET`, public access बंद) और public (`R2_PUBLIC_BUCKET`, केवल custom domain `R2_PUBLIC_BASE_URL`); एक token जिसे केवल इन दो buckets का Object Read & Write हो; CORS (यदि browser से presigned GET): देखें `infrastructure/gcp/README.md` §4 और `backend/docs/storage.md` §4।
 - तरीका: R2 adapter का key layout VPS के साथ byte-for-byte समान है (`backend/services/core-api/src/core/adapters/storage/storage.r2.ts:5-6`), इसलिए **पहले VPS पर ही** `STORAGE_DRIVER=r2` पर जाएँ, Cloud Run cutover से अलग:
-  1. `rclone copy /var/nasven/storage r2:<bucket> --checksum --immutable --dry-run`, फिर असली copy (कमांड संस्थापक को दिखाकर)।
-  2. `rclone check /var/nasven/storage r2:<bucket> --one-way` से अंतर शून्य।
+  1. `python3 infrastructure/scripts/vault-to-r2.py` (डिफ़ॉल्ट dry run, network नहीं), फिर `--apply`: `public/` → public bucket, `private/` → private bucket, वही key, हर फ़ाइल का sha256 download करके मिलान, manifest में key/size/sha256/bucket/status (credentials केवल environment में; [storage.md §4.1](../backend/docs/storage.md))। असली copy संस्थापक को दिखाकर।
+  2. दोबारा वही `--apply` चलाएँ: सब `skipped_identical` आना चाहिए, और exit 0। साथ में Neon console से `media_files.storage_key` निकालकर `--compare-keys db_keys.txt` से DB और vault का अंतर शून्य।
   3. छोटा write-freeze, अंतिम delta copy, VPS `.env` में `STORAGE_DRIVER=r2`, Core restart (मार्ग: मौजूदा `vps-secrets-sync.yml` या private SSH)।
   4. पुराना vault **read-only** रखें (rollback)।
-- Positive: नई फ़ाइल R2 में बने; पुरानी निजी फ़ाइल presigned URL से owner को मिले। Negative: दूसरा user/दूसरा org वही फ़ाइल न पाए; private prefix सीधे public URL से न खुले।
+- Positive: नई फ़ाइल R2 में बने; पुरानी निजी फ़ाइल presigned URL (5 मिनट तक) से owner को मिले (`302`); public फ़ाइल `R2_PUBLIC_BASE_URL/<key>` से खुले। Negative: दूसरा user/दूसरा org वही फ़ाइल न पाए; private prefix public domain पर न खुले (वहाँ 404); `R2_PUBLIC_BUCKET` न हो तो public upload 503।
 - Rollback: `STORAGE_DRIVER=local`। इससे पहले नई फ़ाइलें (R2 में ही लिखी गईं) वापस लानी होंगी: `rclone copy r2:<bucket> /var/nasven/storage --checksum --immutable --dry-run`, फिर असली copy (संस्थापक को दिखाकर), और `rclone check r2:<bucket> /var/nasven/storage --one-way` से अंतर शून्य। यह जाँच पास होने से पहले `local` पर न लौटें।
 
 ### B8. Core की नई revision (अभी कोई traffic नहीं)

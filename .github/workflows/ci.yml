@@ -536,6 +536,8 @@ jobs:
           NODE_ENV: test
         run: |
           npx tsx backend/tests/test-storage-private-access.ts
+          npx tsx backend/tests/test-storage-r2-buckets.ts
+          python3 -IB backend/tests/test-vault-to-r2.py
           npx tsx backend/tests/test-deep-report-worker-down.ts
           npx tsx backend/tests/test-paid-report-tenant-mounted.ts
           npx tsx backend/tests/test-job-create-mounted.ts
