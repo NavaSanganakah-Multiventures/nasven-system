@@ -52,6 +52,7 @@ export class AiController {
         systemInstruction: privileged ? body.systemInstruction : undefined,
         temperature: boundedTemperature,
         maxTokens: boundedMaxTokens,
+        caller: user?.userId ? { userId: String(user.userId), orgId: user.orgId ? String(user.orgId) : undefined } : undefined,
       },
       requestedProvider
     );

@@ -12,6 +12,11 @@ export interface AiGenerateRequest {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  /**
+   * Authenticated caller, set only by the HTTP controller. Metered providers
+   * (QuickML) refuse requests without it, so internal callers never spend it.
+   */
+  caller?: { userId: string; orgId?: string };
 }
 
 export interface AiGenerateResult {
