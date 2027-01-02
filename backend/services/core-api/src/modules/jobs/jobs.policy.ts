@@ -32,6 +32,18 @@ export interface DispatchPolicyError {
   message: string;
 }
 
+/**
+ * Canonical job type for a client-supplied one: Unicode NFKC, trimmed, upper
+ * case, then looked up in the ALLOWED_JOB_TYPES allowlist. Returns null for
+ * anything else (so astrology/paid types in any spelling, and unknown types,
+ * can never reach the insert). Always store the returned canonical value.
+ */
+export function normalizeJobType(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const canonical = raw.normalize('NFKC').trim().toUpperCase();
+  return ALLOWED_JOB_TYPES.has(canonical) ? canonical : null;
+}
+
 /** Returns an error response descriptor, or null when dispatch is allowed. */
 export async function validateJobDispatch(jobType: string, user: any): Promise<DispatchPolicyError | null> {
   if (!ALLOWED_JOB_TYPES.has(jobType)) {
@@ -51,15 +63,22 @@ export async function validateJobDispatch(jobType: string, user: any): Promise<D
   return null;
 }
 
+/** Payload keys only the server may set (compared lower case, letters and digits only). */
+const SERVER_ONLY_KEYS = new Set(['owneruserid', 'ispublicreport', 'ispublic', 'public']);
+
 /**
- * Job payload for a dispatch call. The owner is always the authenticated caller:
- * a client-supplied ownerUserId is dropped, and without a caller id none is set
- * (the callback then fails the job instead of guessing an uploader).
+ * Job payload for a create call. The owner is the verified caller and the
+ * report is always private: client-supplied owner and public/private flags, in
+ * any spelling, are dropped and the server values are set afterwards.
  */
-export function buildJobPayload(raw: unknown, user: any): Record<string, unknown> {
-  const payload: Record<string, unknown> =
-    raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
-  delete payload.ownerUserId;
-  if (typeof user?.userId === 'string') payload.ownerUserId = user.userId;
+export function buildJobPayload(raw: unknown, ownerUserId: string): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (!SERVER_ONLY_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ''))) payload[key] = value;
+    }
+  }
+  payload.ownerUserId = ownerUserId;
+  payload.isPublicReport = false;
   return payload;
 }

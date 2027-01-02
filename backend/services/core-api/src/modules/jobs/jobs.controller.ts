@@ -8,43 +8,20 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
-import { dispatchJobToWorker } from './jobs.dispatcher';
-import { buildJobPayload, dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
+import { createReportJob } from './jobs.create';
+import { dbSuperAdmin, normalizeJobType, validateJobDispatch } from './jobs.policy';
 import { finalizeWorkerCallback } from './jobs.callback';
-import { checkJobQuota } from './jobs.quota';
+import { getOwnedJob, listOwnedJobs } from './jobs.read';
 
 export class JobsController {
-  public static async listJobs(c: Context) {
-    const user = c.get('user');
-    const orgId = c.get('orgId') || user?.orgId;
-    const isDbSuperAdmin = await dbSuperAdmin(user);
-
-    if (!orgId && !isDbSuperAdmin) {
-      return c.json(
-        { success: false, error: { code: 'ORG_REQUIRED', message: 'Organization context required' } },
-        400
-      );
-    }
-
-    try {
-      const sql = isDbSuperAdmin
-        ? 'SELECT * FROM system_jobs ORDER BY created_at DESC LIMIT 100'
-        : 'SELECT * FROM system_jobs WHERE org_id = $1 ORDER BY created_at DESC LIMIT 50';
-      const params = isDbSuperAdmin ? [] : [orgId];
-
-      const res = await db.query(sql, params);
-      return c.json({ success: true, total: res.rows.length, data: res.rows });
-    } catch (err: any) {
-      console.error('[JOBS] listJobs failed:', err?.message);
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: 'Failed to list jobs' } }, 500);
-    }
-  }
+  public static listJobs = listOwnedJobs;
+  public static getJobStatus = getOwnedJob;
 
   public static async dispatchJob(c: Context) {
     try {
       const user = c.get('user');
       const orgId = c.get('orgId') || user?.orgId;
-      const body = await c.req.json<Record<string, any>>();
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
 
       if (!orgId) {
         return c.json(
@@ -60,55 +37,31 @@ export class JobsController {
         );
       }
 
-      // Allowlist + privilege gate (audit 2026-12-13, jobs.policy.ts).
-      const jobType = body.jobType.trim();
-      const policyError = await validateJobDispatch(jobType, user);
-      if (policyError) {
+      // Normalised allowlist (no denylist): astrology/paid types in any spelling are unknown here.
+      const jobType = normalizeJobType(body.jobType);
+      const policyError = jobType
+        ? await validateJobDispatch(jobType, user)
+        : { status: 400, code: 'VALIDATION_FAILED', message: 'Unsupported jobType' };
+      if (policyError || !jobType) {
         return c.json(
-          { success: false, error: { code: policyError.code, message: policyError.message } },
-          policyError.status as any
-        );
-      }
-      // The job owner is the authenticated caller, never a client-supplied id.
-      const jobPayload = buildJobPayload(body.payload, user);
-      const payloadJson = JSON.stringify(jobPayload);
-      if (payloadJson.length > MAX_JOB_PAYLOAD_BYTES) {
-        return c.json(
-          { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Job payload exceeds the size limit' } },
-          413
+          { success: false, error: { code: policyError!.code, message: policyError!.message } },
+          policyError!.status as any
         );
       }
 
-      // Per-user and per-org limits for the unprivileged job types (jobs.quota.ts).
-      const quotaError = await checkJobQuota(
-        (sql, params) => db.query(sql, params), orgId, typeof user?.userId === 'string' ? user.userId : null, jobType
-      );
-      if (quotaError) {
-        return c.json({ success: false, error: { code: quotaError.code, message: quotaError.message } }, 429);
-      }
-
-      // 1. Insert initial job record in PostgreSQL
-      const insertRes = await db.query(
-        `INSERT INTO system_jobs (org_id, job_type, payload, status)
-         VALUES ($1, $2, $3, 'PENDING')
-         RETURNING *`,
-        [orgId, jobType, payloadJson]
-      );
-
-      const job = insertRes.rows[0];
-      const jobId = job.id;
-
-      // 2. Hand off to the heavy worker before answering. The worker replies as
-      //    soon as it accepts the job, so this is fast; awaiting also makes the
-      //    dispatch reliable when Cloud Run throttles CPU after the response.
-      const dispatched = await dispatchJobToWorker({
-        jobId,
-        orgId,
+      // Shared producer: owner, tenant, public flag and atomic quota (jobs.create.ts).
+      const created = await createReportJob({
         jobType,
-        payload: jobPayload,
+        payload: body.payload,
+        userId: typeof user?.userId === 'string' ? user.userId : null,
+        claimedOrgId: orgId,
+        superAdmin: await dbSuperAdmin(user),
       });
-
-      if (!dispatched) {
+      if (!created.ok) {
+        return c.json({ success: false, error: { code: created.code, message: created.message } }, created.status);
+      }
+      const { jobId } = created;
+      if (!created.dispatched) {
         return c.json(
           {
             success: false,
@@ -139,36 +92,6 @@ export class JobsController {
       console.error('[JOBS] dispatchJob failed:', err?.message);
       return c.json(
         { success: false, error: { code: 'DISPATCH_ERROR', message: 'Failed to dispatch job' } },
-        500
-      );
-    }
-  }
-
-  public static async getJobStatus(c: Context) {
-    const user = c.get('user');
-    const orgId = c.get('orgId') || user?.orgId;
-    const jobId = c.req.param('job_id') || '';
-
-    try {
-      const isDbSuperAdmin = await dbSuperAdmin(user);
-      const sql = isDbSuperAdmin
-        ? 'SELECT * FROM system_jobs WHERE id = $1'
-        : 'SELECT * FROM system_jobs WHERE id = $1 AND org_id = $2';
-      const params = isDbSuperAdmin ? [jobId] : [jobId, orgId];
-
-      const res = await db.query(sql, params);
-      if (res.rows.length === 0) {
-        return c.json(
-          { success: false, error: { code: 'NOT_FOUND', message: 'Job not found' } },
-          404
-        );
-      }
-
-      return c.json({ success: true, data: res.rows[0] });
-    } catch (err: any) {
-      console.error('[JOBS] getJobStatus failed:', err?.message);
-      return c.json(
-        { success: false, error: { code: 'QUERY_FAILED', message: 'Failed to load job status' } },
         500
       );
     }

@@ -7,7 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { dispatchJobToWorker } from '../jobs/jobs.dispatcher';
+import { createReportJob } from '../jobs/jobs.create';
 import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
@@ -94,37 +94,27 @@ export class AstrologyReportsController {
         dashaTree: dasha,
       };
 
-      logCalculation(c, '/api/v1/astrology/reports/deep', body);
-      logHistory('/api/v1/astrology/reports/deep', body, reportData, c);
+      const record = () => {
+        logCalculation(c, '/api/v1/astrology/reports/deep', body);
+        logHistory('/api/v1/astrology/reports/deep', body, reportData, c);
+      };
 
       // 4. If PDF export requested, dispatch asynchronously to Heavy Worker
       if (body.exportPdf === true) {
-        const orgId = gateOrgId;
-        const jobPayload = {
-          ...reportData,
-          ownerUserId: gateOwnerUserId,
-          isPublicReport: false,
-        };
-
-        const insertRes = await db.query(
-          `INSERT INTO system_jobs (org_id, job_type, payload, status)
-           VALUES ($1, 'ASTROLOGY_DEEP_REPORT', $2, 'PENDING')
-           RETURNING *`,
-          [orgId, JSON.stringify(jobPayload)]
-        );
-
-        const job = insertRes.rows[0];
-        const jobId = job.id;
-
-        const dispatched = await dispatchJobToWorker({
-          jobId,
-          orgId,
+        // One shared producer (jobs.create.ts): entitlement, tenant, server-decided
+        // private flag and atomic quota, then dispatch after commit.
+        const created = await createReportJob({
           jobType: 'ASTROLOGY_DEEP_REPORT',
-          // jobPayload carries isPublicReport + ownerUserId so the worker
-          // writes authenticated reports to the PRIVATE vault zone
-          // (audit 2026-12-13; previously every report was public).
-          payload: jobPayload,
+          payload: reportData,
+          userId: gateOwnerUserId,
+          claimedOrgId: gateOrgId,
+          superAdmin: await isReportSuperAdmin(getReportPrincipal(c)),
         });
+        // A refused job (payment, tenant, quota) leaves no birth details in history or usage logs.
+        if (!created.ok) return fail(c, created.code, created.message, created.status);
+        record();
+        const jobId = created.jobId;
+        const dispatched = created.dispatched;
 
         if (!dispatched) {
           return c.json(
@@ -156,6 +146,7 @@ export class AstrologyReportsController {
         );
       }
 
+      record();
       return ok(c, reportData);
     } catch (err: unknown) {
       return reportInternalError(c, err, 'DEEP_REPORT_CALCULATION_FAILED', 'Unable to generate deep report.');

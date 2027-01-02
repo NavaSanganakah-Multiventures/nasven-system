@@ -12,21 +12,27 @@ import { failStalePendingJobs, staleMinutes } from '../services/core-api/src/mod
 const CALLER = '22222222-2222-4222-8222-222222222222';
 
 test('a client-supplied ownerUserId is replaced by the caller id', () => {
-  const p = buildJobPayload({ ownerUserId: 'attacker', invoiceId: 'I1' }, { userId: CALLER });
+  const p = buildJobPayload({ ownerUserId: 'attacker', invoiceId: 'I1' }, CALLER);
   assert.equal(p.ownerUserId, CALLER);
   assert.equal(p.invoiceId, 'I1');
 });
 
-test('without a caller id no ownerUserId survives', () => {
-  assert.equal('ownerUserId' in buildJobPayload({ ownerUserId: 'attacker' }, undefined), false);
-  assert.equal('ownerUserId' in buildJobPayload({ ownerUserId: 'attacker' }, { userId: 42 }), false);
+test('client public/private flags are dropped in any spelling and the report is private', () => {
+  for (const key of ['isPublicReport', 'is_public', 'public', 'IsPublic', 'OWNER_USER_ID', 'ownerUserId']) {
+    const p = buildJobPayload({ [key]: key.startsWith('OWNER') ? 'attacker' : true, keep: 1 }, CALLER);
+    assert.equal(p.isPublicReport, false, key);
+    assert.equal(p.ownerUserId, CALLER, key);
+    assert.equal(p.keep, 1);
+    assert.equal(Object.keys(p).filter(k => k.toLowerCase().replace(/[^a-z]/g, '') === key.toLowerCase().replace(/[^a-z]/g, '')).length <= 1, true, key);
+    assert.equal(JSON.stringify(p).includes('true'), false, key);
+  }
 });
 
-test('non-object payloads become an empty object and the input is not mutated', () => {
-  assert.deepEqual(buildJobPayload(null, { userId: CALLER }), { ownerUserId: CALLER });
-  assert.deepEqual(buildJobPayload([1], { userId: CALLER }), { ownerUserId: CALLER });
+test('non-object payloads become an owner-only private payload and the input is not mutated', () => {
+  assert.deepEqual(buildJobPayload(null, CALLER), { ownerUserId: CALLER, isPublicReport: false });
+  assert.deepEqual(buildJobPayload([1], CALLER), { ownerUserId: CALLER, isPublicReport: false });
   const raw = { ownerUserId: 'x' };
-  buildJobPayload(raw, { userId: CALLER });
+  buildJobPayload(raw, CALLER);
   assert.equal(raw.ownerUserId, 'x');
 });
 

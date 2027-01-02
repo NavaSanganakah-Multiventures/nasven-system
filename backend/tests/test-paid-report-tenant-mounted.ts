@@ -79,7 +79,7 @@ async function main() {
     if (q.includes('FROM payment_products')) return { rows: [{ x: 1 }] };
     if (q.includes('FROM razorpay_orders')) return { rows: paid.has(p[0]) ? [{ id: 'o' }] : [] };
     if (q.includes('INSERT INTO system_jobs')) {
-      const job = { id: ids(), org_id: p[0], job_type: 'ASTROLOGY_DEEP_REPORT', payload: JSON.parse(p[1]), status: 'PENDING', result: {} };
+      const job = { id: ids(), org_id: p[0], job_type: p[1], payload: JSON.parse(p[2]), status: 'PENDING', result: {} };
       jobs.push(job);
       return { rows: [job] };
     }

@@ -82,9 +82,14 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
     let errorMessage = input.errorMessage;
     if (input.status === 'COMPLETED') {
       if (input.outputFileId) {
-        const existing = await q('SELECT id FROM media_files WHERE id = $1 AND org_id = $2',
-          [input.outputFileId, job.org_id]);
-        if (!existing.rows[0]) throw new Error('Worker output file not found in job organization');
+        // The file must be in the job's org AND uploaded by the job's owner; an org match alone
+        // would let a worker (or a forged id) attach another member's file to this job.
+        const owner = job.payload?.ownerUserId;
+        const existing = typeof owner === 'string' && UUID.test(owner)
+          ? await q('SELECT id FROM media_files WHERE id = $1 AND org_id = $2 AND uploaded_by = $3::uuid',
+              [input.outputFileId, job.org_id, owner])
+          : { rows: [] as Record<string, any>[] };
+        if (!existing.rows[0]) throw new Error('Worker output file not found in job organization for this owner');
         outputFileId = existing.rows[0].id;
       } else if (result.file_name) {
         try {

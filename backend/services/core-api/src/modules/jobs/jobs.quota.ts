@@ -7,9 +7,11 @@
  * Counts come from system_jobs rows created in the last hour: those still
  * PENDING/PROCESSING (a job never runs longer than about 16 minutes, so a row
  * older than an hour is stuck and must not lock the member out) and all of them
- * for the hourly limit. Limits are env-tunable (env.jobs.ts, JOB_QUOTA_*). The
- * check is not atomic with the insert, so concurrent requests can overshoot a
- * limit by a few jobs; the queue and worker caps stay the hard bound.
+ * for the hourly limit. Limits are env-tunable (env.jobs.ts, JOB_QUOTA_*).
+ *
+ * The count is only correct when it runs in the same transaction as the INSERT,
+ * behind the per-organization advisory lock taken by createReportJob()
+ * (jobs.create.ts). Do not call it from anywhere else to admit a job.
  */
 import type { DbQueryResult } from '../../core/adapters/db';
 import { getJobQuotaConfig, type JobQuotaConfig } from '../../core/config/env.jobs';

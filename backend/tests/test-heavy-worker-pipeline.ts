@@ -92,7 +92,7 @@ async function run() {
   const statusJson = await statusRes.json();
   assert(statusRes.status === 200 && statusJson.success, 'GET /jobs/:job_id returned 200 OK');
   assert(statusJson.data?.id === jobId, 'Job ID matches query');
-  assert(statusJson.data?.job_type === 'PDF_INVOICE', 'Job type is PDF_INVOICE');
+  assert(statusJson.data?.type === 'PDF_INVOICE', 'Job type is PDF_INVOICE');
   assert(statusJson.data?.status === 'PENDING', 'Database status confirmed as PENDING');
 
   // 4. List organization jobs
