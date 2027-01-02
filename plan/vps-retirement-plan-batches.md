@@ -21,8 +21,9 @@
 | B8 | Core की नई revision (अभी असली traffic नहीं); पूर्व-शर्त: `--no-traffic` deploy PR | नया paid gate code | शून्य |
 | B9 | Scheduler jobs **तैयार पर PAUSED** (सक्रियण B11 के अंदर) | एक active writer नियम | शून्य |
 | B10 | Staging निर्णय और proof | cutover gates | शून्य |
+| B10a | Mail path (SMTP V24, पहले B12h) | login/password-reset/2FA handlers सीधे mail भेजते हैं, इसलिए B11 से पहले | शून्य |
 | B11 | Domain cutover और webhooks | असली migration | कुछ सेकंड (अनुमान) |
-| B12 | बाक़ी VPS घटक (a से f) | VPS खाली करना | घटक-वार |
+| B12 | बाक़ी VPS घटक (a से g) | VPS खाली करना | घटक-वार |
 | B13 | Secrets rotation, पहुँच revoke | VPS पर बचे secrets | सत्र-पुनः-लॉगिन संभव |
 | B14 | VPS, Oracle, helper delete | लक्ष्य | शून्य |
 
@@ -155,7 +156,7 @@
 
 **Approval:** Director। **समय:** 1 घंटा। **Downtime:** शून्य।
 
-**क्यों सक्रियण B11 में:** `getSchedulerAdapter()` Node timer चुनता है जब तक `PLATFORM` `cloud-run` न हो (`backend/services/core-api/src/core/adapters/scheduler/index.ts:34-41`), और VPS compose में `PLATFORM: vps` है (`docker-compose.yml:20,96`)। VPS का timer बिना code बदलाव बंद नहीं होता, और `PLATFORM=cloud-run` VPS पर रखना preflight/storage/worker जाँचें भी बदलता है। scheduler runbook भी कहता है कि VPS timer पर असर नहीं (`scheduler-runbook.md:5`)। इसलिए Cloud Run पर ticks चालू करने से cutover से पहले **दो लेखक** बनते। साथ ही B9 पर Cloud Run Core में mail path (B12h) और अन्य integrations नहीं हैं (Zoho Mail secrets में 0 versions), इसलिए production outbox वहाँ चलाना असुरक्षित है।
+**क्यों सक्रियण B11 में:** `getSchedulerAdapter()` Node timer चुनता है जब तक `PLATFORM` `cloud-run` न हो (`backend/services/core-api/src/core/adapters/scheduler/index.ts:34-41`), और VPS compose में `PLATFORM: vps` है (`docker-compose.yml:20,96`)। VPS का timer बिना code बदलाव बंद नहीं होता, और `PLATFORM=cloud-run` VPS पर रखना preflight/storage/worker जाँचें भी बदलता है। scheduler runbook भी कहता है कि VPS timer पर असर नहीं (`scheduler-runbook.md:5`)। इसलिए Cloud Run पर ticks चालू करने से cutover से पहले **दो लेखक** बनते। साथ ही B9 पर Cloud Run Core में mail path (B10a) और अन्य integrations नहीं हैं (Zoho Mail secrets में 0 versions), इसलिए production outbox वहाँ चलाना असुरक्षित है।
 
 - **पूर्व-शर्त code PR (C0, अभी नहीं):** Node scheduler बंद करने का स्पष्ट switch (उदाहरण `SCHEDULER_DRIVER=off`, नाम PR में तय), default मौजूदा व्यवहार, Rule 18 §5.3 के अनुरूप (एक ही जगह चुनाव), test सहित। इसके बिना B11 का scheduler चरण नहीं चलेगा।
 - अभी केवल: `infrastructure/gcp/scheduler-runbook.md` §4 (पंक्ति 72-110): `bootstrap.sh --component scheduler --env production apply` (jobs **PAUSED** बनती हैं), और Core में `SCHEDULER_AUTH=oidc` के audience/SA। **Resume नहीं।** एक हाथ से `gcloud scheduler jobs run nasven-job-reconcile --location asia-south1` केवल staging (B10) पर।
@@ -170,6 +171,16 @@
 - परीक्षण: login/OIDC, भुगतान और webhook (test fixtures पर replay), रिपोर्ट, admin guard, FCM, mail; सीमित load (p95, 5xx), लागत। सबूत PR/issue में।
 - Rollback: staging service और branch delete।
 
+### B10a. Mail path (SMTP, V24; पहले B12h)
+
+**Approval:** Director। **समय:** 1 से 2 घंटे। **Downtime:** शून्य।
+
+**क्यों B11 से पहले:** `password-reset.service.ts` और `two-factor-challenge.ts` सीधे `MailerService` इस्तेमाल करते हैं (`backend/services/core-api/src/modules/auth/`, request path में सीधी कॉल; हर handler का सिंक/async होना पूरा UNVERIFIED)। B11 के बाद असली login/reset traffic Cloud Run पर आएगा, और वहाँ mail path न हो तो ये flows टूटेंगे।
+
+- काम: Zoho Mail path (Secret Manager में secrets भरकर) से Cloud Run Core (नई revision, traffic नहीं) पर test mail; staging (B10) पर password reset और 2FA का end-to-end।
+- Gate: test mail पहुँचे; विफलता पर error साफ़ (चुप नहीं)। पुराना SMTP host rollback window तक चालू।
+- Rollback: पुराना SMTP host/secret पर लौटना; Cloud Run पर असली traffic अभी नहीं है।
+
 ### B11. Domain cutover और webhooks
 
 **Approval:** Director, और [Rule 05](../rules/05-deployment.md) §2.2 के **सभी gates** (DNS, IAM, secrets के अलग approval भी)। **समय:** 2 घंटे सक्रिय + निगरानी। **Downtime:** कुछ सेकंड (अनुमान, TTL पर निर्भर)।
@@ -180,7 +191,8 @@
 - कदम (path-वार canary): पहले पढ़ने वाले routes (`/health`, सार्वजनिक), फिर login, अंत में **भुगतान और webhook एक साथ** (हर workflow का एक ही active writer, `rules/05-deployment.md:118-120`)। Razorpay/Zoho में URL वही (hostname वही), इसलिए dashboard बदलाव नहीं; पहले test mode में signature और replay।
 - पहले-बाद (read-only): Cloudflare DNS/route का snapshot; Cloud Run request_count और 5xx (Monitoring); VPS के request logs में गिरावट (`cloudflared` logs, `sudo docker compose logs --tail=50 cloudflared`)।
 - Health gates: 24 घंटे p95 और 5xx सीमा के भीतर; शून्य webhook विफलता; पहली असली भुगतान-रिपोर्ट निर्बाध; लागत अनुमान के भीतर।
-- **Scheduler सक्रियण (B11 का अंतिम चरण, "एक active writer"):** केवल जब (1) C0 code PR deploy हो चुका हो, (2) असली traffic Cloud Run पर हो और 24 घंटे gates हरे हों, (3) B12h (mail) पूरा हो, और (4) outbox के जो handlers Cloud Run पर चलेंगे उनकी सूची code से read-only जाँचकर दर्ज हो (आज UNVERIFIED; जो handler चल नहीं सकता उसका event VPS के बजाय रुके नहीं, यह जाँच)। क्रम: पहले VPS Core पर Node timer off (C0 switch, restart), निगरानी में outbox बैकलॉग स्थिर; फिर जाँच कि कोई event 2 बार संसाधित नहीं (lease, migration 0112 का `system_jobs` और outbox के लिए अलग सबूत); फिर jobs `resume`। Rollback: jobs `pause`, VPS पर timer on (switch पलटना)। बीच के अंतराल में outbox देर से चलेगा, खोएगा नहीं (events तालिका में रहते हैं)।
+- **अंतरिम स्वामित्व (B11 से सक्रियण तक):** Cloud Run request संभालता है (mail B10a से उपलब्ध), पर outbox और सभी scheduler ticks केवल VPS Node timer चलाता है; Cloud Scheduler jobs PAUSED रहती हैं। यानी हर समय एक ही active writer।
+- **Scheduler सक्रियण (B11 का अंतिम चरण, "एक active writer"):** केवल जब (1) C0 code PR deploy हो चुका हो, (2) असली traffic Cloud Run पर हो और 24 घंटे gates हरे हों, (3) B10a (mail) पूरा हो चुका हो (B11 से पहले ही हो जाता है), और (4) outbox के जो handlers Cloud Run पर चलेंगे उनकी सूची code से read-only जाँचकर दर्ज हो (आज UNVERIFIED; जो handler चल नहीं सकता उसका event VPS के बजाय रुके नहीं, यह जाँच)। क्रम: पहले VPS Core पर Node timer off (C0 switch, restart), निगरानी में outbox बैकलॉग स्थिर; फिर जाँच कि कोई event 2 बार संसाधित नहीं (lease, migration 0112 का `system_jobs` और outbox के लिए अलग सबूत); फिर jobs `resume`। Rollback: jobs `pause`, VPS पर timer on (switch पलटना)। बीच के अंतराल में outbox देर से चलेगा, खोएगा नहीं (events तालिका में रहते हैं)।
 - **Rollback window:** 14 दिन (मेरा प्रस्ताव, संस्थापक तय करे)। इस दौरान VPS, tunnel, पुराना vault (read-only) और `VPS_DEPLOY_ENABLED` का रास्ता चालू रहें। Rollback: Cloudflare route/DNS पुराने tunnel लक्ष्य पर; webhooks वही hostname पर लौटते हैं।
 
 ### B12. बाक़ी VPS घटक (अलग-अलग छोटे batch)
@@ -196,7 +208,6 @@
 | B12e | Vishtuti (V22): model R2 में, Oracle बंद | Q7 का निर्णय; model का checksum |
 | B12f | LiveKit/coturn/Asterisk/WireGuard (V16 से V19) | Q1, Q2 के बाद: LiveKit Cloud परीक्षण या feature स्थगित; WireGuard peers का traffic शून्य |
 | B12g | Scraper (V20) | स्थगित, या isolated Cloud Run Job + egress deny |
-| B12h | SMTP (V24) | Zoho Mail path से test mail; पुराना SMTP host window तक |
 
 ### B13. Secrets rotation और VPS पहुँच revoke
 
