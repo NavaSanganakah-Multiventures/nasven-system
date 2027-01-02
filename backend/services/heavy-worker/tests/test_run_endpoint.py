@@ -15,7 +15,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["INTERNAL_WORKER_SECRET"] = "test-run-secret-0123456789"
 os.environ["WORKER_RUN_AUTH"] = "iam"
-os.environ["WORKER_EXPECTED_QUEUE"] = "nasven-heavy-jobs"
+os.environ["WORKER_OIDC_AUDIENCE"] = "https://worker.example.run.app"
+os.environ["WORKER_EXPECTED_INVOKER_SA"] = "core-run@nasven.iam.gserviceaccount.com"
 
 # Stub heavy task modules before the app imports them.
 runs = []
@@ -47,7 +48,7 @@ for name, attrs in {
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import main  # noqa: E402
+from app import auth, config, main  # noqa: E402
 
 calls = []
 deliver = {"ok": True}
@@ -61,7 +62,29 @@ async def _fake_notify(**kwargs):
 main.notify_core_api = _fake_notify
 client = TestClient(main.app)
 SECRET = {"X-Internal-Secret": "test-run-secret-0123456789"}
-TASKS = {"X-CloudTasks-QueueName": "nasven-heavy-jobs"}
+AUD = "https://worker.example.run.app"
+CORE_SA = "core-run@nasven.iam.gserviceaccount.com"
+# Fake Google verifier: token text selects the claims it "verified".
+GOOD = {"iss": "https://accounts.google.com", "aud": AUD, "email": CORE_SA, "email_verified": True}
+TOKENS = {
+    "good": GOOD,
+    "other-sa": {**GOOD, "email": "nasven-worker-prod-deploy@nasven.iam.gserviceaccount.com"},
+    "unverified": {**GOOD, "email_verified": False},
+    "bad-issuer": {**GOOD, "iss": "https://evil.example"},
+    "bad-aud": {**GOOD, "aud": "https://other.example.run.app"},
+}
+
+
+def _fake_verify(token, audience):
+    if token == "transport":
+        raise auth.VerifierUnavailable("certs unreachable")
+    if token not in TOKENS:
+        raise ValueError("bad token")
+    return TOKENS[token]
+
+
+auth.verify_google_id_token = _fake_verify
+TASKS = {"Authorization": "Bearer good"}
 BODY = {"jobId": "j1", "orgId": "o1", "jobType": "PDF_INVOICE", "payload": {}}
 
 failures = 0
@@ -75,25 +98,32 @@ def check(cond, label):
 
 
 check(client.post("/internal/jobs/run", json=BODY).status_code == 403, "rejects without auth")
+for label, headers in {
+    "a forged queue header alone": {"X-CloudTasks-QueueName": "nasven-jobs"},
+    "the internal secret in iam mode": SECRET,
+    "a token for another invoker account (deployer)": {"Authorization": "Bearer other-sa"},
+    "an unverified email": {"Authorization": "Bearer unverified"},
+    "a wrong issuer": {"Authorization": "Bearer bad-issuer"},
+    "a wrong audience": {"Authorization": "Bearer bad-aud"},
+    "an unparseable token": {"Authorization": "Bearer garbage"},
+    "a non-bearer scheme": {"Authorization": "Basic good"},
+    "a non-ASCII secret header": {"X-Internal-Secret": "caf\u00e9".encode("latin-1")},
+}.items():
+    check(client.post("/internal/jobs/run", json=BODY, headers=headers).status_code == 403, f"rejects {label}")
+check(client.post("/internal/jobs/run", json=BODY, headers={"Authorization": "Bearer transport"}).status_code == 503,
+      "certificate fetch failure: 503 so the queue retries")
+leak = client.post("/internal/jobs/run", json={"jobId": "SECRET-BIRTH-DATA"})
+check(leak.status_code == 403 and "SECRET-BIRTH-DATA" not in leak.text, "auth runs before validation: no 422 echo to unauthenticated callers")
+bad = client.post("/internal/jobs/run", json={"jobId": "SECRET-BIRTH-DATA"}, headers=TASKS)
+check(bad.status_code == 422 and "SECRET-BIRTH-DATA" not in bad.text, "422 for authenticated callers does not echo the input")
 check(
-    client.post("/internal/jobs/run", json=BODY, headers={"X-CloudTasks-QueueName": "other-queue"}).status_code == 403,
-    "rejects a forged queue header with the wrong queue name",
-)
-check(
-    client.post("/internal/jobs/run", json=BODY, headers={"X-CloudTasks-QueueName": "nasven-heavy-job\u00e9".encode("latin-1")}).status_code == 403,
-    "rejects a non-ASCII queue header without a server error",
-)
-check(
-    client.post("/internal/jobs/run", json=BODY, headers={"X-Internal-Secret": "wrong"}).status_code == 403,
-    "rejects wrong secret",
+    client.post("/internal/jobs/dispatch", json=BODY, headers={"X-Internal-Secret": "caf\u00e9".encode("latin-1")}).status_code == 403,
+    "dispatch: non-ASCII secret header gives 403, not 500",
 )
 check(calls == [] and runs == [], "rejected calls run nothing")
 
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
-check(r.status_code == 200 and calls[-1]["status"] == "COMPLETED", "Cloud Tasks headers: 200 and COMPLETED callback")
-
-r = client.post("/internal/jobs/run", json=BODY, headers=SECRET)
-check(r.status_code == 200, "internal secret accepted")
+check(r.status_code == 200 and calls[-1]["status"] == "COMPLETED", "valid Core ID token: 200 and COMPLETED callback")
 
 r = client.post("/internal/jobs/run", json={**BODY, "jobId": "j2", "payload": {"boom": True}}, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["status"] == "FAILED", "job failure with delivered callback: 200")
@@ -119,20 +149,18 @@ r1 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 r2 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before + 2, "duplicate delivery is safe")
 
-main.WORKER_EXPECTED_QUEUE = ""
+config.WORKER_OIDC_AUDIENCE = ""
 check(
     client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 403,
-    "iam mode with no expected queue configured accepts only the secret",
+    "iam mode without a configured audience rejects everything",
 )
-main.WORKER_EXPECTED_QUEUE = "nasven-heavy-jobs"
-main.WORKER_RUN_AUTH = "secret"
-check(
-    client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 403,
-    "Cloud Tasks headers alone rejected when WORKER_RUN_AUTH=secret",
-)
+config.WORKER_OIDC_AUDIENCE = AUD
+config.WORKER_RUN_AUTH = "secret"
+check(client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 403, "secret mode rejects ID tokens")
+check(client.post("/internal/jobs/run", json=BODY, headers=SECRET).status_code == 200, "secret mode accepts the internal secret")
 
 main.JOB_TIMEOUT_SECONDS = 0.05
-main.WORKER_RUN_AUTH = "iam"
+config.WORKER_RUN_AUTH = "iam"
 
 
 async def _slow(*args, **kwargs):
@@ -145,6 +173,34 @@ async def _slow(*args, **kwargs):
 main._execute_heavy_job_inner = _slow
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["error_message"] == "Job timed out", "timeout reports FAILED, 200")
+
+# The real verifier wrapper: transport errors are transient, other errors are rejections.
+from google.auth import exceptions as gexc  # noqa: E402
+from google.oauth2 import id_token as gid  # noqa: E402
+
+seen = {}
+
+
+def _patched(token, request, audience=None, **kw):
+    seen["audience"] = audience
+    if token == "net":
+        raise gexc.TransportError("down")
+    if token == "bad":
+        raise ValueError("Could not verify token signature")
+    return GOOD
+
+
+gid.verify_oauth2_token = _patched
+try:
+    auth._verify_google_id_token("net", AUD)
+    check(False, "transport error raises VerifierUnavailable")
+except auth.VerifierUnavailable:
+    check(True, "transport error raises VerifierUnavailable")
+check(auth._verify_google_id_token("ok", AUD) == GOOD and seen["audience"] == AUD, "real wrapper passes the audience to google-auth")
+auth.verify_google_id_token = auth._verify_google_id_token
+config.WORKER_RUN_AUTH = "iam"
+check(client.post("/internal/jobs/run", json=BODY, headers={"Authorization": "Bearer bad"}).status_code == 403, "failed signature check: 403")
+check(client.post("/internal/jobs/run", json=BODY, headers={"Authorization": "Bearer ok"}).status_code == 200, "verified token through the real wrapper: 200")
 
 print(f"\n===== RESULT: {failures} failed =====")
 sys.exit(1 if failures else 0)

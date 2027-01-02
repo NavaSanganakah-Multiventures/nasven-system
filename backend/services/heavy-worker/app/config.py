@@ -69,12 +69,14 @@ HOST = os.getenv("WORKER_HOST", "127.0.0.1")
 PORT = int(os.getenv("WORKER_PORT", "8000"))
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
-# Synchronous run endpoint (Cloud Tasks): "iam" requires Cloud Tasks headers on
-# top of Cloud Run IAM at the edge; "secret" accepts only X-Internal-Secret.
+# Synchronous run endpoint (Cloud Tasks): "iam" verifies a Google ID token in the
+# worker (see app/auth.py); "secret" accepts only X-Internal-Secret.
 WORKER_RUN_AUTH = os.getenv("WORKER_RUN_AUTH", "secret").strip().lower()
 # Must stay below the Cloud Run request timeout (300 s) so the callback still fits.
 JOB_TIMEOUT_SECONDS = min(int(os.getenv("JOB_TIMEOUT_SECONDS", "240")), 280)
-# In iam mode only this queue may call /internal/jobs/run (header is compared, not just present).
-WORKER_EXPECTED_QUEUE = os.getenv("WORKER_EXPECTED_QUEUE", "").strip()
+# iam mode: the ID token audience (this service URL, as Cloud Tasks sends it) and
+# the only account allowed to call /internal/jobs/run (the Core runtime account).
+WORKER_OIDC_AUDIENCE = os.getenv("WORKER_OIDC_AUDIENCE", "").strip().rstrip("/")
+WORKER_EXPECTED_INVOKER_SA = os.getenv("WORKER_EXPECTED_INVOKER_SA", "").strip()
 # Cloud Run disk is ephemeral: a job whose upload did not happen must not be reported as done.
 WORKER_REQUIRE_UPLOAD = os.getenv("WORKER_REQUIRE_UPLOAD", "false").strip().lower() == "true"

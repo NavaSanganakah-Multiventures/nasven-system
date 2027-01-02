@@ -12,3 +12,6 @@ weasyprint==70.0
 pydyf==0.13.0
 boto3==1.34.0
 botocore==1.34.0
+# ID token verification for Cloud Tasks calls (app/auth.py, WORKER_RUN_AUTH=iam).
+google-auth==2.63.7
+requests==2.34.2

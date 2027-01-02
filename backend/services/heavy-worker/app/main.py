@@ -5,13 +5,15 @@ CPU-Intensive Tasks: PDF Rendering, OCR Extraction, Bulk Data Imports, AI/Astrol
 """
 
 import asyncio
-import hmac
 import logging
 from typing import Any, Dict, Optional
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .config import HOST, INTERNAL_WORKER_SECRET, JOB_TIMEOUT_SECONDS, PORT, WORKER_EXPECTED_QUEUE, WORKER_RUN_AUTH
+from .auth import require_internal_secret, require_run_auth
+from .config import HOST, JOB_TIMEOUT_SECONDS, PORT
 from .services.callback import notify_core_api
 from .tasks.data_tasks import (
     process_bulk_import,
@@ -33,6 +35,12 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(_request: Request, _exc: RequestValidationError):
+    # Never echo the submitted body back (it can hold personal data).
+    return JSONResponse(status_code=422, content={"detail": "Invalid request body"})
 
 # Bounded concurrency (audit 2026-12-13): BackgroundTasks otherwise run on an
 # unbounded thread pool — a burst of PDF jobs could saturate CPU/disk and
@@ -103,22 +111,16 @@ async def health_check():
         "mode": "sovereign-fastapi-worker",
     }
 
-@app.post("/internal/jobs/dispatch", status_code=status.HTTP_202_ACCEPTED)
-async def dispatch_job(
-    request: JobDispatchRequest,
-    background_tasks: BackgroundTasks,
-    x_internal_secret: Optional[str] = Header(None, alias="X-Internal-Secret"),
-):
+@app.post(
+    "/internal/jobs/dispatch",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_internal_secret)],
+)
+async def dispatch_job(request: JobDispatchRequest, background_tasks: BackgroundTasks):
     """
     Accepts job from Node.js Core API, queues for background processing,
     and returns HTTP 202 Accepted immediately.
     """
-    if not x_internal_secret or not hmac.compare_digest(x_internal_secret, INTERNAL_WORKER_SECRET):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Invalid internal secret",
-        )
-
     background_tasks.add_task(
         execute_heavy_job,
         request.jobId,
@@ -134,27 +136,8 @@ async def dispatch_job(
         "status": "PROCESSING",
     }
 
-def _run_authorized(secret: Optional[str], queue_name: Optional[str]) -> bool:
-    if secret and hmac.compare_digest(secret, INTERNAL_WORKER_SECRET):
-        return True
-    # Cloud Run IAM verifies the OIDC token at the edge. The queue header is NOT
-    # a trust anchor (any run.invoker holder can send it; stripping by Cloud Run
-    # is not verified), so it must equal the configured queue. Without
-    # WORKER_EXPECTED_QUEUE nothing but the secret is accepted.
-    return (
-        WORKER_RUN_AUTH == "iam"
-        and bool(WORKER_EXPECTED_QUEUE)
-        and bool(queue_name)
-        and hmac.compare_digest(queue_name.encode(), WORKER_EXPECTED_QUEUE.encode())
-    )
-
-
-@app.post("/internal/jobs/run")
-async def run_job(
-    request: JobDispatchRequest,
-    x_internal_secret: Optional[str] = Header(None, alias="X-Internal-Secret"),
-    x_cloudtasks_queuename: Optional[str] = Header(None, alias="X-CloudTasks-QueueName"),
-):
+@app.post("/internal/jobs/run", dependencies=[Depends(require_run_auth)])
+async def run_job(request: JobDispatchRequest):
     """
     Synchronous run for Cloud Tasks: awaits the job and the Core callback.
     2xx once the outcome (COMPLETED or FAILED) reached Core, so deterministic
@@ -163,11 +146,9 @@ async def run_job(
     (no callback, 503). Other execution errors are deterministic: FAILED, 200.
     Re-delivery is safe for astrology and invoice jobs (object keys are per job)
     and Core ignores callbacks after completion. Bulk import and OCR are not
-    idempotent. On timeout the worker thread cannot be cancelled and may still
+    idempotent. Authentication is app/auth.py (Google ID token in iam mode). On timeout the worker thread cannot be cancelled and may still
     finish after FAILED is reported.
     """
-    if not _run_authorized(x_internal_secret, x_cloudtasks_queuename):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
     try:
         async with _JOB_CONCURRENCY:
             delivered = await asyncio.wait_for(
