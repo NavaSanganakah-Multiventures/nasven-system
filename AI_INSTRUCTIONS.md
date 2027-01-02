@@ -48,7 +48,7 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **One Runtime, One Active Production Host (currently the VPS; managed-first target, amended 2027-01-02) — Portable by Rule:**
+4. **One Runtime, One Active Production Host (currently the VPS; managed-first target, amended 2027-01-02), Portable by Rule:**
    - **Production runtime:** the Hono app via `server.ts` (`RUNTIME=node-vps`) in the Docker Compose stack on our own Linux VPS (`api.nasven.com`).
    - ~~**Not used:** Google Cloud Run. The code stays portable, but only the VPS is deployed today.~~
      **Superseded 2027-01-02** (Director decision; Rule 05 §2.2, `infrastructure/SERVICE-MAP.md`): the Core API is deployed and smoke-tested on Cloud Run (`nasven-core-api`, **Tested**), but **production traffic is still served by the VPS** until the Director approves cutover. Never state that production is on Cloud Run before the service map says Live.
