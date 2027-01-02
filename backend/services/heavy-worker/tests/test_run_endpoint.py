@@ -160,6 +160,10 @@ for state in ("COMPLETED", "FAILED", "NOT_FOUND"):
     r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
     check(r.status_code == 200 and len(runs) == runs_before and len(calls) == calls_before,
           f"job already {state} in Core: 200, no render, no callback")
+claim_state["state"] = "LEASE_HELD"
+runs_before, calls_before = len(runs), len(calls)
+check(client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 503 and len(runs) == runs_before and len(calls) == calls_before,
+      "lease held by another attempt: 503 so the queue retries, nothing rendered")
 claim_state["raise"] = True
 claim_state["state"] = "CLAIMED"
 runs_before = len(runs)

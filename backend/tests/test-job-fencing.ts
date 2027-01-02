@@ -30,7 +30,7 @@ class Store {
     if (/^UPDATE system_jobs SET claim_token = \$2/.test(sql)) {
       if (sql.includes("status = 'PENDING'") && j.status !== 'PENDING') return rows([]);
       if (sql.includes('lease_expires_at < CURRENT_TIMESTAMP') && !this.leaseFree()) return rows([]);
-      Object.assign(j, { claim_token: p[1], attempt: j.attempt + 1, lease_expires_at: this.now + Number(p[2]) * 1000 });
+      Object.assign(j, { claim_token: p[1], attempt: sql.includes('attempt = attempt + 1') ? j.attempt + 1 : j.attempt, lease_expires_at: this.now + Number(p[2]) * 1000 });
       return rows([{ attempt: j.attempt }]);
     }
     if (/^SELECT status FROM system_jobs/.test(sql)) return rows([{ status: j.status }]);
