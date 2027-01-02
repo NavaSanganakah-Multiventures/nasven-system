@@ -266,6 +266,19 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-vartalekh-dashboard-atomic.ts
 
+      - name: Verify QuickML spend ledger on PostgreSQL
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'true'
+          RUNTIME: node-vps
+          DATABASE_URL: ''
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
+        run: npx tsx backend/tests/test-quickml-ledger-pg.ts
+
       - name: Run Schema Drift & Symmetry Verifier
         env:
           USE_REAL_DB: 'true'
@@ -391,6 +404,12 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-providers.ts
+
+      # QuickML client: default OFF, request shape, caps, fallback, prompt containment (mock fetch, no network).
+      - name: Execute QuickML Adapter Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-quickml-adapter.ts
 
       # Worker deploy config sanitizer & encrypted secret uploader (Rule 05 §2.1 / Rule 19).
       - name: Execute Worker Deploy & Secret Binding Suite
