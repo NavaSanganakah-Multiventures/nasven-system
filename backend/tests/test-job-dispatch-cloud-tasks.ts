@@ -122,18 +122,34 @@ async function main() {
     }) as typeof fetch;
     const updates: any[][] = [];
     const realQuery = db.query.bind(db);
-    (db as any).query = async (sql: string, params: any[]) => { updates.push([sql, params]); return { rows: [], rowCount: 1 }; };
+    const realTx = db.transaction;
+    // The FAILED write and the unit return run in one transaction. Without NODE_ENV=test (the
+    // offline CI job) the pool is not in mock mode, so route the transaction to the fake query.
+    (db as any).query = async (sql: string, params: any[]) => {
+      updates.push([sql, params]);
+      if (/SET status = 'FAILED'/.test(sql)) return { rows: [{ id: params[0] }], rowCount: 1 };
+      if (/entitlement_returned_at = CURRENT_TIMESTAMP/.test(sql)) {
+        return { rows: [{ entitlement_source: 'razorpay', entitlement_order_id: 'order-1' }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    };
+    (db as any).transaction = async (work: any) => work((sql: string, p?: unknown[]) => (db as any).query(sql, p));
     try {
       assert.equal(await dispatchJobToWorker({ ...job, jobId: 'job-fail' }), false);
     } finally {
       globalThis.fetch = realFetch;
       (db as any).query = realQuery;
+      (db as any).transaction = realTx;
     }
     assert.equal(urls.filter((u) => new URL(u).hostname === 'cloudtasks.googleapis.com').length, 3);
     assert.ok(!urls.some((u) => u.includes('/internal/jobs/dispatch')));
-    assert.equal(updates.length, 1);
+    assert.equal(updates.length, 3, 'FAILED write, unit-return marker, unit give-back');
     assert.match(updates[0][0], /status = 'FAILED'/);
     assert.deepEqual(updates[0][1], ['job-fail', 'Job queue unavailable after retries']);
+    assert.match(updates[1][0], /entitlement_returned_at = CURRENT_TIMESTAMP/);
+    assert.deepEqual(updates[1][1], ['job-fail']);
+    assert.match(updates[2][0], /UPDATE razorpay_orders[\s\S]*entitlement_units_used - 1/);
+    assert.deepEqual(updates[2][1], ['order-1']);
     assert.equal(directHits, 2, "the queue path sent nothing to the direct endpoint");
   });
 

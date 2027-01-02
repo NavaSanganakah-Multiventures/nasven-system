@@ -36,7 +36,8 @@ async function main() {
   await admin.query(`CREATE TABLE ${schema}.system_jobs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org_id uuid NOT NULL, job_type text NOT NULL,
     payload jsonb NOT NULL DEFAULT '{}', status text NOT NULL DEFAULT 'PENDING',
-    result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+    result jsonb, created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    entitlement_source varchar(20), entitlement_order_id uuid, entitlement_returned_at timestamptz)`);
   const replicas = [1, 2].map(() => new Pool({ connectionString: url, max: 10, options: `-c search_path=${schema}` }));
   const txOn = (pool: any) => async (work: any) => {
     const client = await pool.connect();
