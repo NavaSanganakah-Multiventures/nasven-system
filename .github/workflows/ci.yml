@@ -72,6 +72,9 @@ jobs:
       - name: Enforce Frontend Topology (Workers only, never Pages)
         run: npx tsx backend/scripts/ci/check-frontend-topology.ts
 
+      - name: Frontend Topology Guard Regression
+        run: npx tsx backend/tests/test-frontend-topology-guard.ts
+
       - name: Enforce Cowork Product Separation & Design Contract
         run: npm run ci:check-cowork-guards
 

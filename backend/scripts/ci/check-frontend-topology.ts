@@ -11,26 +11,27 @@
  *    deploys (this actually happened to navasanganakah-site);
  *  - every app must have an automatic deploy path on merge (matrix or a
  *    dedicated static-assets workflow);
- *  - the backend has one reviewed deploy path: deploy-core-cloud-run.yml
- *    (Director, 2027-01-01; VPS retired). No other Cloud Run workflow and
- *    no backend-Worker deploy workflow may exist in CI.
+ *  - Cloud Run deploy workflows are an exact allowlist (fail-closed, see
+ *    frontend-topology-policy.ts and Rule 05 §4.6): deploy-core-cloud-run.yml
+ *    (Core API) and deploy-heavy-worker-cloud-run.yml (heavy worker). Any
+ *    other workflow that deploys to Cloud Run, by name or by content, and
+ *    any backend-Worker deploy workflow, fails CI.
  *
  * Usage:
- *   npx tsx backend/scripts/ci/check-frontend-topology.ts
+ *   npx tsx backend/scripts/ci/check-frontend-topology.ts [repo-root]
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { policySelfTest, reviewWorkflow } from './frontend-topology-policy';
 
-const ROOT = process.cwd();
+/** Optional first argument: repository root to check (used by the regression test). */
+const ROOT = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
 const WORKFLOWS_DIR = path.resolve(ROOT, '.github/workflows');
 const APPS_DIR = path.resolve(ROOT, 'frontend/apps');
 
 /** Apps deployed as static-assets Workers via a dedicated workflow (Rule 05 §4). */
 const STATIC_WORKER_APPS = new Set(['acharypdt-site']);
-
-/** The single reviewed backend deploy path (Rule 05 §4.6, Rule 24). */
-const CORE_CLOUD_RUN_WORKFLOW = 'deploy-core-cloud-run.yml';
 
 interface Violation {
   file: string;
@@ -68,16 +69,16 @@ for (const file of workflowFiles) {
   }
 }
 
-// 2. Backend deploy workflows: only the reviewed Core API Cloud Run workflow.
+// 2. Backend deploy workflows: exact allowlist, fail-closed (Rule 05 §4.6).
+for (const broken of policySelfTest()) {
+  fail('backend/scripts/ci/frontend-topology-policy.ts', 0, `Policy self-test failed: ${broken}`);
+}
 for (const file of workflowFiles) {
-  const name = path.basename(file).toLowerCase();
-  const rel = path.relative(ROOT, file);
-  if ((name.includes('cloud-run') || name.includes('cloudrun')) && name !== CORE_CLOUD_RUN_WORKFLOW) {
-    fail(rel, 0, `Unreviewed Cloud Run workflow (only ${CORE_CLOUD_RUN_WORKFLOW} is allowed)`);
-  }
-  if (name === 'deploy-worker.yml') {
-    fail(rel, 0, 'Backend Worker deploy workflow exists (banned — backend deploys to our VPS only)');
-  }
+  const message = reviewWorkflow(
+    path.basename(file),
+    codeLines(file).map((l) => l.text).join('\n')
+  );
+  if (message) fail(path.relative(ROOT, file), 0, message);
 }
 
 // 3. Every frontend app: no static-export Next config, and an automatic
