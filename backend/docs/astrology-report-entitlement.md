@@ -8,4 +8,10 @@ When an active `astro_deep_report` product exists, PDF export by a signed-in use
 
 The regression suite exercises synthetic purchaser and non-purchaser cases with the real SQL in a disposable PostgreSQL fixture. This does not verify live payment-provider credentials, catalogue state, payment callbacks or production deployment.
 
+The entitlement check runs before any calculation or history logging, so a refused export (401, 402 or 503) leaves no birth details in `api_usage`, `astrology_calculation_history` or `system_jobs`.
+
+`503 PDF_EXPORT_UNAVAILABLE` and `402 PAYMENT_REQUIRED` stay separate on purpose. A buyer must not be told to pay for an export that cannot be delivered, and a non-buyer must not see "unavailable" when payment is the fix. The trade-off is that a signed-in caller can tell that no ACTIVE product exists. That fact is already public in the product catalogue, both messages are generic, and neither names the product code or any table, so the disclosure is accepted.
+
+Known limits (not fixed here, see `plan/p0b-per-report-entitlement.md`): a refund does not revoke access, one payment allows unlimited PDFs, `astrologyAuthMiddleware` does not set `c.get('user')`, so on this route the superadmin bypass is inactive and the job organization is always the master organization `00000000-0000-0000-0000-000000000001`.
+
 Related API reference: [Astrology v1](astrology.md).

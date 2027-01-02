@@ -58,7 +58,7 @@ Public-only endpoint; streams the stored bytes or redirects to a configured R2 p
 
 ### 2.3 Private media (`GET /api/v1/storage/files/:file_id`)
 
-Requires authentication. Access is limited to the file's uploader/owner, an OWNER or ADMIN of the file's organization, or a database-verified superadmin (the JWT claim alone is not enough). Another ordinary member of the same organization receives `403 UNAUTHORIZED_ACCESS`, as does any user of another organization. A record without `uploaded_by` is never organization-wide: only OWNER/ADMIN/superadmin reach it. Streams the binary with content headers.
+Requires authentication. Access is limited to the file's uploader/owner, an OWNER or ADMIN of the file's organization, or a database-verified superadmin. The JWT claims for superadmin and for the OWNER/ADMIN role are only candidates: both are re-checked against `users.is_superadmin` and an active `organization_members` row, so a demoted or removed user loses access at once instead of at token expiry. A `file_id` that is not a UUID returns `404 NOT_FOUND` before any database query. Another ordinary member of the same organization receives `403 UNAUTHORIZED_ACCESS`, as does any user of another organization. A record without `uploaded_by` is never organization-wide: only OWNER/ADMIN/superadmin reach it. Streams the binary with content headers.
 
 ```bash
 curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
@@ -68,7 +68,7 @@ curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
 
 ### 2.4 Delete file (`DELETE /api/v1/storage/files/:file_id`)
 
-Requires authentication and the same policy as private download (owner, organization OWNER/ADMIN, or database-verified superadmin). The controller invokes the configured vault adapter and removes the metadata record.
+Requires authentication and the same policy as private download (owner, organization OWNER/ADMIN verified in the database, or database-verified superadmin; a non-UUID `file_id` returns `404 NOT_FOUND`). The controller invokes the configured vault adapter and removes the metadata record.
 
 ## 3. Repository evidence
 
