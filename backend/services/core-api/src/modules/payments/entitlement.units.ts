@@ -42,33 +42,39 @@ const ELIGIBLE = (extra: string) =>
 
 /**
  * Takes one unit from the user's oldest eligible payment, or returns null.
- * Each claim is one UPDATE over a FOR UPDATE SKIP LOCKED subselect, so two
- * parallel requests can never take the same unit, and the CHECK constraint
- * (used <= total) is the last line of defence. Must run on the transaction
- * handle of createReportJob(), never on the pool.
+ * Must run on the transaction handle of createReportJob(), never on the pool.
+ *
+ * Locking: both tables are locked with a blocking SELECT ... FOR UPDATE, always
+ * razorpay_orders first, then zoho_payment_sessions, each ordered by
+ * (created_at, id). A fixed order means two consumers can never wait on each
+ * other in a cycle, and a blocking lock (not SKIP LOCKED) makes concurrent
+ * requests on the same payment queue up: the second request takes the second
+ * unit and only the third gets the true 402. After the wait PostgreSQL
+ * re-checks the WHERE clause, so a row that just ran out of units is skipped.
+ * The CHECK constraint (used <= total) stays the last line of defence.
  */
 export async function consumeReportUnit(
   q: Query,
   userId: string,
   productCode: string = DEEP_REPORT_PRODUCT_CODE
 ): Promise<ReportUnitClaim | null> {
-  const ages: Array<{ t: (typeof TABLES)[number]; at: number }> = [];
+  const locked: Array<{ t: (typeof TABLES)[number]; id: string; at: number }> = [];
   for (const t of TABLES) {
-    const peek = await q(
-      `SELECT created_at FROM ${t.table} WHERE ${ELIGIBLE(t.extra)} ORDER BY created_at ASC, id ASC LIMIT 1`,
+    const rows = await q(
+      `SELECT id, created_at FROM ${t.table} WHERE ${ELIGIBLE(t.extra)} ORDER BY created_at ASC, id ASC FOR UPDATE`,
       [userId, productCode]
     );
-    if (peek.rows[0]) ages.push({ t, at: new Date(peek.rows[0].created_at).getTime() });
+    for (const r of rows.rows) locked.push({ t, id: String(r.id), at: new Date(r.created_at).getTime() });
   }
-  ages.sort((a, b) => a.at - b.at);
-  for (const { t } of ages) {
+  // Array.sort is stable, so equal timestamps keep the fixed table order.
+  locked.sort((a, b) => a.at - b.at);
+  for (const { t, id } of locked) {
     const claimed = await q(
       `UPDATE ${t.table}
           SET entitlement_units_used = entitlement_units_used + 1, updated_at = CURRENT_TIMESTAMP
-        WHERE id = (SELECT id FROM ${t.table} WHERE ${ELIGIBLE(t.extra)}
-                     ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE SKIP LOCKED)
+        WHERE id = $1 AND refunded_at IS NULL AND entitlement_units_used < entitlement_units_total
        RETURNING id`,
-      [userId, productCode]
+      [id]
     );
     if (claimed.rows[0]) return { source: t.source, orderId: String(claimed.rows[0].id) };
   }

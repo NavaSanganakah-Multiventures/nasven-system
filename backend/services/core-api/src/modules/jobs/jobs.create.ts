@@ -16,8 +16,13 @@
  *    of the same organization.
  *  - Paid types consume one report unit (payments/entitlement.units.ts) in the
  *    same transaction. Lock order is: org quota advisory lock, quota count,
- *    payment row lock (FOR UPDATE SKIP LOCKED), INSERT. A refund webhook locks
- *    only the payment row, so the order cannot deadlock. No unit left => 402.
+ *    payment rows (blocking SELECT ... FOR UPDATE, razorpay_orders then
+ *    zoho_payment_sessions, each by created_at, id), INSERT of a NEW job row.
+ *    Other writers take a subset in the same direction: the refund webhook locks
+ *    one payment row only; the worker callback, dispatcher and reconciler lock the
+ *    job row and then its payment row, but createReportJob never locks an existing
+ *    job row, so no lock cycle exists. No unit left => 402. A FAILED job gives its
+ *    unit back exactly once (returnReportUnit).
  *    A DB-verified superadmin consumes nothing and has NULL entitlement columns.
  *  - The worker/queue is called after COMMIT. A retry is idempotent because the
  *    Cloud Task is named job-<jobId>; a row whose dispatch fails is marked FAILED
