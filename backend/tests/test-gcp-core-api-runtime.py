@@ -176,6 +176,17 @@ check('worker vars reject unknown names', raises(lambda: rt.validate_worker_vars
 check('worker vars reject http Core URL', raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'CORE_API_URL': 'http://x'}))))
 check('worker vars require R2 settings', raises(lambda: rt.validate_worker_vars(data, json.dumps({'CORE_API_URL': 'https://x.example'}))))
 
+# Two buckets: the public bucket is optional (unset = public uploads fail closed) and never the private one.
+pub_ok = {'R2_PUBLIC_BUCKET': 'nasven-stage-public', 'R2_PUBLIC_BASE_URL': 'https://files.example.test'}
+check('R2_PUBLIC_BUCKET is a registered optional name for Core and the worker', all('R2_PUBLIC_BUCKET' in d and 'R2_PUBLIC_BUCKET' not in r for d, r in ((data['variables']['optional'], data['variables']['required']), (hw['variables']['optional'], hw['variables']['required']))))
+check('core vars accept a distinct public bucket', rt.validate_vars(data, json.dumps({**json.loads(good_vars), **pub_ok}))['R2_PUBLIC_BUCKET'] == 'nasven-stage-public')
+check('core vars without a public bucket stay valid (public uploads fail closed)', 'R2_PUBLIC_BUCKET' not in rt.validate_vars(data, good_vars))
+check('core vars reject public bucket equal to private bucket', raises(lambda: rt.validate_vars(data, json.dumps({**json.loads(good_vars), **pub_ok, 'R2_PUBLIC_BUCKET': json.loads(good_vars)['R2_BUCKET']}))))
+check('core vars reject a public domain without a public bucket', raises(lambda: rt.validate_vars(data, json.dumps({**json.loads(good_vars), 'R2_PUBLIC_BASE_URL': 'https://files.example.test'}))))
+check('core vars reject a non-https public domain', raises(lambda: rt.validate_vars(data, json.dumps({**json.loads(good_vars), **pub_ok, 'R2_PUBLIC_BASE_URL': 'http://files.example.test'}))))
+check('worker vars reject public bucket equal to private bucket', raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'R2_PUBLIC_BUCKET': json.loads(good_worker)['R2_BUCKET']}))))
+check('worker vars accept a distinct public bucket', rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'R2_PUBLIC_BUCKET': 'nasven-stage-public'}))['R2_PUBLIC_BUCKET'] == 'nasven-stage-public')
+
 hwf = (ROOT / '.github/workflows/deploy-heavy-worker-cloud-run.yml').read_text(encoding='utf-8')
 check('worker workflow pins actions by SHA', all(re.fullmatch(r'[0-9a-f]{40}', u.split('@')[1]) for u in re.findall(r'uses: (\S+)', hwf)))
 check('worker workflow uses no GitHub secrets', not re.search(r'\$\{\{\s*secrets\.', hwf))

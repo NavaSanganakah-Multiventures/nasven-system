@@ -36,6 +36,15 @@ export class StorageAdapter {
     return getStorageAdapter().deleteFile(storageKey);
   }
 
+  /** Presigned private GET when the driver supports it (R2), otherwise null. */
+  public presignGet(
+    storageKey: string,
+    options?: { contentDisposition?: string; contentType?: string; expiresSeconds?: number }
+  ): { url: string; expiresAt: Date } | null {
+    const driver = getStorageAdapter();
+    return driver.presignGet ? driver.presignGet(storageKey, options) : null;
+  }
+
   /** Direct public URL when the driver provides one (R2), otherwise null. */
   public getPublicUrl(storageKey: string): string | null {
     return getStorageAdapter().getPublicUrl?.(storageKey) ?? null;

@@ -35,6 +35,14 @@ export interface StorageAdapterContract {
    * streaming the bytes through the API, which is what the local vault does.
    */
   getPublicUrl?(storageKey: string): string | null;
+  /**
+   * Optional short-lived presigned GET (R2 only, max 5 minutes). When present,
+   * private reads are redirected to it and the API never proxies the bytes.
+   */
+  presignGet?(
+    storageKey: string,
+    options?: { contentDisposition?: string; contentType?: string; expiresSeconds?: number }
+  ): { url: string; expiresAt: Date };
 }
 
 let adapter: StorageAdapterContract | null = null;

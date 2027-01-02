@@ -79,6 +79,10 @@ R2_BUCKET = os.getenv("R2_BUCKET", "nasven-media").strip()
 R2_ENDPOINT = os.getenv("R2_ENDPOINT", "").strip() or (
     f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else ""
 )
+# Public zone bucket (`public/` keys only). Unset: public uploads fail closed.
+R2_PUBLIC_BUCKET = os.getenv("R2_PUBLIC_BUCKET", "").strip()
+# VPS-only transitional switch: public keys go to R2_BUCKET (old single bucket).
+R2_SINGLE_BUCKET_TRANSITIONAL = os.getenv("R2_SINGLE_BUCKET_TRANSITIONAL", "").strip().lower() == "true"
 R2_PUBLIC_BASE_URL = os.getenv("R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
 
 # Worker Service Settings

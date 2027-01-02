@@ -83,6 +83,7 @@ jobs:
           cd backend/services/heavy-worker
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_run_endpoint.py
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_pdf_keys.py
+          "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_r2_buckets.py
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_callback_client.py
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_config_env.py
 

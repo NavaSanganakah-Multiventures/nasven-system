@@ -363,6 +363,21 @@ def worker_settings(data, env):
     }
 
 
+def validate_r2_buckets(values):
+    """Two-bucket rule: the public bucket is never the private one, and a public
+    domain without a public bucket would point at private data."""
+    private, public = values.get('R2_BUCKET', ''), values.get('R2_PUBLIC_BUCKET', '')
+    if public and public == private:
+        raise SystemExit('R2_PUBLIC_BUCKET must differ from R2_BUCKET (private bucket has no public access)')
+    base = values.get('R2_PUBLIC_BASE_URL', '')
+    if base:
+        if not public:
+            raise SystemExit('R2_PUBLIC_BASE_URL requires R2_PUBLIC_BUCKET (the domain must belong to the public bucket)')
+        url = urlsplit(base)
+        if url.scheme != 'https' or not url.hostname or url.username or url.password:
+            raise SystemExit('R2_PUBLIC_BASE_URL must be a plain https URL')
+
+
 def validate_worker_vars(data, raw):
     hw = data['heavy_worker']
     try:
@@ -386,6 +401,7 @@ def validate_worker_vars(data, raw):
             url = urlsplit(values[name])
             if url.scheme != 'https' or not url.hostname or url.username or url.password:
                 raise SystemExit(f'{name} must be a plain https URL')
+    validate_r2_buckets(values)
     return values
 
 
@@ -436,6 +452,7 @@ def validate_vars(data, raw):
     # Cloud Run never runs the in-process timer (Cloud Scheduler is the only clock); `on` would mislead.
     if values.get('IN_PROCESS_SCHEDULER', 'off').lower() != 'off':
         raise SystemExit('IN_PROCESS_SCHEDULER must be off (or unset) on Cloud Run; only the VPS uses on')
+    validate_r2_buckets(values)
     return values
 
 

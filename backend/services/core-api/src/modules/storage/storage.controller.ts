@@ -7,9 +7,11 @@
 import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
+import { PublicBucketNotConfiguredError } from '../../core/adapters/storage/errors';
 import { canAccessPrivateRecord } from './storage.access';
 import { isUuid } from '../../core/mesh/contact-resolver';
 import { sniffMimeType, contentDispositionFor } from './mime-sniff';
+import { privateReadRedirect } from './storage.presign';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
@@ -89,7 +91,13 @@ export class StorageController {
         },
         201
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof PublicBucketNotConfiguredError) {
+        return c.json(
+          { success: false, error: { code: 'PUBLIC_STORAGE_UNAVAILABLE', message: 'Public file storage is not configured' } },
+          503
+        );
+      }
       return c.json({ success: false, error: { code: 'UPLOAD_FAILED', message: 'Upload failed' } }, 500);
     }
   }
@@ -188,11 +196,15 @@ export class StorageController {
         );
       }
 
+      const disposition = contentDispositionFor(record.mime_type, record.file_name);
+      const redirect = privateReadRedirect(c, record, disposition); // R2: never proxy
+      if (redirect) return redirect;
+
       const buffer = await storageAdapter.getFile(record.storage_key);
 
       c.header('Content-Type', record.mime_type);
       c.header('X-Content-Type-Options', 'nosniff');
-      c.header('Content-Disposition', contentDispositionFor(record.mime_type, record.file_name));
+      c.header('Content-Disposition', disposition);
       c.header('Content-Length', buffer.length.toString());
       c.header('Cache-Control', 'private, no-cache, no-store, must-revalidate');
       return c.body(new Uint8Array(buffer));

@@ -118,3 +118,68 @@ export function signR2Request(input: {
     'x-amz-date': now,
   };
 }
+
+export const R2_PRESIGN_MAX_SECONDS = 300;
+
+/**
+ * Query-string SigV4 (presigned) GET URL. Only `host` is signed, the payload is
+ * UNSIGNED-PAYLOAD, and the lifetime is capped at 5 minutes (Rule 18 §2.1).
+ * The returned URL is a bearer credential: callers must never log it.
+ */
+export function presignR2GetUrl(input: {
+  storageKey: string;
+  credentials: R2Credentials;
+  expiresSeconds?: number;
+  responseContentDisposition?: string;
+  responseContentType?: string;
+  now?: Date;
+}): { url: string; expiresAt: Date } {
+  const { credentials, storageKey } = input;
+  const requested = Math.floor(input.expiresSeconds ?? R2_PRESIGN_MAX_SECONDS);
+  if (!Number.isFinite(requested) || requested < 1) {
+    throw new Error('[NASVEN-STORAGE] presign expiry must be a positive number of seconds');
+  }
+  const expires = Math.min(requested, R2_PRESIGN_MAX_SECONDS);
+  const issued = input.now ?? new Date();
+  const amzDate = issued.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const shortDate = amzDate.slice(0, 8);
+  const scope = `${shortDate}/auto/s3/aws4_request`;
+  const host = new URL(r2Endpoint(credentials)).host;
+  const path = r2ObjectPath(credentials, storageKey);
+
+  const query: Record<string, string> = {
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': `${credentials.accessKeyId}/${scope}`,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': String(expires),
+    'X-Amz-SignedHeaders': 'host',
+  };
+  if (input.responseContentDisposition) {
+    query['response-content-disposition'] = input.responseContentDisposition;
+  }
+  if (input.responseContentType) {
+    query['response-content-type'] = input.responseContentType;
+  }
+  const canonicalQuery = Object.keys(query)
+    .sort()
+    .map((name) => `${encodeRfc3986(name)}=${encodeRfc3986(query[name])}`)
+    .join('&');
+
+  const canonicalRequest = [
+    'GET',
+    path,
+    canonicalQuery,
+    `host:${host}\n`,
+    'host',
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest)].join('\n');
+  const kDate = hmac(`AWS4${credentials.secretAccessKey}`, shortDate);
+  const kSigning = hmac(hmac(hmac(kDate, 'auto'), 's3'), 'aws4_request');
+  const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+
+  return {
+    url: `${r2Endpoint(credentials)}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`,
+    expiresAt: new Date(issued.getTime() + expires * 1000),
+  };
+}
