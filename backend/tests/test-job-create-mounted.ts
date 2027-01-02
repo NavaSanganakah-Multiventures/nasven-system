@@ -17,6 +17,14 @@ import { randomUUID } from 'node:crypto';
 
 type Member = { org: string; user: string; active: boolean };
 
+// Random UUIDs and ISO timestamps can contain "1990" by chance; strip them so the
+// PII check stays strict (year, place, payload/result keys, download_url) without flaking.
+const PII = /1990|Bhopal|download_url|payload|result/;
+const scrubIds = (v: unknown): string =>
+  JSON.stringify(v)
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<ts>');
+
 async function main() {
   const { Hono } = await import('hono');
   const { db } = await import('../services/core-api/src/core/db/pool.ts');
@@ -191,7 +199,7 @@ async function main() {
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(body.data).sort(), ['createdAt', 'id', 'outputFileId', 'status', 'type', 'updatedAt']);
   assert.equal(body.data.outputFileId, jobA.output_file_id);
-  assert.ok(!/1990-05-15|Bhopal|download_url|"payload"|"result"/.test(JSON.stringify(body)), 'no PII');
+  assert.ok(!PII.test(scrubIds(body)), 'no PII');
   assert.equal((await get(jobA.id, h(U.b, orgA))).status, 404, 'same-org peer');
   assert.equal((await get(jobA.id, h(U.c, orgC))).status, 404, 'other org');
   assert.equal((await get(legacy.id, h(U.a, orgA))).status, 404, 'ownerless legacy job fails closed');
@@ -199,7 +207,7 @@ async function main() {
   res = await list(h(U.a, orgA));
   body = await json(res);
   assert.deepEqual(body.data.map((d: any) => d.id), [jobA.id]);
-  assert.ok(!/1990|Bhopal|payload|result/.test(JSON.stringify(body)));
+  assert.ok(!PII.test(scrubIds(body)));
   assert.deepEqual((await json(await list(h(U.b, orgA)))).data, [], 'peer sees nothing');
   assert.deepEqual((await json(await list(h(U.c, orgC)))).data, []);
   // Revoked member: session guard refuses the token, and the handler re-checks membership.
@@ -214,7 +222,7 @@ async function main() {
   body = await json(await list(h(U.sup, orgC)));
   assert.equal(body.data.length, 2);
   assert.ok(body.data.every((d: any) => d.outputFileId === null));
-  assert.ok(!/1990|Bhopal|payload|result/.test(JSON.stringify(body)));
+  assert.ok(!PII.test(scrubIds(body)));
   pass('list/status: owner only, DTO without payload/result/PII, others 404/403, superadmin DTO only');
 
   // 7. outputFileId must be uploaded by the job owner, not just be in the org.
