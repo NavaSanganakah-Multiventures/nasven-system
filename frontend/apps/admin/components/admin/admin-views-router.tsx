@@ -1,6 +1,7 @@
 'use client';
 
 import { OverviewView } from '@/components/admin/views/overview-view';
+import { ProductsPricingView } from '@/components/admin/views/products-pricing-view';
 import { PlansManagementView } from '@/components/admin/views/plans-management-view';
 import { TenantsManagementView } from '@/components/admin/views/tenants-management-view';
 import { SmtpManagementView } from '@/components/admin/views/smtp-management-view';
@@ -112,6 +113,8 @@ export function AdminViewsRouter({
           onDeletePlan={onDeletePlan}
         />
       );
+    case 'products':
+      return token ? <ProductsPricingView key={adminEmail} token={token} /> : null;
     case 'clients':
       return <ClientsView token={token} />;
     case 'tenants':

@@ -18,6 +18,7 @@ const TAB_TITLES: Record<string, string> = {
   'vedic-os': 'नवसंगणकः वैदिक V-OS Telemetry & Control Cockpit',
   integrations: 'Custom Integrations, Scoped API Keys & Webhooks Engine',
   'oauth-clients': 'OAuth Clients',
+  products: 'उत्पाद और मूल्य',
   plans: 'Dynamic Subscription Plans & Quota Engine',
   tenants: 'Tenant Institutions & Organization Governance',
   smtp: 'Dual-Zone Enterprise SMTP Mailer Control',
