@@ -40,14 +40,16 @@
    `infrastructure/SERVICE-MAP.md` §6, gates in Rule 05 §2.2).** The target is
    managed-first with staged gates. The Core API (`nasven-core-api`, Cloud
    Run, asia-south1) is deployed and smoke-tested (**Tested**). **Production
-   traffic is still served by the VPS** until the Director approves cutover;
+   traffic was last known to be on the VPS (UNVERIFIED today, SERVICE-MAP §1); it does not move** until the Director approves cutover;
    nothing here says production is on Cloud Run. Routing: Cloud Run for the
    Core API and heavy work; Catalyst AppSail only for short, stateless Python/
    Node tasks that pass the service-map criteria and Director approval; Catalyst
    QuickML only for our own AI behind a default-OFF flag with Gemini fallback.
-   AWS Lambda, Firebase Functions and Vercel stay banned. Zero lock-in
+   AWS Lambda stays banned for production application, API and worker compute;
+   Firebase Functions and Vercel stay banned. **AWS exception (Director, 2027-01-02).** AWS Lambda, EventBridge, SNS and S3 may be used only for a separate, approved backup verification and alert role, never for production application, API, Core or worker compute and never as a duplicate of another platform's work. The exception is a direction, not a permission: each resource needs its own approval (Rule 28 B gate 5), a backup writer identity separate from the restore identity, and budget proof (Rule 11 §6). Zero lock-in
    (item 1) and Rule 18 portability are unchanged. Supersedes the "Cloud Run is
-   not used in production" sentence only.
+   not used in production" sentence only, and narrows the Lambda ban only as
+   stated in the AWS exception.
 3. **The database is PostgreSQL everywhere.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.

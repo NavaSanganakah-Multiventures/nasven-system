@@ -20,8 +20,12 @@ URLs with a password, JWT signing keys, SMTP credentials, SSH private keys,
 Android signing material (`key.properties`, `*.jks`), encryption passphrases, and
 any customer or client record.
 
-The [planned Google Secret Manager transition](../infrastructure/SECRET-MANAGER-MIGRATION.md)
-requires a reviewed policy update before activation. Public configuration
+~~The [planned Google Secret Manager transition](../infrastructure/SECRET-MANAGER-MIGRATION.md)
+requires a reviewed policy update before activation.~~ **Superseded 2027-01-02
+for the Core API on Cloud Run:** Secret Manager is its authoritative store under
+Rule 24 (Director, 2027-01-01; reason: the Core workflow already reads it;
+approval: the Director's merge of this PR). Other services move only with their own
+reviewed change, and the VPS rollback path keeps its current store (Rule 07 §6). Public configuration
 and credentials must have separate access controls. Never commit an export,
 service-account JSON key, decoded bundle or private value to this repository.
 

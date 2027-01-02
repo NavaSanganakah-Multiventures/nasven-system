@@ -47,9 +47,23 @@ or decrypt.
 2. `.env.example` documents every variable but contains NO real values.
 3. Staging uses `.env.staging` with its own isolated DB/vault.
 
-**PLANNED** — The [Secret Manager pilot](../infrastructure/SECRET-MANAGER-MIGRATION.md)
+~~**PLANNED** — The [Secret Manager pilot](../infrastructure/SECRET-MANAGER-MIGRATION.md)
 documents version pinning, recovery and rotation for future migrated names.
-It does not change the current source or authorize any credential transfer.
+It does not change the current source or authorize any credential transfer.~~
+
+**Superseded 2027-01-02 for the Core API only** (reason: Rule 24 already makes
+Google Secret Manager the authoritative store for the Core API on Cloud Run,
+Director 2027-01-01; evidence: `deploy-core-cloud-run.yml` reads pinned Secret
+Manager versions; approval: the Director's merge of this PR). The split is now:
+
+- **Core API on Cloud Run:** Secret Manager is the source (Rule 24). The VPS
+  `.env` is not read by it.
+- **VPS rollback path and every workflow/service not yet migrated:** §3 and §7
+  (VPS `.env`, GitHub repository secrets) stay in force, so a rollback to the VPS
+  still has its secrets.
+- Version pinning, recovery and rotation detail remain in the
+  [Secret Manager pilot](../infrastructure/SECRET-MANAGER-MIGRATION.md). The pilot
+  still authorizes no credential transfer; each migration is its own approval.
 
 ## 7. Single source: GitHub Actions (Rule 24)
 
