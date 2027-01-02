@@ -73,6 +73,7 @@ def bindings(calls, verb='add-iam-policy-binding'):
 
 POOL = 'projects/424242424242/locations/global/workloadIdentityPools/github-pool'
 PROJECT = DATA['project']
+CLOUD_TASKS_API = 'cloudtasks.googleapis.com'
 core = DATA['environments']
 hw = DATA['heavy_worker']['environments']
 
@@ -206,9 +207,9 @@ done, calls = boot('--component', 'worker', '--env', 'staging', 'apply')
 check('worker: no service yet means no Cloud Run grant and a note',
       'does not exist yet' in done.stdout and not [c for c in mutating(calls) if c[:2] == ['run', 'services']])
 check('worker: Cloud Tasks API enable is opt-in',
-      'cloudtasks.googleapis.com' not in [a for c in mutating(calls) for a in c])
+      not any(a == CLOUD_TASKS_API for c in mutating(calls) for a in c))
 _, calls = boot('--component', 'worker', '--env', 'staging', 'apply', extra_env={'ENABLE_CLOUD_TASKS_API': '1'})
-check('worker: ENABLE_CLOUD_TASKS_API=1 enables it', 'cloudtasks.googleapis.com' in [a for c in mutating(calls) for a in c])
+check('worker: ENABLE_CLOUD_TASKS_API=1 enables it', any(a == CLOUD_TASKS_API for c in mutating(calls) for a in c))
 
 # 6. Read-only drift report in plan mode.
 stale = f'principalSet://iam.googleapis.com/{POOL}/attribute.repository/x/y'
