@@ -46,6 +46,7 @@
     "test:storage-private-access": "tsx backend/tests/test-storage-private-access.ts",
     "test:deep-report-worker-down": "tsx backend/tests/test-deep-report-worker-down.ts",
     "test:paid-report-tenant": "tsx backend/tests/test-paid-report-tenant-mounted.ts",
+    "test:admin-product-pricing": "tsx backend/tests/test-admin-product-pricing.ts",
     "test:payments-amount-guard": "tsx backend/tests/test-payments-amount-guard.ts",
     "test:payments-webhook-idempotency": "tsx backend/tests/test-payments-webhook-idempotency.ts",
     "test:security-hardening": "tsx backend/tests/test-security-hardening.ts",

@@ -473,6 +473,12 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
+      # Superadmin product pricing: guards, validation, audit, new-orders-only price.
+      - name: Execute Admin Product Pricing Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-admin-product-pricing.ts
+
       # A signature proves the payment id, not the amount: a partially paid
       # payment must not mark the order as paid.
       - name: Execute Payment Amount Guard Suite

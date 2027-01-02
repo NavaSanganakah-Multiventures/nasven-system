@@ -139,12 +139,13 @@ export async function requireProductAccess(
  * but it must exist before PDF export can be required. */
 export const DEEP_REPORT_PRODUCT_CODE = 'astro_deep_report';
 
-/** True when an ACTIVE `payment_products` row exists for `productCode` (only
- * then is the purchase gate meaningful). */
+/** True when a `payment_products` row exists for `productCode`, whatever its
+ * status. ARCHIVED only stops new sales (checkout reads ACTIVE rows); buyers
+ * keep the units they paid for. A missing row is still a misconfiguration. */
 export async function isEntitlementConfigured(productCode: string): Promise<boolean> {
   const res = await db.query(
     `SELECT 1 FROM payment_products
-      WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
+      WHERE product_code = $1 AND status IN ('ACTIVE', 'ARCHIVED') LIMIT 1`,
     [productCode]
   );
   return res.rows.length > 0;
@@ -162,7 +163,7 @@ export async function requireDeepReportAccess(
   if (isSuperAdmin) return { allowed: true };
   if (!(await isEntitlementConfigured(DEEP_REPORT_PRODUCT_CODE))) {
     console.error(
-      `[ENTITLEMENT] Deep-report product ${DEEP_REPORT_PRODUCT_CODE} is not ACTIVE; PDF export refused`
+      `[ENTITLEMENT] Deep-report product ${DEEP_REPORT_PRODUCT_CODE} is missing; PDF export refused`
     );
     return {
       allowed: false,
