@@ -33,13 +33,15 @@
 | B10 | **स्थगित (संस्थापक निर्णय 2027-01-02)**: staging नहीं, ऊपर का सुरक्षा-मानक | cutover gates | शून्य |
 | B10a | Mail path (SMTP V24, पहले B12h) | login/password-reset/2FA handlers सीधे mail भेजते हैं, इसलिए B11 से पहले | शून्य |
 | B11 | Domain cutover और webhooks | असली migration | कुछ सेकंड (अनुमान) |
-| B12 | बाक़ी VPS घटक (a से g; f = calling stack retire) | VPS खाली करना | घटक-वार |
+| B12 | बाक़ी VPS घटक (a से g; c, d, e N/A; f = calling stack retire) | VPS खाली करना | घटक-वार |
 | B13 | Secrets rotation, पहुँच revoke | VPS पर बचे secrets | सत्र-पुनः-लॉगिन संभव |
-| B14 | VPS, Oracle, helper delete | लक्ष्य | शून्य |
+| B14 | VPS delete (Oracle और GCP helper पहले ही हटे) | लक्ष्य | शून्य |
 
 ### B0. Read-only inventory (कोई live बदलाव नहीं)
 
 **Approval:** संस्थापक तय करे कौन-सा तरीका चले। **समय:** लगभग 2 घंटे। **Downtime:** शून्य।
+
+> **एक ही VPS:** केवल AWS Lightsail (Core API) बचा है; Oracle और GCP helper हट चुके (संस्थापक 2027-01-02), इसलिए B0 केवल इसी host पर।
 
 1. **Google (read-only, हमेशा सुरक्षित):**
    ```bash
@@ -51,6 +53,7 @@
    gcloud services list --enabled --filter="name:(cloudtasks OR cloudscheduler OR monitoring)"
    ```
 2. **VPS पर (private operator पहुँच, provider console या SSH; output सार्वजनिक जगह न चिपकाएँ):**
+   **सुझाया तरीका: नया workflow `vps-inventory.yml`** (Actions, `workflow_dispatch`, केवल `main` से, Director, `production` environment)। यह वही script pinned SSH (host key fingerprint secret `VPS_HOST_KEY_FINGERPRINT`, कोई TOFU नहीं) पर `bash -s` से चलाता है और output runner में **age public key से encrypt** करके केवल `vps-inventory-encrypted` artifact (`.age`, retention 1 दिन) अपलोड करता है। Public log में केवल exit status, आकार (bytes) और encrypted फ़ाइल का sha256 आता है, inventory की कोई पंक्ति नहीं। Private key repo के बाहर संस्थापक के पास है; `gh api .../actions/runs/<id>/artifacts` से artifact उतारकर `age -d -i key.txt -o b0.txt vps-inventory.age`। हाथ से चलाने का विकल्प:
    तैयार read-only script: `infrastructure/scripts/vps-readonly-inventory.sh` (`curl -fsSL` से उतारें, `less` से पढ़ें, फिर `bash vps-inv.sh > b0.txt 2>&1`; `b0.txt` को स्वयं पढ़कर ही निजी chat में चिपकाएँ, GitHub issue/PR/workflow में कभी नहीं; पूरे निर्देश script के header में हैं)। नीचे के commands हाथ से चलाने का विकल्प हैं।
    ```bash
    systemctl list-units --type=service --state=running --no-pager
@@ -69,7 +72,8 @@
 5. **GitHub Actions workflows: कौन-सा क्या देता है**
    - `vps-diagnose.yml`: इसका log सार्वजनिक है (repo public) और `repair-env` VPS `.env` **लिखता** है (`vps-diagnose.yml:5-6,51-62`)। **B0 और कोई भी live inventory public workflow से नहीं**, चरण 2 के private operator commands से। यह workflow केवल तब, जब output में संवेदनशील जानकारी (host, port, path, env नाम) न हो, और केवल `diagnose` के साथ, approval पर।
    - `vps-image-audit.yml`: inventory **नहीं** देता। केवल चार निश्चित service-status लेबल छापता है (`infrastructure/vps/IMAGE-AUDIT-SAFETY.md:14-17`), Director approval और `production` environment चाहिए। इसे **B11 से ठीक पहले** rollback images की तैयारी जाँचने के लिए (separate approval) चलाएँ।
-   - **इस task में दोनों नहीं चलाए गए।**
+   - `vps-inventory.yml`: ऊपर वाला encrypted-output मार्ग; public log में inventory नहीं जाती।
+   - **इस task में कोई workflow नहीं चलाया गया।**
 6. **Catalyst (read-only):** Production environment और AppSail/Functions की सूची वही (AppSail 0, Functions 0); QuickML सूची के लिए कंसोल या नया scope। Credits/billing केवल कंसोल में (API नहीं)।
 
 **बाद का gate:** भाग 1 §1 की हर UNVERIFIED पंक्ति या तो भरी जाए या "अब भी अज्ञात, जोखिम स्वीकार" लिखी जाए। **Rollback:** लागू नहीं।
@@ -210,9 +214,9 @@
 |---|---|---|
 | B12a | Caddy/panel domains को Cloudflare पर (V04, V06); panel की domain सूची export | हर domain: redirect/TLS/origin-bypass test; पुराना DNS record वापस (TTL कम) |
 | B12b | Backup Job (`pg_dump`, encrypted) + R2 + restore drill (V13); वैकल्पिक AWS S3/Lambda verify | **restore सफल** होने से पहले VPS timer बंद न हो; दो identities |
-| B12c | Prometheus/Kuma/helper हटाना (V14, V15) | नया uptime alert सिद्ध; helper का असली स्थान ढूँढकर (यहाँ `nasven` project में कोई compute नहीं) |
-| B12d | Cowork/Oracle (V21, V23): runtime का निर्णय, Neon checkpoint, private Cloud Run | **अवरुद्ध** जब तक runtime चुना न जाए; synthetic thread, approval/resume, दोहरा tool-effect शून्य; Oracle rollback |
-| B12e | Vishtuti (V22): model R2 में, Oracle बंद | Q7 का निर्णय; model का checksum |
+| B12c | Prometheus हटाना (V14); helper (V15) **N/A, हटा** | नया Cloud Monitoring uptime alert सिद्ध (पुराना monitor नहीं रहा, इसलिए जल्दी) |
+| B12d | Cowork (V21): **Oracle हटा (N/A)**; संस्थापक तय करे Cloud Run पर लाना या स्थगित। लाना हो तो runtime का निर्णय, Neon checkpoint, private Cloud Run | **अवरुद्ध** जब तक निर्णय/runtime न हो; synthetic thread, approval/resume, दोहरा tool-effect शून्य; Oracle rollback लागू नहीं |
+| B12e | Vishtuti (V22): **N/A (Oracle हटा)**; model बचा है या नहीं अज्ञात | Q7 का निर्णय |
 | B12f | **Calling stack retire** (V16 से V19, संस्थापक निर्णय 2027-01-02): पहले `LIVEKIT_URL` खाली और consultation-call endpoint fail-closed (C5 code PR, UI छिपाना); फिर DNS `livekit.` record और Caddy block, ports (7880, 7881, 3478, 5349, 50000-60000 UDP, 51820, 8088) बंद, coturn/LiveKit/Asterisk stop, WireGuard peers down, `nasven-system-*-livekit-*` और ARI secrets revoke/destroy | Gate: call endpoint 503, UI में call नहीं, ports बंद (बाहर से जाँच), DNS record नहीं, किसी secret का उपयोग नहीं। Rollback: stop की गई सेवाएँ window तक config से फिर चालू (वापसी नई योजना से); call recordings मिलीं तो delete से पहले संस्थापक को सूची |
 | B12g | Scraper (V20) | स्थगित, या isolated Cloud Run Job + egress deny |
 
@@ -221,14 +225,14 @@
 **Approval:** Director। **समय:** 3 से 4 घंटे। **Downtime:** JWT/OIDC key बदलने पर सत्र समाप्त (अनुमान: उपयोगकर्ता दोबारा login)।
 
 - क्रम: Secret Manager में नया version, नई Core revision pinned, सत्यापन, तब पुराना revoke। जो VPS `.env` में रहे: JWT और refresh secrets, OIDC private key, DB password (Neon role), R2 keys, internal worker secret, `ADMIN_EMERGENCY_KEY`, tunnel token, Cloudflare API token, Razorpay/Zoho webhook और API secrets, `BACKUP_PASSPHRASE` (सावधानी: बदलने पर पुराने backups पढ़ने के लिए पुराना passphrase अलग रखना या फिर से encrypt करना; retention तक)।
-- Revoke: VPS, Oracle, GCP host की SSH keys; tunnel token; GitHub secrets `VPS_*`, `ORACLE_*`, `GCP_*` (रजिस्ट्री: `rules/24-github-actions-secrets-mandatory.md`); `VPS_DEPLOY_ENABLED` चर; sync identity `nasven-github-sync` की ज़रूरत पर पुनर्विचार ((A) F-10)।
+- Revoke: VPS की SSH keys; tunnel token; GitHub secrets `VPS_*`, और बचे हुए मृत `ORACLE_*`, `GCP_*` (host हट चुके, केवल secret हटाना) (रजिस्ट्री: `rules/24-github-actions-secrets-mandatory.md`); `VPS_DEPLOY_ENABLED` चर; sync identity `nasven-github-sync` की ज़रूरत पर पुनर्विचार ((A) F-10)।
 - Gate: पुराने मान से Core का कोई प्रमाणीकरण सफल नहीं (negative); नए से सब सफल।
 - Rollback: rotation के बाद पुराने मान लौटाए नहीं जाते; विफलता पर नया version ही सुधारें।
 
-### B14. VPS, Oracle, GCP helper delete
+### B14. VPS delete (Oracle और GCP helper पहले ही हटे)
 
 **Approval:** Director, **[भाग 3](vps-retirement-plan-closeout.md) §4 की पूरी checklist** के बाद ही। **समय:** 1 घंटा। **Downtime:** शून्य (कोई traffic नहीं)।
 
-- कदम: (1) instance **stop**, 7 दिन देखना (प्रस्ताव); (2) अंतिम encrypted snapshot कितने दिन रखना है संस्थापक तय करे (snapshot में `.env` की प्रति होती है, इसलिए secret की तरह संभालें); (3) delete: Lightsail instance, static IP, snapshots, Lightsail firewall; Oracle instance; GCP helper; (4) Cloudflare में `api` tunnel record और tunnel हटाना; (5) WireGuard keys नष्ट; (6) billing/budget रिपोर्ट से शून्य खर्च सत्यापन।
+- कदम: (1) instance **stop**, 7 दिन देखना (प्रस्ताव); (2) अंतिम encrypted snapshot कितने दिन रखना है संस्थापक तय करे (snapshot में `.env` की प्रति होती है, इसलिए secret की तरह संभालें); (3) delete: Lightsail instance, static IP, snapshots, Lightsail firewall; (4) Cloudflare में `api` tunnel record और tunnel हटाना; (5) WireGuard keys नष्ट; (6) billing/budget रिपोर्ट से शून्य खर्च सत्यापन।
 - Gate (read-only): provider console में कोई चालू instance, static IP, snapshot, storage बाक़ी नहीं; अगला पूरा बिल चक्र।
 - Rollback: **नहीं** (अपरिवर्तनीय), इसलिए यही अंतिम और अलग approval।

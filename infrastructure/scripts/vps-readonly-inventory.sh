@@ -34,8 +34,9 @@
 #   5.  b0.txt केवल निजी chat में चिपकाएँ। repo public है, इसलिए इस आउटपुट को कभी
 #       GitHub issue, PR, comment या workflow में न डालें।
 #
-# यही स्क्रिप्ट बिना बदलाव Oracle VPS (Cowork/Vishtuti वाला) पर भी चलती है।
-# हर VPS पर अलग से चलाएँ और फ़ाइलें b0-main.txt, b0-oracle.txt जैसे नाम से रखें।
+# अब केवल एक VPS बचा है (AWS Lightsail, Core API); Oracle और GCP helper हट चुके।
+# Workflow .github/workflows/vps-inventory.yml यही स्क्रिप्ट SSH पर `bash -s` से चलाकर
+# output को age public key से encrypt करता है; public log में inventory नहीं जाती।
 # जो टूल उस मशीन पर नहीं है (docker, pm2, wg आदि), उसका हिस्सा बस ख़ाली रहेगा।
 # =============================================================================
 
