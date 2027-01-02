@@ -58,7 +58,7 @@ Public-only endpoint; streams the stored bytes or redirects to a configured R2 p
 
 ### 2.3 Private media (`GET /api/v1/storage/files/:file_id`)
 
-Requires authentication and server-side authorization for the file's organization. Streams the binary with content headers.
+Requires authentication. Access is limited to the file's uploader/owner, an OWNER or ADMIN of the file's organization, or a database-verified superadmin (the JWT claim alone is not enough). Another ordinary member of the same organization receives `403 UNAUTHORIZED_ACCESS`, as does any user of another organization. A record without `uploaded_by` is never organization-wide: only OWNER/ADMIN/superadmin reach it. Streams the binary with content headers.
 
 ```bash
 curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
@@ -68,10 +68,10 @@ curl -H "Authorization: Bearer <ACCESS_TOKEN>" \
 
 ### 2.4 Delete file (`DELETE /api/v1/storage/files/:file_id`)
 
-Requires authentication, organization authorization and applicable deletion permission. The controller invokes the configured vault adapter and removes the metadata record.
+Requires authentication and the same policy as private download (owner, organization OWNER/ADMIN, or database-verified superadmin). The controller invokes the configured vault adapter and removes the metadata record.
 
 ## 3. Repository evidence
 
 - Driver selection and output types: `backend/services/core-api/src/core/adapters/storage/index.ts`.
 - Route and response contract: `backend/services/core-api/src/modules/storage/storage.routes.ts` and `storage.controller.ts` in the same module.
-- Existing `backend/tests/test-security-storage-and-subscriptions.ts` covers the local adapter and public media handling; it does not certify live deployments or R2 configuration.
+- Policy: `storage.access.ts`; tests: `backend/tests/test-storage-private-access.ts`. Existing `backend/tests/test-security-storage-and-subscriptions.ts` covers the local adapter and public media handling; it does not certify live deployments or R2 configuration.

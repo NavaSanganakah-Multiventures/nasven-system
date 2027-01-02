@@ -7,18 +7,10 @@
 import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
-import { verifySuperAdminDb } from '../../core/security/superadmin';
+import { canAccessPrivateRecord } from './storage.access';
 import { sniffMimeType, contentDispositionFor } from './mime-sniff';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-
-async function canAccessRecord(user: any, record: any): Promise<boolean> {
-  if (!user?.userId) return false;
-  // Superadmin bypass requires DB verification, not just the JWT claim
-  // (audit 2026-12-13: demoted admins kept vault access until token expiry).
-  if (user.isSuperAdmin === true && (await verifySuperAdminDb(user.userId))) return true;
-  return Boolean(user.orgId && record.org_id && user.orgId === record.org_id);
-}
 
 export class StorageController {
   /**
@@ -184,8 +176,8 @@ export class StorageController {
 
       const record = res.rows[0];
 
-      // Multi-tenant isolation: Verify user belongs to file's organization
-      if (!(await canAccessRecord(user, record))) {
+      // Multi-tenant isolation plus owner check: same org is not enough.
+      if (!record.is_public && !(await canAccessPrivateRecord(user, record))) {
         return c.json(
           { success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied to organization vault file.' } },
           403
@@ -223,10 +215,7 @@ export class StorageController {
       }
 
       const record = res.rows[0];
-      const isPrivilegedOrgRole = user?.role === 'OWNER' || user?.role === 'ADMIN';
-      const isUploader = Boolean(user?.userId && record.uploaded_by === user.userId);
-      const isDbSuperAdmin = user?.isSuperAdmin ? await verifySuperAdminDb(user.userId) : false;
-      if (!(await canAccessRecord(user, record)) || (!isDbSuperAdmin && !isPrivilegedOrgRole && !isUploader)) {
+      if (!(await canAccessPrivateRecord(user, record))) {
         return c.json({ success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied.' } }, 403);
       }
 

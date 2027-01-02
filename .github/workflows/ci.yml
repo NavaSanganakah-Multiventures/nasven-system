@@ -495,6 +495,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-verify-ownership.ts
 
+      - name: Execute Storage Private Access and Deep Report Worker-Down Suites
+        env:
+          NODE_ENV: test
+        run: |
+          npx tsx backend/tests/test-storage-private-access.ts
+          npx tsx backend/tests/test-deep-report-worker-down.ts
+
       - name: Execute Deep Report Access Suite
         env:
           NODE_ENV: test
