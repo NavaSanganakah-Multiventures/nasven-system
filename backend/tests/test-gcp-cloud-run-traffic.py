@@ -107,9 +107,35 @@ httpd.shutdown()
 check('fetch sends the bearer header and reports the status code', status == 200 and status_no == 401)
 check('fetch reports 0 when the host is unreachable', smoke.fetch('http://127.0.0.1:1/live', token, timeout=1)[0] == 0)
 
+split = svc({**old, 'percent': 90}, {'revisionName': 'core-00008', 'percent': 10}, cand)
+check('percent sums every entry of a revision and is 0 for an unknown one', traffic.percent(split, 'core-00008') == 10 and traffic.percent(split, 'core-00007') == 90 and traffic.percent(split, 'core-00001') == 0)
+sys.stdin = io.StringIO(json.dumps(split))
+rc, printed = quiet(traffic.main, ['percent', 'core-00008'])
+sys.stdin = sys.__stdin__
+check('percent command prints the number', rc == 0 and printed.strip() == '10')
+
 workflow = (ROOT / '.github/workflows/deploy-core-cloud-run.yml').read_text()
 check('workflow deploys an existing service with no traffic and a candidate tag', '--no-traffic --tag candidate' in workflow)
 check('workflow promote input defaults to none', "promote:" in workflow and "default: none" in workflow and "options: [\"none\", \"10\", \"100\"]" in workflow)
+
+steps = {}
+for block in workflow.split('\n      - name: ')[1:]:
+    steps[block.split('\n', 1)[0]] = block
+promote = steps['Select the existing revision to promote (no rebuild)']
+deploy_step = steps['Deploy revision (no traffic when the service exists)']
+rollback = steps['Roll traffic back to the previous revision']
+untag = steps['Remove the candidate tag']
+cond = rollback.split('run: |')[0]
+check('first-deploy detection uses an exact-name service list, not error text', "gcloud run services list" in deploy_step and '--filter="metadata.name=$SERVICE"' in deploy_step and 'not found' not in deploy_step and 'describe.err' not in deploy_step)
+check('promote path pins the candidate tag to the revision and fails on a mismatch', 'tagged-revision candidate <<<"$doc")" == "$REVISION"' in promote and 'Traffic changed while tagging' in promote)
+post = steps['Verify the split and smoke the candidate and service URLs']
+check('after the move the split is read back and both the candidate and service URLs are smoked', 'percent "$REVISION"' in post and 'smoke.py "$CANDIDATE_URL"' in post and 'smoke.py "$URL"' in post)
+check('the move step itself no longer smokes the service URL', 'core_smoke' not in steps['Move traffic to the tested revision'])
+check('steps used by the rollback condition have ids', all(f'id: {i}' in workflow for i in ('deploy', 'resolve', 'idtoken', 'smoke', 'move', 'postsmoke', 'untag')))
+check('rollback triggers on each deploy, smoke, move and post-move failure', all(f"steps.{i}.outcome == 'failure'" in cond for i in ('deploy', 'resolve', 'idtoken', 'smoke', 'move', 'postsmoke')))
+check('tag removal failure never triggers the rollback and does not fail the job', 'steps.untag' not in cond and 'if gcloud run services update-traffic' in untag and 'continue-on-error' not in workflow)
+check('rollback fails loudly when the candidate tag cannot be removed', '|| true' not in rollback and '::error::' in rollback)
+check('order: smoke, move, post-move smoke, tag removal, rollback', workflow.index('id: smoke') < workflow.index('id: move') < workflow.index('id: postsmoke') < workflow.index('id: untag') < workflow.index('Roll traffic back'))
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

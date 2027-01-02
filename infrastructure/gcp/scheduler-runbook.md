@@ -135,15 +135,16 @@ Healthy: state `ENABLED`, `lastAttemptTime` within the last minute (tick) or fiv
 
 ### Cutover: one writer (`IN_PROCESS_SCHEDULER`)
 
-Exactly one side may run the outbox tick. Cloud Run never starts the in-process timer (`PLATFORM=cloud-run`, `K_SERVICE` or `CLOUD_RUN_JOB`; `IN_PROCESS_SCHEDULER=on` is ignored there with a warning). The VPS Core keeps it by default. Any value other than `on` or `off` turns the timer off and logs `scheduler.in_process_unrecognised` (fail closed, never two writers).
+Exactly one side may run the outbox tick. Cloud Run never starts the in-process timer (`PLATFORM=cloud-run`, `K_SERVICE` or `CLOUD_RUN_JOB`; `IN_PROCESS_SCHEDULER=on` is ignored there with a warning). The VPS Core keeps it by default: an unset, empty or whitespace-only `IN_PROCESS_SCHEDULER` counts as absent and leaves the timer on (`default_on`, no warning). Any other value except `on` or `off` (case and surrounding spaces ignored) turns the timer off and logs `scheduler.in_process_unrecognised` (fail closed, never two writers). To stop the VPS timer, set exactly `off`.
 
 **[FOUNDER APPROVAL]** Order at cutover, only after real traffic is on Cloud Run and the gates are green:
 
-1. VPS Core: add `IN_PROCESS_SCHEDULER=off` to the `.env` next to `docker-compose.yml` (the `api` service reads it through `env_file`), then recreate the container (`docker compose up -d api`; a plain `restart` does not re-read `.env`). Confirm the log line `in-process timer disabled` and that the outbox backlog stays steady.
-2. Confirm no event is processed twice.
-3. Only then `gcloud scheduler jobs resume nasven-outbox-tick --location asia-south1`, then the reconcile job.
+0. Before anything else confirm both jobs are `PAUSED` (`gcloud scheduler jobs list --location asia-south1 --format='table(name.basename(),state)'`). They are created paused. An `ENABLED` job would tick next to the VPS timer and duplicate work: pause it first.
+1. VPS Core: add `IN_PROCESS_SCHEDULER=off` to the `.env` next to `docker-compose.yml` (the `api` service reads it through `env_file`), then recreate the container (`docker compose up -d api`; a plain `restart` does not re-read `.env`). Confirm the log line `in-process timer disabled`. From this moment nothing drains the outbox: a backlog that grows is expected (it only stays steady when it is already empty), not a failure. Keep this gap short, a few minutes, and do steps 2 and 3 straight away. If it runs longer than about 15 minutes, do the rollback below instead of waiting.
+2. Run one tick by hand to start draining and check it: `gcloud scheduler jobs run nasven-outbox-tick --location asia-south1` (a paused job can be run), then read the health query in the next section. Expected: status 200, outcome `ok`. Confirm no event is processed twice.
+3. Only then `gcloud scheduler jobs resume nasven-outbox-tick --location asia-south1`, then the reconcile job. Check the backlog falls.
 
-Reverse (rollback): pause both jobs first, then set `IN_PROCESS_SCHEDULER=on` (or remove the line) in the VPS `.env` and recreate the `api` container. Never resume the jobs while the VPS timer is on.
+Reverse (rollback): pause both jobs first (`gcloud scheduler jobs pause` on `nasven-outbox-tick` and `nasven-job-reconcile`), wait for any running tick to finish, then set `IN_PROCESS_SCHEDULER=on` (or remove the line) in the VPS `.env` and recreate the `api` container. Never resume the jobs while the VPS timer is on.
 
 ### Deploying a new Core revision
 

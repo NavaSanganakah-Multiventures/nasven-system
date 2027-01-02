@@ -190,13 +190,17 @@ jobs:
           set -euo pipefail
           helper=infrastructure/gcp/cloud_run_traffic.py
           # previous = the revision that takes traffic now (not merely the newest ready one).
-          # Only a real "not found" answer means first deploy; any other error stops here.
+          # Existence comes from an exact-name list (no error text is parsed). An empty list means
+          # first deploy; a list error, an unexpected name or any describe error stops the job.
           previous=""
-          if doc="$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json 2>"$RUNNER_TEMP/describe.err")"; then
+          found="$(gcloud run services list --region "$REGION" \
+            --filter="metadata.name=$SERVICE" --format='value(metadata.name)')"
+          if [[ "$found" == "$SERVICE" ]]; then
+            doc="$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json)"
             previous="$(python3 -IB "$helper" serving <<<"$doc")"
             [[ -n "$previous" ]] || { echo "::error::$SERVICE exists but no revision serves traffic"; exit 1; }
-          elif ! grep -qiE 'cannot find service|not found' "$RUNNER_TEMP/describe.err"; then
-            echo "::error::Could not read $SERVICE; refusing to treat it as a first deploy"
+          elif [[ -n "$found" ]]; then
+            echo "::error::Unexpected service listing; refusing to treat it as a first deploy"
             exit 1
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
@@ -252,6 +256,8 @@ jobs:
           doc="$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json)"
           test_url="$(python3 -IB "$helper" tagged-url candidate <<<"$doc")"
           [[ "$test_url" == https://* ]] || { echo "::error::No candidate revision URL found"; exit 1; }
+          [[ "$(python3 -IB "$helper" tagged-revision candidate <<<"$doc")" == "$REVISION" ]] || { echo "::error::The candidate tag is not on $REVISION"; exit 1; }
+          [[ "$(python3 -IB "$helper" serving <<<"$doc")" == "$previous" ]] || { echo "::error::Traffic changed while tagging $REVISION"; exit 1; }
           echo "url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')" >> "$GITHUB_OUTPUT"
           echo "test_url=$test_url" >> "$GITHUB_OUTPUT"
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
@@ -270,6 +276,7 @@ jobs:
       # The audience is the service URL; the same token is accepted on the tagged URL.
       # Checks /live, /health and that the OIDC discovery issuer equals the registry value.
       - name: Smoke test the new revision (candidate URL)
+        id: smoke
         env:
           URL: ${{ steps.deploy.outputs.test_url || steps.resolve.outputs.test_url }}
           TOKEN: ${{ steps.idtoken.outputs.id_token }}
@@ -277,6 +284,7 @@ jobs:
         run: python3 -IB infrastructure/gcp/core_smoke.py "$URL"
 
       - name: Move traffic to the tested revision
+        id: move
         if: inputs.promote != 'none' && (steps.deploy.outputs.previous || steps.resolve.outputs.previous) != ''
         env:
           SERVICE: ${{ steps.cfg.outputs.SERVICE }}
@@ -284,9 +292,6 @@ jobs:
           REVISION: ${{ steps.deploy.outputs.revision || steps.resolve.outputs.revision }}
           PREVIOUS: ${{ steps.deploy.outputs.previous || steps.resolve.outputs.previous }}
           PROMOTE: ${{ inputs.promote }}
-          URL: ${{ steps.deploy.outputs.url || steps.resolve.outputs.url }}
-          TOKEN: ${{ steps.idtoken.outputs.id_token }}
-          EXPECTED_ISSUER: ${{ steps.cfg.outputs.ISSUER }}
         run: |
           set -euo pipefail
           case "$PROMOTE" in
@@ -295,25 +300,72 @@ jobs:
             *) echo "::error::Unsupported promote value"; exit 1 ;;
           esac
           gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "$split"
+
+      # The candidate tag still exists here, so the new revision is checked directly (the service
+      # URL alone would mostly reach the old revision at 10%). The split is read back first.
+      - name: Verify the split and smoke the candidate and service URLs
+        id: postsmoke
+        if: inputs.promote != 'none' && (steps.deploy.outputs.previous || steps.resolve.outputs.previous) != ''
+        env:
+          SERVICE: ${{ steps.cfg.outputs.SERVICE }}
+          REGION: ${{ steps.cfg.outputs.REGION }}
+          REVISION: ${{ steps.deploy.outputs.revision || steps.resolve.outputs.revision }}
+          PREVIOUS: ${{ steps.deploy.outputs.previous || steps.resolve.outputs.previous }}
+          PROMOTE: ${{ inputs.promote }}
+          URL: ${{ steps.deploy.outputs.url || steps.resolve.outputs.url }}
+          CANDIDATE_URL: ${{ steps.deploy.outputs.test_url || steps.resolve.outputs.test_url }}
+          TOKEN: ${{ steps.idtoken.outputs.id_token }}
+          EXPECTED_ISSUER: ${{ steps.cfg.outputs.ISSUER }}
+        run: |
+          set -euo pipefail
+          helper=infrastructure/gcp/cloud_run_traffic.py
+          case "$PROMOTE" in
+            10) want_new=10; want_prev=90 ;;
+            100) want_new=100; want_prev=0 ;;
+            *) echo "::error::Unsupported promote value"; exit 1 ;;
+          esac
+          doc="$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json)"
+          [[ "$(python3 -IB "$helper" percent "$REVISION" <<<"$doc")" == "$want_new" ]] || { echo "::error::$REVISION does not hold $want_new%"; exit 1; }
+          [[ "$(python3 -IB "$helper" percent "$PREVIOUS" <<<"$doc")" == "$want_prev" ]] || { echo "::error::$PREVIOUS does not hold $want_prev%"; exit 1; }
+          echo "Split confirmed: $REVISION $want_new%, $PREVIOUS $want_prev%"
+          python3 -IB infrastructure/gcp/core_smoke.py "$CANDIDATE_URL"
           python3 -IB infrastructure/gcp/core_smoke.py "$URL"
 
+      # Cleanup only. A failure here never triggers the rollback (traffic already moved and passed
+      # every check); it is reported as a warning and in the summary instead.
       - name: Remove the candidate tag
+        id: untag
         if: success() && (steps.deploy.outputs.previous || steps.resolve.outputs.previous) != ''
         env:
           SERVICE: ${{ steps.cfg.outputs.SERVICE }}
           REGION: ${{ steps.cfg.outputs.REGION }}
-        run: gcloud run services update-traffic "$SERVICE" --region "$REGION" --remove-tags candidate
+        run: |
+          if gcloud run services update-traffic "$SERVICE" --region "$REGION" --remove-tags candidate; then
+            echo "removed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "removed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The candidate tag is still on $SERVICE. Remove it: gcloud run services update-traffic $SERVICE --region $REGION --remove-tags candidate"
+          fi
 
+      # Only a failed deploy, promote selection, token, smoke, move or post-move check rolls back.
       - name: Roll traffic back to the previous revision
-        if: failure() && (steps.deploy.outputs.previous || steps.resolve.outputs.previous) != ''
+        if: >-
+          failure() && (steps.deploy.outputs.previous || steps.resolve.outputs.previous) != '' &&
+          (steps.deploy.outcome == 'failure' || steps.resolve.outcome == 'failure' ||
+          steps.idtoken.outcome == 'failure' || steps.smoke.outcome == 'failure' ||
+          steps.move.outcome == 'failure' || steps.postsmoke.outcome == 'failure')
         env:
           SERVICE: ${{ steps.cfg.outputs.SERVICE }}
           REGION: ${{ steps.cfg.outputs.REGION }}
           PREVIOUS: ${{ steps.deploy.outputs.previous || steps.resolve.outputs.previous }}
         run: |
+          set -euo pipefail
           gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "$PREVIOUS=100"
-          gcloud run services update-traffic "$SERVICE" --region "$REGION" --remove-tags candidate || true
           echo "::warning::Traffic returned to $PREVIOUS"
+          if ! gcloud run services update-traffic "$SERVICE" --region "$REGION" --remove-tags candidate; then
+            echo "::error::Traffic is back on $PREVIOUS but the candidate tag could not be removed. Remove it now: gcloud run services update-traffic $SERVICE --region $REGION --remove-tags candidate"
+            exit 1
+          fi
 
       - name: Summary
         if: success()
@@ -326,6 +378,7 @@ jobs:
           REVISION: ${{ steps.deploy.outputs.revision || steps.resolve.outputs.revision }}
           PREVIOUS: ${{ steps.deploy.outputs.previous || steps.resolve.outputs.previous }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+          TAG_REMOVED: ${{ steps.untag.outputs.removed }}
         run: |
           {
             echo "### Core API $TARGET: revision $REVISION passed the smoke test"
@@ -337,6 +390,7 @@ jobs:
             else
               echo "- Traffic: $PROMOTE% to $REVISION (previous: $PREVIOUS)"
             fi
+            [[ "${TAG_REMOVED:-}" != false ]] || echo "- WARNING: the candidate tag was not removed; remove it with \`gcloud run services update-traffic $SERVICE --region $REGION --remove-tags candidate\`"
             [[ -z "${IMAGE_REF:-}" ]] || echo "- Image: \`$IMAGE_REF\`"
             [[ -z "$PREVIOUS" ]] || echo "- Rollback: \`gcloud run services update-traffic $SERVICE --region $REGION --to-revisions $PREVIOUS=100\`"
           } >> "$GITHUB_STEP_SUMMARY"

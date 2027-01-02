@@ -4,6 +4,7 @@ Usage: gcloud run services describe ... --format=json | python3 -IB cloud_run_tr
   serving                   revision that holds most of the traffic ('' when none)
   tagged-url   <tag>        https URL of the revision carrying <tag> ('' when none)
   tagged-revision <tag>     revision name carrying <tag> ('' when none)
+  percent <revision>        traffic percent held by <revision> (0 when none)
 Nothing here changes any cloud state. Values printed are revision names and URLs only.
 """
 import json
@@ -36,6 +37,10 @@ def tagged_revision(doc, tag):
     return tagged(doc, tag).get('revisionName') or ''
 
 
+def percent(doc, revision):
+    return sum(int(t.get('percent') or 0) for t in _entries(doc) if t.get('revisionName') == revision)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
@@ -48,6 +53,8 @@ def main(argv=None):
         print(tagged_url(doc, argv[1]))
     elif argv[:1] == ['tagged-revision'] and len(argv) == 2:
         print(tagged_revision(doc, argv[1]))
+    elif argv[:1] == ['percent'] and len(argv) == 2:
+        print(percent(doc, argv[1]))
     else:
         return __doc__
     return 0
