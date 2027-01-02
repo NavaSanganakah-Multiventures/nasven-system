@@ -10,10 +10,11 @@ from typing import Any, Dict, Optional
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .auth import require_internal_secret, require_run_auth
 from .config import HOST, JOB_TIMEOUT_SECONDS, PORT
+from .logsafe import clean
 from .services.callback import ClaimUnavailable, claim_job, notify_core_api
 from .tasks.data_tasks import (
     process_bulk_import,
@@ -48,9 +49,10 @@ async def _validation_error(_request: Request, _exc: RequestValidationError):
 _JOB_CONCURRENCY = asyncio.Semaphore(2)
 
 class JobDispatchRequest(BaseModel):
-    jobId: str
-    orgId: str
-    jobType: str
+    # Identifiers are logged: only plain id characters are accepted (log injection guard).
+    jobId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    orgId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    jobType: str = Field(pattern=r"^[A-Za-z0-9_]{1,64}$")
     payload: Optional[Dict[str, Any]] = None
 
 # Not idempotent: a crashed attempt is re-claimed after its lease and would run twice.
@@ -66,7 +68,7 @@ async def _claim(job_id: str) -> Optional[Dict[str, Any]]:
         return claim
     if claim["state"] == "LEASE_HELD":
         raise ClaimUnavailable("another attempt holds the lease")
-    logger.info(f"Job {job_id} is {claim['state']}; nothing to run")
+    logger.info("Job %s is %s; nothing to run", clean(job_id), clean(claim["state"]))
     return None
 
 
@@ -76,7 +78,7 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
         try:
             claim = await _claim(job_id)
         except ClaimUnavailable as exc:
-            logger.error(f"Job {job_id} not started: {exc}")
+            logger.error("Job %s not started: %s", clean(job_id), clean(exc))
             return
         if claim:
             await _execute_heavy_job_inner(job_id, org_id, job_type, payload, claim=claim)
@@ -94,7 +96,7 @@ async def _execute_heavy_job_inner(
     The claim (token and attempt from Core) is sent back with the callback; Core
     rejects a callback whose claim is no longer current.
     """
-    logger.info(f"Starting async processing for job {job_id} (type: {job_type})")
+    logger.info("Starting async processing for job %s (type: %s)", clean(job_id), clean(job_type))
     fence = {"claim_token": (claim or {}).get("claimToken", ""), "attempt": (claim or {}).get("attempt", 0)}
     try:
         if retry_transient and job_type in _QUEUE_UNSAFE:
@@ -119,10 +121,10 @@ async def _execute_heavy_job_inner(
             output_file_id=result.get("file_id"),
             **fence,
         )
-        logger.info(f"Job {job_id} completed successfully.")
+        logger.info("Job %s completed successfully.", clean(job_id))
         return bool(delivered)
     except Exception as exc:
-        logger.exception(f"Job {job_id} failed with error: {exc}")
+        logger.exception("Job %s failed with error: %s", clean(job_id), clean(exc))
         if retry_transient and isinstance(exc, UploadFailed):
             return False
         return bool(await notify_core_api(
@@ -190,7 +192,7 @@ async def run_job(request: JobDispatchRequest):
             try:
                 claim = await _claim(request.jobId)
             except ClaimUnavailable as exc:
-                logger.error(f"Job {request.jobId} not claimed: {exc}")
+                logger.error("Job %s not claimed: %s", clean(request.jobId), clean(exc))
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Job claim not available"
                 )
@@ -205,7 +207,7 @@ async def run_job(request: JobDispatchRequest):
                 timeout=JOB_TIMEOUT_SECONDS,
             )
     except asyncio.TimeoutError:
-        logger.error(f"Job {request.jobId} exceeded {JOB_TIMEOUT_SECONDS}s")
+        logger.error("Job %s exceeded %ss", clean(request.jobId), JOB_TIMEOUT_SECONDS)
         delivered = bool(await notify_core_api(
             job_id=request.jobId, status="FAILED", error_message="Job timed out",
             claim_token=claim["claimToken"], attempt=claim["attempt"],

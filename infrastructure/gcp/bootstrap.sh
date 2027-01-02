@@ -222,7 +222,7 @@ print(d['$2'])"; }
     --member="serviceAccount:$(sa "$w_dep")" --role=roles/secretmanager.secretAccessor
   run gcloud secrets add-iam-policy-binding "$w_vars" \
     --member="serviceAccount:$(sa "$w_run")" --role=roles/secretmanager.secretAccessor
-  for wsecret in $(python3 -c "import json;print(' '.join(json.load(open('$HERE/core-api-runtime.json'))['heavy_worker']['secrets']))"); do
+  for wsecret in $(python3 -c "import json;print(' '.join(json.load(open('$HERE/core-api-runtime.json'))['heavy_worker']['protected_env']))"); do
     sid="nasven-system-$ENVN-$(echo "${wsecret,,}" | tr _ -)"
     run gcloud secrets add-iam-policy-binding "$sid" \
       --member="serviceAccount:$(sa "$w_run")" --role=roles/secretmanager.secretAccessor

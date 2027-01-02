@@ -301,7 +301,7 @@
     "port": 8080,
     "cpu": 2,
     "memory": "4Gi",
-    "secrets": [
+    "protected_env": [
       "INTERNAL_WORKER_SECRET",
       "R2_ACCESS_KEY_ID",
       "R2_SECRET_ACCESS_KEY"

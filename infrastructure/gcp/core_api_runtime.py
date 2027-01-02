@@ -55,13 +55,13 @@ def validate_heavy_worker(data):
     core_sas = {e['runtime_sa'] for e in data['environments'].values()}
     core_sas |= {e['deployer_sa'] for e in data['environments'].values()}
     core_sas |= set(data['service_accounts'].values())
-    names = [s for s in hw['secrets']]
+    names = [s for s in hw['protected_env']]
     known = {s['name'] for s in data['protected_env']}
     if not set(names) <= known:
-        raise SystemExit('heavy_worker.secrets must be Core registry secrets')
-    if set(hw['secrets']) & (set(hw['variables']['required']) | set(hw['variables']['optional'])):
-        raise SystemExit('heavy_worker secrets and variables must not overlap')
-    if set(hw['fixed_env']) & (set(hw['secrets']) | set(hw['variables']['required']) | set(hw['variables']['optional']) | RESERVED):
+        raise SystemExit('heavy_worker.protected_env must be Core registry secrets')
+    if set(hw['protected_env']) & (set(hw['variables']['required']) | set(hw['variables']['optional'])):
+        raise SystemExit('heavy_worker protected_env and variables must not overlap')
+    if set(hw['fixed_env']) & (set(hw['protected_env']) | set(hw['variables']['required']) | set(hw['variables']['optional']) | RESERVED):
         raise SystemExit('heavy_worker fixed_env collides with secrets, variables or reserved names')
     if hw['fixed_env'].get('WORKER_RUN_AUTH') != 'iam' or hw['fixed_env'].get('STORAGE_DRIVER') != 'r2':
         raise SystemExit('heavy_worker must run with WORKER_RUN_AUTH=iam and STORAGE_DRIVER=r2')
@@ -193,7 +193,7 @@ def worker_render(data, env, raw_vars, resolve=None):
     # The audience (service URL) is WORKER_OIDC_AUDIENCE from the worker vars.
     env_vars['WORKER_EXPECTED_INVOKER_SA'] = f"{hw['environments'][env]['core_runtime_sa']}@{data['project']}.iam.gserviceaccount.com"
     refs, missing = [], []
-    for name in hw['secrets']:
+    for name in hw['protected_env']:
         sid = resource_id(env, name)
         version = resolve(sid)
         if version:

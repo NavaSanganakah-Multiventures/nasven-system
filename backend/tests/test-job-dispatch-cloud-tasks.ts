@@ -129,7 +129,7 @@ async function main() {
       globalThis.fetch = realFetch;
       (db as any).query = realQuery;
     }
-    assert.equal(urls.filter((u) => u.includes('cloudtasks.googleapis.com')).length, 3);
+    assert.equal(urls.filter((u) => new URL(u).hostname === 'cloudtasks.googleapis.com').length, 3);
     assert.ok(!urls.some((u) => u.includes('/internal/jobs/dispatch')));
     assert.equal(updates.length, 1);
     assert.match(updates[0][0], /status = 'FAILED'/);

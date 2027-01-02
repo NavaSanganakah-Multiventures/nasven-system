@@ -140,7 +140,7 @@ check('queue limits match the plan', hw['queue_limits'] == {'max_attempts': 3, '
 ws = rt.worker_settings(data, 'production')
 check('worker settings are env specific', ws['SERVICE'] == 'nasven-heavy-worker' and rt.worker_settings(data, 'staging')['QUEUE'] == 'nasven-jobs-staging')
 check('worker image lives in the shared repository', ws['IMAGE'].endswith('/nasven/heavy-worker'))
-check('worker secrets come from the Core registry', set(hw['secrets']) <= {s['name'] for s in data['protected_env']})
+check('worker secrets come from the Core registry', set(hw['protected_env']) <= {s['name'] for s in data['protected_env']})
 check('unknown worker environment rejected', raises(lambda: rt.worker_settings(data, 'dev')))
 
 
@@ -159,7 +159,7 @@ check('validator rejects malformed account name', broken(lambda d: d['heavy_work
 check('validator rejects secret auth mode', broken(lambda d: d['heavy_worker']['fixed_env'].update(WORKER_RUN_AUTH='secret')))
 check('validator rejects a worker without required upload', broken(lambda d: d['heavy_worker']['fixed_env'].update(WORKER_REQUIRE_UPLOAD='false')))
 check('validator rejects job timeout at the request timeout', broken(lambda d: d['heavy_worker']['fixed_env'].update(JOB_TIMEOUT_SECONDS='300')))
-check('validator rejects unknown worker secret', broken(lambda d: d['heavy_worker']['secrets'].append('NOT_REGISTERED')))
+check('validator rejects unknown worker secret', broken(lambda d: d['heavy_worker']['protected_env'].append('NOT_REGISTERED')))
 
 good_worker = json.dumps({'CORE_API_URL': 'https://api.example.test', 'R2_ACCOUNT_ID': 'acct', 'R2_BUCKET': 'nasven-stage-media', 'R2_ENDPOINT': ' '})
 w_env, w_refs = rt.worker_render(data, 'staging', good_worker, all_versions)
@@ -169,7 +169,7 @@ check('worker env no longer relies on the public queue header', 'WORKER_EXPECTED
 check('worker vars accept the OIDC audience URL only as https', rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'WORKER_OIDC_AUDIENCE': 'https://w.example.run.app'}))['WORKER_OIDC_AUDIENCE'] == 'https://w.example.run.app' and raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'WORKER_OIDC_AUDIENCE': 'http://w.example'}))))
 check('reconcile secret is optional and kept out of GitHub sync', [x for x in data['protected_env'] if x['name'] == 'JOB_RECONCILE_SECRET'][0].get('github', 'x') is None and not [x for x in data['protected_env'] if x['name'] == 'JOB_RECONCILE_SECRET'][0].get('required'))
 check('core vars accept the worker URL and quota variables', {'CLOUD_TASKS_WORKER_URL', 'JOB_QUOTA_USER_ACTIVE', 'JOB_QUOTA_ORG_ACTIVE', 'JOB_QUOTA_USER_PER_HOUR', 'JOB_QUOTA_ORG_PER_HOUR'} <= set(data['variables']['optional']))
-check('worker secret refs are pinned versions', w_refs.split(',') == [f'{n}=nasven-system-staging-{n.lower().replace("_", "-")}:3' for n in hw['secrets']])
+check('worker secret refs are pinned versions', w_refs.split(',') == [f'{n}=nasven-system-staging-{n.lower().replace("_", "-")}:3' for n in hw['protected_env']])
 check('worker refs exclude Core-only secrets', 'JWT_ACCESS_SECRET' not in w_refs and 'DATABASE_URL' not in w_refs)
 check('worker render blocks when a secret has no version', raises(lambda: rt.worker_render(data, 'staging', good_worker, lambda sid: None)))
 check('worker vars reject unknown names', raises(lambda: rt.validate_worker_vars(data, json.dumps({**json.loads(good_worker), 'DATABASE_URL': 'x'}))))
@@ -188,7 +188,7 @@ check('worker workflow rejects unauthenticated requests in smoke test', 'unauthe
 check('worker workflow rolls back on failure', 'update-traffic' in hwf and 'if: failure()' in hwf)
 check('worker workflow runs the offline worker tests', all(t in hwf for t in ('test-job-dispatch-cloud-tasks.ts', 'test-job-callback-owner.ts', 'test_run_endpoint.py')))
 check('WIF condition allows the worker workflow', 'deploy-heavy-worker-cloud-run.yml@refs/heads/main' in wif_condition)
-check('bootstrap gates Cloud Tasks API behind a flag', 'ENABLE_CLOUD_TASKS_API' in boot and 'cloudtasks.googleapis.com' in boot)
+check('bootstrap gates Cloud Tasks API behind a flag', 'ENABLE_CLOUD_TASKS_API' in boot and re.search(r'(?m)^\s*run gcloud services enable cloudtasks\.googleapis\.com$', boot) is not None)
 check('bootstrap gives the worker deployer no project-wide invoker', 'proj_role "$w_dep" roles/run.invoker' not in boot)
 check('bootstrap never grants allUsers', 'allUsers' not in boot)
 worker_section = boot[boot.index('if [[ "$COMPONENT" == worker ]]'):]

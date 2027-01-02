@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional
 import httpx
 
 from .. import config
+from ..logsafe import clean
 
 logger = logging.getLogger("heavy-worker.callback")
 TIMEOUT_SECONDS = 10.0
@@ -109,13 +110,13 @@ async def notify_core_api(
     try:
         resp = await _post("callback", job_id, claim_token, payload)
     except Exception as exc:
-        logger.error(f"[JOB {job_id}] Failed to dispatch callback to Core API: {type(exc).__name__}")
+        logger.error("[JOB %s] Failed to dispatch callback to Core API: %s", clean(job_id), type(exc).__name__)
         return False
     if resp.status_code == 200:
-        logger.info(f"[JOB {job_id}] Successfully notified Core API: status={status}")
+        logger.info("[JOB %s] Successfully notified Core API: status=%s", clean(job_id), clean(status))
         return True
     if resp.status_code == 409:
-        logger.warning(f"[JOB {job_id}] Core rejected the callback as stale or final (409); not retrying")
+        logger.warning("[JOB %s] Core rejected the callback as stale or final (409); not retrying", clean(job_id))
         return True
-    logger.error(f"[JOB {job_id}] Core API returned HTTP {resp.status_code}")
+    logger.error("[JOB %s] Core API returned HTTP %s", clean(job_id), resp.status_code)
     return False

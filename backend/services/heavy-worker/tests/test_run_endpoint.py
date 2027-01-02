@@ -135,6 +135,10 @@ check(
     client.post("/internal/jobs/dispatch", json=BODY, headers={"X-Internal-Secret": "caf\u00e9".encode("latin-1")}).status_code == 403,
     "dispatch: non-ASCII secret header gives 403, not 500",
 )
+for label, field, value in (("a newline in jobId", "jobId", "j1\nINFO forged"), ("a space in jobId", "jobId", "j 1"),
+                            ("a control character in orgId", "orgId", "o1\r"), ("a newline in jobType", "jobType", "PDF_INVOICE\n")):
+    resp = client.post("/internal/jobs/run", json={**BODY, field: value}, headers=TASKS)
+    check(resp.status_code == 422, f"log injection guard: {label} is rejected")
 check(calls == [] and runs == [], "rejected calls run nothing")
 
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
