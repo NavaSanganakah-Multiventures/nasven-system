@@ -206,9 +206,9 @@ done, calls = boot('--component', 'worker', '--env', 'staging', 'apply')
 check('worker: no service yet means no Cloud Run grant and a note',
       'does not exist yet' in done.stdout and not [c for c in mutating(calls) if c[:2] == ['run', 'services']])
 check('worker: Cloud Tasks API enable is opt-in',
-      not any('cloudtasks.googleapis.com' in flat(c) for c in mutating(calls)))
+      'cloudtasks.googleapis.com' not in [a for c in mutating(calls) for a in c])
 _, calls = boot('--component', 'worker', '--env', 'staging', 'apply', extra_env={'ENABLE_CLOUD_TASKS_API': '1'})
-check('worker: ENABLE_CLOUD_TASKS_API=1 enables it', any('cloudtasks.googleapis.com' in flat(c) for c in mutating(calls)))
+check('worker: ENABLE_CLOUD_TASKS_API=1 enables it', 'cloudtasks.googleapis.com' in [a for c in mutating(calls) for a in c])
 
 # 6. Read-only drift report in plan mode.
 stale = f'principalSet://iam.googleapis.com/{POOL}/attribute.repository/x/y'
