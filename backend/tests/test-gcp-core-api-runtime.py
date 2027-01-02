@@ -111,9 +111,12 @@ check('gcp-secrets jobs use access token file', wf.count('auth/access_token_file
 check('deploy job uses access token file', 'auth/access_token_file' in deploy)
 check('access token format requested for token file', wf.count('token_format: access_token') >= 2 and deploy.count('token_format: access_token') >= 1)
 boot = (ROOT / 'infrastructure/gcp/bootstrap.sh').read_text(encoding='utf-8')
-check('bootstrap subject uses immutable ids', '@$OWNER_ID' in boot and '@$REPO_ID' in boot)
-check('bootstrap drops name-only subject', 'subject/repo:$REPO:environment:' not in boot)
-check('provider condition pins event and workflow', 'assertion.event_name' in boot and 'assertion.workflow_ref' in boot)
+wifspec = importlib.util.spec_from_file_location('wifp', ROOT / 'infrastructure/gcp/wif_policy.py')
+wifp = importlib.util.module_from_spec(wifspec)
+wifspec.loader.exec_module(wifp)
+wif_condition = wifp.condition(data)
+check('bootstrap binds per workflow scope, not the environment subject', 'attribute.deploy_scope' in boot and 'principal://' not in boot and 'subject/repo:' not in boot)
+check('provider condition pins immutable ids, event and workflow', all(c in wif_condition for c in ("assertion.repository_id=='1438677555'", "assertion.repository_owner_id=='287885080'", 'assertion.event_name==', 'assertion.workflow_ref in [')))
 check('workflows preflight before secret access', wf.count('Preflight Google access') >= 2 and 'Preflight Google access' in deploy)
 check('permission probe action exists', "inputs.action == 'probe'" in wf and 'nasven-system-production-permission-probe --data-file=-' in wf)
 
@@ -184,15 +187,33 @@ check('worker workflow deploys only from dispatch on main', "github.event_name =
 check('worker workflow rejects unauthenticated requests in smoke test', 'unauthenticated' in hwf and '401' in hwf)
 check('worker workflow rolls back on failure', 'update-traffic' in hwf and 'if: failure()' in hwf)
 check('worker workflow runs the offline worker tests', all(t in hwf for t in ('test-job-dispatch-cloud-tasks.ts', 'test-job-callback-owner.ts', 'test_run_endpoint.py')))
-check('WIF condition allows the worker workflow', 'deploy-heavy-worker-cloud-run.yml@refs/heads/main' in boot)
+check('WIF condition allows the worker workflow', 'deploy-heavy-worker-cloud-run.yml@refs/heads/main' in wif_condition)
 check('bootstrap gates Cloud Tasks API behind a flag', 'ENABLE_CLOUD_TASKS_API' in boot and 'cloudtasks.googleapis.com' in boot)
 check('bootstrap gives the worker deployer no project-wide invoker', 'proj_role "$w_dep" roles/run.invoker' not in boot)
 check('bootstrap never grants allUsers', 'allUsers' not in boot)
-worker_section = boot[boot.index('== 7. Heavy worker'):]
-check('bootstrap gives the worker deployer neither run.admin nor run.developer', 'roles/run.admin' not in worker_section.replace('roles/run.admin (and', '') and 'roles/run.developer' not in worker_section.replace('(and run.developer)', ''))
+worker_section = boot[boot.index('if [[ "$COMPONENT" == worker ]]'):]
+worker_code = '\n'.join(l for l in worker_section.splitlines() if not l.lstrip().startswith('#'))
+check('bootstrap gives the worker deployer neither run.admin nor run.developer', 'roles/run.admin' not in worker_code and 'run.developer' not in worker_code)
 perms = re.search(r'WORKER_ROLE_PERMS=(\S+)', boot).group(1).split(',')
 check('worker deployer role has no invoke, IAM policy write or delete permission', not [p for p in perms if p in ('run.routes.invoke', 'run.services.setIamPolicy', 'run.services.delete', 'run.revisions.delete') or p.endswith('.setIamPolicy') or p.endswith('.delete')])
-check('worker deployer role is bound to the one worker service', "resource.name == 'projects/_/locations/$REGION/services/$w_svc'" in boot)
+check('worker deployer role is bound on the one worker service resource, not the project', 'run services add-iam-policy-binding "$w_svc"' in worker_section and '--role="projects/$PROJECT/roles/$WORKER_ROLE"' in worker_section and 'proj_role "$w_dep"' not in worker_section)
+check('worker deployer role cannot create services', 'run.services.create' not in perms)
+
+# Callback identity rendering (FEAT-003 needs JOB_CALLBACK_AUDIENCE and JOB_CALLBACK_WORKER_SA in Core).
+ct_vars = {**json.loads(good_vars), 'JOB_DISPATCH_MODE': 'cloud-tasks', 'JOB_CALLBACK_AUDIENCE': 'https://core.example.test/'}
+ev, _, _ = rt.render(data, 'staging', json.dumps(ct_vars), all_versions)
+check('cloud-tasks render derives the worker SA from the registry', ev['JOB_CALLBACK_WORKER_SA'] == 'nasven-worker-staging-run@nasven.iam.gserviceaccount.com')
+check('cloud-tasks render keeps the audience without a trailing slash', ev['JOB_CALLBACK_AUDIENCE'] == 'https://core.example.test')
+ev, _, _ = rt.render(data, 'production', json.dumps(ct_vars), all_versions)
+check('production uses the production worker SA', ev['JOB_CALLBACK_WORKER_SA'].startswith('nasven-worker-prod-run@'))
+check('cloud-tasks render needs an https audience', raises(lambda: rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUDIENCE': ''}), all_versions))
+      and raises(lambda: rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUDIENCE': 'http://core.example.test'}), all_versions)))
+check('cloud-tasks render refuses another worker SA', raises(lambda: rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_WORKER_SA': 'other@nasven.iam.gserviceaccount.com'}), all_versions)))
+ev, _, _ = rt.render(data, 'staging', good_vars, all_versions)
+check('VPS dispatch renders no callback identity', 'JOB_CALLBACK_WORKER_SA' not in ev)
+ev, _, _ = rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'secret', 'JOB_CALLBACK_AUDIENCE': ''}), all_versions)
+check('secret callback mode needs no audience', 'JOB_CALLBACK_WORKER_SA' not in ev)
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

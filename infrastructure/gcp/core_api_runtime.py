@@ -241,12 +241,37 @@ def latest_version(sid):
     return name if name.isdigit() else None
 
 
+def callback_settings(data, env, values):
+    """Worker callback identity for Core, only with Cloud Tasks dispatch and iam auth.
+
+    JOB_CALLBACK_WORKER_SA is the registry worker runtime account of the same
+    environment, so it cannot be mistyped or point at another identity; another
+    value in core-api-vars is refused. JOB_CALLBACK_AUDIENCE is the Core URL the
+    worker calls (its CORE_API_URL). Cloud Run fixes that URL only after the first
+    deploy, so it stays an operator value, and it is required here.
+    """
+    if values.get('JOB_DISPATCH_MODE') != 'cloud-tasks' or values.get('JOB_CALLBACK_AUTH', 'iam') == 'secret':
+        return {}
+    worker = data.get('heavy_worker', {}).get('environments', {}).get(env)
+    if not worker:
+        raise SystemExit('cloud-tasks dispatch needs the heavy_worker registry section')
+    sa = f"{worker['runtime_sa']}@{data['project']}.iam.gserviceaccount.com"
+    if values.get('JOB_CALLBACK_WORKER_SA', sa) != sa:
+        raise SystemExit('JOB_CALLBACK_WORKER_SA must be the registry worker runtime account; remove it from core-api-vars')
+    audience = values.get('JOB_CALLBACK_AUDIENCE', '')
+    url = urlsplit(audience)
+    if url.scheme != 'https' or not url.hostname or url.username or url.password or url.path not in ('', '/'):
+        raise SystemExit('JOB_CALLBACK_AUDIENCE must be the plain https Core service URL when JOB_DISPATCH_MODE=cloud-tasks')
+    return {'JOB_CALLBACK_WORKER_SA': sa, 'JOB_CALLBACK_AUDIENCE': audience.rstrip('/')}
+
+
 def render(data, env, raw_vars, resolve=latest_version):
     cfg = environment(data, env)
     values = validate_vars(data, raw_vars)
     env_vars = dict(data['fixed_env'])
     env_vars['DATABASE_POOL_MAX'] = str(int(cfg['pool_max']))
     env_vars.update(values)
+    env_vars.update(callback_settings(data, env, values))
     refs, missing, skipped = [], [], []
     for item in data['protected_env']:
         sid = resource_id(env, item['name'])
