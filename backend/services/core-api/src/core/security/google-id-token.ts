@@ -14,6 +14,8 @@ const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const CACHE_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5_000;
+/** An unknown kid refetches the keys, but at most once per this interval (a forged kid cannot drive fetches). */
+const REFETCH_MIN_MS = 60 * 1000;
 
 export interface GoogleIdClaims { email: string; email_verified: true; aud: string; iss: string }
 export interface GoogleVerifyDeps { fetchFn?: typeof fetch; now?: () => number }
@@ -27,8 +29,8 @@ export function resetGoogleKeyCache(): void {
   cache = null;
 }
 
-async function loadKeys(fetchFn: typeof fetch, now: number): Promise<Map<string, KeyObject>> {
-  if (cache && now - cache.at < CACHE_MS) return cache.keys;
+async function loadKeys(fetchFn: typeof fetch, now: number, force = false): Promise<Map<string, KeyObject>> {
+  if (cache && now - cache.at < (force ? REFETCH_MIN_MS : CACHE_MS)) return cache.keys;
   let body: { keys?: Array<Record<string, string>> };
   try {
     const res = await fetchFn(JWKS_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -51,8 +53,9 @@ export async function verifyGoogleIdToken(token: string, audience: string, deps:
   const now = deps.now ?? Date.now;
   const header = jwt.decode(token, { complete: true })?.header;
   if (!header || header.alg !== 'RS256' || !header.kid) throw new Error('unsupported token header');
-  const keys = await loadKeys(fetchFn, now());
-  const key = keys.get(header.kid);
+  let key = (await loadKeys(fetchFn, now())).get(header.kid);
+  // Google rotated its keys inside the cache window: refetch once (rate limited by REFETCH_MIN_MS).
+  if (!key) key = (await loadKeys(fetchFn, now(), true)).get(header.kid);
   if (!key) throw new Error('unknown signing key');
   const claims = jwt.verify(token, key, {
     algorithms: ['RS256'], audience, issuer: ISSUERS as [string, string], clockTimestamp: Math.floor(now() / 1000),

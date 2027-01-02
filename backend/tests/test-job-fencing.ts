@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { finalizeWorkerCallback, type CallbackTransaction } from '../services/core-api/src/modules/jobs/jobs.callback';
-import { claimJob } from '../services/core-api/src/modules/jobs/jobs.claim';
+import { claimJob, releaseClaim } from '../services/core-api/src/modules/jobs/jobs.claim';
 import { failStalePendingJobs } from '../services/core-api/src/modules/jobs/jobs.reconcile';
 import { createReportJob } from '../services/core-api/src/modules/jobs/jobs.create';
 
@@ -32,6 +32,13 @@ class Store {
       if (sql.includes('lease_expires_at < CURRENT_TIMESTAMP') && !this.leaseFree()) return rows([]);
       Object.assign(j, { claim_token: p[1], attempt: sql.includes('attempt = attempt + 1') ? j.attempt + 1 : j.attempt, lease_expires_at: this.now + Number(p[2]) * 1000 });
       return rows([{ attempt: j.attempt }]);
+    }
+    if (/^UPDATE system_jobs SET claim_token = NULL, lease_expires_at = NULL/.test(sql)) {
+      if (sql.includes("status = 'PENDING'") && j.status !== 'PENDING') return rows([]);
+      if (sql.includes('claim_token = $2') && j.claim_token !== p[1]) return rows([]);
+      if (sql.includes('attempt = $3') && j.attempt !== p[2]) return rows([]);
+      Object.assign(j, { claim_token: null, lease_expires_at: null });
+      return rows([{ id: j.id }]);
     }
     if (/^SELECT status FROM system_jobs/.test(sql)) return rows([{ status: j.status }]);
     if (/FROM system_jobs WHERE id = \$1 FOR UPDATE/.test(sql)) return rows([{ ...j }]);
@@ -86,6 +93,23 @@ test('claim: one holder per lease, new attempt and token after expiry, terminal 
   const none = new Store();
   none.query = async (sql: string) => ({ rows: /^SELECT status/.test(sql) || /^UPDATE/.test(sql) ? [] : [], rowCount: 0, command: 'X' });
   assert.equal((await claimJob(none.query, randomUUID())).state, 'NOT_FOUND');
+});
+
+test('release: the holder gives the claim back, the next delivery claims at once (review v1 #2)', async () => {
+  const s = new Store();
+  const a = await claimed(s);
+  assert.equal((await claimJob(s.query, s.job.id)).state, 'LEASE_HELD', 'lease blocks the retry');
+  assert.equal(await releaseClaim(s.query, s.job.id, 'f'.repeat(64), a.attempt), false, 'wrong token cannot release');
+  assert.equal(await releaseClaim(s.query, s.job.id, a.claimToken, a.attempt + 1), false, 'wrong attempt cannot release');
+  assert.equal(await releaseClaim(s.query, s.job.id, '', a.attempt), false, 'empty token cannot release');
+  assert.equal(s.job.lease_expires_at > s.now, true, 'lease untouched by refused releases');
+  assert.equal(await releaseClaim(s.query, s.job.id, a.claimToken, a.attempt), true);
+  await rejects(finalizeWorkerCallback(s.tx, s.cb(a)), 'STALE_CLAIM');
+  const b = await claimed(s);
+  assert.equal(b.attempt, 2, 'retry is a new attempt with its own token');
+  assert.notEqual(b.claimToken, a.claimToken);
+  s.job.status = 'COMPLETED';
+  assert.equal(await releaseClaim(s.query, s.job.id, b.claimToken, b.attempt), false, 'a final job is never released');
 });
 
 test('wrong, missing or stale fencing token is rejected and changes nothing', async () => {

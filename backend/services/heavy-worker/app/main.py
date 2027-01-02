@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .auth import require_internal_secret, require_run_auth
 from .config import HOST, JOB_TIMEOUT_SECONDS, PORT
 from .logsafe import clean
-from .services.callback import ClaimUnavailable, claim_job, notify_core_api
+from .services.callback import ClaimUnavailable, claim_job, notify_core_api, release_claim
 from .tasks.data_tasks import (
     process_bulk_import,
     process_ocr_extract,
@@ -175,7 +175,7 @@ async def run_job(request: JobDispatchRequest):
     Synchronous run for Cloud Tasks: awaits the job and the Core callback.
     2xx once the outcome (COMPLETED or FAILED) reached Core, so deterministic
     failures are not retried; 503 only when the callback was not delivered, so
-    the queue retries. An object-store upload failure is treated as transient
+    the queue retries (the claim is released first, so the retry claims at once). An object-store upload failure is treated as transient
     (no callback, 503). Other execution errors are deterministic: FAILED, 200.
     Every delivery first claims the job from Core. A COMPLETED or FAILED job is
     skipped (nothing rendered, nothing uploaded), a live lease by another attempt
@@ -213,6 +213,10 @@ async def run_job(request: JobDispatchRequest):
             claim_token=claim["claimToken"], attempt=claim["attempt"],
         ))
     if not delivered:
+        # Transient failure: hand the lease back, otherwise every queue retry (10 s, 20 s)
+        # would meet LEASE_HELD (300 s) and the job would stay PENDING until a reconcile.
+        if claim:
+            await release_claim(request.jobId, claim["claimToken"], claim["attempt"])
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Callback to Core API not delivered",

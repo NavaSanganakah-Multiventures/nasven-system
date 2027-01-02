@@ -94,18 +94,20 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
     if (job.status === 'FAILED' && input.status === 'FAILED') return job;
     // A late failure cannot erase a success. A success with the valid token may replace FAILED.
     let output: { sha256: string; size: number } | null = null;
-    if (input.status === 'COMPLETED' && !input.outputFileId && result.file_name) output = checkOutput(job, result);
+    // Also for an existing file id: its key and checksum must match this job and attempt.
+    if (input.status === 'COMPLETED' && (input.outputFileId || result.file_name)) output = checkOutput(job, result);
     let outputFileId: string | null = null;
     let status = input.status;
     let errorMessage = input.errorMessage;
     if (input.status === 'COMPLETED') {
       if (input.outputFileId) {
-        // The file must be in the job's org AND uploaded by the job's owner; an org match alone
-        // would let a worker (or a forged id) attach another member's file to this job.
+        // The file must be in the job's org, uploaded by the job's owner AND stored under the
+        // key checkOutput just validated; an org match alone would let a worker (or a forged
+        // id) attach another member's file to this job.
         const owner = job.payload?.ownerUserId;
         const existing = typeof owner === 'string' && UUID.test(owner)
-          ? await q('SELECT id FROM media_files WHERE id = $1 AND org_id = $2 AND uploaded_by = $3::uuid',
-              [input.outputFileId, job.org_id, owner])
+          ? await q('SELECT id FROM media_files WHERE id = $1 AND org_id = $2 AND uploaded_by = $3::uuid AND storage_key = $4',
+              [input.outputFileId, job.org_id, owner, result.storage_key])
           : { rows: [] as Record<string, any>[] };
         if (!existing.rows[0]) throw new Error('Worker output file not found in job organization for this owner');
         outputFileId = existing.rows[0].id;

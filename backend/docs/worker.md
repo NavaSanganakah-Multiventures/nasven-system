@@ -123,6 +123,8 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 
 **Claim (`POST /api/v1/jobs/internal/claim`)**, body `{"jobId": "<uuid>"}`. Answers `{"success": true, "state": "CLAIMED", "claimToken": "<64 hex>", "attempt": 1, "leaseSeconds": 300}`, or `state` `COMPLETED` / `FAILED` / `NOT_FOUND` (HTTP 200, the worker skips the job), or HTTP 409 `LEASE_HELD` (another attempt is running, the worker answers 503 so the queue retries).
 
+**Release (`POST /api/v1/jobs/internal/release`)**, body `{"jobId": "<uuid>", "claimToken": "<64 hex>", "attempt": 1}`, same authentication as the callback. The worker calls it before answering 503 (object upload failed, or the callback was not delivered). Core clears `claim_token` and `lease_expires_at` of a `PENDING` job whose token and attempt match, so the queue's next delivery (10 s, 20 s) claims at once instead of meeting `LEASE_HELD` for 300 s. Answers `{"success": true, "released": true|false}`; `false` means the claim was already replaced or the job is final. The cleared token also fences out a late callback of the releasing attempt.
+
 **Callback (`POST /api/v1/jobs/internal/callback`)**
 
 ```json
@@ -179,8 +181,12 @@ marked the report public), `file_name` equal to its last segment, and a 64-hex
 and `output_size`. Media is registered once, in the same transaction. The
 reconciler clears the token and bumps the attempt, so a late callback after the
 sweep is rejected, and it skips jobs whose lease is still live. An `outputFileId`
-from the worker is accepted only when that media row is in the job's organization
-and uploaded by the job's `ownerUserId`. A failed database write rolls back the
+from the worker is accepted only after the same `storage_key`, `file_name`, `sha256`
+and `file_size` checks, and only when that media row is in the job's organization,
+uploaded by the job's `ownerUserId` and stored under that same `storage_key`.
+`sha256` and `file_size` are worker-attested: Core records what the worker reports
+and does not read the object back (a HEAD or ETag comparison is possible later work;
+the worker is the only writer of the attempt key, and R2 writes are no-overwrite). A failed database write rolls back the
 new media row. No fallback to a global user or default tenant.
 
 The worker (`app/main.py`) claims before it renders, skips on `COMPLETED`,
@@ -196,18 +202,23 @@ the worker run endpoint reports them FAILED without running.
 
 ### 4.1 Claim and callback authentication
 
-Two independent checks, both required in `iam` mode, the default whenever
-`JOB_DISPATCH_MODE=cloud-tasks` (`core/config/env.jobs.ts`):
+Two independent checks, both required in `iam` mode. With
+`JOB_DISPATCH_MODE=cloud-tasks` (`core/config/env.jobs.ts`) `iam` is the only mode:
+`JOB_CALLBACK_AUTH=secret` is ignored by Core there, and `core_api_runtime.py` refuses
+to render it.
 
 1. Identity: `Authorization: Bearer <Google ID token>` of the worker runtime
    service account, audience = the Core URL, `email_verified`, email equal to
    `JOB_CALLBACK_WORKER_SA`. Verified against Google's JWKS
    (`core/security/google-id-token.ts`; a JWKS outage answers 503 so the worker
-   retries). Missing `JOB_CALLBACK_AUDIENCE` or `JOB_CALLBACK_WORKER_SA` rejects
+   retries; a token with an unknown `kid` refetches the keys once, at most once per
+   60 s, so a Google key rotation does not reject valid tokens for up to an hour). Missing `JOB_CALLBACK_AUDIENCE` or `JOB_CALLBACK_WORKER_SA` rejects
    every call.
 2. Application proof: `X-Callback-Signature` = hex HMAC-SHA256 of
    `jobId \n claimToken \n sha256(raw body)` keyed with `JOB_CALLBACK_SECRET`
-   (falls back to `INTERNAL_WORKER_SECRET`). It binds a request to one job, one
+   (falls back to `INTERNAL_WORKER_SECRET` only outside Cloud Tasks mode; the Core
+   render requires `JOB_CALLBACK_SECRET` when `JOB_DISPATCH_MODE=cloud-tasks`, and it is in
+   the worker's `protected_env`). It binds a request to one job, one
    claim and one body; the key is never sent. The claim call signs with an
    empty token.
 
@@ -274,7 +285,7 @@ storage access rules.
 Stuck jobs: when every queue attempt fails without a callback the row stays
 PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
 body `{"olderThanMinutes": 30}`, minimum 20) marks such rows FAILED and clears
-their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. No scheduler is provisioned; run it
+their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. With `JOB_DISPATCH_MODE=cloud-tasks`, `JOB_RECONCILE_SECRET` is required: without it the endpoint answers 403 to everyone (the worker's `INTERNAL_WORKER_SECRET` is never accepted there). No scheduler is provisioned; run it
 manually or attach one later. Re-dispatching a job id inside Cloud Tasks' name
 retention window returns 409 and is treated as success without running.
 

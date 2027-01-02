@@ -74,6 +74,15 @@ async def _fake_claim(job_id):
 
 
 main.claim_job = _fake_claim
+releases = []
+
+
+async def _fake_release(job_id, claim_token, attempt):
+    releases.append((job_id, claim_token, attempt))
+    return True
+
+
+main.release_claim = _fake_release
 client = TestClient(main.app)
 SECRET = {"X-Internal-Secret": "test-run-secret-0123456789"}
 AUD = "https://worker.example.run.app"
@@ -154,6 +163,8 @@ check(r.status_code == 200 and calls[-1]["status"] == "FAILED", "unsupported job
 before = len(calls)
 r = client.post("/internal/jobs/run", json={**BODY, "payload": {"upload_fails": True}}, headers=TASKS)
 check(r.status_code == 503 and len(calls) == before, "upload failure: 503 and no callback so the queue retries")
+check(len(releases) == 1 and releases[-1][0] == "j1" and releases[-1][1] == f"tok-{len(claim_calls)}" and releases[-1][2] == len(claim_calls),
+      "upload failure releases the claim with its token and attempt (review v1 #2)")
 r = client.post("/internal/jobs/dispatch", json={**BODY, "payload": {"upload_fails": True}}, headers=SECRET)
 check(r.status_code == 202, "dispatch path accepts the job as before")
 
@@ -181,10 +192,13 @@ for unsafe in ("BULK_IMPORT", "OCR_EXTRACT"):
           f"{unsafe} is refused on the queue path")
 
 deliver["ok"] = False
+released_before = len(releases)
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 503, "callback not delivered (COMPLETED): 503 so Tasks retries")
+check(len(releases) == released_before + 1, "undelivered callback releases the claim")
 r = client.post("/internal/jobs/run", json={**BODY, "payload": {"boom": True}}, headers=TASKS)
 check(r.status_code == 503, "callback not delivered (FAILED): 503")
+check(len(releases) == released_before + 2, "undelivered FAILED callback releases the claim")
 
 deliver["ok"] = True
 before = len(calls)
@@ -198,6 +212,7 @@ r2 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before and len(runs) == runs_before,
       "duplicate delivery after COMPLETED renders and reports nothing")
 claim_state["state"] = "CLAIMED"
+check(len(releases) == released_before + 2, "successful and skipped deliveries never release")
 
 config.WORKER_OIDC_AUDIENCE = ""
 check(

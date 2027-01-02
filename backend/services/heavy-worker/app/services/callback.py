@@ -84,6 +84,17 @@ async def claim_job(job_id: str) -> Dict[str, Any]:
     raise ClaimUnavailable(f"claim answered HTTP {resp.status_code}")
 
 
+async def release_claim(job_id: str, claim_token: str, attempt: int) -> bool:
+    """Best effort: give the claim back after a transient failure so the queue's retry
+    can claim at once. False when Core could not be reached; the lease then expires by itself."""
+    try:
+        resp = await _post("release", job_id, claim_token, {"jobId": job_id, "claimToken": claim_token, "attempt": attempt})
+    except Exception as exc:
+        logger.warning("[JOB %s] Could not release the claim: %s", clean(job_id), type(exc).__name__)
+        return False
+    return resp.status_code == 200
+
+
 async def notify_core_api(
     job_id: str,
     status: str,

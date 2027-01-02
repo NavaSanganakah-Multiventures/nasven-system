@@ -212,8 +212,25 @@ check('cloud-tasks render refuses another worker SA', raises(lambda: rt.render(
     data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_WORKER_SA': 'other@nasven.iam.gserviceaccount.com'}), all_versions)))
 ev, _, _ = rt.render(data, 'staging', good_vars, all_versions)
 check('VPS dispatch renders no callback identity', 'JOB_CALLBACK_WORKER_SA' not in ev)
-ev, _, _ = rt.render(data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'secret', 'JOB_CALLBACK_AUDIENCE': ''}), all_versions)
-check('secret callback mode needs no audience', 'JOB_CALLBACK_WORKER_SA' not in ev)
+# Review v1 #1: secret callback mode under cloud-tasks dispatch would drop the ID token check.
+check('cloud-tasks render refuses JOB_CALLBACK_AUTH=secret', raises(lambda: rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'secret', 'JOB_CALLBACK_AUDIENCE': ''}), all_versions)))
+check('cloud-tasks render accepts an explicit JOB_CALLBACK_AUTH=iam', 'JOB_CALLBACK_WORKER_SA' in rt.render(
+    data, 'staging', json.dumps({**ct_vars, 'JOB_CALLBACK_AUTH': 'iam'}), all_versions)[0])
+ev, _, _ = rt.render(data, 'staging', json.dumps({**json.loads(good_vars), 'JOB_CALLBACK_AUTH': 'secret'}), all_versions)
+check('VPS dispatch may keep secret callback mode', 'JOB_CALLBACK_WORKER_SA' not in ev)
+
+# Review v1 #3 and #4: separate callback and reconcile keys, mandatory with Cloud Tasks.
+def without(*names):
+    return lambda sid: None if any(rt.resource_id('staging', n) == sid for n in names) else '1'
+check('cloud-tasks render needs JOB_RECONCILE_SECRET', raises(lambda: rt.render(
+    data, 'staging', json.dumps(ct_vars), without('JOB_RECONCILE_SECRET'))))
+check('cloud-tasks render needs JOB_CALLBACK_SECRET', raises(lambda: rt.render(
+    data, 'staging', json.dumps(ct_vars), without('JOB_CALLBACK_SECRET'))))
+check('VPS dispatch still renders without the separate keys', bool(rt.render(
+    data, 'staging', good_vars, without('JOB_RECONCILE_SECRET', 'JOB_CALLBACK_SECRET'))))
+check('JOB_CALLBACK_SECRET is a Core registry secret, optional and kept out of GitHub sync', [x for x in data['protected_env'] if x['name'] == 'JOB_CALLBACK_SECRET'] == [{'name': 'JOB_CALLBACK_SECRET', 'github': None}])
+check('worker receives JOB_CALLBACK_SECRET through the registry', 'JOB_CALLBACK_SECRET' in hw['protected_env'])
 
 print(f'{len(FAILS)} failure(s)')
 sys.exit(1 if FAILS else 0)

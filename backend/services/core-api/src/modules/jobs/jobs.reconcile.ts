@@ -6,7 +6,7 @@
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
-import { getReconcileSecret } from '../../core/config/env.jobs';
+import { getDispatchMode, getReconcileSecret } from '../../core/config/env.jobs';
 import { CryptoEngine } from '../../core/security/crypto';
 import type { DbQueryResult } from '../../core/adapters/db';
 
@@ -42,9 +42,16 @@ export async function failStalePendingJobs(query: Query, minutes: number): Promi
  * POST /api/v1/jobs/internal/reconcile, guarded by X-Internal-Secret (for a scheduler or an operator).
  * With JOB_RECONCILE_SECRET set, only that secret is accepted, so the worker's own
  * secret (which the worker holds) can no longer sweep jobs across organizations.
+ * With Cloud Tasks dispatch the dedicated secret is required: without it the
+ * endpoint refuses everyone instead of falling back to the worker's secret.
  */
 export async function reconcileStaleJobs(c: Context) {
-  const expected = getReconcileSecret() || env.INTERNAL_WORKER_SECRET;
+  const dedicated = getReconcileSecret();
+  if (!dedicated && getDispatchMode() === 'cloud-tasks') {
+    console.error('[JOBS] reconcile disabled: JOB_RECONCILE_SECRET is required with JOB_DISPATCH_MODE=cloud-tasks');
+    return c.json({ success: false, error: 'Unauthorized internal call' }, 403);
+  }
+  const expected = dedicated || env.INTERNAL_WORKER_SECRET;
   if (!CryptoEngine.safeSecretEqual(c.req.header('X-Internal-Secret'), expected)) {
     console.warn('[JOBS] reconcile rejected: bad secret');
     return c.json({ success: false, error: 'Unauthorized internal call' }, 403);

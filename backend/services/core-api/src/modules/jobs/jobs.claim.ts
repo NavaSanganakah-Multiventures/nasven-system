@@ -9,6 +9,8 @@
  *   LEASE_HELD  another attempt is running: ask the queue to retry later.
  *   NOT_FOUND   unknown job: nothing to do.
  * A crashed attempt is replaced once its lease expires; the old token is then stale.
+ * A worker that fails transiently (upload or callback not delivered) releases its claim,
+ * so the queue's next delivery can claim at once instead of waiting out the lease.
  */
 import { randomBytes } from 'node:crypto';
 import type { DbQueryResult } from '../../core/adapters/db';
@@ -33,4 +35,19 @@ export async function claimJob(query: Query, jobId: string, leaseSeconds = JOB_L
   const current = (await query('SELECT status FROM system_jobs WHERE id = $1', [jobId])).rows[0];
   if (!current) return { state: 'NOT_FOUND' };
   return { state: current.status === 'COMPLETED' || current.status === 'FAILED' ? current.status : 'LEASE_HELD' };
+}
+
+/**
+ * Gives up a live claim. Only the current holder (token and attempt) of a PENDING job can
+ * release it. The token is cleared too, so a late callback of the releasing worker is fenced out.
+ * Returns false when nothing matched (claim already replaced, or the job is final).
+ */
+export async function releaseClaim(query: Query, jobId: string, claimToken: string, attempt: unknown): Promise<boolean> {
+  if (!claimToken || !Number.isInteger(attempt)) return false;
+  const res = await query(
+    `UPDATE system_jobs SET claim_token = NULL, lease_expires_at = NULL, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND status = 'PENDING' AND claim_token = $2 AND attempt = $3 RETURNING id`,
+    [jobId, claimToken, attempt]
+  );
+  return Boolean(res.rows[0]);
 }

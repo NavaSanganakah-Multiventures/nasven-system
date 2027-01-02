@@ -13,7 +13,7 @@ const OWNER = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 
 function fake(payload: Record<string, unknown>, members: string[], status = 'PENDING', users: string[] = members) {
-  const state = { job: { id: 'j', org_id: ORG, job_type: 'PDF_REPORT', payload, status, result: {}, claim_token: CLAIM, attempt: 1 } as any, media: [] as any[] };
+  const state = { job: { id: 'j', org_id: ORG, job_type: 'PDF_REPORT', payload, status, result: {}, claim_token: CLAIM, attempt: 1 } as any, media: [] as any[], files: [] as any[] };
   const transaction: CallbackTransaction = async (work) => work(async (sql, params = []) => {
     const rows = (r: any[]) => ({ rows: r, rowCount: r.length, command: 'X' });
     if (/FROM system_jobs WHERE id = \$1 FOR UPDATE/.test(sql)) return rows([state.job]);
@@ -25,6 +25,10 @@ function fake(payload: Record<string, unknown>, members: string[], status = 'PEN
       const filtered = /user_id = \$2/.test(sql) && !/ORDER BY/.test(sql);
       const pool = filtered ? members.filter((m) => m === params[1]) : members;
       return rows(pool.slice(0, 1).map((user_id) => ({ user_id })));
+    }
+    if (/FROM media_files WHERE id = \$1/.test(sql)) {
+      // Mirrors the real filter: id, org, uploader and storage key must all match.
+      return rows(state.files.filter((f) => f.id === params[0] && f.org_id === params[1] && f.uploaded_by === params[2] && f.storage_key === params[3]));
     }
     if (/INSERT INTO media_files/.test(sql)) {
       const row = { id: `m${state.media.length + 1}`, uploaded_by: params[1] };
@@ -99,4 +103,25 @@ test('replay after COMPLETED is immutable, late FAILED cannot erase success', as
   assert.equal(again.status, 'COMPLETED');
   assert.equal(late.status, 'COMPLETED');
   assert.equal(late.error_message ?? null, null);
+});
+
+test('existing output file id still passes checkOutput and must match the stored key (review v1 #5)', async () => {
+  const file = { id: 'f1', org_id: ORG, uploaded_by: OWNER, storage_key: done.result.storage_key };
+  const withFile = { ...done, outputFileId: 'f1' };
+  {
+    const { state, transaction } = fake({ ownerUserId: OWNER }, [OWNER]);
+    state.files.push(file);
+    const job = await finalizeWorkerCallback(transaction, withFile);
+    assert.equal(job.status, 'COMPLETED');
+  }
+  const rejects = async (result: Record<string, unknown>, code: RegExp, files = [file]) => {
+    const { state, transaction } = fake({ ownerUserId: OWNER }, [OWNER]);
+    state.files.push(...files);
+    await assert.rejects(finalizeWorkerCallback(transaction, { ...withFile, result }), code);
+    assert.equal(state.job.status, 'PENDING');
+  };
+  await rejects({}, /storage_key does not match/);
+  await rejects({ ...done.result, sha256: undefined }, /sha256 of the output is required/);
+  await rejects({ ...done.result, storage_key: 'private/invoices/invoice_I1_other_a1.pdf', file_name: 'invoice_I1_other_a1.pdf' }, /storage_key does not match/);
+  await rejects(done.result, /not found in job organization/, [{ ...file, storage_key: 'private/invoices/invoice_I9_j_a1.pdf' }]);
 });

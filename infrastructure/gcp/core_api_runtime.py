@@ -28,6 +28,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 MANIFEST = Path(__file__).with_name('core-api-runtime.json')
 NAME_RE = re.compile(r'^[A-Z][A-Z0-9_]*$')
+# Optional for the VPS path, mandatory with Cloud Tasks: separate keys, so the worker's
+# INTERNAL_WORKER_SECRET can neither sign callbacks nor sweep jobs.
+CLOUD_TASKS_REQUIRED = {'JOB_CALLBACK_SECRET', 'JOB_RECONCILE_SECRET'}
 RESERVED = {'PORT', 'K_SERVICE', 'K_REVISION', 'K_CONFIGURATION', 'DATABASE_POOL_MAX'}
 
 
@@ -242,7 +245,7 @@ def latest_version(sid):
 
 
 def callback_settings(data, env, values):
-    """Worker callback identity for Core, only with Cloud Tasks dispatch and iam auth.
+    """Worker callback identity for Core, only with Cloud Tasks dispatch (iam auth is the only mode allowed).
 
     JOB_CALLBACK_WORKER_SA is the registry worker runtime account of the same
     environment, so it cannot be mistyped or point at another identity; another
@@ -250,8 +253,10 @@ def callback_settings(data, env, values):
     worker calls (its CORE_API_URL). Cloud Run fixes that URL only after the first
     deploy, so it stays an operator value, and it is required here.
     """
-    if values.get('JOB_DISPATCH_MODE') != 'cloud-tasks' or values.get('JOB_CALLBACK_AUTH', 'iam') == 'secret':
+    if values.get('JOB_DISPATCH_MODE') != 'cloud-tasks':
         return {}
+    if values.get('JOB_CALLBACK_AUTH', 'iam') != 'iam':
+        raise SystemExit('JOB_CALLBACK_AUTH must be iam (or unset) when JOB_DISPATCH_MODE=cloud-tasks; secret mode drops the ID token check')
     worker = data.get('heavy_worker', {}).get('environments', {}).get(env)
     if not worker:
         raise SystemExit('cloud-tasks dispatch needs the heavy_worker registry section')
@@ -273,12 +278,13 @@ def render(data, env, raw_vars, resolve=latest_version):
     env_vars.update(values)
     env_vars.update(callback_settings(data, env, values))
     refs, missing, skipped = [], [], []
+    queue_required = CLOUD_TASKS_REQUIRED if values.get('JOB_DISPATCH_MODE') == 'cloud-tasks' else set()
     for item in data['protected_env']:
         sid = resource_id(env, item['name'])
         version = resolve(sid)
         if version:
             refs.append(f"{item['name']}={sid}:{version}")
-        elif item.get('required'):
+        elif item.get('required') or item['name'] in queue_required:
             missing.append(item['name'])
         else:
             skipped.append(item['name'])

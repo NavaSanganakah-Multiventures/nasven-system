@@ -120,6 +120,19 @@ for status, js in ((403, {}), (500, {}), (200, {"state": "CLAIMED"}), (200, {"st
     except callback.ClaimUnavailable:
         check(True, f"claim HTTP {status} {js} raises ClaimUnavailable")
 
+# release: signed over the claim, best effort, never raises
+reply.update(status=200, json={"success": True, "released": True})
+check(run(callback.release_claim("job-1", "t" * 64, 2)) is True, "release succeeds on HTTP 200")
+req = sent[-1]
+check(req["url"] == "https://core.example.run.app/api/v1/jobs/internal/release", "release url")
+check(json.loads(req["body"]) == {"jobId": "job-1", "claimToken": "t" * 64, "attempt": 2}, "release body carries job, token and attempt")
+check(req["headers"]["X-Callback-Signature"] == expected_sig("job-1", "t" * 64, req["body"]), "release is signed over job, claim and body")
+reply.update(status=500, json={})
+check(run(callback.release_claim("job-1", "t" * 64, 2)) is False, "release HTTP 500 -> False")
+reply["raise"] = True
+check(run(callback.release_claim("job-1", "t" * 64, 2)) is False, "release transport error -> False, no exception")
+reply["raise"] = False
+
 # R2: a committed object is never overwritten
 from botocore.exceptions import ClientError  # noqa: E402
 

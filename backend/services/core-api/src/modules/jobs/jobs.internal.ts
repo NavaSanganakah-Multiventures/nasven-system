@@ -6,7 +6,7 @@
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { authenticateWorker, type AuthDeps } from './jobs.callback-auth';
-import { claimJob } from './jobs.claim';
+import { claimJob, releaseClaim } from './jobs.claim';
 import { CallbackRejected } from './jobs.callback-guard';
 import { finalizeWorkerCallback } from './jobs.callback';
 
@@ -46,6 +46,20 @@ export async function workerClaim(c: Context, deps: InternalDeps = {}) {
   } catch (err: any) {
     console.error('[JOBS] claim failed:', err?.message);
     return c.json({ success: false, error: { code: 'CLAIM_FAILED', message: 'Failed to claim job' } }, 500);
+  }
+}
+
+/** POST /api/v1/jobs/internal/release: the worker gives its claim back after a transient failure. */
+export async function workerRelease(c: Context, deps: InternalDeps = {}) {
+  const read = await readAuthenticated(c, b => (typeof b.claimToken === 'string' ? b.claimToken : ''), deps);
+  if (!read.body) return read.response;
+  try {
+    const token = typeof read.body.claimToken === 'string' ? read.body.claimToken : '';
+    const released = await releaseClaim(deps.query ?? ((sql, params) => db.query(sql, params)), read.jobId, token, read.body.attempt);
+    return c.json({ success: true, released });
+  } catch (err: any) {
+    console.error('[JOBS] release failed:', err?.message);
+    return c.json({ success: false, error: { code: 'RELEASE_FAILED', message: 'Failed to release claim' } }, 500);
   }
 }
 

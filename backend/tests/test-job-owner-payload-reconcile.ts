@@ -76,3 +76,16 @@ test('reconcile rejects a missing or wrong secret with 403 and touches nothing',
     delete process.env.JOB_RECONCILE_SECRET;
   }
 });
+
+test('cloud-tasks mode refuses reconcile without JOB_RECONCILE_SECRET, even with the worker secret (review v1 #4)', async () => {
+  const { env } = await import('../services/core-api/src/core/config/env');
+  const { reconcileStaleJobs } = await import('../services/core-api/src/modules/jobs/jobs.reconcile');
+  delete process.env.JOB_RECONCILE_SECRET;
+  process.env.JOB_DISPATCH_MODE = 'cloud-tasks';
+  try {
+    assert.equal((await reconcileStaleJobs(fakeContext(env.INTERNAL_WORKER_SECRET))).status, 403);
+    assert.equal((await reconcileStaleJobs(fakeContext(undefined))).status, 403);
+  } finally {
+    delete process.env.JOB_DISPATCH_MODE;
+  }
+});

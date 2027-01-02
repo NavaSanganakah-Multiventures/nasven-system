@@ -80,14 +80,16 @@ export interface CallbackAuthConfig {
 
 /**
  * Worker callback and claim authentication. iam mode (default whenever jobs run
- * through Cloud Tasks) needs a Google ID token AND the per-job HMAC. secret mode
- * (VPS direct path, no Google identity) needs the HMAC only. Missing iam settings
+ * through Cloud Tasks, and the only mode there) needs a Google ID token AND the
+ * per-job HMAC. secret mode (VPS direct path, no Google identity) needs the HMAC only. Missing iam settings
  * reject every call instead of falling back to a weaker mode.
  */
 export function getCallbackAuthConfig(): CallbackAuthConfig {
   const read = (name: string) => (process.env[name] || '').trim();
   const raw = read('JOB_CALLBACK_AUTH').toLowerCase();
-  const mode: CallbackAuthMode = raw === 'iam' || raw === 'secret' ? raw : getDispatchMode() === 'cloud-tasks' ? 'iam' : 'secret';
+  // Cloud Tasks dispatch always means iam: a JOB_CALLBACK_AUTH=secret override would drop the ID token check.
+  const queueMode = getDispatchMode() === 'cloud-tasks';
+  const mode: CallbackAuthMode = queueMode ? 'iam' : raw === 'iam' || raw === 'secret' ? raw : 'secret';
   return {
     mode,
     audience: read('JOB_CALLBACK_AUDIENCE').replace(/\/+$/, ''),
