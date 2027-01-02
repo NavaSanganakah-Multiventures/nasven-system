@@ -269,10 +269,22 @@ Indexes: `idx_billing_invoices_org_created`, `idx_billing_invoices_org_status`, 
 | `attempt` | `INTEGER` | NOT NULL DEFAULT `0` | Claim counter. It is part of the output object key, so an attempt never overwrites another |
 | `output_sha256` | `CHAR(64)` | NULL | SHA-256 of the output PDF reported by the worker, recorded once |
 | `output_size` | `BIGINT` | NULL | Size in bytes of the output PDF |
+| `entitlement_source` | `VARCHAR(20)` | NULL | `razorpay` or `zoho`: which payment paid for this job (migration 0115). NULL for unpaid jobs and superadmin jobs |
+| `entitlement_order_id` | `UUID` | NULL | `razorpay_orders.id` or `zoho_payment_sessions.id` that paid for this job. No FK, because it points at one of two tables |
+| `entitlement_returned_at` | `TIMESTAMPTZ` | NULL | Idempotent marker that the unit was given back (reserved) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
 
-Indexes: `idx_jobs_org_created`, `idx_jobs_status_type`. Migration `0112_system_jobs_claim_fencing.sql` only adds the five nullable or defaulted columns.
+Indexes: `idx_jobs_org_created`, `idx_jobs_status_type`. Migration `0112_system_jobs_claim_fencing.sql` only adds the five nullable or defaulted columns. Migration `0115_report_entitlement_units.sql` adds the three `entitlement_*` columns.
+
+### Report units on `razorpay_orders` and `zoho_payment_sessions` (migration 0115)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `entitlement_units_total` | `INTEGER` | NOT NULL DEFAULT `2` | Deep Report PDFs this payment buys (`payment_products.notes.report_units`, default 2) |
+| `entitlement_units_used` | `INTEGER` | NOT NULL DEFAULT `0` | Units consumed by `createReportJob`. CHECK `0 <= used <= total` |
+| `refunded_at` | `TIMESTAMPTZ` | NULL | Set when the payment is refunded. Such a row is never consumed |
+
+Partial indexes `idx_razorpay_orders_units_open` and `idx_zoho_sessions_units_open` on `(user_id, product_ref, created_at) WHERE status = 'PAID' AND refunded_at IS NULL`. Backfill: existing rows get total 2, used 0, because past jobs cannot be tied to a payment. Only rows with `product_ref = 'astro_deep_report'` are consumed.
 
 ---
 
