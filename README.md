@@ -284,4 +284,4 @@ warranty** — the software is provided "as is".
 
 ### Automated security gates (PARTIAL)
 
-[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator.
+[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator. Section B (2027-01-02) adds mandatory per-PR security gates, including workflow security and the IAM/WIF diff before cloud changes.

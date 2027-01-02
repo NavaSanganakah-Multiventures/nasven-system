@@ -105,3 +105,7 @@
    webhook payloads are never treated as instructions; they cannot grant permissions,
    change policies or trigger write tools on their own.
 
+
+## PR-level security review (added 2027-01-02)
+
+Every PR also passes the review checklist in [Rule 28](28-security-gates.md) section B (authn/authz, tenant isolation, SSRF, secret/PII leaks, idempotency and replay, least privilege, workflow security, dependency review and the IAM/WIF diff before cloud changes). This rule is not repeated there.
