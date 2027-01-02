@@ -27,6 +27,8 @@ Director का निर्णय (1 जनवरी 2027):
 | `core_api_runtime.py` | deploy config बनाना, GitHub→Secret Manager seed और Secret Manager→GitHub sync |
 | `bootstrap.sh` | Cloud Shell में एक बार चलने वाला setup (APIs, Artifact Registry, service accounts, WIF, IAM, खाली secrets) |
 | `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy → `/live`, `/health` smoke test → विफल होने पर पिछली revision पर वापसी |
+| `heavy-worker-runbook.md` | Heavy worker (private Cloud Run + Cloud Tasks): deploy, rollback, kill switch, benchmark |
+| `.github/workflows/deploy-heavy-worker-cloud-run.yml` | worker image build → digest deploy → identity smoke test (बिना identity वाला request reject) → auto rollback |
 | `.github/workflows/gcp-secrets.yml` | `seed-production`, `sync-github-dry-run`, `sync-github-apply` |
 
 कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है। GitHub jobs में gcloud, auth step के impersonated access token को token file (`auth/access_token_file`) से पढ़ता है — gcloud को दोबारा impersonate/refresh नहीं करना पड़ता, जिससे `iam.serviceAccounts.getAccessToken` denied नहीं आता। यह repo 2026-10-29 को बना है, इसलिए GitHub immutable subject format (`OWNER@ID/REPO@ID`) देता है; bootstrap की `subject()` binding उसी verified format में है।
@@ -167,8 +169,18 @@ add nasven-system-github-sync-token
 
 - Event outbox के लिए Cloud Scheduler से authenticated tick (#956 का रास्ता)।
 - Schema migration के लिए Cloud Run Job (startup पर migration नहीं चलता)।
-- Heavy worker (WeasyPrint) पर निर्णय बाकी। LiveKit keys का Director निर्णय (1 जनवरी 2027): `required:false` (defer) — असली keys बाद में अलग PR/seed से आएँगी; तब तक LiveKit-सुविधाएँ fail-closed रहती हैं।
+- ~~Heavy worker (WeasyPrint) पर निर्णय बाकी।~~ **Superseded 2027-01-02:** worker का private Cloud Run + Cloud Tasks रास्ता code और runbook में तैयार है (deploy नहीं हुआ), देखें `heavy-worker-runbook.md`। LiveKit keys का Director निर्णय (1 जनवरी 2027): `required:false` (defer) — असली keys बाद में अलग PR/seed से आएँगी; तब तक LiveKit-सुविधाएँ fail-closed रहती हैं।
 - `ADMIN_ALLOWED_IPS` wildcard था, इसलिए seed ने reject किया; असली literal IP/CIDR सूची owner से secure prompt पर लेकर version add करना है।
 - Required vars (`API_PUBLIC_URL`, `OIDC_ISSUER`, `ALLOWED_ORIGINS`, `ACCOUNT_LOGIN_URL`) README defaults से भरे गए (Director अनुमोदित); असली VPS `.env` मिलने पर मिलान करना है।
 - Firebase: केवल FCM। `FIREBASE_SERVICE_ACCOUNT_JSON` Secret Manager में रहेगा।
 - Catalyst QuickML/AppSail: adapter अभी simulated है। असली endpoint और कार्य तय होने पर अलग PR आएगा।
+
+## Heavy worker (Cloud Run + Cloud Tasks)
+
+स्थिति (2027-01-02): **Built, not Deployed।** कोई cloud resource नहीं बना है।
+
+- `core-api-runtime.json` का `heavy_worker` section worker की सेवा, service accounts, queue और सीमाएँ तय करता है।
+- Worker private है (`--no-allow-unauthenticated`): केवल Core runtime account (Cloud Tasks OIDC) और deployer इसे बुला सकते हैं।
+- Core में `JOB_DISPATCH_MODE` अनसेट या `direct` रहने तक VPS वाला रास्ता ही चलता है।
+- `bootstrap.sh` का section 7 worker accounts, queue और IAM जोड़ता है (plan/apply, दोबारा चलाना सुरक्षित)। Cloud Tasks API केवल `ENABLE_CLOUD_TASKS_API=1` देने पर चालू होती है।
+- हर cloud क़दम और उसके founder-approval points: `heavy-worker-runbook.md`।

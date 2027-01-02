@@ -5,6 +5,9 @@
 #   bash infrastructure/gcp/bootstrap.sh apply    # create / update resources
 # Idempotent: re-running skips what already exists. No keys are downloaded and
 # no secret values are created; only empty Secret Manager containers.
+# Heavy worker steps (section 7) are additive and follow the same plan/apply
+# rule. Enabling the Cloud Tasks API is a separate opt-in:
+#   ENABLE_CLOUD_TASKS_API=1 bash infrastructure/gcp/bootstrap.sh apply
 set -euo pipefail
 
 MODE="${1:-plan}"
@@ -55,7 +58,7 @@ done
 echo "== 4. Workload Identity Federation (GitHub OIDC, this repository only)"
 exists gcloud iam workload-identity-pools describe "$POOL" --location=global ||
   run gcloud iam workload-identity-pools create "$POOL" --location=global --display-name="GitHub"
-CONDITION="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.ref=='refs/heads/main' && assertion.event_name=='workflow_dispatch' && assertion.workflow_ref in ['${REPO}/.github/workflows/gcp-secrets.yml@refs/heads/main', '${REPO}/.github/workflows/deploy-core-cloud-run.yml@refs/heads/main']"
+CONDITION="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.ref=='refs/heads/main' && assertion.event_name=='workflow_dispatch' && assertion.workflow_ref in ['${REPO}/.github/workflows/gcp-secrets.yml@refs/heads/main', '${REPO}/.github/workflows/deploy-core-cloud-run.yml@refs/heads/main', '${REPO}/.github/workflows/deploy-heavy-worker-cloud-run.yml@refs/heads/main']"
 MAP="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment,attribute.ref=assertion.ref"
 if exists gcloud iam workload-identity-pools providers describe "$PROVIDER" --location=global --workload-identity-pool="$POOL"; then
   run gcloud iam workload-identity-pools providers update-oidc "$PROVIDER" --location=global \
@@ -117,6 +120,71 @@ run gcloud secrets add-iam-policy-binding nasven-system-github-sync-token \
 for pair in staging:staging-deploy production:prod-deploy; do
   run gcloud secrets add-iam-policy-binding "nasven-system-${pair%%:*}-core-api-vars" \
     --member="serviceAccount:$(sa "nasven-core-${pair##*:}")" --role=roles/secretmanager.secretAccessor >/dev/null
+done
+
+echo "== 7. Heavy worker: accounts, Cloud Tasks queue, IAM (private service, no public invoker)"
+HW_CFG() { python3 -c "import json;d=json.load(open('$HERE/core-api-runtime.json'))['heavy_worker']['environments']['$1']
+print(d['$2'])"; }
+QUEUE_LIMIT() { manifest heavy_worker queue_limits "$1"; }
+# Off by default. The API is not enabled unless the operator asks for it.
+if [[ "${ENABLE_CLOUD_TASKS_API:-0}" == 1 ]]; then
+  run gcloud services enable cloudtasks.googleapis.com
+else
+  echo "skip: Cloud Tasks API enabling (set ENABLE_CLOUD_TASKS_API=1 to enable)"
+fi
+for wenv in staging production; do
+  w_run="$(HW_CFG "$wenv" runtime_sa)"; w_dep="$(HW_CFG "$wenv" deployer_sa)"
+  w_svc="$(HW_CFG "$wenv" service)"; w_queue="$(HW_CFG "$wenv" queue)"
+  core_run="$(HW_CFG "$wenv" core_runtime_sa)"
+  for name in "$w_run" "$w_dep"; do
+    exists gcloud iam service-accounts describe "$(sa "$name")" ||
+      run gcloud iam service-accounts create "$name" --display-name="$name"
+  done
+  bind_wif "$w_dep" "$wenv"
+  run gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location="$REGION" \
+    --member="serviceAccount:$(sa "$w_dep")" --role=roles/artifactregistry.writer >/dev/null
+  run gcloud iam service-accounts add-iam-policy-binding "$(sa "$w_run")" \
+    --member="serviceAccount:$(sa "$w_dep")" --role=roles/iam.serviceAccountUser >/dev/null
+  proj_role "$w_dep" roles/run.admin
+  proj_role "$w_dep" roles/run.invoker   # smoke test with an identity token
+  # Worker secrets: its own JSON vars container plus the three Core ids it needs, per secret.
+  make_secret "$($HELPER worker-settings --env "$wenv" | sed -n 's/^VARS_RESOURCE=//p')"
+  w_vars="nasven-system-$wenv-heavy-worker-vars"
+  run gcloud secrets add-iam-policy-binding "$w_vars" \
+    --member="serviceAccount:$(sa "$w_dep")" --role=roles/secretmanager.secretAccessor >/dev/null
+  run gcloud secrets add-iam-policy-binding "$w_vars" \
+    --member="serviceAccount:$(sa "$w_run")" --role=roles/secretmanager.secretAccessor >/dev/null
+  for wsecret in $(python3 -c "import json;print(' '.join(json.load(open('$HERE/core-api-runtime.json'))['heavy_worker']['secrets']))"); do
+    sid="nasven-system-$wenv-$(echo "${wsecret,,}" | tr _ -)"
+    run gcloud secrets add-iam-policy-binding "$sid" \
+      --member="serviceAccount:$(sa "$w_run")" --role=roles/secretmanager.secretAccessor >/dev/null
+    run gcloud secrets add-iam-policy-binding "$sid" \
+      --member="serviceAccount:$(sa "$w_dep")" --role=roles/secretmanager.viewer >/dev/null
+  done
+  # Cloud Tasks queue (describe before create; update keeps limits converged).
+  # The queue needs the API; in plan mode or before the API is on, the describe
+  # fails and the create is only printed.
+  limits=(--max-attempts="$(QUEUE_LIMIT max_attempts)" --min-backoff="$(QUEUE_LIMIT min_backoff_seconds)s" \
+    --max-backoff="$(QUEUE_LIMIT max_backoff_seconds)s" \
+    --max-concurrent-dispatches="$(QUEUE_LIMIT max_concurrent_dispatches)" \
+    --max-dispatches-per-second="$(QUEUE_LIMIT max_dispatches_per_second)")
+  if exists gcloud tasks queues describe "$w_queue" --location="$REGION"; then
+    run gcloud tasks queues update "$w_queue" --location="$REGION" "${limits[@]}"
+  else
+    run gcloud tasks queues create "$w_queue" --location="$REGION" "${limits[@]}"
+  fi
+  # Core runtime account: enqueue on this queue only, mint OIDC as itself.
+  run gcloud tasks queues add-iam-policy-binding "$w_queue" --location="$REGION" \
+    --member="serviceAccount:$(sa "$core_run")" --role=roles/cloudtasks.enqueuer >/dev/null
+  run gcloud iam service-accounts add-iam-policy-binding "$(sa "$core_run")" \
+    --member="serviceAccount:$(sa "$core_run")" --role=roles/iam.serviceAccountUser >/dev/null
+  # Invoker on the worker service itself (exists only after the first deploy).
+  if exists gcloud run services describe "$w_svc" --region="$REGION"; then
+    run gcloud run services add-iam-policy-binding "$w_svc" --region="$REGION" \
+      --member="serviceAccount:$(sa "$core_run")" --role=roles/run.invoker >/dev/null
+  else
+    echo "note: $w_svc not deployed yet; after the first deploy re-run apply to grant run.invoker to $core_run"
+  fi
 done
 
 echo

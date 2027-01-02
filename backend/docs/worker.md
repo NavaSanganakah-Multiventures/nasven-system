@@ -179,6 +179,10 @@ Test: two disposable PostgreSQL sessions race callbacks, replay after lost
 acknowledgement, reject cross-tenant output references and verify rollback
 on failed result update. No production callback or actual file upload.
 
+> Superseded in part on 2027-01-02 by "Cloud Tasks dispatch" below: the
+> durable queue, idempotent object keys and owner-only registration now exist
+> in code (not deployed). The paragraph is kept for the callback contract.
+
 PARTIAL for stateless migration: this protects database publication only.
 The existing Python worker still accepts background work after HTTP 202,
 and dispatch retries may cause duplicate computation or lost execution.
@@ -205,6 +209,21 @@ object and Core ignores callbacks after COMPLETED. The callback registers the
 output only for the job owner (`payload.ownerUserId`, set by Core from the
 authenticated caller); otherwise the job is FAILED with "Output owner not
 resolvable".
+
+Modes at a glance:
+
+| | `direct` (default) | `cloud-tasks` |
+|---|---|---|
+| Core calls | `POST {PYTHON_WORKER_URL}/internal/jobs/dispatch` | Cloud Tasks REST, task `job-<jobId>` |
+| Auth to worker | `X-Internal-Secret` | Google OIDC as `CLOUD_TASKS_INVOKER_SA` (Cloud Run IAM) |
+| Worker runs | `BackgroundTasks` after 202 | inside the request, then callback |
+| Retries | Core retries wake-up 3 times | queue: 3 attempts, 10 s to 60 s backoff |
+
+`JOB_DISPATCH_MODE`, `GCP_PROJECT`, `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`
+and `CLOUD_TASKS_INVOKER_SA` are optional Core variables (registry:
+`infrastructure/gcp/core-api-runtime.json`). API compatibility: internal (no
+public route, request or response changed). Deploy, verification, kill switch
+order and removal: `infrastructure/gcp/heavy-worker-runbook.md`.
 
 Rollback: unset `JOB_DISPATCH_MODE` (or set `direct`), pause the queue, or
 empty `PYTHON_WORKER_URL` (jobs then fail safely).

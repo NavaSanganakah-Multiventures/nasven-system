@@ -255,7 +255,12 @@
       "WEBHOOK_MAX_ATTEMPTS",
       "PORTAL_ENCRYPTION_KEY_VERSION",
       "CRAWL4AI_BASE_URL",
-      "JITSI_BASE_URL"
+      "JITSI_BASE_URL",
+      "JOB_DISPATCH_MODE",
+      "GCP_PROJECT",
+      "CLOUD_TASKS_LOCATION",
+      "CLOUD_TASKS_QUEUE",
+      "CLOUD_TASKS_INVOKER_SA"
     ]
   },
   "github_variable_names": {
@@ -276,5 +281,66 @@
     "COWORK_NOTION_REDIRECT_URI",
     "COWORK_ZOHO_MAIL_REDIRECT_URI",
     "COWORK_ZOHO_PROJECTS_REDIRECT_URI"
-  ]
+  ],
+  "heavy_worker": {
+    "comment": "Heavy worker (WeasyPrint PDF) on Cloud Run, fed by Cloud Tasks. Private service: no allUsers invoker. Core API calls it only through the queue (OIDC as the Core runtime service account). Secrets reuse the Core secret ids listed in secrets; non-secret settings live in the JSON secret nasven-system-<env>-heavy-worker-vars. PYTHON_WORKER_URL (Core variable) is set to this service URL after the first deploy.",
+    "image": "heavy-worker",
+    "source_dir": "backend/services/heavy-worker",
+    "port": 8080,
+    "cpu": 2,
+    "memory": "4Gi",
+    "secrets": [
+      "INTERNAL_WORKER_SECRET",
+      "R2_ACCESS_KEY_ID",
+      "R2_SECRET_ACCESS_KEY"
+    ],
+    "fixed_env": {
+      "APP_ENV": "production",
+      "STORAGE_DRIVER": "r2",
+      "WORKER_RUN_AUTH": "iam",
+      "JOB_TIMEOUT_SECONDS": "240"
+    },
+    "variables": {
+      "required": [
+        "CORE_API_URL",
+        "R2_ACCOUNT_ID",
+        "R2_BUCKET"
+      ],
+      "optional": [
+        "R2_ENDPOINT",
+        "R2_PUBLIC_BASE_URL"
+      ]
+    },
+    "queue_limits": {
+      "max_attempts": 3,
+      "min_backoff_seconds": 10,
+      "max_backoff_seconds": 60,
+      "max_concurrent_dispatches": 2,
+      "max_dispatches_per_second": 1
+    },
+    "environments": {
+      "staging": {
+        "service": "nasven-heavy-worker-staging",
+        "runtime_sa": "nasven-worker-staging-run",
+        "deployer_sa": "nasven-worker-staging-deploy",
+        "core_runtime_sa": "nasven-core-staging-run",
+        "queue": "nasven-jobs-staging",
+        "min_instances": 0,
+        "max_instances": 3,
+        "concurrency": 1,
+        "timeout_seconds": 300
+      },
+      "production": {
+        "service": "nasven-heavy-worker",
+        "runtime_sa": "nasven-worker-prod-run",
+        "deployer_sa": "nasven-worker-prod-deploy",
+        "core_runtime_sa": "nasven-core-prod-run",
+        "queue": "nasven-jobs",
+        "min_instances": 0,
+        "max_instances": 3,
+        "concurrency": 1,
+        "timeout_seconds": 300
+      }
+    }
+  }
 }
