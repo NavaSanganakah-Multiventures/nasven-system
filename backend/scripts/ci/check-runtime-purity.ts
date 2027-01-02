@@ -44,6 +44,7 @@ const ALLOWED_PREFIXES = [
   'core/adapters/',
   'core/config/env.ts',
   'core/config/env.integrations.ts',
+  'core/config/env.jobs.ts',
   'core/runtime/',
   'worker.ts',
   'server.ts',

@@ -68,7 +68,11 @@ export class JobsController {
           policyError.status as any
         );
       }
-      const payloadJson = JSON.stringify(body.payload || {});
+      // The job owner is the authenticated caller, never a client-supplied id.
+      const jobPayload: Record<string, unknown> = { ...(body.payload || {}) };
+      delete jobPayload.ownerUserId;
+      if (typeof user?.userId === 'string') jobPayload.ownerUserId = user.userId;
+      const payloadJson = JSON.stringify(jobPayload);
       if (payloadJson.length > MAX_JOB_PAYLOAD_BYTES) {
         return c.json(
           { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Job payload exceeds the size limit' } },
@@ -94,7 +98,7 @@ export class JobsController {
         jobId,
         orgId,
         jobType,
-        payload: body.payload || {},
+        payload: jobPayload,
       });
 
       if (!dispatched) {

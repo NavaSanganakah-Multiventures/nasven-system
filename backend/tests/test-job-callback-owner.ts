@@ -1,0 +1,76 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Offline test: worker callback uploader is the job owner only, and replay rules.
+ * A small in-memory fake stands in for the transaction (no PostgreSQL).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { finalizeWorkerCallback, type CallbackTransaction } from '../services/core-api/src/modules/jobs/jobs.callback';
+
+const ORG = '11111111-1111-4111-8111-111111111111';
+const OWNER = '22222222-2222-4222-8222-222222222222';
+const OTHER = '33333333-3333-4333-8333-333333333333';
+
+function fake(payload: Record<string, unknown>, members: string[], status = 'PENDING') {
+  const state = { job: { id: 'j', org_id: ORG, payload, status, result: {} } as any, media: [] as any[] };
+  const transaction: CallbackTransaction = async (work) => work(async (sql, params = []) => {
+    const rows = (r: any[]) => ({ rows: r, rowCount: r.length, command: 'X' });
+    if (/FROM system_jobs WHERE id = \$1 FOR UPDATE/.test(sql)) return rows([state.job]);
+    if (/FROM organization_members/.test(sql)) {
+      // A fallback query would not filter on the owner; the fake returns the first member then.
+      const filtered = /user_id = \$2/.test(sql) && !/ORDER BY/.test(sql);
+      const pool = filtered ? members.filter((m) => m === params[1]) : members;
+      return rows(pool.slice(0, 1).map((user_id) => ({ user_id })));
+    }
+    if (/INSERT INTO media_files/.test(sql)) {
+      const row = { id: `m${state.media.length + 1}`, uploaded_by: params[1] };
+      state.media.push(row);
+      return rows([row]);
+    }
+    if (/UPDATE system_jobs/.test(sql)) {
+      state.job = { ...state.job, status: params[0], result: JSON.parse(params[1] as string),
+        output_file_id: params[2], error_message: params[3] };
+      return rows([state.job]);
+    }
+    throw new Error(`unexpected sql ${sql}`);
+  });
+  return { state, transaction };
+}
+
+const done = { jobId: 'j', status: 'COMPLETED' as const, result: { file_name: 'a.pdf', file_size: 3 }, outputFileId: null, errorMessage: null };
+
+test('owner who is an org member becomes the uploader', async () => {
+  const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER, OWNER]);
+  const job = await finalizeWorkerCallback(transaction, done);
+  assert.equal(job.status, 'COMPLETED');
+  assert.equal(state.media[0].uploaded_by, OWNER);
+});
+
+test('owner not in the org does not fall back to another member', async () => {
+  const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER]);
+  const job = await finalizeWorkerCallback(transaction, done);
+  assert.equal(state.media.length, 0);
+  assert.equal(job.status, 'FAILED');
+  assert.equal(job.error_message, 'Output owner not resolvable');
+  assert.equal(job.output_file_id, null);
+});
+
+test('missing or malformed owner does not fall back to the first member', async () => {
+  for (const payload of [{}, { ownerUserId: 'not-a-uuid' }]) {
+    const { state, transaction } = fake(payload, [OTHER, OWNER]);
+    const job = await finalizeWorkerCallback(transaction, done);
+    assert.equal(state.media.length, 0);
+    assert.equal(job.status, 'FAILED');
+  }
+});
+
+test('replay after COMPLETED is immutable, late FAILED cannot erase success', async () => {
+  const { state, transaction } = fake({ ownerUserId: OWNER }, [OWNER]);
+  await finalizeWorkerCallback(transaction, done);
+  const again = await finalizeWorkerCallback(transaction, done);
+  const late = await finalizeWorkerCallback(transaction, { ...done, status: 'FAILED', errorMessage: 'late' });
+  assert.equal(state.media.length, 1);
+  assert.equal(again.status, 'COMPLETED');
+  assert.equal(late.status, 'COMPLETED');
+  assert.equal(late.error_message ?? null, null);
+});

@@ -39,6 +39,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Run as a non-root user. /var/nasven/storage is the default vault path in
+# production; on Cloud Run a mounted bucket replaces it, and /tmp stays writable.
+RUN useradd --system --uid 10001 --no-create-home nasven \
+    && mkdir -p /var/nasven/storage \
+    && chown -R nasven:nasven /var/nasven/storage
+
 # Copy application source
 COPY app ./app
 
@@ -46,6 +52,8 @@ COPY app ./app
 ENV PORT=8000
 
 EXPOSE 8000
+
+USER nasven
 
 # Respect Cloud Run's injected PORT env var, defaulting to 8000 for VPS/local
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

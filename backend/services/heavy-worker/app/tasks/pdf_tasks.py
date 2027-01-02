@@ -129,7 +129,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     zone = "public" if is_public_report else "private"
     vault_dir = Path(STORAGE_VAULT_PATH) / zone / "astrology_reports"
     vault_dir.mkdir(parents=True, exist_ok=True)
-    file_name = f"horoscope_{safe_job_id}_{int(time.time())}.pdf"
+    file_name = f"horoscope_{safe_job_id}.pdf"
     file_path = vault_dir / file_name
 
     try:

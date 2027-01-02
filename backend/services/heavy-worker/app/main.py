@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
-from .config import HOST, INTERNAL_WORKER_SECRET, PORT
+from .config import HOST, INTERNAL_WORKER_SECRET, JOB_TIMEOUT_SECONDS, PORT, WORKER_RUN_AUTH
 from .services.callback import notify_core_api
 from .tasks.data_tasks import (
     process_bulk_import,
@@ -51,10 +51,10 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
         await _execute_heavy_job_inner(job_id, org_id, job_type, payload)
 
 
-async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]):
+async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]) -> bool:
     """
-    Executes CPU-heavy operations asynchronously in the background
-    and notifies Node.js Core API upon conclusion.
+    Executes CPU-heavy operations and notifies Node.js Core API upon conclusion.
+    Returns True when the Core API acknowledged the final status.
     """
     logger.info(f"Starting async processing for job {job_id} (type: {job_type})")
     try:
@@ -71,20 +71,21 @@ async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payl
             # (audit 2026-12-13): unknown types fail visibly.
             raise ValueError(f"Unsupported jobType: {job_type}")
 
-        await notify_core_api(
+        delivered = await notify_core_api(
             job_id=job_id,
             status="COMPLETED",
             result=result,
             output_file_id=result.get("file_id"),
         )
         logger.info(f"Job {job_id} completed successfully.")
+        return bool(delivered)
     except Exception as exc:
         logger.exception(f"Job {job_id} failed with error: {exc}")
-        await notify_core_api(
+        return bool(await notify_core_api(
             job_id=job_id,
             status="FAILED",
             error_message=str(exc),
-        )
+        ))
 
 @app.get("/health", status_code=status.HTTP_200_OK)
 async def health_check():
@@ -126,6 +127,50 @@ async def dispatch_job(
         "jobId": request.jobId,
         "status": "PROCESSING",
     }
+
+def _run_authorized(secret: Optional[str], queue_name: Optional[str]) -> bool:
+    if secret and hmac.compare_digest(secret, INTERNAL_WORKER_SECRET):
+        return True
+    # Cloud Run IAM already verified the OIDC token at the edge; Cloud Tasks
+    # sets X-CloudTasks-QueueName and Cloud Run strips it from outside callers.
+    return WORKER_RUN_AUTH == "iam" and bool(queue_name)
+
+
+@app.post("/internal/jobs/run")
+async def run_job(
+    request: JobDispatchRequest,
+    x_internal_secret: Optional[str] = Header(None, alias="X-Internal-Secret"),
+    x_cloudtasks_queuename: Optional[str] = Header(None, alias="X-CloudTasks-QueueName"),
+):
+    """
+    Synchronous run for Cloud Tasks: awaits the job and the Core callback.
+    2xx once the outcome (COMPLETED or FAILED) reached Core, so deterministic
+    failures are not retried; 503 only when the callback was not delivered, so
+    the queue retries. Re-delivery is safe: output keys are per job and Core
+    ignores callbacks after completion.
+    """
+    if not _run_authorized(x_internal_secret, x_cloudtasks_queuename):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    try:
+        async with _JOB_CONCURRENCY:
+            delivered = await asyncio.wait_for(
+                _execute_heavy_job_inner(
+                    request.jobId, request.orgId, request.jobType, request.payload or {}
+                ),
+                timeout=JOB_TIMEOUT_SECONDS,
+            )
+    except asyncio.TimeoutError:
+        logger.error(f"Job {request.jobId} exceeded {JOB_TIMEOUT_SECONDS}s")
+        delivered = bool(await notify_core_api(
+            job_id=request.jobId, status="FAILED", error_message="Job timed out"
+        ))
+    if not delivered:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Callback to Core API not delivered",
+        )
+    return {"success": True, "jobId": request.jobId}
+
 
 if __name__ == "__main__":
     import uvicorn

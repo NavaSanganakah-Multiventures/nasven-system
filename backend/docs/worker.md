@@ -185,3 +185,30 @@ and dispatch retries may cause duplicate computation or lost execution.
 Cloud Tasks/Jobs migration requires a durable dispatch claim, idempotent
 execution and object keys, authenticated wake-up and reconciliation of
 ambiguous callbacks. Do not cut over or retire the VPS based on this test alone.
+
+## Cloud Tasks dispatch (JOB_DISPATCH_MODE)
+
+`JOB_DISPATCH_MODE=direct` (default, also for any unknown value) keeps the VPS
+path: Core posts to `/internal/jobs/dispatch` with `X-Internal-Secret`.
+`JOB_DISPATCH_MODE=cloud-tasks` makes Core enqueue a Cloud Task named
+`job-<jobId>` (REST, metadata-server token; duplicate = 409 = success). The task
+carries an OIDC token for `CLOUD_TASKS_INVOKER_SA` and no shared secret, and
+calls the worker's synchronous `POST /internal/jobs/run`. Core env:
+`GCP_PROJECT`, `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`,
+`CLOUD_TASKS_INVOKER_SA`. Worker env: `WORKER_RUN_AUTH` (`iam` or `secret`),
+`JOB_TIMEOUT_SECONDS` (below 300).
+
+`/internal/jobs/run` returns 2xx once the outcome (COMPLETED or FAILED) reached
+Core, and 503 only when the callback was not delivered, so the queue retries.
+Astrology output keys are per job (no timestamp), so a retry overwrites the same
+object and Core ignores callbacks after COMPLETED. The callback registers the
+output only for the job owner (`payload.ownerUserId`, set by Core from the
+authenticated caller); otherwise the job is FAILED with "Output owner not
+resolvable".
+
+Rollback: unset `JOB_DISPATCH_MODE` (or set `direct`), pause the queue, or
+empty `PYTHON_WORKER_URL` (jobs then fail safely).
+
+Offline tests: `backend/tests/test-job-dispatch-cloud-tasks.ts`,
+`backend/tests/test-job-callback-owner.ts`,
+`backend/services/heavy-worker/tests/test_run_endpoint.py`.

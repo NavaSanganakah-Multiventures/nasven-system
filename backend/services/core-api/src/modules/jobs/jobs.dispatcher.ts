@@ -11,10 +11,16 @@
  * instead of leaving it pending. The caller awaits the worker's acceptance, so
  * the behaviour is reliable on the VPS and on Cloud Run (where CPU is throttled
  * after the response). Nothing here is runtime-specific (Rule 18).
+ *
+ * JOB_DISPATCH_MODE selects the transport. 'direct' (default, VPS) posts to the
+ * worker. 'cloud-tasks' enqueues a Cloud Task named job-<jobId> that the queue
+ * delivers to the worker's synchronous /internal/jobs/run endpoint.
  */
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { getDispatchMode } from '../../core/config/env.jobs';
+import { enqueueCloudTask } from './jobs.cloudtasks';
 
 export interface WorkerJob {
   jobId: string;
@@ -50,15 +56,15 @@ async function attemptDispatch(job: WorkerJob): Promise<boolean> {
   return false;
 }
 
-async function markDispatchFailed(jobId: string): Promise<void> {
+async function markDispatchFailed(jobId: string, reason: string): Promise<void> {
   try {
     await db.query(
       `UPDATE system_jobs
           SET status = 'FAILED',
-              error_message = 'Heavy worker unreachable after retries',
+              error_message = $2,
               updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 AND status = 'PENDING'`,
-      [jobId]
+      [jobId, reason]
     );
   } catch (err: any) {
     console.warn(`[JOBS] could not mark job ${jobId} FAILED: ${err?.message || err}`);
@@ -74,10 +80,15 @@ async function markDispatchFailed(jobId: string): Promise<void> {
  * so a background retry started after the response is not reliable.
  */
 export async function dispatchJobToWorker(job: WorkerJob): Promise<boolean> {
+  const cloudTasks = getDispatchMode() === 'cloud-tasks';
+  const attempt = cloudTasks ? enqueueCloudTask : attemptDispatch;
   for (const delay of RETRY_DELAYS_MS) {
     if (delay > 0) await sleep(delay);
-    if (await attemptDispatch(job)) return true;
+    if (await attempt(job)) return true;
   }
-  await markDispatchFailed(job.jobId);
+  await markDispatchFailed(
+    job.jobId,
+    cloudTasks ? 'Job queue unavailable after retries' : 'Heavy worker unreachable after retries'
+  );
   return false;
 }

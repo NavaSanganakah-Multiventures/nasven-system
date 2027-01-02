@@ -17,32 +17,29 @@ interface CallbackInput {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function registerGeneratedFile(q: Query, job: Record<string, any>, result: Record<string, any>): Promise<string | null> {
-  // Astrology reports are private and owner-bound: the exact, still-active owner
-  // in the job's own org or nobody. No "first member" guess (caller fails the job).
-  if (typeof job.job_type === 'string' && job.job_type.startsWith('ASTROLOGY_')) {
-    const owner = job.payload?.ownerUserId;
-    if (typeof owner !== 'string' || !UUID.test(owner)) return null;
-    const active = await q(
-      'SELECT user_id FROM organization_members WHERE org_id = $1 AND user_id = $2 AND is_active = TRUE LIMIT 1',
-      [job.org_id, owner]
-    );
-    if (!active.rows[0]) return null;
-    return insertMedia(q, job, result, active.rows[0].user_id);
-  }
-  // Only members of this job's existing organization may own the media row.
-  const preferred = job.payload?.userId || job.payload?.ownerUserId || job.payload?.uploadedBy;
+class OwnerNotResolvable extends Error {}
+
+const isAstrology = (job: Record<string, any>) => typeof job.job_type === 'string' && job.job_type.startsWith('ASTROLOGY_');
+
+async function registerGeneratedFile(q: Query, job: Record<string, any>, result: Record<string, any>): Promise<string> {
+  // Astrology reports are private and owner-bound: the exact ownerUserId, still an
+  // active member of the job's own org, or nobody (#976). Other jobs: the job owner
+  // must still be a member of the job's organization (#977). Never guess a member.
+  const astrology = isAstrology(job);
+  const owner = astrology
+    ? job.payload?.ownerUserId
+    : job.payload?.ownerUserId || job.payload?.userId || job.payload?.uploadedBy;
+  if (typeof owner !== 'string' || !UUID.test(owner)) throw new OwnerNotResolvable();
   const member = await q(
-    `SELECT user_id FROM organization_members WHERE org_id = $1
-       ORDER BY CASE WHEN user_id = $2::uuid THEN 0 ELSE 1 END, user_id LIMIT 1`,
-    [job.org_id, typeof preferred === 'string' && UUID.test(preferred) ? preferred : null]
+    `SELECT user_id FROM organization_members WHERE org_id = $1 AND user_id = $2::uuid${astrology ? ' AND is_active = TRUE' : ''} LIMIT 1`,
+    [job.org_id, owner]
   );
   const uploaderId = member.rows[0]?.user_id;
-  if (!uploaderId) return null;
+  if (!uploaderId) throw new OwnerNotResolvable();
   return insertMedia(q, job, result, uploaderId);
 }
 
-async function insertMedia(q: Query, job: Record<string, any>, result: Record<string, any>, uploaderId: string): Promise<string | null> {
+async function insertMedia(q: Query, job: Record<string, any>, result: Record<string, any>, uploaderId: string): Promise<string> {
   const storageDriver = result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
   const storageKey = typeof result.storage_key === 'string' && result.storage_key.trim().length > 0
     ? result.storage_key : `private/invoices/${result.file_name}`;
@@ -77,11 +74,18 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
         if (!existing.rows[0]) throw new Error('Worker output file not found in job organization');
         outputFileId = existing.rows[0].id;
       } else if (result.file_name) {
-        outputFileId = await registerGeneratedFile(q, job, result);
-        if (!outputFileId && String(job.job_type).startsWith('ASTROLOGY_')) {
+        try {
+          outputFileId = await registerGeneratedFile(q, job, result);
+        } catch (err) {
+          if (!(err instanceof OwnerNotResolvable)) throw err;
+          // No media row is written; the job fails visibly instead of guessing an owner.
           status = 'FAILED';
-          errorMessage = 'OWNER_NOT_RESOLVABLE';
-          delete result.file_name;
+          if (isAstrology(job)) {
+            errorMessage = 'OWNER_NOT_RESOLVABLE';
+            delete result.file_name;
+          } else {
+            errorMessage = 'Output owner not resolvable';
+          }
         }
       }
     }

@@ -68,3 +68,9 @@ R2_PUBLIC_BASE_URL = os.getenv("R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
 HOST = os.getenv("WORKER_HOST", "127.0.0.1")
 PORT = int(os.getenv("WORKER_PORT", "8000"))
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
+
+# Synchronous run endpoint (Cloud Tasks): "iam" requires Cloud Tasks headers on
+# top of Cloud Run IAM at the edge; "secret" accepts only X-Internal-Secret.
+WORKER_RUN_AUTH = os.getenv("WORKER_RUN_AUTH", "secret").strip().lower()
+# Must stay below the Cloud Run request timeout (300 s) so the callback still fits.
+JOB_TIMEOUT_SECONDS = min(int(os.getenv("JOB_TIMEOUT_SECONDS", "240")), 280)

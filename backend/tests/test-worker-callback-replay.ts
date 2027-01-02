@@ -65,7 +65,7 @@ test('two PostgreSQL sessions publish once, preserve completion and rollback par
     await q('INSERT INTO organization_members VALUES ($1,$2),($3,$4)', [org,user,otherOrg,outsider]);
     for (const id of [job,rollback,cross]) {
       await q("INSERT INTO system_jobs(id,org_id,payload,status) VALUES ($1,$2,$3,'PENDING')",
-        [id,org,JSON.stringify({userId: outsider})]);
+        [id,org,JSON.stringify({ownerUserId: user})]);
     }
   });
   assert.equal(await finalizeWorkerCallback(first, success(randomUUID())), null);
