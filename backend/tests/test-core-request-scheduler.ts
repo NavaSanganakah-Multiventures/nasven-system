@@ -35,3 +35,49 @@ export async function checkModes() {
     env.EVENT_DISPATCH_INTERVAL_MS = original.interval;
   }
 }
+
+/** IN_PROCESS_SCHEDULER switch: exactly one writer. Cloud Run never runs a timer; VPS default still does. */
+export async function checkInProcessSwitch() {
+  const keys = ['IN_PROCESS_SCHEDULER', 'K_SERVICE', 'CLOUD_RUN_JOB'] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const original = { runtime: env.RUNTIME, platform: env.PLATFORM, interval: env.EVENT_DISPATCH_INTERVAL_MS };
+  const cases: Array<{ name: string; platform: 'vps' | 'cloud-run'; vars: Record<string, string>; timer: boolean }> = [
+    { name: 'cloud-run default', platform: 'cloud-run', vars: {}, timer: false },
+    { name: 'K_SERVICE without PLATFORM', platform: 'vps', vars: { K_SERVICE: 'core' }, timer: false },
+    { name: 'cloud-run ignores on', platform: 'cloud-run', vars: { IN_PROCESS_SCHEDULER: 'on' }, timer: false },
+    { name: 'vps default', platform: 'vps', vars: {}, timer: true },
+    { name: 'vps on', platform: 'vps', vars: { IN_PROCESS_SCHEDULER: 'on' }, timer: true },
+    { name: 'vps off', platform: 'vps', vars: { IN_PROCESS_SCHEDULER: 'off' }, timer: false },
+    { name: 'vps unknown value fails closed', platform: 'vps', vars: { IN_PROCESS_SCHEDULER: 'maybe' }, timer: false },
+  ];
+  try {
+    env.RUNTIME = 'node-vps';
+    env.EVENT_DISPATCH_INTERVAL_MS = 1000;
+    for (const c of cases) {
+      for (const k of keys) delete process.env[k];
+      Object.assign(process.env, c.vars);
+      env.PLATFORM = c.platform;
+      setSchedulerAdapter(null);
+      const adapter = getSchedulerAdapter();
+      let ticks = 0;
+      try {
+        adapter.start(async () => { ticks++; });
+        await new Promise((resolve) => setTimeout(resolve, 1250));
+        assert.equal(ticks >= 1, c.timer, c.name + ' ticks=' + ticks);
+        assert.equal(adapter.externallyDriven, !c.timer, c.name + ' externallyDriven');
+      } finally {
+        adapter.stop();
+      }
+      console.log('[PASS] in-process scheduler switch: ' + c.name);
+    }
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+    setSchedulerAdapter(null);
+    env.RUNTIME = original.runtime;
+    env.PLATFORM = original.platform;
+    env.EVENT_DISPATCH_INTERVAL_MS = original.interval;
+  }
+}

@@ -12,6 +12,13 @@
  * SCHEDULER_TICK_SECRET    secret mode only: the outbox tick secret. JOB_RECONCILE_SECRET is the
  *                          reconcile secret. INTERNAL_WORKER_SECRET is never accepted on these routes.
  * oidc with an empty audience or service account also denies.
+ *
+ * IN_PROCESS_SCHEDULER (who holds the outbox timer; exactly one writer may):
+ *   on   VPS default. The Node setInterval loop runs in this process.
+ *   off  No in-process timer; an authenticated external tick (Cloud Scheduler) drives the job.
+ *   Cloud Run (K_SERVICE, CLOUD_RUN_JOB or PLATFORM=cloud-run) is always off; `on` there is ignored and warned.
+ *   Any other value fails closed: off, with a startup warning (never two writers).
+ *   Cutover step: set IN_PROCESS_SCHEDULER=off on the VPS Core before resuming Cloud Scheduler jobs.
  */
 import { logger } from '../observability/logger';
 import { metrics } from '../observability/metrics.registry';
@@ -26,6 +33,32 @@ export interface SchedulerOidcConfig {
 
 export function isCloudRun(): boolean {
   return Boolean((process.env.K_SERVICE || '').trim()) || Boolean((process.env.CLOUD_RUN_JOB || '').trim()) || (process.env.PLATFORM || '').trim().toLowerCase() === 'cloud-run';
+}
+
+export type InProcessSchedulerReason = 'cloud_run' | 'cloud_run_on_ignored' | 'switch_on' | 'switch_off' | 'default_on' | 'unrecognised';
+
+export interface InProcessSchedulerDecision {
+  enabled: boolean;
+  reason: InProcessSchedulerReason;
+}
+
+/** Decides whether this process runs the outbox timer itself. Read on every call. Never throws. */
+export function resolveInProcessScheduler(cloudRun: boolean): InProcessSchedulerDecision {
+  const raw = (process.env.IN_PROCESS_SCHEDULER || '').trim().toLowerCase();
+  if (cloudRun) return { enabled: false, reason: raw === 'on' ? 'cloud_run_on_ignored' : 'cloud_run' };
+  if (raw === '') return { enabled: true, reason: 'default_on' };
+  if (raw === 'on') return { enabled: true, reason: 'switch_on' };
+  if (raw === 'off') return { enabled: false, reason: 'switch_off' };
+  return { enabled: false, reason: 'unrecognised' };
+}
+
+/** Logs a warning for the two reasons that need an operator's attention. Never logs the raw value. */
+export function warnInProcessScheduler(d: InProcessSchedulerDecision): void {
+  if (d.reason === 'unrecognised') {
+    logger.warn('scheduler.in_process_unrecognised', { hint: 'IN_PROCESS_SCHEDULER must be on or off; timer stays off (fail closed) until fixed' });
+  } else if (d.reason === 'cloud_run_on_ignored') {
+    logger.warn('scheduler.in_process_on_ignored_on_cloud_run', { hint: 'IN_PROCESS_SCHEDULER=on is ignored on Cloud Run; Cloud Scheduler is the only clock' });
+  }
 }
 
 /** Why the mode is denied ('' when it is not), for the startup log. Never contains values. */

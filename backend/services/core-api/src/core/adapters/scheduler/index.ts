@@ -17,6 +17,7 @@
  */
 
 import { env } from '../../config/env';
+import { isCloudRun, resolveInProcessScheduler, warnInProcessScheduler } from '../../config/env.scheduler';
 import { NodeSchedulerAdapter } from './scheduler.node';
 import { WorkersSchedulerAdapter } from './scheduler.workers';
 
@@ -34,10 +35,11 @@ let adapter: SchedulerAdapter | null = null;
 /** The single place the scheduler is chosen (Rule 18 §5.3). */
 export function getSchedulerAdapter(): SchedulerAdapter {
   if (!adapter) {
-    adapter =
-      env.RUNTIME === 'workers' || env.PLATFORM === 'cloud-run'
-        ? new WorkersSchedulerAdapter()
-        : new NodeSchedulerAdapter();
+    // Workers and Cloud Run never hold a timer. Elsewhere IN_PROCESS_SCHEDULER decides
+    // (default on, so today's VPS behaviour is unchanged; unknown value = off).
+    const decision = resolveInProcessScheduler(env.RUNTIME === 'workers' || env.PLATFORM === 'cloud-run' || isCloudRun());
+    warnInProcessScheduler(decision);
+    adapter = decision.enabled ? new NodeSchedulerAdapter() : new WorkersSchedulerAdapter();
   }
   return adapter;
 }

@@ -28,7 +28,8 @@ Director का निर्णय (1 जनवरी 2027):
 | `bootstrap.sh` | Cloud Shell setup, हर बार एक component और एक env: `--component core\|worker\|scheduler --env staging\|production`, default `plan` (APIs, Artifact Registry, service accounts, WIF, IAM, खाली secrets) |
 | `wif_policy.py` | WIF provider की condition/mapping और हर SA का एक `deploy_scope` (workflow + environment); bootstrap और offline test दोनों यही पढ़ते हैं |
 | `iam-before-after.md` | IAM/WIF की वर्तमान (audit) और लक्ष्य स्थिति, क्रमवार बदलाव, rollback, read-only सत्यापन (founder approval के लिए) |
-| `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy → `/live`, `/health` smoke test → विफल होने पर पिछली revision पर वापसी |
+| `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy (मौजूदा service पर `--no-traffic --tag candidate`) → candidate URL पर smoke (`/live`, `/health`, OIDC issuer) → `promote` से traffic (10 या 100) → विफल होने पर पिछली revision पर वापसी |
+| `cloud_run_traffic.py`, `core_smoke.py` | workflow के सहायक: serving revision/tag URL पढ़ना (read-only) और smoke test; offline test `backend/tests/test-gcp-cloud-run-traffic.py` |
 | `heavy-worker-runbook.md` | Heavy worker (private Cloud Run + Cloud Tasks): deploy, rollback, kill switch, benchmark |
 | `.github/workflows/deploy-heavy-worker-cloud-run.yml` | worker image build → digest deploy → identity smoke test (बिना identity वाला request reject) → auto rollback |
 | `.github/workflows/gcp-secrets.yml` | `seed-production`, `sync-github-dry-run`, `sync-github-apply` |
@@ -132,7 +133,21 @@ Core API के लिए Cloudflare R2 में अलग bucket और अल
 
 ### 7. फिर production
 
-Actions → **Deploy Core API to Cloud Run** → `production`। `production` environment पर आपकी approval लगेगी।
+Service पहले से हो तो हर deploy तीन अलग run में, हर run पर `production` environment की approval:
+
+| Run | Inputs | असर |
+| --- | --- | --- |
+| 1. Deploy | `promote=none` (डिफ़ॉल्ट) | image build, नई revision **बिना traffic** और tag `candidate` के साथ, tagged URL पर smoke। Traffic नहीं बदलता, tag अंत में हटता है। Summary में revision का नाम छपता है |
+| 2. Canary | `promote=10`, `promote_revision=<नाम>` | rebuild नहीं। Tag फिर लगता है, smoke दोबारा, नई revision को 10% और पिछली को 90%, फिर service URL पर smoke |
+| 3. पूरा | `promote=100`, `promote_revision=<नाम>` | वही जाँच, फिर 100% |
+
+Smoke test (`core_smoke.py`): `/live` और `/health` पर 200, और `/.well-known/openid-configuration` का `issuer` ठीक `https://api.nasven.com` (registry में production के `expected_issuer`)। Token/body कभी नहीं छपते। किसी भी विफलता पर workflow पिछली (traffic वाली) revision को 100% लौटाता है और tag हटाता है। एक-command rollback (summary में भी छपता है):
+
+```bash
+gcloud run services update-traffic nasven-core-api --region asia-south1 --to-revisions <पिछली-revision>=100
+```
+
+ध्यान: tag वाला URL production DB से जुड़ी नई revision तक जाता है और सेवा सार्वजनिक है, इसलिए tag केवल run के दौरान रहता है। पहली deploy (service न हो) पहले जैसी है: revision तुरंत 100% लेती है।
 
 Production सेवा सार्वजनिक (`--allow-unauthenticated`) है, पर application का अपना auth लागू रहता है।
 
@@ -146,7 +161,7 @@ Production सेवा सार्वजनिक (`--allow-unauthenticated`) 
 
 ## Rollback
 
-- **Deploy विफल होने पर:** workflow traffic अपने-आप पिछली revision पर लौटा देता है।
+- **Deploy या promote विफल होने पर:** workflow traffic अपने-आप पिछली (पहले traffic वाली) revision पर लौटा देता है और `candidate` tag हटा देता है।
 - **हाथ से:**
 
   ```bash
@@ -189,3 +204,8 @@ add nasven-system-github-sync-token
 - Core में `JOB_DISPATCH_MODE` अनसेट या `direct` रहने तक VPS वाला रास्ता ही चलता है।
 - `bootstrap.sh --component worker --env <env>` worker accounts, queue और IAM जोड़ता है (default plan, दोबारा चलाना सुरक्षित)। Worker runtime account को केवल उसी env की Core service पर `run.invoker` मिलता है (claim/callback)। Cloud Tasks API केवल `ENABLE_CLOUD_TASKS_API=1` देने पर चालू होती है।
 - हर cloud क़दम और उसके founder-approval points: `heavy-worker-runbook.md`।
+
+## Scheduler switch और LiveKit (C0)
+
+- `IN_PROCESS_SCHEDULER=on|off` (core `env.scheduler.ts`): outbox का in-process timer कौन चलाए। VPS पर डिफ़ॉल्ट `on` (आज जैसा)। Cloud Run (`PLATFORM=cloud-run`, `K_SERVICE`, `CLOUD_RUN_JOB`) और Workers पर हमेशा बंद; वहाँ `on` अनदेखा होकर चेतावनी देता है। अज्ञात मान पर timer बंद और startup warning (दोहरा लेखक नहीं)। `core-api-vars` में यह केवल `off` (या अनुपस्थित) स्वीकार होता है। Cutover पर VPS `.env` में `IN_PROCESS_SCHEDULER=off` और `docker compose up -d api` (केवल restart `.env` दोबारा नहीं पढ़ता), देखें `scheduler-runbook.md` §5।
+- `LIVEKIT_URL` `core-api-vars` में रहता है (LiveKit Cloud: `wss://<project>.livekit.cloud`); `validate_vars` इसमें host-allowlist नहीं लगाता। `env.ts` का production default `wss://livekit.nasven.com` केवल तब लगता है जब `LIVEKIT_URL` अनुपस्थित हो। `LIVEKIT_API_KEY/SECRET`, `JOB_CALLBACK_SECRET`, `JOB_RECONCILE_SECRET` तभी जुड़ते हैं जब Secret Manager में enabled version हो; नहीं हो तो छूटते हैं (cloud-tasks dispatch में JOB_* अनिवार्य)।

@@ -179,7 +179,7 @@ export const env = {
   PANEL_HELPER_PATH: process.env.PANEL_HELPER_PATH || '/usr/local/sbin/nasven-caddy-apply',
   PANEL_STATUS_FILE:
     process.env.PANEL_STATUS_FILE || '/var/nasven/panel/status.json',
-  // LiveKit WebRTC Configuration (In-House Dedicated VPS WebRTC Gateway)
+  // LiveKit: the wss://livekit.nasven.com default applies only when LIVEKIT_URL is unset; Cloud Run sets LiveKit Cloud in core-api-vars.
   LIVEKIT_URL:
     process.env.LIVEKIT_URL ||
     (process.env.NODE_ENV === 'production' ? 'wss://livekit.nasven.com' : 'ws://127.0.0.1:7880'),
