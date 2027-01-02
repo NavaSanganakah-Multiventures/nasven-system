@@ -113,7 +113,7 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 }
 ```
 
-**API change classification (Rule 27):** routes and methods are unchanged, but the response of `GET /api/v1/jobs` and `GET /api/v1/jobs/:job_id` loses `payload`, `result`, `error_message`, `org_id` and renames `job_type`/`created_at`/`output_file_id` to `type`/`createdAt`/`outputFileId`, and peers in the same organization no longer see each other's jobs. This is a security fix for PII exposure (birth details and private report links). No consumer of these routes exists in this repository (frontend, mobile, SDK). By the Rule 27 table this is response-semantics change, so the PR needs a Director decision on the classification; it is not claimed as `compatible` or `internal` here.
+**API change classification (Rule 27):** routes and methods are unchanged, but the response of `GET /api/v1/jobs` and `GET /api/v1/jobs/:job_id` loses `payload`, `result`, `error_message`, `org_id` and renames `job_type`/`created_at`/`output_file_id` to `type`/`createdAt`/`outputFileId`, and peers in the same organization no longer see each other's jobs. This is a security fix for PII exposure (birth details and private report links). One in-repo consumer exists: the admin jobs telemetry view (`frontend/apps/admin/lib/system-telemetry-api.ts` `listJobs`, `components/admin/views/jobs-telemetry-view.tsx`) still reads `job_type` and `error_message`, so it needs a follow-up change to the new DTO; no mobile or SDK consumer exists. By the Rule 27 table this is response-semantics change, so the PR needs a Director decision on the classification; it is not claimed as `compatible` or `internal` here.
 
 ---
 
