@@ -155,7 +155,7 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 
 ## 9. VPS retirement: घटक-वार लक्ष्य (Proposed, कोई live बदलाव नहीं)
 
-पूरी inventory, कारण, लागत, IAM, kill switch और rollback: [VPS retirement plan](../plan/vps-retirement-plan.md) (भाग 1) और [batch क्रम](../plan/vps-retirement-plan-batches.md) (भाग 2)। यह तालिका केवल **लक्ष्य** है, स्थिति **Planned**, हर कदम अलग संस्थापक approval के बाद। "VPS पर live" की पुष्टि इस PR में नहीं हुई (UNVERIFIED, plan §6.3)।
+पूरी inventory, कारण, लागत, IAM, kill switch और rollback: [VPS retirement plan](../plan/vps-retirement-plan.md) (भाग 1), [लागत/IAM/rollback](../plan/vps-retirement-plan-costs.md) (भाग 1ख), [batch क्रम](../plan/vps-retirement-plan-batches.md) (भाग 2) और [delete checklist, cleanup, जोखिम](../plan/vps-retirement-plan-closeout.md) (भाग 3)। यह तालिका केवल **लक्ष्य** है, स्थिति **Planned**, हर कदम अलग संस्थापक approval के बाद। "VPS पर live" की पुष्टि इस PR में नहीं हुई (UNVERIFIED, plan §6.3)।
 
 | VPS घटक | Proposed लक्ष्य | एकमात्र platform |
 |---|---|---|

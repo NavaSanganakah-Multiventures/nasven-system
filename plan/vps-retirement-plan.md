@@ -1,7 +1,7 @@
 # VPS खाली करने की योजना (भाग 1): inventory और प्रति-सेवा platform निर्णय
 
 **स्थिति:** PLAN ONLY। इस फ़ाइल से कोई cloud, VPS, DNS, IAM, secret या खर्च नहीं बदलता। हर live कदम अलग Director approval के बाद ही चलेगा (exact diff दिखाकर)।
-**तारीख:** 2027-01-02। **आधार:** `main` @ `dd29c094`। **भाग 2:** [vps-retirement-plan-batches.md](vps-retirement-plan-batches.md) (batch क्रम, VPS delete checklist, code cleanup, जोखिम और निर्णय)।
+**तारीख:** 2027-01-02। **आधार:** `main` @ `dd29c094`। **अन्य भाग:** [1ख लागत/IAM/rollback](vps-retirement-plan-costs.md), [2 batch क्रम](vps-retirement-plan-batches.md), [3 delete checklist, cleanup, जोखिम](vps-retirement-plan-closeout.md)।
 **भाषा और सीमा:** इसमें कोई secret, token, IP, project/org number, पूरा service-account email या PAN/TAN नहीं है, और न जोड़ा जाए ([Rule 19](../rules/19-no-secrets-in-repo.md), [Rule 24](../rules/24-github-actions-secrets-mandatory.md))।
 
 ## 0. सार और प्रमाण-चिह्न
@@ -15,7 +15,7 @@
 | (A) | 2027-01-02 का read-only audit (`F-xx` क्रमांक), repo के बाहर रखा गया |
 | (H) | 2027-01-01 का handoff, आज दोबारा सत्यापित नहीं |
 | (F) | संस्थापक का कथन, राशि/तारीख अनसत्यापित |
-| **UNVERIFIED** | live स्थिति अज्ञात; बंद करने की विधि भाग 2 §6 में |
+| **UNVERIFIED** | live स्थिति अज्ञात; बंद करने की विधि भाग 3 §6 में |
 
 **मुख्य निष्कर्ष (सारांश):**
 
@@ -24,7 +24,7 @@
 3. `main` में heavy-worker + Cloud Tasks और Cloud Scheduler का code और runbook merge हैं (merge `b1312f4a`, `124e2418`), पर **कुछ deploy नहीं हुआ** ((G): Cloud Run पर केवल `nasven-core-api`, Jobs 0, Scheduler jobs 0)।
 4. **कोई VPS घटक Catalyst AppSail की कसौटी पर खरा नहीं उतरता** (§2.3)। इसलिए VPS हटाने में Catalyst की कोई अनिवार्य भूमिका नहीं है। QuickML अलग AI-कार्य है (default OFF) और VPS retirement से बंधा नहीं।
 5. सबसे कठिन: LiveKit/coturn/Asterisk (UDP, सेवा ही VPS पर) और Cowork LangGraph (Cloud Run पर जाने से पहले runtime चुनना बाक़ी)।
-6. Rule 08 सीमा (400 पंक्ति, 8 फ़ाइल) इस दस्तावेज़ से पार होती है (दो plan फ़ाइलें + SERVICE-MAP)। सुझाव: PR विभाजित करें (भाग 1 + SERVICE-MAP अलग, भाग 2 अलग) या संस्थापक का लिखित अपवाद लें। निर्णय संस्थापक का।
+6. **Rule 08 (400 पंक्ति, 8 फ़ाइल) और विभाजन:** पूरी योजना एक PR में रखने से सीमा पार होती, इसलिए सामग्री 4 फ़ाइलों में बाँटी गई (भाग 1, 1ख, 2, 3; हर एक 45 से 215 पंक्ति) और कुल 5 फ़ाइलें बदली हैं (SERVICE-MAP सहित)। यह एक local commit है। Push के समय **क्रमबद्ध (stacked) PR** बनें, हर एक 400 पंक्ति से नीचे: PR-A = भाग 1 + SERVICE-MAP (लगभग 200 पंक्ति), PR-B = भाग 1ख + भाग 2 (लगभग 255), PR-C = भाग 3 (लगभग 100)। फ़ाइलों के बीच लिंक हैं, इसलिए PR इसी क्रम में merge हों। यदि संस्थापक एक PR चाहें तो Rule 08 का उनका **लिखित अपवाद** चाहिए (निर्णय संस्थापक का)।
 
 ## 1. VPS की पूरी inventory
 
@@ -109,28 +109,9 @@ VPS = AWS Lightsail (2 vCPU, 2 GB RAM, 60 GB SSD, प्रति माह $12 
 | V31 | Worker secrets sync | **हटाना** (retired Worker) | उद्देश्य समाप्त | अलग cleanup PR |
 | V32-V33 | images, ledger | **VPS के साथ हटेगा**; अंतिम encrypted snapshot पहले | कोई सेवा नहीं | B14 |
 
-### 2.2 लागत, डेटा/secret सीमा, IAM, kill switch, rollback (ID से जुड़ी)
+### 2.2 लागत, डेटा/secret सीमा, IAM, kill switch, rollback
 
-लागत की सभी संख्याएँ **गणना/मान्यता** हैं ([catalyst-quickml-cost-and-eval.md](catalyst-quickml-cost-and-eval.md) §1.4 की दरें; 85 INR/USD मान्यता), जब तक स्रोत न लिखा हो। वास्तविक खर्च पहले 30 दिन budget और billing export से मापा जाएगा। Credits: Google GenAI trial लगभग ₹90,000 और Catalyst लगभग ₹1 लाख (8 माह) संस्थापक के कथन हैं (F), दायरा/तारीख अनसत्यापित। **ख़ास चेतावनी:** GenAI trial credits Cloud Run/Cloud Tasks पर लगते हैं या केवल Gemini/Vertex पर, यह UNVERIFIED है। इसलिए Cloud Run का खर्च credits के बिना भी सहने योग्य होना चाहिए; budget अभी केवल ₹2000 alert है और खर्च रोकता नहीं ((A) F-14)।
-
-| ID | लागत अनुमान (गणना, मान्यता) | डेटा/secret सीमा | IAM (identity matrix पंक्ति) | Kill switch | Rollback |
-|---|---|---|---|---|---|
-| V01 | min 0: idle ₹0। min 1 (1 vCPU, 1 GiB): 2,592,000 s x $0.000005 = $12.96 (लगभग ₹1,100) प्रति माह, free tier से पहले। तुलना: VPS $12 प्रति माह (README:44) | Runtime secrets केवल Secret Manager में, pinned version; PII API के भीतर | `nasven-core-prod-run` (केवल अपने 28 secrets, per-secret), `nasven-core-prod-deploy` (सिर्फ़ अपनी service, `iam-before-after.md` After तालिका) | Cloudflare में `api` record पुराने लक्ष्य पर; Cloud Run traffic 0% | DNS/Worker route पुराने VPS लक्ष्य पर (rollback window में VPS चालू) |
-| V02 | एक PDF: 20 s x 2 vCPU x $0.000024 + 20 s x 4 GiB x $0.0000025 = $0.0012 (लगभग ₹0.10); 20 s **मान्यता**, मापना B6 का काम। Free tier लगभग 4,500 ऐसी रिपोर्ट | PDF R2 private में (कभी overwrite नहीं), worker को केवल 3 Core secrets + अपने | `nasven-worker-prod-run`, `nasven-worker-prod-deploy` (`iam-before-after.md` तालिका, पंक्ति 75-82); Core runtime को worker पर `run.invoker`, queue पर `enqueuer` | Core में `JOB_DISPATCH_MODE` बदलकर `direct` (VPS worker); Tasks queue pause | `JOB_DISPATCH_MODE=direct`, पुरानी revision पर traffic (`heavy-worker-runbook.md:4-5`) |
-| V03 | Job: मिनटों का उपयोग, लगभग शून्य (गणना) | केवल migration DB-URL secret; runtime secrets नहीं | नया `migration` SA (`cloud-and-github` identity matrix (A) में "Migration Job SA") | Job का scheduler/trigger न होना (manual only) | forward-fix; पहले Neon branch/backup |
-| V04 | Cloudflare plan के भीतर (प्रकाशित दर UNVERIFIED); VPS हटने से Caddy खर्च शून्य | TLS keys Cloudflare के पास, origin certs हटेंगे | DNS token न्यूनतम (Zone.DNS edit, केवल ज़रूरी zone) | DNS proxy बंद कर पुराने origin पर | domain-wise पुराना DNS record (TTL कम करके) |
-| V05 | शून्य (बचत) | tunnel token revoke | `TUNNEL_TOKEN` | tunnel बंद | tunnel फिर चालू (window में) |
-| V09 | Neon branch: योजना-निर्भर (UNVERIFIED); Cloud Run staging min 0 = idle ₹0 | masked/synthetic डेटा, prod क्लोन नहीं | `nasven-core-staging-run/deploy` | service delete | service delete, branch delete |
-| V11 | R2: भंडारण = आकार x दर; आकार UNVERIFIED (Q4), दर Cloudflare की प्रकाशित (मान्यता, जाँच बाक़ी)। उदाहरण सूत्र: 50 GB x दर | private prefix public नहीं; bucket-scoped token; presigned URL छोटी अवधि | Core runtime के पास केवल इस bucket का scoped credential (Secret Manager में) | R2 token revoke / read-only | vault पुराने VPS पर read-only प्रति रखी जाए (window तक) |
-| V12 | 2 jobs, 3 free jobs के भीतर: $0 (गणना, `catalyst-quickml-cost-and-eval.md` §1.4.3) | payload में secret नहीं; OIDC | `nasven-scheduler-prod` (केवल `run.invoker` Core पर) | `gcloud scheduler jobs pause` | jobs pause; VPS timer वापस (`SCHEDULER_AUTH=secret` केवल VPS पर) |
-| V13 | Job: मिनटों का उपयोग (गणना); R2 भंडारण दर x dump आकार (Neon डेटा आकार UNVERIFIED); AWS S3 वैकल्पिक, UNVERIFIED | dump AES-256 से ही बाहर जाए; passphrase अलग secret में; दो identities (writer केवल लिखे, restore केवल पढ़े) | Backup writer / Restore verifier (identity matrix (A)) | Job का trigger हटाना | पुराना systemd timer VPS पर window तक चलता रहे |
-| V14 | Cloud Monitoring/Logging दरें UNVERIFIED (free allotment के भीतर अपेक्षित); log retention 30 से 90 दिन पर छोटा खर्च (A) F-19 | logs में PII/secret redact | Monitoring writer केवल Cloud Run का अपना; alert channel में केवल ईमेल/Chat (संस्थापक चुनेगा) | policy disable | policy delete |
-| V15 | शून्य (बचत); free-tier host | कोई prod secret नहीं | लागू नहीं | लागू नहीं | host रुका रहे जब तक नया uptime सिद्ध न हो |
-| V18 | LiveKit Cloud: 5,000 participant-minute allowance; शिक्षक+शिक्षार्थी 2 x 60 min x 30 दिन = 3,600 (`plan/stateless-compute.md:120`); पार होने पर शुल्क दर UNVERIFIED | room token Core में बनता, केवल room-scoped token client को; recording बंद | Core runtime के पास LiveKit API key/secret (Secret Manager, अभी 0 versions) | Core में LiveKit feature flag बंद | स्थगित स्थिति (feature बंद) |
-| V21 | Cloud Run min 0 idle ₹0; सक्रिय समय दरें V02 वाली; लंबे SSE run पर request timeout 300 s की सीमा जाँचनी होगी (UNVERIFIED) | checkpoint Neon में, उपयोगकर्ता की AI keys Core में encrypted, graph सेवा में नहीं | नया Cowork runtime SA (private, केवल Core को invoker) | Core में `COWORK_LANGGRAPH_URL` खाली (feature बंद) | URL फिर Oracle पर (window में Oracle चालू) |
-| V22 | Cloud Run CPU service: 2 GB RAM पर सक्रिय समय दर (गणना बाक़ी); या Oracle बंद = बचत | model R2 private bucket में | लागू नहीं | service delete | model R2 में सुरक्षित, फिर से खड़ा किया जा सकता है |
-| V24 | Zoho Mail योजना में शामिल (Zoho plan; दर UNVERIFIED) | credentials Secret Manager, कभी log में नहीं | Core runtime केवल अपने mail secrets | mail adapter `simulated` | पुराना SMTP host (window में) |
-| V25 | शून्य (वही hostname) | webhook secret Secret Manager | लागू नहीं | payment provider में webhook disable | DNS वापस पुराने origin पर |
+सभी 33 ID के लिए पंक्तियाँ अलग फ़ाइल में हैं (Rule 08 के कारण): [vps-retirement-plan-costs.md](vps-retirement-plan-costs.md) (भाग 1ख)।
 
 ### 2.3 AppSail कसौटी का माप: VPS के कौन-से कार्य क्यों नहीं
 
