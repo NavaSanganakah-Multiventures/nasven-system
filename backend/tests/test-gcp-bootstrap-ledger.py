@@ -214,7 +214,14 @@ check('worker: ENABLE_CLOUD_TASKS_API=1 enables it', any('cloudtasks.googleapis.
 stale = f'principalSet://iam.googleapis.com/{POOL}/attribute.repository/x/y'
 done, calls = boot('--component', 'core', '--env', 'staging', policy=stale)
 check('plan reports a stale repository-wide binding and removes nothing',
-      'STALE' in done.stdout and not mutating(calls) and not any('remove-iam-policy-binding' in c or 'set-iam-policy' in c for c in calls))
+      'STALE' in done.stdout and not mutating(calls) and not any('remove-iam-policy-binding' in c or 'set-iam-policy' in c for c in calls)
+      and 'remove-iam-policy-binding' not in done.stdout)
+done, calls = boot('--component', 'worker', '--env', 'production', 'apply', existing=EXIST_ALL_SVC, policy=stale)
+check('apply with stale bindings reports them and never removes or overwrites a policy',
+      done.returncode == 0 and 'STALE' in done.stdout
+      and not any('remove-iam-policy-binding' in c or 'set-iam-policy' in c for c in calls))
+check('stale report does not print the project number', '424242424242' not in ''.join(
+    l for l in done.stdout.splitlines() if l.startswith('STALE')))
 
 if FAILS:
     print(f'\n{len(FAILS)} failed')
