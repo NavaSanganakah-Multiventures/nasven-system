@@ -16,6 +16,8 @@ Subcommands
   worker-render   --env E --vars-file F --env-file OUT
                validate the worker JSON, write its env-vars YAML, print pinned --set-secrets
   scheduler-settings --env E           Cloud Scheduler settings and JOB=... lines (no secrets)
+  scheduler-core-check --env E --url U  (stdin: Core service containers JSON) fail unless Core has
+                                       SCHEDULER_AUTH=oidc and the audience and account the jobs use
   scheduler-audience --env E --url U   validate the Core URL used as OIDC audience, print the Core
                                        variables JSON (SCHEDULER_AUTH, audience, account email)
 """
@@ -195,6 +197,29 @@ def scheduler_core_vars(data, env, url):
         'SCHEDULER_OIDC_AUDIENCE': scheduler_audience(data, env, url),
         'SCHEDULER_INVOKER_SA': scheduler_settings(data, env)['SCHEDULER_SA'],
     }
+
+
+def scheduler_core_check(data, env, url, doc):
+    """Problems (empty list = ok) between the Core service's deployed variables and what the scheduler
+    jobs will send. `doc` is the JSON of the service's containers (gcloud run services describe).
+    Only names and the three non-secret scheduler values are compared; nothing is printed from the doc."""
+    want = scheduler_core_vars(data, env, url)
+    have = {}
+    try:
+        containers = json.loads(doc)['spec']['template']['spec']['containers']
+        for container in containers:
+            for item in container.get('env') or []:
+                if isinstance(item, dict) and 'value' in item:
+                    have[item.get('name')] = str(item['value']).strip()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ['the Core service configuration could not be read']
+    problems = []
+    if have.get('SCHEDULER_AUTH', '').lower() != want['SCHEDULER_AUTH']:
+        problems.append('SCHEDULER_AUTH is not oidc on the Core service')
+    for key in ('SCHEDULER_OIDC_AUDIENCE', 'SCHEDULER_INVOKER_SA'):
+        if have.get(key) != want[key]:
+            problems.append(f'{key} on the Core service is missing or differs from {want[key]}')
+    return problems
 
 
 def scheduler_jobs(data, env):
@@ -528,7 +553,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
                                             'worker-settings', 'worker-render', 'scheduler-settings',
-                                            'scheduler-audience'])
+                                            'scheduler-audience', 'scheduler-core-check'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
     parser.add_argument('--url')
@@ -561,6 +586,13 @@ def main(argv=None):
             print(f'JOB={line}')
     elif args.command == 'scheduler-audience':
         print(json.dumps(scheduler_core_vars(data, args.env, args.url), indent=2))
+    elif args.command == 'scheduler-core-check':
+        problems = scheduler_core_check(data, args.env, args.url, sys.stdin.read())
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            raise SystemExit(1)
+        print('core scheduler variables ok')
     elif args.command == 'worker-render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('worker-render needs --vars-file and --env-file')

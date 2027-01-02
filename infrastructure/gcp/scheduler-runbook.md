@@ -99,7 +99,7 @@ Order matters. Run only what is approved. Core must already run on Cloud Run.
      --url "$(gcloud run services describe nasven-core-api --region asia-south1 --format='value(status.url)')"
    ```
 
-   Empty or malformed URLs (no `https`, path, trailing slash, whitespace) fail. Output keys are `SCHEDULER_AUTH`, `SCHEDULER_OIDC_AUDIENCE`, `SCHEDULER_INVOKER_SA`, the exact names `env.scheduler.ts` reads and the registry lists as optional Core variables (`backend/tests/test-gcp-scheduler-bootstrap.py` checks all three agree). `SCHEDULER_INVOKER_SUB` is added by hand (section 2). `SCHEDULER_TICK_SECRET` is deliberately not in the registry: it is only for the explicit `secret` mode on a VPS, which Core refuses on Cloud Run, so no Cloud Run secret or variable should carry it.
+   Empty or malformed URLs (no `https`, path, trailing slash, whitespace) fail. Output keys are `SCHEDULER_AUTH`, `SCHEDULER_OIDC_AUDIENCE`, `SCHEDULER_INVOKER_SA`, the exact names `env.scheduler.ts` reads and the registry lists as optional Core variables (`backend/tests/test-gcp-scheduler-bootstrap.py` checks all three agree). `SCHEDULER_INVOKER_SUB` is printed separately by the same run (read from the account's unique id once the account exists) and is set by hand (section 2). `SCHEDULER_TICK_SECRET` is deliberately not in the registry: it is only for the explicit `secret` mode on a VPS, which Core refuses on Cloud Run, so no Cloud Run secret or variable should carry it.
 
 4. **[FOUNDER APPROVAL]** Point Core at OIDC. Add a new version of `nasven-system-<env>-core-api-vars` with the variables from step 3, keeping the existing required keys, then run **Deploy Core API to Cloud Run**. Do this while the jobs are still paused. Until this deploy `SCHEDULER_AUTH` is unset and Core answers every scheduler call with 503.
 
@@ -118,7 +118,7 @@ Order matters. Run only what is approved. Core must already run on Cloud Run.
    ACTIVATE_CONFIRM=production bash infrastructure/gcp/bootstrap.sh --component scheduler --env production --activate apply
    ```
 
-   It refuses if a job is missing or in an unexpected state, and checks each resumed job is `ENABLED`. For a stepwise start use the manual commands in section 5 (tick first, reconcile after it is healthy). Staging first if it is created; production only after the founder approves.
+   It also reads the Core service and refuses unless it runs with `SCHEDULER_AUTH=oidc` and the audience and account the jobs use (otherwise every tick would be a 503). It refuses if a job is missing or in an unexpected state, and checks each resumed job is `ENABLED`. For a stepwise start use the manual commands in section 5 (tick first, reconcile after it is healthy). Staging first if it is created; production only after the founder approves.
 
 ## 5. Operations
 

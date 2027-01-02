@@ -290,6 +290,15 @@ scheduler_main() {
   runq() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@" >/dev/null; fi; }
   die() { echo "ERROR: $*" >&2; exit 1; }
   job_state() { gcloud scheduler jobs describe "$1" --location="$2" --format='value(state)'; }
+  # Unique id of the scheduler account: the `sub` of its tokens. Read only; empty until the account exists.
+  emit_sub() {
+    local sub
+    if sub="$(gcloud iam service-accounts describe "$s_sa" --format='value(uniqueId)' 2>/dev/null)" && [[ "$sub" =~ ^[0-9]{10,30}$ ]]; then
+      echo "SCHEDULER_INVOKER_SUB=$sub   (optional Core variable: also binds the token sub, so a recreated account with this email is refused)"
+    else
+      echo "SCHEDULER_INVOKER_SUB: account not readable yet. After apply: gcloud iam service-accounts describe $s_sa --format='value(uniqueId)'"
+    fi
+  }
   SCH() { $HELPER scheduler-settings --env "$1" | sed -n "s/^$2=//p"; }
   local never="0 0 29 2 *"   # a schedule that cannot fire in practice, only used between create and pause
   if [[ "$(SCH "$ENVN" DEFAULT_ENABLED)" != true && "${ENABLE_STAGING_SCHEDULER:-0}" != 1 ]]; then
@@ -319,6 +328,7 @@ scheduler_main() {
   # The audience is exactly this URL; an empty or malformed one stops here.
   core_vars="$($HELPER scheduler-audience --env "$ENVN" --url "$core_url")" || die "Core URL '$core_url' is not a valid OIDC audience"
   echo "audience and identity (Core variables, non-secret): $(echo "$core_vars" | tr -d '\n ')"
+  emit_sub
 
   local jobs=() line
   while IFS= read -r line; do jobs+=("$line"); done < <($HELPER scheduler-settings --env "$ENVN" | sed -n 's/^JOB=//p')
@@ -327,7 +337,11 @@ scheduler_main() {
   if [[ "$ACTIVATE" == 1 ]]; then
     # Separate approved step: resume only. No account, binding, create or update.
     echo "-- activate (resume only)"
-    local name state
+    local name state core_doc
+    # Core must already run with oidc and this audience and account; otherwise every tick is a 503.
+    core_doc="$(gcloud run services describe "$s_core" --region="$REGION" --format=json)" || die "cannot read Cloud Run service $s_core. Nothing was resumed."
+    printf '%s' "$core_doc" | $HELPER scheduler-core-check --env "$ENVN" --url "$core_url" >/dev/null ||
+      die "Core service $s_core is not configured for scheduler OIDC (see above). Set the Core variables, redeploy, then retry. Nothing was resumed."
     for line in "${jobs[@]}"; do
       name="${line%%|*}"
       exists gcloud scheduler jobs describe "$name" --location="$s_loc" || die "job $name does not exist; run the normal apply first. Nothing was resumed."

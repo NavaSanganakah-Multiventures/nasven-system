@@ -40,9 +40,14 @@ elif argv[:3] == ['run', 'services', 'describe']:
         sys.stderr.write('ERROR: PERMISSION_DENIED: caller lacks run.services.get\\n'); sys.exit(1)
     if argv[3] not in cfg.get('cores', {}):
         sys.stderr.write('ERROR: NOT_FOUND: Cannot find service [%s]\\n' % argv[3]); sys.exit(1)
-    print(cfg['cores'][argv[3]])
+    if any(a.startswith('--format=json') for a in argv):
+        print(json.dumps(cfg['core_docs'][argv[3]]) if argv[3] in cfg.get('core_docs', {}) else 'not json')
+    else:
+        print(cfg['cores'][argv[3]])
 elif argv[:3] == ['iam', 'service-accounts', 'describe']:
     if argv[3] in st['sas']:
+        if '--format=value(uniqueId)' in argv:
+            print(cfg.get('unique_id', '108374562910293847561'))
         lag = st['lag'].get(argv[3], 0)
         if lag > 0:
             st['lag'][argv[3]] = lag - 1; save(); sys.exit(1)
@@ -102,9 +107,18 @@ def svc(env):
     return DATA['environments'][env]['service']
 
 
+def core_doc(env, **over):
+    """Core service containers JSON as gcloud prints it, with the variables the jobs need (override to break)."""
+    vals = {'SCHEDULER_AUTH': 'oidc', 'SCHEDULER_OIDC_AUDIENCE': URLS[svc(env)], 'SCHEDULER_INVOKER_SA': sa(env), 'NODE_ENV': 'production'}
+    vals.update(over)
+    env_list = [{'name': k, 'value': v} for k, v in vals.items() if v is not None]
+    return {'spec': {'template': {'spec': {'containers': [{'env': env_list}]}}}}
+
+
 def run(env, *args, apis=True, cores=None, jobs=None, sas=(), flag=True, fake=None, extra_env=None):
     cfg = {'apis': ['cloudscheduler.googleapis.com'] if apis else [],
-           'cores': URLS if cores is None else cores}
+           'cores': URLS if cores is None else cores,
+           'core_docs': {svc(e): core_doc(e) for e in ('staging', 'production')}}
     cfg.update(fake or {})
     with tempfile.TemporaryDirectory() as tmp:
         bindir = Path(tmp) / 'bin'
@@ -283,6 +297,27 @@ done, ev, _ = run('production', '--activate', 'apply', extra_env={'ACTIVATE_CONF
 check('--activate honours the same preflight', done.returncode == 1 and not mutating(ev))
 out = subprocess.run(['bash', str(BOOT), '--component', 'core', '--env', 'staging', '--activate'], capture_output=True, text=True)
 check('--activate is refused for other components', out.returncode == 2)
+
+# 9b. Activation checks that Core is configured for OIDC before resuming anything.
+act = dict(extra_env={'ACTIVATE_CONFIRM': 'production'}, jobs={n: 'PAUSED' for n in names('production')})
+for label, over in (('SCHEDULER_AUTH unset', {'SCHEDULER_AUTH': None}), ('secret mode', {'SCHEDULER_AUTH': 'secret'}),
+                    ('wrong audience', {'SCHEDULER_OIDC_AUDIENCE': 'https://other.a.run.app'}),
+                    ('audience unset', {'SCHEDULER_OIDC_AUDIENCE': None}), ('wrong account', {'SCHEDULER_INVOKER_SA': 'x@y.iam.gserviceaccount.com'})):
+    for mode in (['--activate'], ['--activate', 'apply']):
+        docs = {svc('production'): core_doc('production', **over)}
+        done, ev, final = run('production', *mode, fake={'core_docs': docs}, **act)
+        check(f'{" ".join(mode)}: Core with {label} refuses, resumes nothing',
+              done.returncode == 1 and not mutating(ev) and all(v['state'] == 'PAUSED' for v in final.values()) and 'not configured' in done.stderr)
+done, ev, _ = run('production', '--activate', 'apply', fake={'core_docs': {}}, **act)
+check('--activate with an unreadable Core configuration resumes nothing', done.returncode == 1 and not mutating(ev))
+
+# 9c. The token sub (account unique id) is printed, read only, so Core can bind it.
+done, ev, _ = run('production', 'apply', sas=[sa('production')], fake={'unique_id': '111222333444555666777'})
+check('apply prints SCHEDULER_INVOKER_SUB from the account unique id', 'SCHEDULER_INVOKER_SUB=111222333444555666777' in done.stdout and allowed_writes('production', ev))
+done, ev, _ = run('production', fake={'unique_id': 'not-a-number'}, sas=[sa('production')])
+check('a malformed unique id is never printed as a value', 'SCHEDULER_INVOKER_SUB=' not in done.stdout and 'uniqueId' in done.stdout)
+done, ev, _ = run('production')
+check('plan before the account exists says how to read the sub', done.returncode == 0 and 'SCHEDULER_INVOKER_SUB:' in done.stdout and not mutating(ev))
 
 # 10. Registry, Core variables and env.scheduler.ts agree; WIF needs no scheduler scope.
 sys.path.insert(0, str(ROOT / 'infrastructure/gcp'))
