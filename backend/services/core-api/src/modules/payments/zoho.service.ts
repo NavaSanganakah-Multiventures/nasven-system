@@ -6,8 +6,9 @@
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
-import { grantPlanToUser } from './entitlement.service';
+import { activateZohoPlan } from './zoho.plan-activation';
 import { recordBillingReceipt } from './billing-receipt';
+import { DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
 import { verifyZohoCallbackSignature, zohoConfigured, zohoPayments } from './zoho.client';
 
 export interface ZohoCreatedSession {
@@ -24,8 +25,6 @@ export interface ZohoCreatedSession {
   isTestMode: boolean;
 }
 
-const PERIOD_DAYS: Record<string, number> = { daily: 1, weekly: 7, monthly: 30, quarterly: 90, yearly: 365 };
-
 function newRef(prefix: string): string {
   return `${prefix}_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
 }
@@ -41,13 +40,14 @@ async function provisionZohoSession(params: {
   amountPaise: number;
   currency: string;
   notes?: Record<string, unknown>;
+  reportUnits?: number;
   metaData: Array<{ key: string; value: string }>;
 }): Promise<ZohoCreatedSession> {
   const referenceNumber = newRef(params.kind === 'plan' ? 'zsub' : 'zord');
   const inserted = await db.query<{ id: string }>(
     `INSERT INTO zoho_payment_sessions
-       (org_id, user_id, product_kind, product_ref, plan_code, amount_paise, currency, reference_number, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+       (org_id, user_id, product_kind, product_ref, plan_code, amount_paise, currency, reference_number, notes, entitlement_units_total)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
      RETURNING id`,
     [
       params.orgId ?? null,
@@ -59,6 +59,7 @@ async function provisionZohoSession(params: {
       params.currency,
       referenceNumber,
       JSON.stringify(params.notes ?? {}),
+      params.reportUnits ?? DEFAULT_REPORT_UNITS,
     ]
   );
   const rowId = inserted.rows[0].id;
@@ -128,7 +129,7 @@ export async function createZohoReportSession(input: { userId: string; orgId?: s
   if (!zohoConfigured()) throw new Error('Zoho Payments is not configured');
 
   const prodRes = await db.query(
-    `SELECT product_code, name, description, amount_paise, currency FROM payment_products WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
+    `SELECT product_code, name, description, amount_paise, currency, notes FROM payment_products WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
     [input.productCode]
   );
   const product = prodRes.rows[0];
@@ -144,6 +145,7 @@ export async function createZohoReportSession(input: { userId: string; orgId?: s
     description: String(product.description || product.name),
     amountPaise: Number(product.amount_paise),
     currency: String(product.currency || 'INR'),
+    reportUnits: reportUnitsFromNotes(product.notes),
     metaData: [
       { key: 'product_code', value: input.productCode },
       { key: 'user_id', value: input.userId },
@@ -165,38 +167,20 @@ export async function activatePaidZohoSession(input: {
   const row = res.rows[0];
   if (!row) throw new Error('Zoho payment session not found');
 
-  await db.query(
+  // Never revive a REFUNDED session: a late or out-of-order paid event changes nothing
+  // and fires no side effects (plan grant, receipt).
+  const marked = await db.query(
     `UPDATE zoho_payment_sessions
         SET status = 'PAID',
             zoho_payment_id = COALESCE(zoho_payment_id, $2),
             updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1`,
+      WHERE id = $1 AND status <> 'REFUNDED'
+      RETURNING id`,
     [row.id, input.paymentId]
   );
+  if (!marked.rows[0]) return { kind: String(row.product_kind), code: String(row.plan_code || row.product_ref || ''), planActivated: false };
 
-  let planActivated = false;
-  if (row.product_kind === 'astrology_plan' && row.plan_code && row.user_id) {
-    const days = PERIOD_DAYS[String(row.period || 'monthly')] ?? 30;
-    const now = new Date();
-    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-    const externalId = `zoho_${String(row.zoho_session_id || row.id)}`.slice(0, 60);
-
-    await db.query(
-      `INSERT INTO razorpay_subscriptions
-         (org_id, user_id, plan_code, razorpay_subscription_id, status, total_count, paid_count,
-          current_start, current_end, gateway, last_payment_id)
-       VALUES ($1, $2, $3, $4, 'ACTIVE', 1, 1, $5, $6, 'ZOHO', $7)
-       ON CONFLICT (razorpay_subscription_id) DO UPDATE SET
-         status = 'ACTIVE',
-         paid_count = GREATEST(razorpay_subscriptions.paid_count, 1),
-         last_payment_id = EXCLUDED.last_payment_id,
-         current_start = COALESCE(razorpay_subscriptions.current_start, EXCLUDED.current_start),
-         current_end = COALESCE(razorpay_subscriptions.current_end, EXCLUDED.current_end),
-         updated_at = CURRENT_TIMESTAMP`,
-      [row.org_id ?? null, row.user_id, row.plan_code, externalId, now.toISOString(), end.toISOString(), input.paymentId]
-    );
-    planActivated = await grantPlanToUser(String(row.user_id), String(row.plan_code));
-  }
+  const planActivated = await activateZohoPlan(row, input.paymentId);
 
   void recordBillingReceipt({
     userId: row.user_id ? String(row.user_id) : null,

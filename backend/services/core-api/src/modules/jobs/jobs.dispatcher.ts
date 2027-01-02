@@ -17,10 +17,11 @@
  * delivers to the worker's synchronous /internal/jobs/run endpoint.
  */
 
-import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { getDispatchMode } from '../../core/config/env.jobs';
 import { enqueueCloudTask } from './jobs.cloudtasks';
+import { jobsTransaction } from './jobs.tx';
+import { returnReportUnit } from '../payments/entitlement.units';
 
 export interface WorkerJob {
   jobId: string;
@@ -58,14 +59,19 @@ async function attemptDispatch(job: WorkerJob): Promise<boolean> {
 
 async function markDispatchFailed(jobId: string, reason: string): Promise<void> {
   try {
-    await db.query(
-      `UPDATE system_jobs
-          SET status = 'FAILED',
-              error_message = $2,
-              updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND status = 'PENDING'`,
-      [jobId, reason]
-    );
+    // The FAILED write and the unit return commit together (returned once, see entitlement.units.ts).
+    await jobsTransaction(async q => {
+      const failed = await q(
+        `UPDATE system_jobs
+            SET status = 'FAILED',
+                error_message = $2,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1 AND status = 'PENDING'
+          RETURNING id`,
+        [jobId, reason]
+      );
+      if (failed.rows[0]) await returnReportUnit(q, jobId);
+    });
   } catch (err: any) {
     console.warn(`[JOBS] could not mark job ${jobId} FAILED: ${err?.message || err}`);
   }

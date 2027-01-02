@@ -80,15 +80,16 @@ export async function revokePlanForUser(
   return true;
 }
 
-/** True when the user has a paid order for this product. */
+/** True when the user has a paid, not refunded order for this product. It does
+ * not consume a unit and does not check that one is left (createReportJob does). */
 export async function hasPurchasedProduct(userId: string, productCode: string): Promise<boolean> {
   const res = await db.query(
     `SELECT id FROM razorpay_orders
-      WHERE user_id = $1 AND product_ref = $2 AND status = 'PAID'
+      WHERE user_id = $1 AND product_ref = $2 AND status = 'PAID' AND refunded_at IS NULL
       UNION ALL
       SELECT id FROM zoho_payment_sessions
       WHERE user_id = $1 AND product_ref = $2 AND product_kind = 'astrology_report'
-        AND status = 'PAID'
+        AND status = 'PAID' AND refunded_at IS NULL
       LIMIT 1`,
     [userId, productCode]
   );

@@ -4,6 +4,7 @@
  */
 import type { DbQueryResult } from '../../core/adapters/db';
 import { assertFence, CallbackRejected, checkOutput } from './jobs.callback-guard';
+import { reconsumeReportUnit, returnReportUnit } from '../payments/entitlement.units';
 
 type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
 export type CallbackTransaction = <T>(work: (q: Query) => Promise<T>) => Promise<T>;
@@ -78,6 +79,15 @@ async function insertMedia(q: Query, job: Record<string, any>, result: Record<st
  * stored row, a different checksum is rejected. FAILED may become COMPLETED only
  * with the valid token (the reconciler clears it, so a late success after the
  * sweep is rejected).
+ *
+ * Report units: every write of FAILED (worker failure and the OWNER_NOT_RESOLVABLE
+ * downgrade) returns the job's unit in the SAME transaction (returnReportUnit,
+ * once, guarded by entitlement_returned_at). A valid token can still turn a
+ * FAILED job into COMPLETED; if its unit was already returned, the unit is taken
+ * again from the same payment first. If that payment is refunded or has no unit
+ * left, the callback is rejected (409 ENTITLEMENT_RETURNED), the transaction rolls
+ * back and the job stays FAILED, so a returned unit can never buy a free PDF.
+ * COMPLETED never returns a unit.
  */
 export async function finalizeWorkerCallback(transaction: CallbackTransaction, input: CallbackInput) {
   return transaction(async q => {
@@ -127,6 +137,11 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
         }
       }
     }
+    if (status === 'COMPLETED' && job.status === 'FAILED' && job.entitlement_returned_at) {
+      if (!(await reconsumeReportUnit(q, job as { id: string; entitlement_source: unknown; entitlement_order_id: unknown }))) {
+        throw new CallbackRejected(409, 'ENTITLEMENT_RETURNED', 'The unit of this failed job was returned and is no longer available');
+      }
+    }
     const updated = await q(
       `UPDATE system_jobs SET status = $1, result = $2, output_file_id = $3, error_message = $4,
          output_sha256 = $6, output_size = $7, lease_expires_at = NULL,
@@ -135,6 +150,7 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
         status === 'COMPLETED' ? output?.sha256 ?? null : null, status === 'COMPLETED' ? output?.size ?? null : null]
     );
     if (!updated.rows[0]) throw new Error('Locked job disappeared during completion');
+    if (status === 'FAILED') await returnReportUnit(q, input.jobId);
     return updated.rows[0];
   });
 }

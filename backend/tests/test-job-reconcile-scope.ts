@@ -5,7 +5,10 @@
  * floor + ORPHAN_EXTRA_MINUTES, never a job still waiting in the queue or holding a live lease, and at most 100 rows per call.
  *
  * Needs a disposable PostgreSQL: DATABASE_URL=postgres://user@host:5432/db. Works only in its
- * own throwaway schema on a minimal system_jobs table, so it needs no migrations.
+ * own throwaway schema on a minimal system_jobs table, so it needs no migrations and does not depend on
+ * their order in CI. The table carries the P0b columns that returnReportUnit reads (entitlement_*), and
+ * the schema is pinned as the search_path of every pool connection, so a connection the pool opens later
+ * sees the same table (a TEMP table or a session-level SET would not survive that).
  *   - DATABASE_URL unset locally: prints a SKIP message and exits 0.
  *   - DATABASE_URL unset with CI=true: FAILS, so CI can never pass silently.
  *
@@ -30,13 +33,13 @@ async function main() {
   const { failStalePendingJobs, RECONCILE_BATCH_LIMIT } = await import('../services/core-api/src/modules/jobs/jobs.reconcile.ts');
 
   const schema = `jr_${randomBytes(6).toString('hex')}`;
-  const pool = new Pool({ connectionString: url, max: 1 });
+  const pool = new Pool({ connectionString: url, max: 1, options: `-c search_path=${schema}` });
   try {
     await pool.query(`CREATE SCHEMA ${schema}`);
-    await pool.query(`SET search_path TO ${schema}`);
     await pool.query(`CREATE TABLE system_jobs (
       id uuid PRIMARY KEY, org_id uuid NOT NULL, job_type text NOT NULL, status text NOT NULL DEFAULT 'PENDING',
       error_message text, claim_token text, lease_expires_at timestamptz, attempt int NOT NULL DEFAULT 0,
+      entitlement_source varchar(20), entitlement_order_id uuid, entitlement_returned_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
     const orgA = randomUUID();
     const orgB = randomUUID();

@@ -13,6 +13,7 @@ import {
   zohoConfigured,
 } from './zoho.client';
 import { activatePaidZohoSession } from './zoho.service';
+import { handleZohoRefund } from './refund.service';
 
 export interface ZohoWebhookOutcome {
   accepted: boolean;
@@ -38,7 +39,10 @@ export async function handleZohoWebhook(
   const body = JSON.parse(rawBody) as {
     event_id?: string;
     event_type?: string;
-    event_data?: { payment?: { payment_id?: string; payments_session_id?: string; payment_session_id?: string } };
+    event_data?: {
+      payment?: { payment_id?: string; payments_session_id?: string; payment_session_id?: string };
+      refund?: Record<string, unknown>;
+    };
   };
   const eventType = String(body.event_type || 'unknown');
   // Dedup key comes from the SIGNED body, never from the x-zoho-event-id
@@ -114,10 +118,14 @@ export async function handleZohoWebhook(
           paymentId: paymentId || `zpay_${sessionId}`,
         });
       }
+    } else if (eventType === 'refund.succeeded' || eventType === 'payment.refunded') {
+      const outcome = await handleZohoRefund(body.event_data as Parameters<typeof handleZohoRefund>[0]);
+      // Not recorded yet: fail so the error row is written and the gateway retries (see refund.service.ts).
+      if (outcome === 'unmatched') throw new Error('Refund target not recorded yet; retry later');
     } else if (eventType === 'payment.failed' && sessionId) {
       await db.query(
         `UPDATE zoho_payment_sessions SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
-          WHERE zoho_session_id = $1 AND status <> 'PAID'`,
+          WHERE zoho_session_id = $1 AND status NOT IN ('PAID', 'REFUNDED')`,
         [sessionId]
       );
     }

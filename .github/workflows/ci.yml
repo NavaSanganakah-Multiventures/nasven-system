@@ -532,6 +532,11 @@ jobs:
           npx tsx backend/tests/test-job-create-mounted.ts
           npx tsx backend/tests/test-job-fencing.ts
           npx tsx backend/tests/test-job-callback-auth.ts
+          npx tsx backend/tests/test-report-units-create.ts
+          npx tsx backend/tests/test-report-units-return.ts
+          npx tsx backend/tests/test-report-units-refund.ts
+          npx tsx backend/tests/test-report-units-verify-guard.ts
+          npx tsx backend/tests/test-report-units-review-fixes.ts
 
       - name: Execute Deep Report Access Suite
         env:
@@ -880,3 +885,22 @@ jobs:
           NODE_ENV: test
           DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
         run: npx tsx backend/tests/test-job-reconcile-scope.ts
+
+      # Report units (P0b): real public paths on a migrated database. The quota test above uses
+      # its own throwaway schema; these need the real tables, so apply all migrations first.
+      - name: Apply migrations for the report unit tests
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'true'
+          DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
+        run: npx tsx backend/scripts/ci/run-migrations.ts
+
+      - name: Verify report units under parallel exports, refund webhooks and FAILED returns (real PostgreSQL)
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
+        run: |
+          npx tsx backend/tests/test-report-units-pg.ts
+          npx tsx backend/tests/test-report-units-pg-webhooks.ts
+          npx tsx backend/tests/test-report-units-pg-return.ts
+          npx tsx backend/tests/test-report-units-pg-sweep.ts

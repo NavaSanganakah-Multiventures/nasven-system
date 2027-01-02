@@ -121,6 +121,9 @@ CREATE TABLE IF NOT EXISTS system_jobs (
     result JSONB NOT NULL DEFAULT '{}'::jsonb,
     output_file_id UUID REFERENCES media_files(id) ON DELETE SET NULL,
     error_message TEXT,
+    entitlement_source VARCHAR(20),
+    entitlement_order_id UUID,
+    entitlement_returned_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -309,9 +312,16 @@ CREATE TABLE IF NOT EXISTS razorpay_orders (
     razorpay_order_id VARCHAR(60) UNIQUE,
     status VARCHAR(20) NOT NULL DEFAULT 'CREATED',
     notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    entitlement_units_total INTEGER NOT NULL DEFAULT 2,
+    entitlement_units_used INTEGER NOT NULL DEFAULT 0,
+    refunded_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT razorpay_orders_units_chk CHECK (entitlement_units_used >= 0 AND entitlement_units_used <= entitlement_units_total)
 );
+CREATE INDEX IF NOT EXISTS idx_razorpay_orders_units_open
+    ON razorpay_orders (user_id, product_ref, created_at)
+    WHERE status = 'PAID' AND refunded_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS razorpay_payments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -567,9 +577,16 @@ CREATE TABLE IF NOT EXISTS zoho_payment_sessions (
     status VARCHAR(30) NOT NULL DEFAULT 'CREATED'
         CHECK (status IN ('CREATED', 'PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED')),
     notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    entitlement_units_total INTEGER NOT NULL DEFAULT 2,
+    entitlement_units_used INTEGER NOT NULL DEFAULT 0,
+    refunded_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT zoho_payment_sessions_units_chk CHECK (entitlement_units_used >= 0 AND entitlement_units_used <= entitlement_units_total)
 );
+CREATE INDEX IF NOT EXISTS idx_zoho_sessions_units_open
+    ON zoho_payment_sessions (user_id, product_ref, created_at)
+    WHERE status = 'PAID' AND refunded_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS zoho_webhook_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

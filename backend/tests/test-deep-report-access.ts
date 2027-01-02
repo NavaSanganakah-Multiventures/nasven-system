@@ -101,8 +101,8 @@ async function postgresRegression() {
   await client.connect();
   try {
     await client.query('CREATE TEMP TABLE payment_products (product_code text, status text)');
-    await client.query('CREATE TEMP TABLE razorpay_orders (id uuid, user_id uuid, product_ref text, status text)');
-    await client.query('CREATE TEMP TABLE zoho_payment_sessions (id uuid, user_id uuid, product_ref text, product_kind text, status text)');
+    await client.query('CREATE TEMP TABLE razorpay_orders (id uuid, user_id uuid, product_ref text, status text, refunded_at timestamptz)');
+    await client.query('CREATE TEMP TABLE zoho_payment_sessions (id uuid, user_id uuid, product_ref text, product_kind text, status text, refunded_at timestamptz)');
     await client.query("INSERT INTO payment_products VALUES ('astro_deep_report','ACTIVE')");
     db.query = (async (sql: string, params: unknown[] = []) => {
       const result = await client.query(sql, params);
@@ -142,6 +142,13 @@ async function postgresRegression() {
     await client.query('DELETE FROM zoho_payment_sessions');
     await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID')", [id, user, product]);
     await check(true);
+    // A refunded payment (refunded_at set, migration 0115) never unlocks the report.
+    await client.query('DELETE FROM razorpay_orders');
+    await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID', now())", [id, user, product]);
+    await check(false);
+    await client.query('DELETE FROM razorpay_orders');
+    await client.query("INSERT INTO zoho_payment_sessions VALUES ($1,$2,$3,'astrology_report','PAID', now())", [id, user, product]);
+    await check(false);
     console.log('[PASS] PostgreSQL dual-gateway report entitlement and cross-account (Razorpay and Zoho)/status isolation');
   } finally {
     db.query = original;

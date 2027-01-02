@@ -53,8 +53,12 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   delete process.env.JOB_RECONCILE_MIN_MINUTES;
   let seen: { sql: string; params: unknown[] } | null = null;
   const ids = await failStalePendingJobs(async (sql, params = []) => {
-    seen = { sql, params };
-    return { rows: [{ id: 'a' }, { id: 'b' }], rowCount: 2, command: 'UPDATE' } as any;
+    if (/entitlement_returned_at/.test(sql)) return { rows: [], rowCount: 0, command: 'UPDATE' } as any; // unit return: no paid job here
+    if (/^SELECT id, claim_token FROM system_jobs/.test(sql)) {
+      seen = { sql, params };
+      return { rows: [{ id: 'a', claim_token: 't1' }, { id: 'b', claim_token: null }], rowCount: 2, command: 'SELECT' } as any;
+    }
+    return { rows: [{ id: params[3] }], rowCount: 1, command: 'UPDATE' } as any;
   }, 30);
   assert.deepEqual(ids, ['a', 'b']);
   assert.match(seen!.sql, /status = 'PENDING'/);
@@ -63,7 +67,7 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   assert.doesNotMatch(seen!.sql, /created_at/, 'queue wait must not fail a job');
   assert.match(seen!.sql, /claim_token IS NULL AND updated_at < CURRENT_TIMESTAMP - make_interval\(mins => \$1::int \+ \$3::int\)/);
   assert.equal(ORPHAN_EXTRA_MINUTES, 120);
-  assert.deepEqual(seen!.params, [30, RECONCILE_JOB_TYPES, ORPHAN_EXTRA_MINUTES]);
+  assert.deepEqual(seen!.params, [30, RECONCILE_JOB_TYPES, ORPHAN_EXTRA_MINUTES, []]);
 });
 
 function fakeContext(secret: string | undefined) {
