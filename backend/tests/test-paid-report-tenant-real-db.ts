@@ -8,8 +8,10 @@
  * Runs only with USE_REAL_DB=true against the migrated disposable CI database.
  * Run: USE_REAL_DB=true NODE_ENV=test npx tsx backend/tests/test-paid-report-tenant-real-db.ts
  */
-import { completeViaWorker } from './job-callback-helper';
+import { astrologyKey, claim, completeViaWorker, randomSha256, signedPost } from './job-callback-helper';
 import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 const DEFAULT_ORG = '00000000-0000-0000-0000-000000000001';
 
@@ -23,6 +25,25 @@ async function main() {
   const { CryptoEngine } = await import('../services/core-api/src/core/security/crypto.ts');
   const { env } = await import('../services/core-api/src/core/config/env.ts');
   const { storageAdapter } = await import('../services/core-api/src/core/adapters/storage.adapter.ts');
+
+  // Stub heavy worker: accepts the authenticated dispatch like the real one (202) and records the job ids.
+  // Core then leaves the job PENDING, and the helper plays the worker's claim and fenced callback.
+  const dispatched: string[] = [];
+  const stub: Server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const authorised = req.url === '/internal/jobs/dispatch' && req.method === 'POST'
+        && req.headers['x-internal-secret'] === env.INTERNAL_WORKER_SECRET;
+      if (!authorised) { res.writeHead(403).end(); return; }
+      dispatched.push(JSON.parse(Buffer.concat(chunks).toString('utf8')).jobId);
+      res.writeHead(202, { 'Content-Type': 'application/json' }).end('{"accepted":true}');
+    });
+  });
+  await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
+  const stubPort = (stub.address() as AddressInfo).port;
+  const origWorkerUrl = env.PYTHON_WORKER_URL;
+  env.PYTHON_WORKER_URL = `http://127.0.0.1:${stubPort}`;
 
   const stamp = Date.now();
   const json = { 'Content-Type': 'application/json' };
@@ -79,8 +100,11 @@ async function main() {
     const res = await exportPdf(bearer(payer.token));
     const created: any = await res.json();
     assert.ok([202, 503].includes(res.status), `export ${res.status}`);
+    assert.equal(res.status, 202, `worker stub accepts dispatch, got ${res.status}`);
     const jobId: string = created.data.jobId;
-    const job = (await origQuery('SELECT org_id, payload FROM system_jobs WHERE id = $1', [jobId])).rows[0];
+    assert.ok(dispatched.includes(jobId), 'stub worker received the dispatch');
+    const job = (await origQuery('SELECT org_id, payload, status FROM system_jobs WHERE id = $1', [jobId])).rows[0];
+    assert.equal(job.status, 'PENDING', 'accepted dispatch leaves the job PENDING');
     assert.equal(job.org_id, payer.orgId);
     assert.equal(job.payload.ownerUserId, payer.userId);
     pass('paid export: job in payer org with exact owner');
@@ -161,6 +185,27 @@ async function main() {
     assert.equal(generic.status, 400);
     pass('forged org header ignored; generic jobs API refuses ASTROLOGY_DEEP_REPORT');
 
+    // Worker down: the job is FAILED and stays FAILED. Claim and callback are refused (fencing is not relaxed).
+    stub.closeAllConnections();
+    await new Promise<void>((resolve) => stub.close(() => resolve()));
+    const downRes = await exportPdf(bearer(payer.token));
+    const down: any = await downRes.json();
+    assert.equal(downRes.status, 503);
+    assert.equal(down.error.code, 'WORKER_UNAVAILABLE');
+    const failedId: string = down.data.jobId;
+    assert.equal((await origQuery('SELECT status FROM system_jobs WHERE id = $1', [failedId])).rows[0].status, 'FAILED');
+    const late = await claim(app, failedId);
+    assert.equal(late.body.state, 'FAILED', 'claim on a FAILED job is not granted');
+    const forgedCb = await signedPost(app, 'callback', {
+      jobId: failedId, status: 'COMPLETED', claimToken: 'forged', attempt: 1, outputFileId: null, errorMessage: null,
+      result: { file_name: 'x.pdf', file_size: 1, storage_key: astrologyKey(failedId, 1), sha256: randomSha256() },
+    }, 'forged');
+    assert.notEqual(forgedCb.status, 200, 'callback on a FAILED job is refused');
+    const still = (await origQuery('SELECT status, output_file_id FROM system_jobs WHERE id = $1', [failedId])).rows[0];
+    assert.equal(still.status, 'FAILED');
+    assert.equal(still.output_file_id, null);
+    pass('worker down: job FAILED, claim and callback refused');
+
     // Unpaid or refunded: 402, no new job.
     paidUsers.delete(payer.userId);
     const count = async () => (await origQuery('SELECT COUNT(*)::int AS n FROM system_jobs WHERE org_id = $1', [payer.orgId])).rows[0].n;
@@ -169,6 +214,8 @@ async function main() {
     assert.equal(await count(), before);
     pass('unpaid/refunded: 402 and no job');
   } finally {
+    env.PYTHON_WORKER_URL = origWorkerUrl;
+    stub.close();
     (db as any).query = origQuery;
   }
 }
