@@ -848,3 +848,10 @@ CREATE TABLE IF NOT EXISTS cowork_approvals (
     CONSTRAINT cowork_approvals_pkey PRIMARY KEY (id),
     CONSTRAINT cowork_approvals_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Internal coordination only. One expiring owner per global connector ID.
+CREATE TABLE IF NOT EXISTS cowork_zoho_refresh_leases (
+    grant_id UUID PRIMARY KEY,
+    owner_id UUID NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+);

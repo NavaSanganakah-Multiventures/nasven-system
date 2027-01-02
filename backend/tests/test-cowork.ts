@@ -859,7 +859,7 @@ const zohoAuth = new URL(buildZohoAuthorizeUrl('state123'));
 assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParams.get('access_type') === 'offline', 'zoho requests consent and offline grant');
 {
   const watchdog = setTimeout(() => { console.error('FAIL: Zoho session tests did not settle'); process.exit(1); }, 10000);
-  const originalFetch = globalThis.fetch, originalQuery = db.query;
+  const originalFetch = globalThis.fetch, originalQuery = db.query, originalTransaction = db.transaction;
   const userId = 'synthetic-zoho-session';
   const fixture = (access = 'old-token', refresh: string | null = 'durable-grant', expiry = -1000): ConnectionRow => ({
     id: crypto.randomUUID(), user_id: userId, provider: 'zoho_books', status: 'connected',
@@ -872,10 +872,13 @@ assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParam
   let tokenResponse: Record<string, unknown> = { access_token: 'new-token', expires_in: 3600 };
   let onRefresh: (() => Promise<void>) | undefined, onOldRead: (() => Promise<void>) | undefined;
   let oldReads = 0, rejectAll = false;
+  let beforeRefreshLock: (() => void) | undefined;
   const codeFor = async (call: () => Promise<unknown>) => {
     try { await call(); return ''; } catch (e) { if (e instanceof CoworkError) return e.code; throw e; }
   };
   db.query = (async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('cowork_zoho_refresh_leases') && !sql.startsWith('INSERT')) return {rows:[{}],rowCount:1,command:'SELECT'};
+    if (sql.startsWith('INSERT INTO cowork_zoho_refresh_leases')) { beforeRefreshLock?.(); return { rows: [{acquired:true}], rowCount:1, command:'SELECT' }; }
     if (!sql.includes('cowork_connections') || params[0] !== userId) throw new Error('unexpected synthetic query');
     if (sql.startsWith('SELECT')) return { rows: stored ? [{...stored}] : [], rowCount: stored ? 1 : 0, command: 'SELECT' };
     if (sql.startsWith('INSERT') && stored && sql.includes('id = EXCLUDED.id') && sql.includes('scopes = COALESCE(EXCLUDED.scopes, cowork_connections.scopes)')) {
@@ -891,6 +894,7 @@ assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParam
     }
     throw new Error('unexpected synthetic operation');
   }) as typeof db.query;
+  db.transaction = async work => work(db.query);
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     if (input === 'https://accounts.zoho.in/oauth/v2/token') {
       if ((init?.body as URLSearchParams).get('grant_type') === 'refresh_token') {
@@ -936,6 +940,14 @@ assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParam
     assert(a.status === 200 && b.status === 200 && grants === 1, 'real organizations controller shares one expired-token refresh');
     assert(CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'rotated-grant' && new Date(stored!.token_expires_at!).getTime() <= Date.now() + 120_000, 'refresh rotation encrypted, actual short expiry respected');
 
+    stored = fixture(); grants = 0;
+    const sameGrant = stored.id;
+    beforeRefreshLock = () => {
+      stored = {...fixture('replica-fresh', 'replica-rotated', 120_000), id: sameGrant};
+      beforeRefreshLock = undefined;
+    };
+    assert((await getZohoAccessToken(userId)).token === 'replica-fresh' && grants === 0,
+      'locked re-read reuses another replica’s committed generation without refreshing');
     stored = fixture('old-token', 'durable-grant', 3600_000); oldReads = 0; grants = 0;
     tokenResponse = { access_token: 'new-token', refresh_token: 'rotated-grant', expires_in: 3600 };
     let releaseOld!: () => void;
@@ -980,7 +992,7 @@ assert(zohoAuth.searchParams.get('prompt') === 'consent' && zohoAuth.searchParam
       stored = fixture('old-token', 'durable-grant', 3600_000); grants = booksCalls = 0;
       assert(await codeFor(call) === 'ZOHO_RECONNECT_REQUIRED' && grants === 1 && booksCalls === 2 && CryptoEngine.decryptAes256Gcm(stored!.refresh_token_encrypted!) === 'durable-grant', 'rejected refreshed token stops at second 401, omitted refresh preserved');
     }
-  } finally { clearTimeout(watchdog); globalThis.fetch = originalFetch; db.query = originalQuery; }
+  } finally { clearTimeout(watchdog); globalThis.fetch = originalFetch; db.query = originalQuery; db.transaction = originalTransaction; }
 }
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;

@@ -1,0 +1,43 @@
+name: Cowork Zoho refresh coordination
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/services/core-api/src/modules/cowork/cowork-zoho-token.ts'
+      - 'backend/services/core-api/src/modules/cowork/cowork-zoho-refresh-lock.ts'
+      - 'backend/tests/test-zoho-refresh-lock.ts'
+      - 'backend/shared/database/migrations/0112_zoho_refresh_leases.sql'
+      - '.github/workflows/zoho-refresh-coordination.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/services/core-api/src/modules/cowork/cowork-zoho-token.ts'
+      - 'backend/services/core-api/src/modules/cowork/cowork-zoho-refresh-lock.ts'
+      - 'backend/tests/test-zoho-refresh-lock.ts'
+      - 'backend/shared/database/migrations/0112_zoho_refresh_leases.sql'
+      - '.github/workflows/zoho-refresh-coordination.yml'
+permissions:
+  contents: read
+jobs:
+  coordination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.24.0'
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - name: Start disposable PostgreSQL
+        run: bash backend/scripts/ci/start-test-postgres.sh
+      - name: Test lock contention, rollback and generation reread
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
+        run: ./node_modules/.bin/tsx --test backend/tests/test-zoho-refresh-lock.ts
