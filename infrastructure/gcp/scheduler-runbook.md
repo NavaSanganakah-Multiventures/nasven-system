@@ -4,7 +4,7 @@ Status (2027-01-02): **Built, not Deployed.** Nothing in this file has been run 
 
 API compatibility: internal. No public route or request changes. Both routes already existed and stay internal. Auth is now fail closed: `SCHEDULER_AUTH` must be `oidc` (Cloud Run and anywhere else) or an explicit `secret` (VPS only). An unset, empty or unrecognised value answers every call with a generic 503. Secret mode uses one secret per route (`SCHEDULER_TICK_SECRET` for the tick, `JOB_RECONCILE_SECRET` for reconcile). `INTERNAL_WORKER_SECRET` is never accepted on these routes, because the worker holds it. Response changes: a request with no `X-Internal-Secret` header gets 401 (it was 403), and a VPS that relied on the implicit secret default must now set `SCHEDULER_AUTH=secret` and `SCHEDULER_TICK_SECRET`. The VPS timer is in-process and is not affected.
 
-Registry: `infrastructure/gcp/core-api-runtime.json` (`scheduler`). Infra: `infrastructure/gcp/bootstrap.sh` section 8. Code: `backend/services/core-api/src/middlewares/scheduler-auth.middleware.ts`, `middlewares/scheduler-abuse-guard.ts`, `core/security/google-id-token.ts` (the one shared verifier, also used for the worker callback), `core/config/env.scheduler.ts`. Related: `heavy-worker-runbook.md`, `backend/docs/worker.md` (stale PENDING sweep), `infrastructure/CORE-REQUEST-BASED-STAGING.md`.
+Registry: `infrastructure/gcp/core-api-runtime.json` (`scheduler`). Infra: `infrastructure/gcp/bootstrap.sh --component scheduler` (section 8). Code: `backend/services/core-api/src/middlewares/scheduler-auth.middleware.ts`, `middlewares/scheduler-abuse-guard.ts`, `core/security/google-id-token.ts` (the one shared verifier, also used for the worker callback), `core/config/env.scheduler.ts`. Related: `heavy-worker-runbook.md`, `backend/docs/worker.md` (stale PENDING sweep), `infrastructure/CORE-REQUEST-BASED-STAGING.md`.
 
 ## 1. Purpose and shape
 
@@ -29,7 +29,7 @@ Core API (Cloud Run) verifies the token in the app, then runs the tick or the sw
 | Job names | `nasven-outbox-tick-staging`, `nasven-job-reconcile-staging` | `nasven-outbox-tick`, `nasven-job-reconcile` |
 | Region | `asia-south1` | `asia-south1` |
 
-Job settings: HTTP method POST, time zone `Etc/UTC`, attempt deadline 30 s, retries 0 for the tick (the next tick is one minute away) and 1 for the reconcile, backoff 5 s to 30 s. Jobs are created **PAUSED**. The Cloud Scheduler API is already enabled; bootstrap enables nothing.
+Job settings: HTTP method POST, time zone `Etc/UTC`, attempt deadline 30 s, retries 0 for the tick (the next tick is one minute away) and 1 for the reconcile, backoff 5 s to 30 s. Jobs are created **PAUSED**. The Cloud Scheduler API must already be enabled (it was, on the last read-only check); the scheduler component enables nothing.
 
 IAM: each scheduler account is keyless and holds only `roles/run.invoker` on its Core service. No project roles, no `serviceAccountUser`, no Secret Manager access, and it never sees `MIGRATION_ADMIN_SECRET` or `INTERNAL_WORKER_SECRET`.
 
@@ -73,31 +73,37 @@ Set `Deployed` only after section 4 step 6 passes.
 
 Order matters. Run only what is approved. Core must already run on Cloud Run.
 
-1. Review the plan. Read-only, prints every command and changes nothing:
+1. Review the plan per environment. Read-only, prints every command and changes nothing:
 
    ```bash
-   bash infrastructure/gcp/bootstrap.sh
+   bash infrastructure/gcp/bootstrap.sh --component scheduler --env production
+   ENABLE_STAGING_SCHEDULER=1 bash infrastructure/gcp/bootstrap.sh --component scheduler --env staging
    ```
 
-   Section 8 lists the account, the invoker grant and the paused jobs. If the Core service cannot be read, the URL shows as `https://<url-of-...>`.
+   The scheduler component has its own scope: it never reads or writes the WIF pool or provider, any other account or service, a secret, the worker or the core sections, and it enables no API. It first checks (read-only) that the Cloud Scheduler API is enabled and that this environment's Core service exists and has a valid `https://` origin. If either fails it exits 1 before any write, in plan and in apply. Staging and production are separate runs and never touch each other.
 
-2. Read the Core URL (read-only) and keep it for step 4:
+2. **[FOUNDER APPROVAL]** Create the account, the invoker grant and the paused jobs, one environment per run:
 
    ```bash
-   gcloud run services describe nasven-core-api --region asia-south1 --format='value(status.url)'
+   bash infrastructure/gcp/bootstrap.sh --component scheduler --env production apply
    ```
 
-3. **[FOUNDER APPROVAL]** Create the account, the invoker grant and the paused jobs:
+   What happens per job: create with a schedule that cannot fire (`0 0 29 2 *`), pause, check the state is `PAUSED`, set the real schedule, check `PAUSED` again, and finally re-read every job. Any failed or unverified step exits 1 and never prints `ready:`. If the pause fails the script prints the pause command and stops before the real schedule is set. Re-running is safe: an existing job is updated in place and keeps its state (the script checks that), and an existing `ENABLED` job stays `ENABLED`. Only a job created by this script ends `PAUSED`. A new account may need a minute before IAM accepts it: the script waits for it and retries the grant (6 tries, 5 s apart) and then stops. Staging needs `ENABLE_STAGING_SCHEDULER=1` and adds two jobs, which exceeds the 3 free jobs (section 7).
+
+   Why this order: `gcloud scheduler jobs create http` has no paused flag (checked read-only with `--help`, gcloud 596). Other options are worse: creating with the real schedule leaves a live window, and the REST `state` field is output only. The never-firing schedule means the job is harmless even in the seconds before the pause. UNVERIFIED: that Cloud Scheduler accepts `0 0 29 2 *` (valid five-field cron, next run Feb 29). If it rejects it, create fails, nothing exists, and the script exits 1.
+
+3. Read the exact Core variables the script printed (`audience and identity`). The same text can be produced read-only:
 
    ```bash
-   bash infrastructure/gcp/bootstrap.sh apply
+   python3 infrastructure/gcp/core_api_runtime.py scheduler-audience --env production \
+     --url "$(gcloud run services describe nasven-core-api --region asia-south1 --format='value(status.url)')"
    ```
 
-   Re-running is safe: existing jobs are updated in place and keep their paused or enabled state. Staging needs `ENABLE_STAGING_SCHEDULER=1` and adds two jobs, which exceeds the 3 free jobs (section 7).
+   Empty or malformed URLs (no `https`, path, trailing slash, whitespace) fail. Output keys are `SCHEDULER_AUTH`, `SCHEDULER_OIDC_AUDIENCE`, `SCHEDULER_INVOKER_SA`, the exact names `env.scheduler.ts` reads and the registry lists as optional Core variables (`backend/tests/test-gcp-scheduler-bootstrap.py` checks all three agree). `SCHEDULER_INVOKER_SUB` is added by hand (section 2). `SCHEDULER_TICK_SECRET` is deliberately not in the registry: it is only for the explicit `secret` mode on a VPS, which Core refuses on Cloud Run, so no Cloud Run secret or variable should carry it.
 
-4. **[FOUNDER APPROVAL]** Point Core at OIDC. Add a new version of `nasven-system-<env>-core-api-vars` with the three names from section 2, keeping the existing required keys, then run **Deploy Core API to Cloud Run**. Do this while the jobs are still paused. Until this deploy `SCHEDULER_AUTH` is unset and Core answers every scheduler call with 503.
+4. **[FOUNDER APPROVAL]** Point Core at OIDC. Add a new version of `nasven-system-<env>-core-api-vars` with the variables from step 3, keeping the existing required keys, then run **Deploy Core API to Cloud Run**. Do this while the jobs are still paused. Until this deploy `SCHEDULER_AUTH` is unset and Core answers every scheduler call with 503.
 
-5. Check one call by hand before enabling (read-only on Core state, runs one sweep or tick):
+5. Check one call by hand before enabling (runs one sweep or tick):
 
    ```bash
    gcloud scheduler jobs run nasven-job-reconcile --location asia-south1   # [FOUNDER APPROVAL]: sends one real request
@@ -105,14 +111,14 @@ Order matters. Run only what is approved. Core must already run on Cloud Run.
 
    Then read the health query in section 5. Expected: status 200, metric outcome `ok`.
 
-6. **[FOUNDER APPROVAL]** Enable, one job at a time. Tick first, reconcile after it is healthy:
+6. **[FOUNDER APPROVAL]** Activate. This is the only way the script resumes a job, it does nothing else (no account, grant, create or update), it needs the environment named in `ACTIVATE_CONFIRM`, and it runs the same preflight:
 
    ```bash
-   gcloud scheduler jobs resume nasven-outbox-tick --location asia-south1
-   gcloud scheduler jobs resume nasven-job-reconcile --location asia-south1
+   bash infrastructure/gcp/bootstrap.sh --component scheduler --env production --activate        # plan, prints the resume commands
+   ACTIVATE_CONFIRM=production bash infrastructure/gcp/bootstrap.sh --component scheduler --env production --activate apply
    ```
 
-Staging first if it is created; production only after the founder approves.
+   It refuses if a job is missing or in an unexpected state, and checks each resumed job is `ENABLED`. For a stepwise start use the manual commands in section 5 (tick first, reconcile after it is healthy). Staging first if it is created; production only after the founder approves.
 
 ## 5. Operations
 
@@ -183,12 +189,40 @@ Cloud Scheduler gives 3 free jobs per billing account per month (check the curre
 - **Follow-up after merge: add the auth test to `ci.yml`.** `backend/tests/test-scheduler-auth.ts` (88 checks: OIDC, secret mode, sub, chunked bodies, rate-limit exemption, reconcile floor, startup warnings) is not wired into `.github/workflows/ci.yml`, because PR #976 also edits that file. After both PRs merge, add `npx tsx backend/tests/test-scheduler-auth.ts` on the line right after the existing `test-scheduler-endpoints.ts` step. Then run `zizmor`, `actionlint` and `workflow_policy.py`. Until then run it by hand before every change to the scheduler auth code.
 - **Stale sweep and the queue (M1).** A job is `PENDING` from insert until the worker callback, so a job waiting in the Cloud Tasks queue looks the same as a lost one by status alone. Reconcile therefore never uses the creation time. It fails only a job that a worker claimed (fencing token set, `jobs.claim.ts`), whose lease ended at least the floor ago, and only for Cloud Tasks job types (`PDF_INVOICE`, `PDF_REPORT`, `ASTROLOGY_REPORT`, `ASTROLOGY_DEEP_REPORT`; never `BULK_IMPORT`, `OCR_EXTRACT` or unknown types). The floor is 60 minutes after the lease ended (`JOB_RECONCILE_MIN_MINUTES`, 20 to 1440): the slowest retry chain is 3 x 300 s + backoff = 15.5 minutes and the queue runs 2 dispatches at a time, so nothing can still be delivered an hour after the last lease. The UPDATE re-checks the token it selected and clears it, so a late callback of the old worker is rejected. At most 100 rows are failed per call (the next tick continues) and each call logs `jobs.reconcile_swept`. A job that was never claimed is left alone on purpose, so a task that was lost before any worker claimed it stays `PENDING` until the quota window treats it as stuck (`jobs.quota.ts`); watch queue depth and `PENDING` age instead. The sweep is system wide by design (it does not filter by organization). A caller can ask for an older sweep, never a younger one.
 - **Rate limiting and abuse (M2).** The per-IP limiter (240 requests a minute) skips exactly these two paths, because on Cloud Run the socket peer may be one shared Google front-end address and anyone could otherwise cause a 429 for the scheduler. The client IP on Cloud Run is UNVERIFIED and nothing here depends on it. The replacement is `scheduler-abuse-guard.ts`: non-POST gets 405, a declared body over 1 KB gets 413, a missing or oddly shaped `Bearer` token (or one over 4096 characters) gets 401 before any decoding, a token that is not RS256 with a `kid` gets 401, and a token whose unverified `aud`, `email` or `exp` cannot match gets 403, all without crypto, fetch or budget. Only a token that passes this screen is verified, and each failed verification spends one unit of a per-instance bucket of 30 that refills over a minute. An empty bucket answers 429 before further verification, so a forged-token flood costs at most 30 RSA verifications a minute per instance. Valid calls never spend budget, unrelated user traffic cannot touch it, and Google key fetches stay capped at one per minute with one shared in-flight fetch. Residual risk: a caller that knows the audience and the service account email (both are not secret) can spend the bucket and delay a tick by up to a minute on that instance. Cloud Armor or an ingress restriction is the complete fix. The real body is bounded after auth to 1 KB whatever the headers say (HTTP/2 without `Content-Length`, chunked, false length), 413 beyond that.
-- **Follow-up after PR #977/P1 merge.** `infrastructure/cloud-run/README.md` (about lines 184 to 189) still shows a Scheduler job created with `--headers="X-Internal-Secret=..."` (the secret lands in the job definition and the command line) and says a missing secret gives 403 (about lines 274 to 276; it is now 401). Replace it with a pointer to this runbook once the P1 change to that README has merged. It is not edited in this PR to avoid a conflict.
 - **Overlapping ticks across instances.** The in-process running flag only covers one instance. Two Core instances rely on `FOR UPDATE SKIP LOCKED` in `event.drain.ts`, which the real-PostgreSQL two-connection fixture in `test-retired-outbox-drain.ts` (run by `test-recovery-stepup.ts`) covers.
 - **OIDC verification lives in Core.** Core may be public (production has `--allow-unauthenticated`), so Cloud Run IAM does not protect these routes. The in-app check of signature, audience and account is the only gate. A wrong `SCHEDULER_INVOKER_SA` or audience denies everything (fail closed). If the Google JWKS endpoint is unreachable, verification fails closed with 503 and the tick stops until it recovers.
 - **Secret fallback (closed).** There is no fallback: an unset or unrecognised `SCHEDULER_AUTH` denies every scheduler call, and secret mode is refused on Cloud Run. A scheduler that sends OIDC to a Core that is not in `oidc` mode gets 503, so keep the jobs paused until step 4 of section 4 is done.
 - **One service account for both routes (L7).** Tick and reconcile share one scheduler account and one audience. Separate audiences or accounts per route would add a second service account, a second `run.invoker` binding and a second audience per environment for no attacker the shared one does not already cover: the account can only invoke this Core service, holds no other role, and the worker has no token for it. Reconcile is additionally limited by its own scoping (above) and the 1 KB body bound. Revisit if a third scheduler route is added.
 - **Never run the in-process timer and the external tick together.** The timer runs on the VPS path (`RUNTIME=node-vps` without `PLATFORM=cloud-run`). If both drain the outbox, events are claimed twice and load doubles. Before resuming production jobs confirm that no VPS Core is running the timer against the same database.
 - **Schedule drift.** Jobs use UTC and plain cron. Cloud Scheduler is at-least-once, so handlers must stay idempotent.
-- **Jobs are created paused.** `gcloud scheduler jobs create http` has no paused flag, so `bootstrap.sh apply` creates and then pauses. A job can fire once in the seconds between the two calls. Core answers 401 while it is still in secret mode, so that call does nothing. If the pause call fails the script stops with exit 1 and prints the command to pause or delete the job. After create it checks the state is `PAUSED`. After an update it checks the state did not change. Reading the Core URL distinguishes a missing service (skipped with a note) from a real error such as a permission failure (stops with exit 1).
+- **Jobs are created paused.** See section 4 step 2 for the sequence and the reason (no paused flag). Reading the Core URL distinguishes a missing service (exit 1 before any write) from a real error such as a permission failure (also exit 1). UNVERIFIED: the schedule `0 0 29 2 *` is accepted by Cloud Scheduler.
+- **Workload Identity Federation: no scheduler scope (decision).** The scheduler is created by a founder-run `bootstrap.sh`, not by a GitHub workflow, so `wif_policy.py` has no scheduler scope and no scheduler account is bound to the WIF pool. Adding one would let a repository workflow impersonate an account that can call Core. `test-gcp-scheduler-bootstrap.py` fails if a scheduler identity ever appears in `wif_policy.py bindings`. Revisit only if scheduler deployment moves into a workflow.
 - No secret value appears in the registry, script, job definition or this runbook. The token is minted by Google for the scheduler account, with no key file.
+
+## 9. IAM before and after (scheduler only, for separate founder approval)
+
+Nothing below has been applied. The bootstrap changes nothing by itself until `apply` is typed and approved. Before state was read with read-only `gcloud` calls while preparing this change (API list, service account list, Cloud Run IAM policy, scheduler jobs list); re-read it (step 0) before approving.
+
+| Item | Before (read-only) | After `--component scheduler --env production apply` | After `--env staging apply` |
+|---|---|---|---|
+| Cloud Scheduler API | enabled | unchanged (required, never enabled by the script) | unchanged |
+| Service accounts matching `scheduler` | none | `nasven-scheduler-prod` (no keys, no project roles) | `nasven-scheduler-staging` |
+| `roles/run.invoker` on `nasven-core-api` | `allUsers` only | `allUsers` (unchanged) + `serviceAccount:nasven-scheduler-prod@nasven.iam.gserviceaccount.com` | not touched |
+| `roles/run.invoker` on `nasven-core-api-staging` | no binding read | not touched | + `serviceAccount:nasven-scheduler-staging@nasven.iam.gserviceaccount.com` |
+| Scheduler jobs in `asia-south1` | none | `nasven-outbox-tick`, `nasven-job-reconcile`, both `PAUSED` | `-staging` copies, both `PAUSED` |
+| WIF pool, provider, other accounts, other services, secrets, Cloud Tasks | n/a | not read, not written | not read, not written |
+
+The `allUsers` invoker on production Core means Cloud Run IAM does not protect the two internal routes; the in-app OIDC check is the gate (section 8). The new invoker grant matters for a Core that later drops `allUsers`.
+
+Verify after approval (all read-only):
+
+```bash
+gcloud run services get-iam-policy nasven-core-api --region asia-south1 --flatten='bindings[].members' \
+  --filter='bindings.members~scheduler' --format='value(bindings.role,bindings.members)'
+# expect one line: roles/run.invoker serviceAccount:nasven-scheduler-prod@...
+gcloud projects get-iam-policy nasven --flatten='bindings[].members' \
+  --filter='bindings.members~scheduler' --format='value(bindings.role)'      # expect empty
+gcloud scheduler jobs list --location asia-south1 --format='table(name.basename(),state)'   # expect PAUSED
+```
+
+Rollback: pause and delete the jobs, remove the invoker binding, delete the account (section 6). Staging Core was not confirmed to exist during the read (its policy printed `null`), so staging apply may stop at preflight until it is deployed.
