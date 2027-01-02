@@ -13,8 +13,8 @@ export const ALLOWED_JOB_TYPES = new Set([
   'PDF_REPORT',
   'BULK_IMPORT',
   'OCR_EXTRACT',
-  'ASTROLOGY_REPORT',
-  'ASTROLOGY_DEEP_REPORT',
+  // ASTROLOGY_* is deliberately absent: paid reports are created only by the
+  // entitlement-gated /api/v1/astrology/reports/deep route, never by this generic API.
 ]);
 
 /** Types that need org OWNER/ADMIN (or DB-verified superadmin) — bulk data ops. */

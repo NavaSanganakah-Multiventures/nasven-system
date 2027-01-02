@@ -8,28 +8,28 @@
  */
 
 import { Context } from 'hono';
-import { verifySuperAdminDb } from '../../core/security/superadmin';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
 import { fail } from './controller-utils';
-
-const ANONYMOUS_USER_ID = '00000000-0000-0000-0000-000000000000';
+import { getReportPrincipal, isReportSuperAdmin, resolveReportTenant } from './report-tenant';
 
 export type ExportGateResult =
-  | { allowed: true; ownerUserId: string }
+  | { allowed: true; ownerUserId: string; orgId: string }
   | { allowed: false; response: Response };
 
 export async function checkPdfExportGate(c: Context): Promise<ExportGateResult> {
-  const user = c.get('user');
-  const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-  const rawUserId = astroAuth?.userId || user?.userId || null;
-  const ownerUserId = rawUserId && rawUserId !== ANONYMOUS_USER_ID ? rawUserId : null;
+  const principal = getReportPrincipal(c);
+  const ownerUserId = principal.userId;
   if (!ownerUserId) {
     return { allowed: false, response: fail(c, 'UNAUTHORIZED', 'Sign in required for PDF export', 401) };
   }
   // Superadmin bypass needs DB verification, not just the JWT claim.
-  const isDbSuperAdmin = user?.isSuperAdmin === true && (await verifySuperAdminDb(user.userId));
-  const access = await requireDeepReportAccess(ownerUserId, isDbSuperAdmin);
-  if (access.allowed) return { allowed: true, ownerUserId };
+  const access = await requireDeepReportAccess(ownerUserId, await isReportSuperAdmin(principal));
+  if (access.allowed) {
+    // The job's tenant is the payer's own verified organization, never a default.
+    const tenant = await resolveReportTenant(ownerUserId, principal.claimedOrgId);
+    if (!tenant.ok) return { allowed: false, response: fail(c, tenant.code, tenant.message, 403) };
+    return { allowed: true, ownerUserId, orgId: tenant.orgId };
+  }
   // 503 (export not available) stays distinct from 402 (payment required):
   // a payer must not be told to pay for an export that cannot be delivered.
   // The message is generic and never names the product or catalogue state.
