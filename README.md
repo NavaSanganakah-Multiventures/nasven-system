@@ -1,6 +1,6 @@
 # NASVEN SOVEREIGN SYSTEM — MASTER ENTERPRISE REPOSITORY
 
-> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). Production remains on VPS.
+> Planned architecture for review — [Stateless compute and resumable workflows](plan/stateless-compute.md). **Current state (2027-01-02):** production traffic is still served by the VPS. The Core API is deployed and smoke-tested on Cloud Run (**Tested**) but cutover is not approved. Per-service status: [Service Map](infrastructure/SERVICE-MAP.md).
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
@@ -284,4 +284,4 @@ warranty** — the software is provided "as is".
 
 ### Automated security gates (PARTIAL)
 
-[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator.
+[Rule 28](rules/28-security-gates.md) covers workflow linting, new high findings and activation of the main ruleset by an administrator. Section B (2027-01-02) adds mandatory per-PR security gates, including workflow security and the IAM/WIF diff before cloud changes.

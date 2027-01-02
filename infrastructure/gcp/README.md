@@ -1,6 +1,6 @@
 # Core API → Google Cloud Run (project `nasven`)
 
-**स्थिति:** ✅ LIVE — Production पर deploy हो चुका है (1 जनवरी 2027)।
+**स्थिति:** **Tested** (2027-01-02 को सुधारा गया): Cloud Run service `nasven-core-api` deploy और smoke test में सफल है। **Production traffic अभी VPS पर है**; `api.nasven.com` का Cloud Run पर cutover संस्थापक ने अनुमोदित नहीं किया है। पहले यहाँ "LIVE" लिखा था; "Live" का अर्थ production traffic का प्रमाण है ([Service Map](../SERVICE-MAP.md))।
 
 | चीज़ | विवरण |
 | --- | --- |

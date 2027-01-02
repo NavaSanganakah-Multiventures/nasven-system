@@ -1,6 +1,6 @@
 # Deployment Portability — VPS Docker backend, Cloudflare Worker frontends
 
-> Planned architecture for review — [Stateless compute and resumable workflows](../plan/stateless-compute.md). Production remains on VPS.
+> Planned architecture for review — [Stateless compute and resumable workflows](../plan/stateless-compute.md). **Current state (2027-01-02):** production traffic is still served by the VPS. The Core API is deployed and smoke-tested on Cloud Run (**Tested**); cutover is not approved. Authoritative per-service status: [Service Map](SERVICE-MAP.md).
 
 **Status:** **IMPLEMENTED** repository deployment topology; host migration to other providers is **PLANNED** / experimental, not an active production route.
 
@@ -8,12 +8,13 @@ The [Master Constitution](../rules/00-SAMVIDHAN.md) and [Rule 18](../rules/18-ru
 
 | Host | Repository status | Runtime and entry point |
 |---|---|---|
-| Own Linux VPS | Production backend target | Docker Compose, `node-vps`, `backend/services/core-api/src/server.ts` |
+| Own Linux VPS | Last known production backend (traffic location UNVERIFIED today, see SERVICE-MAP §1) and rollback target; not a permanent requirement (Rule 05 §2.2) | Docker Compose, `node-vps`, `backend/services/core-api/src/server.ts` |
 | Oracle VPS (Cowork LangGraph) | Separately deployed Cowork component | LangGraph service, `backend/services/heavy-worker/langgraph_cowork` |
-| Google Cloud Run | Historical experiment; no production deploy | Potential future isolated staging subject to approval and fresh validation |
+| Google Cloud Run | Core API `nasven-core-api` deployed and smoke-tested (**Tested**) via `deploy-core-cloud-run.yml`; no production traffic. ~~Historical experiment; no production deploy~~ superseded 2027-01-02 | Production target after Director-approved cutover (Rule 05 §2.2); heavy work and Jobs also Cloud Run |
+| Zoho Catalyst AppSail / QuickML | Not in production | AppSail only for tasks that pass the service-map criteria and Director approval; QuickML behind a default-OFF flag with Gemini fallback ([Service Map](SERVICE-MAP.md) §2) |
 | Cloudflare Workers | Production frontend target; backend adapter retired | OpenNext / static-assets frontend Workers; backend `worker.ts` retained for portability |
 
-Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. No backend Cloud Run or backend Worker deployment workflow is present in the current CI topology.
+Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. ~~No backend Cloud Run or backend Worker deployment workflow is present in the current CI topology.~~ **Superseded 2027-01-02:** the one reviewed Core API Cloud Run workflow is [deploy-core-cloud-run.yml](../.github/workflows/deploy-core-cloud-run.yml); **Amended 2027-01-02:** Cloud Run deploy workflows are an exact allowlist (Core API, and the heavy-worker workflow named in Rule 05 §4.6 once #977 merges); any other Cloud Run deploy workflow and any backend Worker deploy workflow fail `check-frontend-topology.ts`.
 
 ## 1. Active runtime contract
 
@@ -26,7 +27,7 @@ Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. No backend 
 
 ## 2. Deployments and verification
 
-Backend production configuration is [deploy-vps.yml](../.github/workflows/deploy-vps.yml) and the [Docker runbook](docker/README.md), not a PM2 start or legacy Cloud Run migration command. Production deploys only from main under Rule 05, with health checks.
+Backend production configuration is [deploy-vps.yml](../.github/workflows/deploy-vps.yml) and the [Docker runbook](docker/README.md), not a PM2 start or legacy Cloud Run migration command. The Core API Cloud Run deploy is `deploy-core-cloud-run.yml`; the VPS path is the rollback path gated by `VPS_DEPLOY_ENABLED` (Rule 24, Rule 05 §2.2). Production deploys only from main under Rule 05, with health checks.
 
 Frontends follow [the frontend deployment contract](../docs/frontend-deploy.md), including isolated PR previews. The [topology guard](../backend/scripts/ci/check-frontend-topology.ts) verifies the repository's approved deployment routes.
 
@@ -34,7 +35,9 @@ Dated deployment evidence: on 26 December 2026, the [Cowork LangGraph deployment
 
 A current config or committed workflow is not proof that all production domains or integrations are healthy. Verify per-release CI and deployment evidence. No production deployment or DNS change is authorized by this document.
 
-## 3. Historical Cloud Run Track A
+## 3. Historical Cloud Run Track A (superseded by the Core API runbook, 2027-01-02)
+
+The current Core API Cloud Run procedure is [infrastructure/gcp/README.md](gcp/README.md). Track A below is historical only.
 
 The [Cloud Run Track A runbook](cloud-run/README.md) is retained as a historical engineering experiment, not a live operating procedure. Its GCS mount, region and cost assumptions, commands, deployment sequence and migration plan require fresh assessment before any future isolated staging use. A future environment must preserve the runtime and adapter boundary and satisfy the current security, secret, deployment and cost/approval rules.
 

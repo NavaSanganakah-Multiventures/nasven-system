@@ -39,7 +39,8 @@ and `backend/docs/ai-system-prompt.md`. For API changes also read
 | PR **merge** करना | Rule 14 §9.2 — merge सिर्फ़ Director करेगा |
 | D1 / SQLite अपनाना | 52 migration + 593 `$1` + JSONB + plpgsql — पूरा rewrite |
 | `workerd` अपने VPS पर | वह रनटाइम है, प्लेटफ़ॉर्म नहीं |
-| AppSail / Lambda / Firebase / Vercel जोड़ना | एक ही प्राइमरी रनटाइम रहेगा |
+| Lambda / Firebase / Vercel जोड़ना | एक ही प्राइमरी रनटाइम रहेगा। अपवाद (2027-01-02): AWS (Lambda/EventBridge/SNS/S3) केवल अलग, approved backup verification और alert के लिए, production compute या किसी का दोहराव नहीं; हर resource पर अलग approval (Rule 00 §1.2, Rule 11 §6) |
+| AppSail पर कोई कार्य बिना कसौटी और संस्थापक approval के डालना | अपवाद केवल `infrastructure/SERVICE-MAP.md` §2 की कसौटी और approval पर (2027-01-02 से; पहले AppSail पूर्णतः मना था) |
 | बिज़नेस कोड में `if (RUNTIME)` | चुनाव सिर्फ़ `core/runtime/index.ts` में |
 | `node:fs`, `child_process`, `nodemailer`, `pg`, `setInterval`, `process.env` — adapters के बाहर | Rule 18 §3 — CI इसे fail करेगा |
 | `|| true`, `git reset --hard` | Rule 05 — छिपाना और मिटाना दोनों मना |

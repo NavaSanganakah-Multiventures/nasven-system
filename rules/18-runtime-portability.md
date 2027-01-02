@@ -7,7 +7,11 @@
 >
 > **Direction (08-12-2026):** `node-vps` is the only production runtime. It runs
 > on the VPS as a Docker Compose stack via the same `server.ts`; the database is
-> external Neon (`DATABASE_URL`). Cloud Run is not used. The `workers` runtime is
+> external Neon (`DATABASE_URL`). ~~Cloud Run is not used.~~ **Superseded
+> 2027-01-02** (Rule 05 §2.2): the same `server.ts` (`node-vps`) also runs on
+> Cloud Run as `nasven-core-api`, **Tested** but not serving production
+> traffic until the Director approves cutover. The runtime name `node-vps` is
+> compatibility metadata, not a requirement to use a VPS. The `workers` runtime is
 > **retired but kept buildable** so the code can still be hosted there in an
 > emergency. Moving hosts stays a **configuration change**, never a rewrite.
 
@@ -42,6 +46,34 @@ Every runtime-specific capability lives **only** under
 Selection happens in the entry point, once, from `RUNTIME`
 (`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
 controller, service or route.
+
+### 2.1 Storage on a managed Core: private R2, short-lived access (added 2027-01-02)
+
+Status: **PLANNED rule; the code does not follow it yet.**
+
+1. **R2 buckets are private.** No public bucket, no public listing. Access keys
+   are scoped to one bucket (and prefix where the provider allows) and are
+   never shared with the front ends.
+2. **Files do not stream through Cloud Run.** After the Core API has checked
+   authentication and tenant (`org_id`) authorization, it returns a
+   short-lived presigned URL (download: 5 minutes or less; upload: a presigned
+   PUT with size and content-type limits). Cloud Run is billed per request and
+   per second and carries a response-size ceiling; proxying media through it
+   costs money and adds a failure point.
+3. Private-vault files keep the authorization check on every URL issue. The
+   URL is never logged, and a public-zone file may be served from a public
+   cache only through a separate, explicitly public path.
+4. `STORAGE_DRIVER=local` on the VPS keeps the current Core-served path until
+   the VPS is retired (Rule 05 §2.2 item 4).
+
+**Today's gap (recorded, not fixed here):** `storage.controller.ts`
+(`GET /api/v1/storage/files/:file_id` and the public route, around lines
+191 to 198) calls `storageAdapter.getFile()`, which returns the whole file as
+a `Buffer`, and sends it through the Core API even when `STORAGE_DRIVER=r2`.
+`backend/docs/storage.md` describes this as a media proxy. Moving to
+presigned URLs is a code change and an adapter-contract change (Rule 27); it is
+a follow-up PR that must land before the Core API serves production media from
+Cloud Run. This docs PR changes no code.
 
 ## 3. Forbidden outside `core/adapters/` (CI-enforced)
 
@@ -128,17 +160,27 @@ npm run build:worker    # wrangler deploy --dry-run
 
    Both entries and both adapter sets always exist in `main`. The Workers build
    is kept green so the dormant path never rots, not because it is deployed.
-4. Exactly **one** production code path (`node-vps`), running on the VPS. The
-   code stays portable, but no second host is deployed today. No third
+4. Exactly **one** production code path (`node-vps`), currently serving
+   production from the VPS. The code stays portable. ~~No second host is
+   deployed today.~~ **Superseded 2027-01-02:** Cloud Run runs the same code as
+   a deployed, tested, non-production-traffic instance (Rule 05 §2.2); only one
+   host is the active production writer at a time. No third
    application, no second provider, no forked backend. Two implementations of
    the same adapter is the maximum the team can test.
 5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
 
-## 6. What stays on the VPS forever
+## 6. What stays on the VPS (superseded 2027-01-02: no longer "forever")
 
-The API container on the VPS does not run these, so the VPS is not
-going away entirely:
+> **Amended 2027-01-02 (Director, managed-first target; Rule 05 §2.2, wording
+> adapted from PR #960):** the list below is the current VPS dependency
+> boundary, not a permanent requirement. Each item stays until it has a
+> verified managed replacement or a recorded Director deferral, and the VPS is
+> retired only under Rule 05 §2.2 item 4. Native WeasyPrint heavy-worker
+> tasks (port 8000, Rule 03 §0) belong on this list as well.
+
+The API container on the VPS does not run these, so the VPS cannot be shut
+down until they are handled:
 
 1. LiveKit / coturn media (WebRTC).
 2. The Caddy hosting panel (`sudo`, certificate files, Caddyfile apply).
