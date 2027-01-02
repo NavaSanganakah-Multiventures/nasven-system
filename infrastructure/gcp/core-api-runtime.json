@@ -276,7 +276,12 @@
       "JOB_QUOTA_USER_ACTIVE",
       "JOB_QUOTA_ORG_ACTIVE",
       "JOB_QUOTA_USER_PER_HOUR",
-      "JOB_QUOTA_ORG_PER_HOUR"
+      "JOB_QUOTA_ORG_PER_HOUR",
+      "SCHEDULER_AUTH",
+      "SCHEDULER_OIDC_AUDIENCE",
+      "SCHEDULER_INVOKER_SA",
+      "SCHEDULER_INVOKER_SUB",
+      "JOB_RECONCILE_MIN_MINUTES"
     ]
   },
   "github_variable_names": {
@@ -359,6 +364,49 @@
         "max_instances": 3,
         "concurrency": 1,
         "timeout_seconds": 300
+      }
+    }
+  },
+  "scheduler": {
+    "comment": "Cloud Scheduler HTTP jobs that call two internal Core routes. Jobs authenticate with a Google OIDC token minted as the scheduler service account; Core verifies it in-app (SCHEDULER_AUTH=oidc, SCHEDULER_OIDC_AUDIENCE = Core service URL, SCHEDULER_INVOKER_SA = scheduler account email). The audience is never stored here: bootstrap reads the Core service URL from Cloud Run. The scheduler account holds roles/run.invoker on the Core service only. Jobs are created PAUSED. Production is created by default (2 jobs, inside the 3 free jobs per billing account); staging is opt-in (ENABLE_STAGING_SCHEDULER=1) and pushes the total above the free tier.",
+    "location": "asia-south1",
+    "time_zone": "Etc/UTC",
+    "max_free_jobs": 3,
+    "audience": "core_service_url",
+    "jobs": [
+      {
+        "name": "nasven-outbox-tick",
+        "schedule": "* * * * *",
+        "path": "/api/v1/system/internal/cron/outbox-tick",
+        "attempt_deadline_seconds": 30,
+        "max_retry_attempts": 0,
+        "min_backoff_seconds": 5,
+        "max_backoff_seconds": 30,
+        "max_retry_duration_seconds": 0,
+        "max_doublings": 0
+      },
+      {
+        "name": "nasven-job-reconcile",
+        "schedule": "*/5 * * * *",
+        "path": "/api/v1/jobs/internal/reconcile",
+        "attempt_deadline_seconds": 30,
+        "max_retry_attempts": 1,
+        "min_backoff_seconds": 5,
+        "max_backoff_seconds": 30,
+        "max_retry_duration_seconds": 0,
+        "max_doublings": 0
+      }
+    ],
+    "environments": {
+      "staging": {
+        "service_account": "nasven-scheduler-staging",
+        "job_suffix": "-staging",
+        "default_enabled": false
+      },
+      "production": {
+        "service_account": "nasven-scheduler-prod",
+        "job_suffix": "",
+        "default_enabled": true
       }
     }
   }

@@ -15,7 +15,7 @@ bash infrastructure/gcp/bootstrap.sh --component core|worker|scheduler --env sta
 - `plan` is the default. It runs only `describe`, `list` and `get-iam-policy`, prints every command it would run, and prints `STALE:` lines for old bindings and project-wide roles. It never removes anything.
 - `apply` must be typed. It only adds bindings (idempotent). Removals are the separate steps below.
 - The old form (`bootstrap.sh`, `bootstrap.sh apply`) exits 2 with the usage text before any gcloud call.
-- `scheduler` is reserved for #978 and does nothing on this branch. #978 adds its section under the same flags.
+- `scheduler` (#978) is scoped on its own: its account, `run.invoker` on that environment's Core service, and two PAUSED jobs. It never touches the WIF pool, other accounts or services, or secrets. See `scheduler-runbook.md` section 9 for its before/after.
 - Initial bootstrap and daily deploy are separate. The script never creates a Cloud Run service. The founder creates a service once (`heavy-worker-runbook.md`, "Create the service once"). The daily deployers only get rights on that existing service.
 
 ## Before (live, from the audit)

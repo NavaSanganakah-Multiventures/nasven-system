@@ -100,3 +100,12 @@ export function getCallbackAuthConfig(): CallbackAuthConfig {
 
 /** Seconds a claim blocks a second worker. Above the worker timeout (240 s) plus the callback. */
 export const JOB_LEASE_SECONDS = 300;
+
+/** Reconcile age floor, in minutes. See jobs.reconcile.ts for the reasoning behind the default. */
+export const RECONCILE_MIN_MINUTES_DEFAULT = 60;
+
+/** JOB_RECONCILE_MIN_MINUTES: whole minutes between 20 and 1440, otherwise the default. */
+export function getReconcileMinMinutes(): number {
+  const n = Number((process.env.JOB_RECONCILE_MIN_MINUTES || '').trim());
+  return Number.isInteger(n) && n >= 20 && n <= 24 * 60 ? n : RECONCILE_MIN_MINUTES_DEFAULT;
+}

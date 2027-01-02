@@ -51,11 +51,12 @@ class Store {
         output_sha256: p[5], output_size: p[6], lease_expires_at: null });
       return rows([{ ...j }]);
     }
-    if (/^UPDATE system_jobs SET status = 'FAILED'/.test(sql)) {
-      const stale = j.status === 'PENDING' && (!sql.includes('lease_expires_at < CURRENT_TIMESTAMP') || this.leaseFree());
+    if (/^WITH stale AS/.test(sql)) {
+      // Mirrors jobs.reconcile.ts: claimed Cloud Tasks job whose lease ended at least p[0] minutes ago, token re-checked.
+      const stale = j.status === 'PENDING' && j.claim_token !== null && (p[1] as string[]).includes(j.job_type)
+        && j.lease_expires_at !== null && j.lease_expires_at < this.now - Number(p[0]) * 60_000;
       if (!stale) return rows([]);
-      Object.assign(j, { status: 'FAILED', claim_token: sql.includes('claim_token = NULL') ? null : j.claim_token,
-        attempt: sql.includes('attempt = attempt + 1') ? j.attempt + 1 : j.attempt, lease_expires_at: null });
+      Object.assign(j, { status: 'FAILED', claim_token: null, attempt: j.attempt + 1, lease_expires_at: null });
       return rows([{ id: j.id }]);
     }
     throw new Error('unexpected sql ' + sql);
@@ -167,7 +168,9 @@ test('FAILED becomes COMPLETED only with the valid token; reconcile invalidates 
   const r = new Store();
   r.job.created_at = 0;
   const w = await claimed(r);
-  r.now += 301_000; // lease over, job stuck: the sweep fails it
+  r.now += 301_000;
+  assert.deepEqual(await failStalePendingJobs(r.query, 30), [], 'lease just ended: the retry chain may still deliver, the sweep waits for the floor');
+  r.now += 31 * 60_000; // lease ended over the floor ago, job stuck: the sweep fails it
   assert.deepEqual(await failStalePendingJobs(r.query, 30), [r.job.id]);
   assert.equal(r.job.claim_token, null);
   assert.equal(r.job.attempt, w.attempt + 1);

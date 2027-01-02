@@ -172,32 +172,27 @@ Worker. Both services stay on `*.run.app` until the checks below pass.
 ### 3.1 Optional: Cloud Scheduler (scale-to-zero housekeeping)
 
 The core-api keeps its in-process outbox sweep for the VPS, but a Cloud Run
-instance that scales to zero has no process to run it. `POST
-/api/v1/system/internal/cron/outbox-tick` exposes the same sweep to an external
-clock and is protected by `X-Internal-Secret` (the existing
-`INTERNAL_WORKER_SECRET`).
+instance that scales to zero has no process to run it. Two internal routes
+(`POST /api/v1/system/internal/cron/outbox-tick` and
+`POST /api/v1/jobs/internal/reconcile`) expose the sweeps to an external clock.
+
+On Cloud Run they accept only a Google OIDC token minted for a dedicated
+scheduler service account (`SCHEDULER_AUTH=oidc`, exact audience and account
+email). `INTERNAL_WORKER_SECRET` is never accepted on them, and no secret is put
+in a job definition or on a command line. Do not create the jobs by hand. Use
+the scoped bootstrap, which creates the jobs paused:
 
 ```bash
-CORE_URL="$(gcloud run services describe nasven-core-api \
-  --region="$REGION" --format='value(status.url)')"
-# Use the same value you stored in the internal-worker secret.
-INTERNAL_WORKER_SECRET="$(gcloud secrets versions access latest --secret=internal-worker)"
-
-gcloud scheduler jobs create http nasven-outbox-tick \
-  --location="$REGION" \
-  --schedule="* * * * *" \
-  --uri="${CORE_URL}/api/v1/system/internal/cron/outbox-tick" \
-  --http-method=POST \
-  --headers="X-Internal-Secret=${INTERNAL_WORKER_SECRET}" \
-  --attempt-deadline=30s
+bash infrastructure/gcp/bootstrap.sh --component scheduler --env production   # plan, changes nothing
 ```
 
-If you keep `min-instances=1`, the timer already runs and this job is optional.
-Both paths are safe together: `EventBus.claimBatch` uses `FOR UPDATE SKIP
-LOCKED`, so two sweeps never process the same event.
+The full procedure (apply, Core variables, activation, rollback) is in
+[`infrastructure/gcp/scheduler-runbook.md`](../gcp/scheduler-runbook.md).
 
-> The same code runs on the VPS unchanged. The endpoint is additive and only
-> reachable with the internal secret.
+If you keep `min-instances=1`, the timer already runs and the jobs are
+optional. Running both at once doubles the load, so do not enable the jobs
+while a VPS Core runs the timer against the same database. `EventBus.claimBatch`
+uses `FOR UPDATE SKIP LOCKED`, so two sweeps never process the same event.
 
 ### 3.2 Push-to-deploy with GitHub Actions
 
@@ -274,8 +269,9 @@ Run against the printed `*.run.app` URLs.
 - [ ] `media_files.storage_key` values match objects in the bucket:
       `gcloud storage ls "gs://${MEDIA_BUCKET}/public"`.
 - [ ] A worker request without `X-Internal-Secret` returns 403.
-- [ ] `POST /api/v1/system/internal/cron/outbox-tick` without the secret returns
-      403, and with it returns `{ "success": true }`.
+- [ ] `POST /api/v1/system/internal/cron/outbox-tick` without a credential
+      returns 401 (503 while `SCHEDULER_AUTH` is not set), and with a valid
+      scheduler OIDC token returns `{ "success": true }`.
 
 Known Track A limitations (not blockers):
 

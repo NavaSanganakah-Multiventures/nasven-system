@@ -13,6 +13,7 @@ import { EventDispatcher } from './core/events/event.dispatcher';
 import { createGracefulShutdown } from './core/runtime/graceful-shutdown';
 import { logger } from './core/observability/logger';
 import { assertCloudRunRuntime } from './core/runtime/cloud-run-preflight';
+import { checkSchedulerAuthAtStartup } from './core/config/env.scheduler';
 
 // Guard the actual managed service before serving any request or starting timers.
 assertCloudRunRuntime({
@@ -26,6 +27,8 @@ assertCloudRunRuntime({
   adminAllowedIps: env.ADMIN_ALLOWED_IPS, explicitApiUrl: process.env.API_PUBLIC_URL || '',
   explicitOidcIssuer: process.env.OIDC_ISSUER || '',
 });
+
+checkSchedulerAuthAtStartup();
 
 const listenPort = env.PORT;
 

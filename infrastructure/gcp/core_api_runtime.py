@@ -15,6 +15,14 @@ Subcommands
   worker-settings --env E              heavy worker service settings as KEY=value lines
   worker-render   --env E --vars-file F --env-file OUT
                validate the worker JSON, write its env-vars YAML, print pinned --set-secrets
+  scheduler-settings --env E           Cloud Scheduler settings and JOB=... lines (no secrets)
+  scheduler-core-check --env E --url U  (stdin: Core service containers JSON) fail unless Core has
+                                       SCHEDULER_AUTH=oidc and the audience and account the jobs use
+  scheduler-job-check --env E --url U --name N  (stdin: one scheduler job JSON) fail unless the job's
+                                       target URI, method, OIDC account, audience, schedule,
+                                       attempt deadline and retry policy match the registry
+  scheduler-audience --env E --url U   validate the Core URL used as OIDC audience, print the Core
+                                       variables JSON (SCHEDULER_AUTH, audience, account email)
 """
 import argparse
 import ipaddress
@@ -23,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -45,6 +54,8 @@ def load(path=MANIFEST):
         raise SystemExit('Manifest must not set Cloud Run reserved names')
     if 'heavy_worker' in data:
         validate_heavy_worker(data)
+    if 'scheduler' in data:
+        validate_scheduler(data)
     return data
 
 
@@ -95,6 +106,193 @@ def validate_heavy_worker(data):
     limits = hw['queue_limits']
     if not 1 <= int(limits['max_attempts']) <= 5 or int(limits['max_concurrent_dispatches']) > int(hw['environments']['production']['max_instances']):
         raise SystemExit('heavy_worker queue limits are out of range')
+
+
+CRON_RE = re.compile(r'^[0-9*/,-]+( [0-9*/,-]+){4}$')
+JOB_RE = re.compile(r'^[a-z][a-z0-9-]{2,48}[a-z0-9]$')
+PATH_RE = re.compile(r'^/api/v1/[a-z0-9/_-]+$')
+
+
+def validate_scheduler(data):
+    """Guard rails for Cloud Scheduler: internal paths, bounded retries, free-tier job count, no stored audience."""
+    sc = data['scheduler']
+    if sc.get('audience') != 'core_service_url':
+        raise SystemExit('scheduler audience must be derived from the Core service URL (audience: core_service_url)')
+    if sc['location'] != data['region']:
+        raise SystemExit('scheduler location must equal the registry region')
+    if set(sc['environments']) != set(data['environments']):
+        raise SystemExit('scheduler environments must match the Core environments')
+    jobs = sc['jobs']
+    if not jobs or len({j['name'] for j in jobs}) != len(jobs):
+        raise SystemExit('scheduler jobs must be non-empty with unique names')
+    for job in jobs:
+        if not JOB_RE.match(job['name']):
+            raise SystemExit('scheduler job name is malformed')
+        if len(job['schedule']) > 40 or not CRON_RE.match(job['schedule']):
+            raise SystemExit('scheduler job schedule must be a bounded five-field cron string')
+        path = job['path']
+        if not PATH_RE.match(path) or 'internal' not in path or '..' in path:
+            raise SystemExit('scheduler job path must be an internal /api/v1/ route')
+        if not 15 <= int(job['attempt_deadline_seconds']) <= 60:
+            raise SystemExit('scheduler attempt deadline must be between 15 and 60 seconds')
+        if not 0 <= int(job['max_retry_attempts']) <= 3:
+            raise SystemExit('scheduler max_retry_attempts must be between 0 and 3')
+        if not 1 <= int(job['min_backoff_seconds']) <= int(job['max_backoff_seconds']) <= 300:
+            raise SystemExit('scheduler backoff must satisfy 1 <= min <= max <= 300 seconds')
+        if not 0 <= int(job['max_retry_duration_seconds']) <= 3600:
+            raise SystemExit('scheduler max_retry_duration_seconds must be between 0 (no limit) and 3600')
+        if not 0 <= int(job['max_doublings']) <= 16:
+            raise SystemExit('scheduler max_doublings must be between 0 and 16')
+    enabled = [e for e, c in sc['environments'].items() if c.get('default_enabled')]
+    if len(enabled) * len(jobs) > int(sc['max_free_jobs']) or int(sc['max_free_jobs']) > 3:
+        raise SystemExit('scheduler jobs created by default must stay within the 3 free jobs')
+    core_sas = {e['runtime_sa'] for e in data['environments'].values()}
+    core_sas |= {e['deployer_sa'] for e in data['environments'].values()}
+    core_sas |= set(data['service_accounts'].values())
+    if 'heavy_worker' in data:
+        for cfg in data['heavy_worker']['environments'].values():
+            core_sas |= {cfg['runtime_sa'], cfg['deployer_sa']}
+    seen = set()
+    for cfg in sc['environments'].values():
+        sa = cfg['service_account']
+        if not SA_RE.match(sa) or sa in core_sas or sa in seen:
+            raise SystemExit('scheduler service account must be well formed and distinct from every other account')
+        seen.add(sa)
+        if cfg['job_suffix'] not in ('', '-staging') or len(jobs[0]['name'] + cfg['job_suffix']) > 50:
+            raise SystemExit('scheduler job_suffix is malformed')
+    suffixes = [c['job_suffix'] for c in sc['environments'].values()]
+    if len(set(suffixes)) != len(suffixes):
+        raise SystemExit('scheduler environments need distinct job names')
+
+
+def scheduler_settings(data, env):
+    sc = data['scheduler']
+    cfg = sc['environments'].get(env)
+    if cfg is None:
+        raise SystemExit(f'Unknown environment: {env}')
+    project = data['project']
+    out = {
+        'PROJECT': project,
+        'LOCATION': sc['location'],
+        'TIME_ZONE': sc['time_zone'],
+        'CORE_SERVICE': data['environments'][env]['service'],
+        'SCHEDULER_SA': f"{cfg['service_account']}@{project}.iam.gserviceaccount.com",
+        'DEFAULT_ENABLED': 'true' if cfg.get('default_enabled') else 'false',
+    }
+    return out
+
+
+AUDIENCE_RE = re.compile(r'^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$')
+
+
+def scheduler_audience(data, env, url):
+    """The exact OIDC audience: the https origin of this environment's Core service, nothing else.
+
+    No path, query, fragment, credentials or trailing slash, because Core compares the string exactly
+    (SCHEDULER_OIDC_AUDIENCE). Empty or malformed input fails; nothing is guessed or defaulted."""
+    if not isinstance(url, str) or url != url.strip() or not url:
+        raise SystemExit('scheduler audience is empty or has surrounding whitespace')
+    if not AUDIENCE_RE.match(url):
+        raise SystemExit('scheduler audience must be an https origin without path, query or trailing slash')
+    scheduler_settings(data, env)
+    return url
+
+
+def scheduler_core_vars(data, env, url):
+    """The non-secret Core variables a scheduler-driven Core needs (same names env.scheduler.ts reads)."""
+    return {
+        'SCHEDULER_AUTH': 'oidc',
+        'SCHEDULER_OIDC_AUDIENCE': scheduler_audience(data, env, url),
+        'SCHEDULER_INVOKER_SA': scheduler_settings(data, env)['SCHEDULER_SA'],
+    }
+
+
+def scheduler_core_check(data, env, url, doc):
+    """Problems (empty list = ok) between the Core service's deployed variables and what the scheduler
+    jobs will send. `doc` is the JSON of the service's containers (gcloud run services describe).
+    Only names and the three non-secret scheduler values are compared; nothing is printed from the doc."""
+    want = scheduler_core_vars(data, env, url)
+    have = {}
+    try:
+        containers = json.loads(doc)['spec']['template']['spec']['containers']
+        for container in containers:
+            for item in container.get('env') or []:
+                if isinstance(item, dict) and 'value' in item:
+                    have[item.get('name')] = str(item['value']).strip()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ['the Core service configuration could not be read']
+    problems = []
+    if have.get('SCHEDULER_AUTH', '').lower() != want['SCHEDULER_AUTH']:
+        problems.append('SCHEDULER_AUTH is not oidc on the Core service')
+    for key in ('SCHEDULER_OIDC_AUDIENCE', 'SCHEDULER_INVOKER_SA'):
+        if have.get(key) != want[key]:
+            problems.append(f'{key} on the Core service is missing or differs from {want[key]}')
+    return problems
+
+
+def scheduler_jobs(data, env):
+    """One pipe separated line per job:
+    name|schedule|path|deadline|retries|min_backoff|max_backoff|max_retry_duration|max_doublings."""
+    sc = data['scheduler']
+    suffix = sc['environments'][env]['job_suffix']
+    return ['|'.join([j['name'] + suffix, j['schedule'], j['path'], str(int(j['attempt_deadline_seconds'])),
+                      str(int(j['max_retry_attempts'])), str(int(j['min_backoff_seconds'])),
+                      str(int(j['max_backoff_seconds'])), str(int(j['max_retry_duration_seconds'])),
+                      str(int(j['max_doublings']))]) for j in sc['jobs']]
+
+
+def _seconds(value, absent=None):
+    """A Cloud Scheduler Duration as gcloud prints it ("180s", "0.5s") in whole or fractional seconds.
+    Proto JSON omits a zero value, so `absent` stands for the missing field. Anything else is unreadable."""
+    if value is None:
+        if absent is None:
+            raise ValueError('missing duration')
+        return absent
+    if not isinstance(value, str) or not re.fullmatch(r'\d{1,9}(\.\d{1,9})?s', value):
+        raise ValueError('malformed duration')
+    return Fraction(value[:-1])
+
+
+def _count(value):
+    """An integer field; proto JSON omits zero, so a missing field is 0. Booleans and strings are unreadable."""
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError('malformed integer')
+    return value
+
+
+def scheduler_job_check(data, env, url, name, doc):
+    """Problems (empty list = ok) between one deployed scheduler job (gcloud scheduler jobs describe
+    --format=json) and the registry. Compared exactly: target URI, HTTP method, OIDC service account,
+    OIDC audience, schedule, attempt deadline and the whole retry policy (count, min and max backoff,
+    max retry duration, max doublings), with durations normalised to seconds. Only the job's own non-secret fields are read; nothing is printed from the doc."""
+    audience = scheduler_audience(data, env, url)
+    account = scheduler_settings(data, env)['SCHEDULER_SA']
+    line = next((ln.split('|') for ln in scheduler_jobs(data, env) if ln.split('|')[0] == name), None)
+    if line is None:
+        return [f'{name} is not a registry job']
+    try:
+        job = json.loads(doc)
+        target = job['httpTarget']
+        oidc = target['oidcToken']
+        have = {'uri': target['uri'], 'method': target.get('httpMethod', 'POST'),
+                'account': oidc['serviceAccountEmail'], 'audience': oidc['audience'], 'schedule': job['schedule'],
+                'attempt deadline': _seconds(job.get('attemptDeadline'))}
+        retry = job.get('retryConfig')
+        if not isinstance(retry, dict):
+            raise ValueError('missing retry policy')
+        have.update({'retry count': _count(retry.get('retryCount')),
+                     'min backoff': _seconds(retry.get('minBackoffDuration')),
+                     'max backoff': _seconds(retry.get('maxBackoffDuration')),
+                     'max retry duration': _seconds(retry.get('maxRetryDuration'), absent=Fraction(0)),
+                     'max doublings': _count(retry.get('maxDoublings'))})
+    except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
+        return [f'{name}: the job target could not be read']
+    want = {'uri': audience + line[2], 'method': 'POST', 'account': account, 'audience': audience, 'schedule': line[1],
+            'attempt deadline': Fraction(line[3]), 'retry count': int(line[4]), 'min backoff': Fraction(line[5]),
+            'max backoff': Fraction(line[6]), 'max retry duration': Fraction(line[7]), 'max doublings': int(line[8])}
+    return [f'{name}: {key} differs from the registry' for key in want if have[key] != want[key]]
 
 
 def environment(data, env):
@@ -418,9 +616,12 @@ def print_report(report):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('command', choices=['settings', 'resource-ids', 'render', 'seed', 'sync-github',
-                                            'worker-settings', 'worker-render'])
+                                            'worker-settings', 'worker-render', 'scheduler-settings',
+                                            'scheduler-audience', 'scheduler-core-check', 'scheduler-job-check'])
     parser.add_argument('--env', default='production', choices=['staging', 'production'])
     parser.add_argument('--vars-file')
+    parser.add_argument('--url')
+    parser.add_argument('--name')
     parser.add_argument('--env-file')
     parser.add_argument('--overwrite', action='store_true')
     parser.add_argument('--apply', action='store_true')
@@ -443,6 +644,27 @@ def main(argv=None):
     elif args.command == 'worker-settings':
         for key, value in worker_settings(data, args.env).items():
             print(f'{key}={value}')
+    elif args.command == 'scheduler-settings':
+        for key, value in scheduler_settings(data, args.env).items():
+            print(f'{key}={value}')
+        for line in scheduler_jobs(data, args.env):
+            print(f'JOB={line}')
+    elif args.command == 'scheduler-audience':
+        print(json.dumps(scheduler_core_vars(data, args.env, args.url), indent=2))
+    elif args.command == 'scheduler-core-check':
+        problems = scheduler_core_check(data, args.env, args.url, sys.stdin.read())
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            raise SystemExit(1)
+        print('core scheduler variables ok')
+    elif args.command == 'scheduler-job-check':
+        problems = scheduler_job_check(data, args.env, args.url, args.name or '', sys.stdin.read())
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            raise SystemExit(1)
+        print('scheduler job target ok')
     elif args.command == 'worker-render':
         if not args.vars_file or not args.env_file:
             raise SystemExit('worker-render needs --vars-file and --env-file')
