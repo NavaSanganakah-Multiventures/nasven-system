@@ -120,6 +120,27 @@ check('no public bucket: public refused (exit 1), private copied, nothing under 
       code == 1 and st['public/org1/logo.png'] == 'error_no_public_bucket' and st['private/org1/report.pdf'] == 'copied_verified'
       and list(fake.buckets) == ['priv-b'])
 
+# Symlinked / missing zone: recorded, warned, exit 1 for a symlink; a missing zone is recorded only.
+# A 0644 manifest that already exists is rewritten as 0600.
+zv = tmp / 'zvault'
+(zv / 'public').mkdir(parents=True)
+(zv / 'public/a.png').write_bytes(b'a')
+(zv / 'real-private').mkdir()
+(zv / 'private').symlink_to(zv / 'real-private')
+zm = tmp / 'zm.json'
+zm.write_text('old')
+zm.chmod(0o644)
+zl = []
+zcode = v2r.run(Args(str(zv), str(zm), False), env, Boom(), zl.append)
+zst = {e['key']: e['status'] for e in json.loads(zm.read_text())['entries']}
+check('symlinked zone is recorded as zone_skipped_symlink, warned, exit 1',
+      zcode == 1 and zst.get('private') == 'zone_skipped_symlink' and any('WARNING' in l and 'private' in l for l in zl))
+check('pre-existing 0644 manifest is tightened to 0600', stat.S_IMODE(zm.stat().st_mode) == 0o600)
+(zv / 'private').unlink()
+zcode = v2r.run(Args(str(zv), str(zm), False), env, Boom(), lambda s: None)
+check('missing zone is recorded as zone_skipped_missing (not silent)',
+      {e['key']: e['status'] for e in json.loads(zm.read_text())['entries']}.get('private') == 'zone_skipped_missing' and zcode == 0)
+
 # Misconfiguration.
 def exits(e, apply=False):
     try:

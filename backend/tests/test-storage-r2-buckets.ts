@@ -163,6 +163,14 @@ async function main() {
     assert.equal(pubRead.headers.get('location'), 'https://files.fixture.invalid/public/org1/logo.png');
     console.log('[PASS] public link from the public base URL, never for private keys');
 
+    // 5b. no distinct public bucket: no public link, so no dead URL into the private bucket.
+    env.R2_PUBLIC_BUCKET = '';
+    assert.equal(adapter.getPublicUrl('public/org1/logo.png'), null);
+    env.R2_PUBLIC_BUCKET = env.R2_BUCKET;
+    assert.equal(adapter.getPublicUrl('public/org1/logo.png'), null);
+    env.R2_PUBLIC_BUCKET = 'fixture-public';
+    console.log('[PASS] no public URL without a distinct public bucket');
+
     // 6. public upload without a public bucket: clear 503, nothing stored.
     env.R2_PUBLIC_BUCKET = '';
     const form = new FormData();

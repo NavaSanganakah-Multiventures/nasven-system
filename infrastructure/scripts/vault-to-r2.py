@@ -71,7 +71,11 @@ def scan_vault(vault):
             yield entry.name, entry, "skipped_unknown_zone"
     for zone in ZONES:
         base = root / zone
-        if not base.is_dir() or base.is_symlink():
+        if base.is_symlink():
+            yield zone, base, "zone_skipped_symlink"
+            continue
+        if not base.is_dir():
+            yield zone, base, "zone_skipped_missing"
             continue
         for current, dirs, files in os.walk(base, followlinks=False):
             dirs.sort()
@@ -138,6 +142,8 @@ def run(args, env, client=None, out=print):
     for key, path, problem in scan_vault(vault):
         if problem:
             entries.append({"key": key, "size": None, "sha256": None, "bucket": None, "status": problem})
+            if problem.startswith("zone_"):
+                out(f"WARNING {problem}: zone '{key}' was not copied")
             continue
         size = path.stat().st_size
         digest = sha256_file(path)
@@ -159,10 +165,13 @@ def run(args, env, client=None, out=print):
         "vault": str(vault),
         "entries": entries,
     }
-    fd = os.open(args.manifest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    # O_CREAT ignores the mode for an existing file, so fix it before any data is written.
+    fd = os.open(args.manifest, os.O_WRONLY | os.O_CREAT, 0o600)
+    os.fchmod(fd, 0o600)
+    os.ftruncate(fd, 0)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
-    bad_prefixes = ("error_", "conflict_", "verify_failed")
+    bad_prefixes = ("error_", "conflict_", "verify_failed", "zone_skipped_symlink")
     failed = [e for e in entries if e["status"].startswith(bad_prefixes)]
     counts = {}
     for e in entries:

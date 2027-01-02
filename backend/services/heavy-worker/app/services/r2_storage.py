@@ -120,6 +120,9 @@ def upload_file(
 
 
 def public_url(storage_key: str) -> Optional[str]:
+    """Public link only for an object that really sits in a distinct public bucket."""
     if not R2_PUBLIC_BASE_URL or not storage_key.startswith("public/"):
+        return None
+    if not R2_PUBLIC_BUCKET or R2_PUBLIC_BUCKET == R2_BUCKET:
         return None
     return f"{R2_PUBLIC_BASE_URL}/{storage_key}"

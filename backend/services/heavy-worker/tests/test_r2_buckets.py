@@ -78,6 +78,11 @@ configure("fixture-public")
 check(r2_storage.public_url("public/x/a.pdf") == "https://files.fixture.invalid/public/x/a.pdf", "public key gets the public base URL")
 check(r2_storage.public_url("private/x/a.pdf") is None, "private key never gets a public URL")
 
+for label, pub_bucket, transitional in (("no public bucket", "", False), ("transitional single bucket", "", True),
+                                        ("public bucket equals private", "fixture-private", False)):
+    configure(pub_bucket, transitional)
+    check(r2_storage.public_url("public/x/a.pdf") is None, f"{label}: no public URL (caller falls back to the local link)")
+
 # End to end through the PDF task: a private horoscope lands in the private bucket.
 fake = configure("fixture-public")
 pdf_tasks.upload_file = r2_storage.upload_file

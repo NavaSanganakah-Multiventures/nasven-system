@@ -151,6 +151,8 @@ export class R2StorageAdapter implements StorageAdapterContract {
   /** Direct CDN/R2 URL for public objects; null means "stream via API". */
   public getPublicUrl(storageKey: string): string | null {
     if (!storageKey.startsWith('public/')) return null;
+    // Only a distinct public bucket is publicly readable; never link into the private one.
+    if (!env.R2_PUBLIC_BUCKET || env.R2_PUBLIC_BUCKET === env.R2_BUCKET) return null;
     const base = env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '');
     return base ? `${base}/${storageKey}` : null;
   }
