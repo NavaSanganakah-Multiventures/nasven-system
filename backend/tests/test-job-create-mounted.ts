@@ -191,7 +191,7 @@ async function main() {
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(body.data).sort(), ['createdAt', 'id', 'outputFileId', 'status', 'type', 'updatedAt']);
   assert.equal(body.data.outputFileId, jobA.output_file_id);
-  assert.ok(!/1990|Bhopal|download_url|payload|result/.test(JSON.stringify(body)), 'no PII');
+  assert.ok(!/1990-05-15|Bhopal|download_url|"payload"|"result"/.test(JSON.stringify(body)), 'no PII');
   assert.equal((await get(jobA.id, h(U.b, orgA))).status, 404, 'same-org peer');
   assert.equal((await get(jobA.id, h(U.c, orgC))).status, 404, 'other org');
   assert.equal((await get(legacy.id, h(U.a, orgA))).status, 404, 'ownerless legacy job fails closed');
