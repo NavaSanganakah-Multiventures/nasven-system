@@ -30,6 +30,9 @@ async function main() {
       return { rows: configured ? [{ '?column?': 1 }] : [] };
     }
     if (sql.includes('FROM razorpay_orders')) {
+      // Mock ignores SQL semantics, so pin the per-user filter on BOTH branches:
+      // dropping `user_id = $1` would let one payer's order unlock every account.
+      assert.equal((sql.match(/user_id = \$1/g) ?? []).length, 2, 'both gateways filter by user_id');
       assert.deepEqual(params, ['user_a', 'astro_deep_report']);
       const includesZoho = sql.includes('FROM zoho_payment_sessions');
       return { rows: purchased || (includesZoho && zohoPurchased) ? [{ id: 'order_test' }] : [] };
@@ -127,12 +130,19 @@ async function postgresRegression() {
       await check(false);
       await client.query('DELETE FROM zoho_payment_sessions');
     }
+    // Another user's PAID Razorpay order (and PAID Zoho session) must not unlock this user.
+    await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID')", [id, other, product]);
+    await check(false);
+    await client.query("INSERT INTO zoho_payment_sessions VALUES ($1,$2,$3,'astrology_report','PAID')", [id, other, product]);
+    await check(false);
+    await client.query('DELETE FROM razorpay_orders');
+    await client.query('DELETE FROM zoho_payment_sessions');
     await client.query("INSERT INTO zoho_payment_sessions VALUES ($1,$2,$3,'astrology_report','PAID')", [id, user, product]);
     await check(true);
     await client.query('DELETE FROM zoho_payment_sessions');
     await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID')", [id, user, product]);
     await check(true);
-    console.log('[PASS] PostgreSQL dual-gateway report entitlement and cross-account/status isolation');
+    console.log('[PASS] PostgreSQL dual-gateway report entitlement and cross-account (Razorpay and Zoho)/status isolation');
   } finally {
     db.query = original;
     await client.end();
