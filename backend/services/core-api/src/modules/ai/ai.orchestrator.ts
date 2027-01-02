@@ -27,7 +27,7 @@ export type { AiCapability, AiCapabilityState };
 export interface AiGatewayConfig {
   defaultProvider: 'auto' | AiProviderName;
   priorityChain: AiProviderName[];
-  /** Legacy in-memory fields kept for the config API shape; no longer enforced. QuickML caps live in the PG ledger. */
+  /** @deprecated (this and catalystCurrentUsage) Read-only and not enforced (updates are ignored). QuickML caps live in the PG ledger. */
   catalystDailyQuotaLimit: number;
   catalystCurrentUsage: number;
   lastQuotaResetDate: string;
@@ -93,9 +93,7 @@ export class AiOrchestrator {
         this.config.priorityChain.push('deterministic');
       }
     }
-    if (typeof partial.catalystDailyQuotaLimit === 'number') {
-      this.config.catalystDailyQuotaLimit = partial.catalystDailyQuotaLimit;
-    }
+    // catalystDailyQuotaLimit is deprecated and read-only: it never capped QuickML spend, so updates are ignored.
     return this.getConfig();
   }
 

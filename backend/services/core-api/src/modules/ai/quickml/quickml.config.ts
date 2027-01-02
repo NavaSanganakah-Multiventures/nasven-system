@@ -6,6 +6,7 @@
 
 import { integrations } from '../../../core/config/env.integrations';
 import { isBlockedInternalHost } from '../../../core/security/url-guard';
+import { QUICKML_SYSTEM_PROMPT_SHA256 } from '../prompts/quickml-jyotish-system';
 
 export const QUICKML_API_HOST = 'api.catalyst.zoho.in';
 export const QUICKML_ACCOUNTS_HOST = 'accounts.zoho.in';
@@ -14,8 +15,12 @@ export const QUICKML_ALLOWED_HOSTS: readonly string[] = [QUICKML_API_HOST, QUICK
 
 export const QUICKML_TIMEOUT_MS = 20_000;
 export const QUICKML_MAX_TOKENS = 1024;
-/** Worst-case input estimate (1 token per character) the prompt is bounded by. */
 export const QUICKML_MAX_PROMPT_CHARS = 8000;
+/**
+ * Reserved input tokens per character. Devanagari usually needs more than one token
+ * per character, so 3 is used until the staging eval measures the real ratio.
+ */
+export const QUICKML_TOKENS_PER_CHAR = 3;
 /** Output cost 34 and input cost 17 micro-rupees per token (Rs 34 / Rs 17 per million). */
 export const MICRO_INR_PER_INPUT_TOKEN = 17;
 export const MICRO_INR_PER_OUTPUT_TOKEN = 34;
@@ -99,6 +104,8 @@ export function loadQuickMlConfig(now: Date = new Date()): QuickMlConfig | null 
   const domain = integrations.quickmlApiDomain();
   if (domain && domain !== QUICKML_API_HOST) return null;
   if (!isValidEndpointUrl(endpointUrl, projectId)) return null;
+  // The operator records the hash of the prompt pasted into the endpoint; a stale or missing record refuses to run.
+  if (integrations.quickmlSystemPromptSha256() !== QUICKML_SYSTEM_PROMPT_SHA256) return null;
   const expiresAt = parseExpiry(integrations.quickmlExpiresAt());
   if (!expiresAt || expiresAt.getTime() <= now.getTime()) return null;
   return {

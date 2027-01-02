@@ -5,8 +5,12 @@
  * Anything else is malformed (null), so spend is never settled from guessed numbers.
  */
 
+import { QUICKML_DISCLAIMER } from '../prompts/quickml-jyotish-system';
+
 const MAX_RESPONSE_CHARS = 64 * 1024;
 const MAX_TEXT_CHARS = 16_000;
+/** UTF-8 bytes read from the wire: 4 bytes per char at most. */
+const MAX_RESPONSE_BYTES = MAX_RESPONSE_CHARS * 4;
 
 export interface QuickMlPrediction {
   text: string;
@@ -43,4 +47,33 @@ export function parsePredictResponse(raw: string): QuickMlPrediction | null {
     completionTokens: usage.completion_tokens,
     totalTokens: usage.total_tokens,
   };
+}
+
+/** Rule 20: the answer always ends with the disclaimer, whether or not the model wrote it. */
+export function withDisclaimer(text: string): string {
+  const trimmed = text.trimEnd();
+  return trimmed.endsWith(QUICKML_DISCLAIMER) ? trimmed : `${trimmed}\n\n${QUICKML_DISCLAIMER}`;
+}
+
+/** Reads the body up to a hard byte limit; null when it is larger or unreadable. */
+export async function readBodyLimited(res: Response): Promise<string | null> {
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }

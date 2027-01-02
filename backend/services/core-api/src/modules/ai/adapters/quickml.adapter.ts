@@ -24,13 +24,14 @@ import {
   QUICKML_MAX_PROMPT_CHARS,
   QUICKML_MAX_TOKENS,
   QUICKML_TIMEOUT_MS,
+  QUICKML_TOKENS_PER_CHAR,
   loadQuickMlConfig,
   type QuickMlConfig,
 } from '../quickml/quickml.config';
 import { buildGuardedPrompt } from '../quickml/quickml.guard';
 import { QuickMlDeniedError, QuickMlLedger } from '../quickml/quickml.ledger';
 import { PgLedgerStore } from '../quickml/quickml.ledger.pg';
-import { parsePredictResponse, type QuickMlPrediction } from '../quickml/quickml.response';
+import { parsePredictResponse, readBodyLimited, withDisclaimer, type QuickMlPrediction } from '../quickml/quickml.response';
 import { QUICKML_JYOTISH_SYSTEM_PROMPT } from '../prompts/quickml-jyotish-system';
 
 export const QUICKML_NOT_CONFIGURED =
@@ -76,8 +77,8 @@ export class QuickMlAdapter implements AiProviderAdapter {
   ): Promise<AiGenerateResult> {
     const start = Date.now();
     const prompt = buildGuardedPrompt(req.prompt, QUICKML_MAX_PROMPT_CHARS);
-    // Worst case: prompt and configured instructions at one token per character.
-    const promptTokens = prompt.length + QUICKML_JYOTISH_SYSTEM_PROMPT.length;
+    // Worst case: prompt and configured instructions at the reserved tokens-per-character ratio.
+    const promptTokens = (prompt.length + QUICKML_JYOTISH_SYSTEM_PROMPT.length) * QUICKML_TOKENS_PER_CHAR;
     const reservation = await this.ledger.reserve(caller, config.limits, promptTokens, QUICKML_MAX_TOKENS);
 
     let token: string;
@@ -93,7 +94,7 @@ export class QuickMlAdapter implements AiProviderAdapter {
       // The worst-case reservation stays counted as spend.
     });
     return {
-      text: prediction.text,
+      text: withDisclaimer(prediction.text),
       provider: 'catalyst',
       model: prediction.model,
       latencyMs: Date.now() - start,
@@ -131,12 +132,9 @@ export class QuickMlAdapter implements AiProviderAdapter {
       }
       return unknown('QuickML request rejected');
     }
-    let text: string;
-    try {
-      text = await res.text();
-    } catch {
-      return unknown('QuickML request failed');
-    }
+    // Oversized, unreadable or malformed bodies carry no trustworthy usage: the reservation stays as spend.
+    const text = await readBodyLimited(res);
+    if (text === null) return unknown('QuickML response malformed');
     const prediction = parsePredictResponse(text);
     return prediction ?? unknown('QuickML response malformed');
   }

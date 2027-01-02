@@ -289,7 +289,7 @@ check('scheduler runbook exists with kill switch', runbook.exists() and 'gcloud 
 
 qm_secrets = {'QUICKML_CLIENT_ID', 'QUICKML_CLIENT_SECRET', 'QUICKML_REFRESH_TOKEN'}
 qm_vars = {'AI_QUICKML_ENABLED', 'QUICKML_ORG_ID', 'QUICKML_PROJECT_ID', 'QUICKML_ENDPOINT_URL', 'QUICKML_API_DOMAIN',
-           'QUICKML_EXPIRES_AT', 'QUICKML_MONTHLY_CAP_INR', 'QUICKML_DAILY_TOKENS', 'QUICKML_DAILY_CALLS',
+           'QUICKML_EXPIRES_AT', 'QUICKML_SYSTEM_PROMPT_SHA256', 'QUICKML_MONTHLY_CAP_INR', 'QUICKML_DAILY_TOKENS', 'QUICKML_DAILY_CALLS',
            'QUICKML_USER_DAILY_CALLS', 'QUICKML_ORG_DAILY_CALLS'}
 qm_entries = {s['name']: s for s in data['protected_env'] if s['name'] in qm_secrets}
 check('QuickML secrets are registered and optional', set(qm_entries) == qm_secrets and not any(s.get('required') for s in qm_entries.values()))

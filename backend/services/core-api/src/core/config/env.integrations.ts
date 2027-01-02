@@ -30,6 +30,7 @@ export const integrations = {
   quickmlProjectId(): string { return (process.env.QUICKML_PROJECT_ID || '').trim(); },
   quickmlEndpointUrl(): string { return (process.env.QUICKML_ENDPOINT_URL || '').trim(); },
   quickmlApiDomain(): string { return (process.env.QUICKML_API_DOMAIN || '').trim().toLowerCase(); },
+  quickmlSystemPromptSha256(): string { return (process.env.QUICKML_SYSTEM_PROMPT_SHA256 || '').trim().toLowerCase(); },
   quickmlExpiresAt(): string { return (process.env.QUICKML_EXPIRES_AT || '').trim(); },
   quickmlMonthlyCapInr(): string { return (process.env.QUICKML_MONTHLY_CAP_INR || '').trim(); },
   quickmlDailyTokens(): string { return (process.env.QUICKML_DAILY_TOKENS || '').trim(); },

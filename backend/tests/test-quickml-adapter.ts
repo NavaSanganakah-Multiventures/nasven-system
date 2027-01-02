@@ -15,7 +15,7 @@ import { AiOrchestrator } from '../services/core-api/src/modules/ai/ai.orchestra
 import { CatalystAiAdapter } from '../services/core-api/src/modules/ai/adapters/catalyst.adapter';
 import { QuickMlAdapter } from '../services/core-api/src/modules/ai/adapters/quickml.adapter';
 import { QuickMlTokenCache } from '../services/core-api/src/modules/ai/quickml/quickml.auth';
-import { loadQuickMlConfig } from '../services/core-api/src/modules/ai/quickml/quickml.config';
+import { QUICKML_TOKENS_PER_CHAR, loadQuickMlConfig } from '../services/core-api/src/modules/ai/quickml/quickml.config';
 import {
   QUICKML_GUARD_PREAMBLE,
   QUICKML_USER_BEGIN,
@@ -24,6 +24,7 @@ import {
 import {
   QuickMlDeniedError,
   QuickMlLedger,
+  decide,
   type LedgerStore,
   type LedgerTotals,
   type ReservationRow,
@@ -56,7 +57,7 @@ const PROJECT = '1234567890';
 const ENDPOINT = `https://api.catalyst.zoho.in/quickml/v1/project/${PROJECT}/llm/endpoints/predict`;
 const ENV_KEYS = [
   'AI_QUICKML_ENABLED', 'QUICKML_CLIENT_ID', 'QUICKML_CLIENT_SECRET', 'QUICKML_REFRESH_TOKEN', 'QUICKML_ORG_ID',
-  'QUICKML_PROJECT_ID', 'QUICKML_ENDPOINT_URL', 'QUICKML_API_DOMAIN', 'QUICKML_EXPIRES_AT', 'QUICKML_MONTHLY_CAP_INR',
+  'QUICKML_PROJECT_ID', 'QUICKML_ENDPOINT_URL', 'QUICKML_API_DOMAIN', 'QUICKML_EXPIRES_AT', 'QUICKML_SYSTEM_PROMPT_SHA256', 'QUICKML_MONTHLY_CAP_INR',
   'QUICKML_DAILY_TOKENS', 'QUICKML_DAILY_CALLS', 'QUICKML_USER_DAILY_CALLS', 'QUICKML_ORG_DAILY_CALLS',
 ];
 const future = () => new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
@@ -69,7 +70,8 @@ function setValidEnv(overrides: Record<string, string> = {}) {
   Object.assign(process.env, {
     AI_QUICKML_ENABLED: 'true', QUICKML_CLIENT_ID: SECRET, QUICKML_CLIENT_SECRET: CLIENT_SECRET,
     QUICKML_REFRESH_TOKEN: REFRESH, QUICKML_ORG_ID: '987654321', QUICKML_PROJECT_ID: PROJECT,
-    QUICKML_ENDPOINT_URL: ENDPOINT, QUICKML_EXPIRES_AT: future(), ...overrides,
+    QUICKML_ENDPOINT_URL: ENDPOINT, QUICKML_EXPIRES_AT: future(),
+    QUICKML_SYSTEM_PROMPT_SHA256: QUICKML_SYSTEM_PROMPT_SHA256, ...overrides,
   });
 }
 
@@ -77,6 +79,7 @@ interface Row extends ReservationRow { id: string; status: 'RESERVED' | 'SETTLED
 class MemoryStore implements LedgerStore {
   rows: Row[] = [];
   broken = false;
+  ignoreInFlight = false;
   async withLock<T>(fn: Parameters<LedgerStore['withLock']>[0] extends (tx: infer Tx) => any ? (tx: Tx) => Promise<T> : never): Promise<T> {
     if (this.broken) throw new Error('ledger down');
     return fn({
@@ -86,7 +89,7 @@ class MemoryStore implements LedgerStore {
         dayCalls: this.rows.length,
         userDayCalls: this.rows.filter((r) => r.userId === userId).length,
         orgDayCalls: this.rows.filter((r) => r.orgId === orgId).length,
-        inFlight: this.rows.filter((r) => r.status === 'RESERVED').length,
+        inFlight: this.ignoreInFlight ? 0 : this.rows.filter((r) => r.status === 'RESERVED').length,
       }),
       insertReserved: async (row: ReservationRow) => {
         const id = `row-${this.rows.length + 1}`;
@@ -159,6 +162,8 @@ async function testFlagOffAndConfig() {
     ['missing refresh token', {}, ['QUICKML_REFRESH_TOKEN']],
     ['missing org id', {}, ['QUICKML_ORG_ID']],
     ['missing expiry', {}, ['QUICKML_EXPIRES_AT']],
+    ['missing prompt hash', {}, ['QUICKML_SYSTEM_PROMPT_SHA256']],
+    ['stale prompt hash', { QUICKML_SYSTEM_PROMPT_SHA256: '0'.repeat(64) }, []],
     ['past expiry', { QUICKML_EXPIRES_AT: '2020-01-01' }, []],
     ['non-numeric org id', { QUICKML_ORG_ID: 'abc' }, []],
     ['foreign host', { QUICKML_ENDPOINT_URL: ENDPOINT.replace('api.catalyst.zoho.in', 'evil.example') }, []],
@@ -198,7 +203,7 @@ async function testRequestShapeAndUsage() {
   const { adapter, store } = build();
   assert((await adapter.isAvailable()) === true, 'Valid config: available');
   const r = await tryGen(adapter, 'Shani graha ke baare mein batao');
-  assert(r.value?.text === 'उत्तर' && r.value?.provider === 'catalyst' && r.value?.model === 'test-model', 'Returns parsed text, provider and model', r.error);
+  assert(r.value?.text === `उत्तर\n\n${QUICKML_DISCLAIMER}` && r.value?.provider === 'catalyst' && r.value?.model === 'test-model', 'Returns parsed text, provider and model', r.error);
   const token = m.calls[0];
   const form = new URLSearchParams(String(token.init.body));
   assert(token.url === 'https://accounts.zoho.in/oauth/v2/token' && token.init.method === 'POST', 'Token request goes to accounts.zoho.in/oauth/v2/token');
@@ -414,6 +419,86 @@ function testPrompt() {
   assert(/निश्चित नहीं/.test(QUICKML_JYOTISH_SYSTEM_PROMPT) && /पाराशरी/.test(QUICKML_JYOTISH_SYSTEM_PROMPT) && /ग्रहलाघव/.test(QUICKML_JYOTISH_SYSTEM_PROMPT), 'Prompt names the sources and the "not certain" rule');
 }
 
+async function testReviewFixes() {
+  console.log('\n--- 10. Disclaimer, token estimate, body limit, exact cap boundaries ---');
+  setValidEnv();
+  const okBody = (text: string) => JSON.stringify({ data: [{ data: text }], model: 'm', usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 } });
+  let m = mockFetch({ predict: () => new Response(okBody('उत्तर बिना अस्वीकरण'), { status: 200 }) });
+  globalThis.fetch = m.impl;
+  let r = await tryGen(build().adapter);
+  assert(r.value?.text === `उत्तर बिना अस्वीकरण\n\n${QUICKML_DISCLAIMER}`, 'Missing disclaimer is appended in code', r.value?.text.slice(-40));
+  m = mockFetch({ predict: () => new Response(okBody(`उत्तर\n${QUICKML_DISCLAIMER}\n`), { status: 200 }) });
+  globalThis.fetch = m.impl;
+  r = await tryGen(build().adapter);
+  assert(r.value?.text === `उत्तर\n${QUICKML_DISCLAIMER}`, 'Present disclaimer is not duplicated', String(r.value?.text.split(QUICKML_DISCLAIMER).length));
+  m = mockFetch({ predict: () => new Response(okBody(`${QUICKML_DISCLAIMER} और कुछ`), { status: 200 }) });
+  globalThis.fetch = m.impl;
+  r = await tryGen(build().adapter);
+  assert(Boolean(r.value?.text.endsWith(QUICKML_DISCLAIMER) && r.value.text.startsWith(QUICKML_DISCLAIMER)), 'Disclaimer not on the last line is appended', r.error);
+
+  let reserved = 0;
+  const holder = build();
+  m = mockFetch({ predict: () => { reserved = holder.store.rows[0].tokens; return new Response(okBody('x'), { status: 200 }); } });
+  globalThis.fetch = m.impl;
+  await tryGen(holder.adapter);
+  const sent = (JSON.parse(String(predictCalls(m.calls)[0].init.body)).prompt as string).length;
+  assert(QUICKML_TOKENS_PER_CHAR >= 3, 'Reserved ratio is at least 3 tokens per character', String(QUICKML_TOKENS_PER_CHAR));
+  assert(reserved === (sent + QUICKML_JYOTISH_SYSTEM_PROMPT.length) * QUICKML_TOKENS_PER_CHAR + 1024, 'Reservation uses the tokens-per-character ratio plus 1024 output', String(reserved));
+
+  for (const [label, body] of [['over 64 KB chars', 'y'.repeat(70_000)], ['over the byte limit', 'z'.repeat(300_000)]] as const) {
+    const big = build();
+    m = mockFetch({ predict: () => new Response(body, { status: 200 }) });
+    globalThis.fetch = m.impl;
+    const res = await tryGen(big.adapter);
+    assert(res.value === null && big.store.rows[0].status === 'UNKNOWN' && big.store.rows[0].cost > 0, `Oversized body (${label}): error, reservation kept as spend`, res.error);
+  }
+
+  let pulled = 0;
+  let cancelled = false;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) { pulled++; controller.enqueue(new Uint8Array(64 * 1024)); },
+    cancel() { cancelled = true; },
+  });
+  const streamed = build();
+  m = mockFetch({ predict: () => new Response(endless, { status: 200 }) });
+  globalThis.fetch = m.impl;
+  const endlessRes = await tryGen(streamed.adapter);
+  assert(endlessRes.value === null && cancelled && pulled < 20, 'Endless body is cut off at the byte limit and the stream cancelled', String(pulled));
+
+  // Exact boundaries of the pure decision: allowed one below, refused at the cap.
+  const limits = { monthlyCapMicroInr: 1000, dailyTokens: 100, dailyCalls: 10, userDailyCalls: 5, orgDailyCalls: 7 };
+  const zero = { monthMicroInr: 0, dayTokens: 0, dayCalls: 0, userDayCalls: 0, orgDayCalls: 0, inFlight: 0 };
+  const d = (patch: Partial<typeof zero>, inr = 100, tokens = 10) => decide({ ...zero, ...patch }, limits, inr, tokens);
+  assert(d({}) === null, 'Nothing used: allowed');
+  assert(d({ monthMicroInr: 900 }) === null, 'Monthly: spend exactly reaching the cap is allowed');
+  assert(d({ monthMicroInr: 901 }) === 'monthly_cap', 'Monthly: one micro-rupee over the cap is refused');
+  assert(d({ dayTokens: 90 }) === null && d({ dayTokens: 91 }) === 'daily_tokens', 'Daily tokens: exact boundary');
+  assert(d({ dayCalls: 9 }) === null && d({ dayCalls: 10 }) === 'daily_calls', 'Daily calls: exact boundary');
+  assert(d({ userDayCalls: 4 }) === null && d({ userDayCalls: 5 }) === 'user_cap', 'User cap: allowed at cap minus one, refused at cap');
+  assert(d({ orgDayCalls: 6 }) === null && d({ orgDayCalls: 7 }) === 'org_cap', 'Org cap: allowed at cap minus one, refused at cap');
+  assert(d({ inFlight: 1 }) === 'in_flight' && d({ inFlight: 2 }) === 'in_flight', 'A reservation in flight refuses the call');
+
+  // The adapter's own single-slot guard, with the ledger-level in-flight check switched off.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  m = mockFetch({ predict: async () => { await gate; return new Response(okBody('x'), { status: 200 }); } });
+  globalThis.fetch = m.impl;
+  const solo = build();
+  solo.store.ignoreInFlight = true;
+  const first = tryGen(solo.adapter);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const second = await tryGen(solo.adapter);
+  release();
+  await first;
+  assert(second.denied === true && predictCalls(m.calls).length === 1, 'Adapter refuses a parallel call by itself (ledger check off)');
+
+  const orchestrator = AiOrchestrator.getInstance();
+  const before = orchestrator.getConfig().catalystDailyQuotaLimit;
+  const after = orchestrator.updateConfig({ catalystDailyQuotaLimit: before + 1000, catalystCurrentUsage: 5 } as never);
+  assert(after.catalystDailyQuotaLimit === before && after.catalystCurrentUsage === 0, 'Deprecated quota fields are read-only');
+  globalThis.fetch = realFetch;
+}
+
 async function run() {
   console.log('\n===== RUNNING QUICKML ADAPTER SUITE =====\n');
   try {
@@ -425,6 +510,7 @@ async function run() {
     await testConcurrencyOne();
     await testInjectionAndPii();
     await testNoLeakage();
+    await testReviewFixes();
     testPrompt();
   } finally {
     globalThis.fetch = realFetch;

@@ -9,7 +9,8 @@ Nothing here is evidence of answer quality, cost or latency. Those need the eval
 
 - Provider name `catalyst`, implemented in `modules/ai/adapters/quickml.adapter.ts` with helpers in `modules/ai/quickml/`.
 - **Off unless `AI_QUICKML_ENABLED=true`.** Even then it is unavailable unless all of these are valid:
-  the three secrets, `QUICKML_ORG_ID`, `QUICKML_PROJECT_ID`, `QUICKML_ENDPOINT_URL` and a future `QUICKML_EXPIRES_AT`.
+  the three secrets, `QUICKML_ORG_ID`, `QUICKML_PROJECT_ID`, `QUICKML_ENDPOINT_URL`, a future `QUICKML_EXPIRES_AT`
+  and `QUICKML_SYSTEM_PROMPT_SHA256` equal to the hash of the prompt in the code (see below).
   Anything missing means `NOT_CONFIGURED` and zero network calls.
 - Only `generateText` is supported. It is used only when the caller is authenticated and explicitly asks
   for provider `catalyst` (header `X-AI-Provider` or body `provider`). Automatic routing never spends it.
@@ -18,6 +19,8 @@ Nothing here is evidence of answer quality, cost or latency. Those need the eval
 - Predict request: `POST <endpoint>` with headers `Authorization: Zoho-oauthtoken <token>` and `CATALYST-ORG: <org id>`,
   body **only** `{"prompt": "..."}` (the documented shape). Timeout 20 s, no retry, one request at a time.
 - The access token (1 hour) is cached for 55 minutes with a single in-flight refresh.
+- Every answer ends with the Rule 20 disclaimer: the code appends `QUICKML_DISCLAIMER` when the model did not end with it.
+- The response body is read with a hard limit (256 KB); larger, unreadable or malformed answers count as spent at the reserved cost.
 - Logs never contain prompts, responses, tokens or secrets.
 
 ### System prompt lives in the endpoint
@@ -34,8 +37,11 @@ Print the exact text to paste and its hash:
 npx tsx -e "import('./backend/services/core-api/src/modules/ai/prompts/quickml-jyotish-system').then(m=>{console.log(m.QUICKML_JYOTISH_SYSTEM_PROMPT);console.error(m.QUICKML_SYSTEM_PROMPT_SHA256)})"
 ```
 
-Current SHA-256 (UTF-8): `ea32ee7ff72d4ec6a3dbefcfa04bebd17f078489ddae248b005fb711dda4e9e7`. If this differs from the
-code after a later edit, the endpoint was built from an older prompt; record the hash next to the endpoint name.
+Current SHA-256 (UTF-8): `ea32ee7ff72d4ec6a3dbefcfa04bebd17f078489ddae248b005fb711dda4e9e7`. Set `QUICKML_SYSTEM_PROMPT_SHA256` to this value once the endpoint is built from that exact text.
+The client refuses to load (`NOT_CONFIGURED`) when the variable is missing or differs from the hash in the code, so a
+prompt edit in code disables QuickML until a new endpoint is built and the variable is updated. The variable records an
+operator's claim. The code cannot read the endpoint's Instructions, so a wrong paste under the right hash is an accepted
+risk; the preamble and the appended disclaimer are the remaining protection.
 
 ### Personal data
 
@@ -60,7 +66,21 @@ A timeout, transport failure, 5xx or malformed answer keeps the reservation as s
 Values above a ceiling are clamped; invalid values fall back to the default. Days and months are UTC.
 A cap breach never calls QuickML; the user gets the next provider's answer with `fallbackOccurred` and no cap details.
 Rates used: Rs 17 per million input tokens, Rs 34 per million output tokens (plan section 5; 85 INR/USD is an assumption).
-The estimate counts one token per character, including the configured instructions. Hindi token ratios are unmeasured.
+The reservation counts 3 tokens per character (`QUICKML_TOKENS_PER_CHAR`) for the prompt and the configured
+instructions, plus 1024 output tokens; that is about 30,000 tokens (about Rs 0.5) per call at the 8,000 character prompt limit.
+Settled calls use the real `usage`; only unknown outcomes stay at the reserved estimate. The true Devanagari ratio is
+unmeasured: measure it in the staging eval and adjust the constant before any production enable.
+The maximum output is not sent per request; it is bounded by max tokens 1024 in the endpoint configuration (step 3 in section 4).
+
+**Single slot.** One unsettled reservation younger than 45 s refuses every other QuickML request across all instances
+(durable concurrency 1). A STAFF user can hold it for up to about 30 s per call, within their daily call cap. Other users then
+get the next provider's answer. Accepted for the pilot.
+
+**Retention.** `quickml_usage_ledger` keeps `user_id` and `org_id` with no prompt or response text and has no purge job.
+Decide retention when the Zoho DPA is recorded; until then rows stay. A purge is a plain `DELETE` by `usage_day`.
+
+**Config API.** `catalystDailyQuotaLimit` and `catalystCurrentUsage` in the AI gateway config are deprecated, read-only and
+not enforced; `PUT /config` ignores them. Spend caps are the variables above.
 
 Monthly spend since the start of the month:
 
@@ -97,7 +117,7 @@ Any one of these stops all QuickML calls on the next request:
    - `nasven-system-<env>-quickml-client-secret` (`QUICKML_CLIENT_SECRET`)
    - `nasven-system-<env>-quickml-refresh-token` (`QUICKML_REFRESH_TOKEN`)
 6. **Variables.** Add to the JSON secret `nasven-system-<env>-core-api-vars` (names are registered as optional):
-   `QUICKML_ORG_ID`, `QUICKML_PROJECT_ID`, `QUICKML_ENDPOINT_URL`, `QUICKML_EXPIRES_AT` (for example `2027-02-15`, at most 14 days out),
+   `QUICKML_ORG_ID`, `QUICKML_PROJECT_ID`, `QUICKML_ENDPOINT_URL`, `QUICKML_SYSTEM_PROMPT_SHA256`, `QUICKML_EXPIRES_AT` (for example `2027-02-15`, at most 14 days out),
    optionally `QUICKML_API_DOMAIN` (only `api.catalyst.zoho.in` is accepted) and the cap variables in section 2.
    Leave `AI_QUICKML_ENABLED` unset or `false` until step 8.
 7. **Deploy staging** and confirm the capability report still shows `catalyst` as `NOT_CONFIGURED` while the flag is off.

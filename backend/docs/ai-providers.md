@@ -32,7 +32,7 @@ failures. Catalyst (QuickML) is available only when `AI_QUICKML_ENABLED=true` an
 full configuration is valid (secrets, org and project ids, an allow-listed endpoint URL and a
 future expiry date). Credentials, a project id or an AppSail port alone never enable it.
 The old simulated templates and the in-memory Catalyst counter no longer exist: QuickML spend
-is capped by the durable `quickml_usage_ledger` table (migration 0114). QuickML is used only
+is capped by the durable `quickml_usage_ledger` table (migration 0114). The config fields `catalystDailyQuotaLimit` and `catalystCurrentUsage` are deprecated, read-only and not enforced. QuickML is used only
 when a caller explicitly asks for provider `catalyst` and is authenticated; automatic routing
 never spends it, and a cap breach, PII in the prompt or any ledger error falls through to the
 next provider with `fallbackOccurred`. Until the endpoint and the eval in
