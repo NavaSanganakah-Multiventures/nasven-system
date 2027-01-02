@@ -197,7 +197,7 @@ path: Core posts to `/internal/jobs/dispatch` with `X-Internal-Secret`.
 carries an OIDC token for `CLOUD_TASKS_INVOKER_SA` and no shared secret, and
 calls the worker's synchronous `POST /internal/jobs/run`. Core env:
 `GCP_PROJECT`, `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`,
-`CLOUD_TASKS_INVOKER_SA`. Worker env: `WORKER_RUN_AUTH` (`iam` or `secret`),
+`CLOUD_TASKS_INVOKER_SA`, `CLOUD_TASKS_WORKER_URL` (https). Worker env: `WORKER_RUN_AUTH` (`iam` or `secret`), `WORKER_OIDC_AUDIENCE`, `WORKER_EXPECTED_INVOKER_SA`,
 `JOB_TIMEOUT_SECONDS` (below 300).
 
 `/internal/jobs/run` returns 2xx once the outcome (COMPLETED or FAILED) reached
@@ -209,9 +209,14 @@ import and OCR are not idempotent. An object-store upload failure (worker env
 is transient: no callback, 503, the queue retries. Any other execution error is
 deterministic: the job is reported FAILED and not retried. The timeout cancels
 the wait, not the worker thread, so a timed-out render can still finish in the
-background. In `iam` mode the `X-CloudTasks-QueueName` header must equal
-`WORKER_EXPECTED_QUEUE` (rendered from the registry); IAM `run.invoker` at the
-edge is the real gate.
+background. In `iam` mode the worker verifies the Google ID token in
+`Authorization: Bearer` (`app/auth.py`): audience `WORKER_OIDC_AUDIENCE`,
+`email_verified`, and `email` equal to `WORKER_EXPECTED_INVOKER_SA` (the Core
+runtime account, rendered from the registry). The `X-CloudTasks-*` headers and
+`X-Internal-Secret` are not accepted there; Cloud Run IAM `run.invoker` is only
+the outer gate. Authentication runs before body validation and a 422 never
+echo the input. Core uses `CLOUD_TASKS_WORKER_URL` for the queue target, so
+`PYTHON_WORKER_URL` stays the VPS worker (kill switch).
 
 Output owner rule: `payload.ownerUserId` is set by Core from the authenticated
 caller (a client value is dropped). It must be an existing user but need not be
@@ -233,7 +238,7 @@ Modes at a glance:
 | | `direct` (default) | `cloud-tasks` |
 |---|---|---|
 | Core calls | `POST {PYTHON_WORKER_URL}/internal/jobs/dispatch` | Cloud Tasks REST, task `job-<jobId>` |
-| Auth to worker | `X-Internal-Secret` | Google OIDC as `CLOUD_TASKS_INVOKER_SA` (Cloud Run IAM) |
+| Auth to worker | `X-Internal-Secret` | Google OIDC as `CLOUD_TASKS_INVOKER_SA` (Cloud Run IAM, then verified in the worker) |
 | Worker runs | `BackgroundTasks` after 202 | inside the request, then callback |
 | Retries | Core retries wake-up 3 times | queue: 3 attempts, 10 s to 60 s backoff |
 

@@ -175,9 +175,11 @@ def validate_worker_vars(data, raw):
     missing = [k for k in hw['variables']['required'] if k not in values]
     if missing:
         raise SystemExit('heavy-worker-vars is missing required names: ' + ', '.join(missing))
-    url = urlsplit(values['CORE_API_URL'])
-    if url.scheme != 'https' or not url.hostname or url.username or url.password:
-        raise SystemExit('CORE_API_URL must be a plain https URL')
+    for name in ('CORE_API_URL', 'WORKER_OIDC_AUDIENCE'):
+        if name in values:
+            url = urlsplit(values[name])
+            if url.scheme != 'https' or not url.hostname or url.username or url.password:
+                raise SystemExit(f'{name} must be a plain https URL')
     return values
 
 
@@ -187,8 +189,9 @@ def worker_render(data, env, raw_vars, resolve=None):
     worker_settings(data, env)
     env_vars = dict(hw['fixed_env'])
     env_vars.update(validate_worker_vars(data, raw_vars))
-    # The only queue allowed to call /internal/jobs/run in iam mode.
-    env_vars['WORKER_EXPECTED_QUEUE'] = hw['environments'][env]['queue']
+    # iam mode: the only account whose Google ID token /internal/jobs/run accepts.
+    # The audience (service URL) is WORKER_OIDC_AUDIENCE from the worker vars.
+    env_vars['WORKER_EXPECTED_INVOKER_SA'] = f"{hw['environments'][env]['core_runtime_sa']}@{data['project']}.iam.gserviceaccount.com"
     refs, missing = [], []
     for name in hw['secrets']:
         sid = resource_id(env, name)

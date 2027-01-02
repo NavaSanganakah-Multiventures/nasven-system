@@ -180,7 +180,7 @@ add nasven-system-github-sync-token
 स्थिति (2027-01-02): **Built, not Deployed।** कोई cloud resource नहीं बना है।
 
 - `core-api-runtime.json` का `heavy_worker` section worker की सेवा, service accounts, queue और सीमाएँ तय करता है।
-- Worker private है (`--no-allow-unauthenticated`): केवल Core runtime account (Cloud Tasks OIDC) और deployer इसे बुला सकते हैं।
+- Worker private है (deploy कभी public flag नहीं देता; workflow `allUsers` मिलने पर fail होता है): Cloud Run IAM के बाद worker खुद Google ID token जाँचता है (audience, Core runtime account, `email_verified`)। Worker deployer के पास `run.admin` नहीं, केवल एक service तक सीमित custom role है।
 - Core में `JOB_DISPATCH_MODE` अनसेट या `direct` रहने तक VPS वाला रास्ता ही चलता है।
 - `bootstrap.sh` का section 7 worker accounts, queue और IAM जोड़ता है (plan/apply, दोबारा चलाना सुरक्षित)। Cloud Tasks API केवल `ENABLE_CLOUD_TASKS_API=1` देने पर चालू होती है।
 - हर cloud क़दम और उसके founder-approval points: `heavy-worker-runbook.md`।

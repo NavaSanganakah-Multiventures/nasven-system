@@ -206,6 +206,10 @@
     {
       "name": "CATALYST_AI_TOKEN",
       "github": null
+    },
+    {
+      "name": "JOB_RECONCILE_SECRET",
+      "github": null
     }
   ],
   "variables": {
@@ -260,7 +264,12 @@
       "GCP_PROJECT",
       "CLOUD_TASKS_LOCATION",
       "CLOUD_TASKS_QUEUE",
-      "CLOUD_TASKS_INVOKER_SA"
+      "CLOUD_TASKS_INVOKER_SA",
+      "CLOUD_TASKS_WORKER_URL",
+      "JOB_QUOTA_USER_ACTIVE",
+      "JOB_QUOTA_ORG_ACTIVE",
+      "JOB_QUOTA_USER_PER_HOUR",
+      "JOB_QUOTA_ORG_PER_HOUR"
     ]
   },
   "github_variable_names": {
@@ -309,7 +318,8 @@
       ],
       "optional": [
         "R2_ENDPOINT",
-        "R2_PUBLIC_BASE_URL"
+        "R2_PUBLIC_BASE_URL",
+        "WORKER_OIDC_AUDIENCE"
       ]
     },
     "queue_limits": {

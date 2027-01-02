@@ -87,7 +87,8 @@ proj_role() { run gcloud projects add-iam-policy-binding "$PROJECT" --member="se
 cond() { echo "expression=resource.name.startsWith('$(prefix "$1")'),title=nasven-system-$1-only"; }
 # Each deployer may act only as its own runtime account, so a staging token
 # cannot start a revision that reads production secrets. Residual risk:
-# roles/run.admin is project-wide; protect the production environment.
+# the Core deployers hold project-wide roles/run.admin and run.invoker; protect
+# the production environment. The worker deployers do not (section 7).
 # secretmanager.viewer is metadata only (no payloads), limited to its env prefix.
 for pair in staging-deploy:staging-run:staging prod-deploy:prod-run:production; do
   IFS=: read -r d r e <<<"$pair"; deployer="nasven-core-$d"; runtime="nasven-core-$r"
@@ -132,6 +133,22 @@ if [[ "${ENABLE_CLOUD_TASKS_API:-0}" == 1 ]]; then
 else
   echo "skip: Cloud Tasks API enabling (set ENABLE_CLOUD_TASKS_API=1 to enable)"
 fi
+# Worker deployer: a custom role with only what `gcloud run deploy` and traffic
+# moves need. roles/run.admin (and run.developer) also hold run.routes.invoke, and
+# run.admin holds run.services.setIamPolicy and delete, so neither is used.
+# The role is bound with a condition to the one worker service (resource.name).
+# UNVERIFIED: that Cloud Run accepts this condition for service creation. Check it
+# in staging first; if the first deploy fails with a permission error, see the
+# runbook (do not widen the role to run.admin).
+WORKER_ROLE=nasvenHeavyWorkerDeployer
+WORKER_ROLE_PERMS=run.services.get,run.services.create,run.services.update,run.services.getIamPolicy,run.revisions.get,run.revisions.list,run.configurations.get,run.configurations.list,run.routes.get,run.routes.list,run.operations.get,run.operations.list
+if exists gcloud iam roles describe "$WORKER_ROLE" --project="$PROJECT"; then
+  run gcloud iam roles update "$WORKER_ROLE" --project="$PROJECT" --permissions="$WORKER_ROLE_PERMS"
+else
+  run gcloud iam roles create "$WORKER_ROLE" --project="$PROJECT" --title="NASVEN heavy worker deployer" \
+    --description="Deploy one Cloud Run service. No invoke, no IAM policy change, no delete." \
+    --permissions="$WORKER_ROLE_PERMS"
+fi
 for wenv in staging production; do
   w_run="$(HW_CFG "$wenv" runtime_sa)"; w_dep="$(HW_CFG "$wenv" deployer_sa)"
   w_svc="$(HW_CFG "$wenv" service)"; w_queue="$(HW_CFG "$wenv" queue)"
@@ -145,8 +162,10 @@ for wenv in staging production; do
     --member="serviceAccount:$(sa "$w_dep")" --role=roles/artifactregistry.writer >/dev/null
   run gcloud iam service-accounts add-iam-policy-binding "$(sa "$w_run")" \
     --member="serviceAccount:$(sa "$w_dep")" --role=roles/iam.serviceAccountUser >/dev/null
-  proj_role "$w_dep" roles/run.admin
-  # No project-wide run.invoker: the deploy workflow grants the deployer invoker on the worker service only.
+  proj_role "$w_dep" "projects/$PROJECT/roles/$WORKER_ROLE" \
+    "expression=resource.name == 'projects/_/locations/$REGION/services/$w_svc',title=$w_svc-only"
+  # No project-wide run.admin or run.invoker. The deployer gets run.invoker on the worker service
+  # only (below, after the first deploy) for the smoke test; it cannot grant it to itself.
   # Worker secrets: its own JSON vars container plus the three Core ids it needs, per secret.
   make_secret "$($HELPER worker-settings --env "$wenv" | sed -n 's/^VARS_RESOURCE=//p')"
   w_vars="nasven-system-$wenv-heavy-worker-vars"

@@ -16,7 +16,8 @@ Cloud Tasks queue nasven-jobs-staging | nasven-jobs
    | OIDC token, service account = Core runtime account, audience = worker URL
    v
 Heavy worker (Cloud Run, private) POST /internal/jobs/run
-   | renders PDF, writes R2, posts callback with X-Internal-Secret
+   | verifies the Google ID token (audience, Core account, email_verified),
+   | renders PDF, writes R2, deletes the local copy, posts callback with X-Internal-Secret
    v
 Core API /api/v1/jobs/internal/callback  (immutable after COMPLETED)
 ```
@@ -29,11 +30,11 @@ Core API /api/v1/jobs/internal/callback  (immutable after COMPLETED)
 | Queue | `nasven-jobs-staging` | `nasven-jobs` |
 | Region | `asia-south1` | `asia-south1` |
 
-Service limits: min 0, max 3, concurrency 1, 2 vCPU, 4Gi, request timeout 300 s, `JOB_TIMEOUT_SECONDS=240`, `WORKER_RUN_AUTH=iam`, `--no-allow-unauthenticated`, ingress `all` (Cloud Tasks reaches the public `run.app` URL; IAM is the only gate, no `allUsers`).
+Service limits: min 0, max 3, concurrency 1, 2 vCPU, 4Gi, request timeout 300 s, `JOB_TIMEOUT_SECONDS=240`, `WORKER_RUN_AUTH=iam`, private (the deploy never passes the public-access flag; the workflow fails if the IAM policy holds `allUsers` or `allAuthenticatedUsers`), ingress `all` (Cloud Tasks reaches the public `run.app` URL, so Cloud Run IAM is the edge gate and the worker verifies the caller again, see section 7).
 
 Queue limits: maxAttempts 3, minBackoff 10 s, maxBackoff 60 s, maxConcurrentDispatches 2, maxDispatchesPerSecond 1.
 
-Secrets: `INTERNAL_WORKER_SECRET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (same Secret Manager ids as Core: `nasven-system-<env>-<name>`). Non-secret settings: JSON secret `nasven-system-<env>-heavy-worker-vars`.
+Secrets: `INTERNAL_WORKER_SECRET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (same Secret Manager ids as Core: `nasven-system-<env>-<name>`). Non-secret settings: JSON secret `nasven-system-<env>-heavy-worker-vars`, including `WORKER_OIDC_AUDIENCE` (the worker service URL, added after the first deploy). The registry also renders `WORKER_EXPECTED_INVOKER_SA` (the Core runtime account of the environment).
 
 ## 2. Service-map rows (canonical map lives in PR #975; copy these rows there)
 
@@ -71,9 +72,9 @@ Order matters. Run only what is approved.
    bash infrastructure/gcp/bootstrap.sh apply
    ```
 
-   What it creates for each environment: the two worker accounts, WIF binding for the worker deployer (GitHub environment `staging` or `production`), Artifact Registry writer and `serviceAccountUser` for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token), and `roles/run.invoker` on the worker service for the Core runtime account. The worker deployer has `roles/run.admin` at project scope (needed to create the service) but no project-wide `run.invoker`; the deploy workflow grants it invoker on the worker service only, for the smoke test. The image runs as root by default (VPS bind mount unchanged); the workflow builds it with `--build-arg WORKER_USER=nasven` for Cloud Run.
+   What it creates for each environment: the two worker accounts, WIF binding for the worker deployer (GitHub environment `staging` or `production`), Artifact Registry writer and `serviceAccountUser` for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token), and `roles/run.invoker` on the worker service for the Core runtime account. The worker deployer does **not** get `roles/run.admin` or `roles/run.developer`: both contain `run.routes.invoke`, and `run.admin` also has `run.services.setIamPolicy` and delete. It gets the custom role `nasvenHeavyWorkerDeployer` (service get/create/update/getIamPolicy, revisions, configurations, routes get/list, operations get/list) bound with the condition `resource.name == 'projects/_/locations/asia-south1/services/<worker service>'`, so it can deploy that one service and nothing else. It cannot edit IAM policies, so `roles/run.invoker` on the worker service for the deployer (needed by the smoke test) is granted here in `bootstrap.sh` after the first deploy, not by the workflow. Core's own deployers still hold project-wide `run.admin` and `run.invoker` (Core setup, unchanged); that is a standing risk recorded for the production environment reviewer. **Unverified:** whether Cloud Run accepts the `resource.name` condition when the service is created. Try staging first. If the first deploy fails with a permission error, create the service once by hand as the founder with the same flags as the workflow, then deploy through the workflow; do not widen the role to `run.admin`. The image runs as root by default (VPS bind mount unchanged); the workflow builds it with `--build-arg WORKER_USER=nasven` for Cloud Run.
 
-4. `run.invoker` on the worker can only be granted after the service exists. After the first deploy (section 4) run `apply` again. The `note:` line for that service no longer appears.
+4. `run.invoker` on the worker (for the Core runtime account and for the worker deployer) can only be granted after the service exists. The first deploy therefore stops at the step "Verify the service is private and the deployer may invoke it" with an explanation. Run `apply` again, then run the workflow again. The `note:` line for that service no longer appears.
 
 5. **[FOUNDER APPROVAL]** Add secret values. Paste at the prompt, never in the command. `INTERNAL_WORKER_SECRET` and the R2 keys may already exist from the Core setup:
 
@@ -103,13 +104,14 @@ Order matters. Run only what is approved.
 1. Actions, **Deploy Heavy Worker to Cloud Run**, Run workflow, environment `staging`. The offline job runs first (registry test, `bash -n bootstrap.sh`, the Cloud Tasks dispatch and callback owner tests, the worker run endpoint test). The deploy job builds `backend/services/heavy-worker`, pushes by digest, deploys privately, and runs the smoke test:
    - `GET /health` with an identity token returns 200.
    - `GET /health` and `POST /internal/jobs/run` without identity return 401 or 403.
-   - On any failure the workflow moves traffic back to the previous revision.
+   - An existing service first gets the new revision with **no traffic** (tag `candidate`). The smoke test runs against the candidate URL, then traffic moves to the tested revision, then `/health` is checked on the service URL. The first ever deploy has no previous revision and takes traffic immediately. **Unverified:** that the tagged URL accepts an ID token whose audience is the service URL. If the smoke test returns 401 on the candidate, traffic has not moved, so nothing is harmed; report it.
+   - On any failure the workflow moves traffic back to the previous revision and removes the tag.
 2. Note the URL from the run summary. Re-run `bootstrap.sh apply` (section 3 step 4).
 3. **[FOUNDER APPROVAL]** Point Core at it. In `nasven-system-staging-core-api-vars` add a new version with these names (all optional, all registered):
 
    ```json
    {
-     "PYTHON_WORKER_URL": "<worker service url>",
+     "CLOUD_TASKS_WORKER_URL": "<worker service url>",
      "GCP_PROJECT": "nasven",
      "CLOUD_TASKS_LOCATION": "asia-south1",
      "CLOUD_TASKS_QUEUE": "nasven-jobs-staging",
@@ -118,7 +120,9 @@ Order matters. Run only what is approved.
    }
    ```
 
-   Keep the existing required keys in the same JSON. Then run **Deploy Core API to Cloud Run** for `staging`.
+   Keep the existing required keys in the same JSON. **Leave `PYTHON_WORKER_URL` as it is** (the VPS worker): Core uses `CLOUD_TASKS_WORKER_URL` only in `cloud-tasks` mode, which is what makes the kill switch work. Also add the same URL as `WORKER_OIDC_AUDIENCE` in `nasven-system-staging-heavy-worker-vars` and deploy the worker again; until then `/internal/jobs/run` rejects every caller. Then run **Deploy Core API to Cloud Run** for `staging`.
+
+   Optional Core variables: `JOB_QUOTA_USER_ACTIVE` (default 3), `JOB_QUOTA_ORG_ACTIVE` (10), `JOB_QUOTA_USER_PER_HOUR` (20), `JOB_QUOTA_ORG_PER_HOUR` (100). They limit `PDF_REPORT`, `ASTROLOGY_REPORT` and `ASTROLOGY_DEEP_REPORT` jobs created through `POST /api/v1/jobs/dispatch` (HTTP 429 `JOB_QUOTA_EXCEEDED`). Optional secret `JOB_RECONCILE_SECRET` (section 5).
 4. Health and queue checks (read-only):
 
    ```bash
@@ -142,7 +146,7 @@ URL="$(gcloud run services describe nasven-heavy-worker --region asia-south1 --f
 curl -sS -H "Authorization: Bearer $(gcloud auth print-identity-token --audiences="$URL")" "$URL/health"
 ```
 
-Watch: queue depth, 5xx rate, instance count (must stay at or below 3), memory near 4Gi, request latency near 300 s, Core `system_jobs` rows stuck in `PENDING`. Fail rows older than 30 minutes with `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`, body `{"olderThanMinutes": 30}`); no scheduler is provisioned. Manual re-dispatch of a job id inside Cloud Tasks' task name retention window returns 409 and runs nothing, so create a new job instead.
+Watch: queue depth, 5xx rate, instance count (must stay at or below 3), memory near 4Gi, request latency near 300 s, Core `system_jobs` rows stuck in `PENDING`. Fail rows older than 30 minutes with `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`, body `{"olderThanMinutes": 30}`); no scheduler is provisioned. The minimum age is 20 minutes: the slowest retry chain is 3 attempts of 300 s plus backoff (about 15.5 minutes), so a younger job may still be retrying. The endpoint logs how many jobs it failed. It accepts `INTERNAL_WORKER_SECRET` (which the worker also holds) unless the optional secret `JOB_RECONCILE_SECRET` is set; then only that value works. Set it as soon as an operator or scheduler calls reconcile, so a compromised worker cannot fail every organization's pending jobs. Manual re-dispatch of a job id inside Cloud Tasks' task name retention window returns 409 and runs nothing, so create a new job instead.
 
 ### Rollback of a bad revision
 
@@ -163,7 +167,7 @@ gcloud run services update-traffic nasven-heavy-worker --region asia-south1 --to
 
 ### Kill switch (use in this order, stop at the first step that fixes it)
 
-1. **Core back to direct.** Remove `JOB_DISPATCH_MODE` (or set `direct`) in `nasven-system-<env>-core-api-vars`, redeploy Core. New jobs use the VPS path again. Jobs already queued still run.
+1. **Core back to direct.** Remove `JOB_DISPATCH_MODE` (or set `direct`) in `nasven-system-<env>-core-api-vars` and redeploy Core. `direct` posts to `PYTHON_WORKER_URL` with `X-Internal-Secret` and no identity token, so it only works when `PYTHON_WORKER_URL` is the VPS worker. That is why the Cloud Run worker is configured through `CLOUD_TASKS_WORKER_URL` and `PYTHON_WORKER_URL` is never pointed at it. Check before the switch: `PYTHON_WORKER_URL` must still be the VPS worker and that worker must be running. If someone did set `PYTHON_WORKER_URL` to the private Cloud Run URL, change it back to the VPS URL in the same Core vars version; otherwise the private service returns 401 or 403 and every new job is marked FAILED with "Heavy worker unreachable after retries". Result after a correct switch: new jobs use the VPS path. Jobs already queued still run through the queue until it is paused (step 2).
 2. **Pause the queue.** Stops dispatch, keeps tasks.
 
    ```bash
@@ -177,7 +181,7 @@ gcloud run services update-traffic nasven-heavy-worker --region asia-south1 --to
    gcloud tasks queues purge nasven-jobs --location asia-south1      # [FOUNDER APPROVAL], destructive
    ```
 
-4. **Empty `PYTHON_WORKER_URL`.** Core then fails new jobs safely with "Heavy worker unreachable".
+4. **Fail new jobs deliberately.** Empty `PYTHON_WORKER_URL` (in `direct` mode) or `CLOUD_TASKS_WORKER_URL` (in `cloud-tasks` mode). Core then fails new jobs safely with "Heavy worker unreachable" or "Job queue unavailable".
 5. **Stop the worker.** Remove the invoker binding of the Core runtime account (revert of the bootstrap grant) so no caller is accepted:
 
    ```bash
@@ -220,6 +224,9 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 
 ## 7. Secrets and hygiene
 
-- No secret value appears in the registry, workflow, queue task body or this runbook. Tasks carry the job id and payload only; authentication is the OIDC token.
-- `INTERNAL_WORKER_SECRET` is used by the worker callback to Core. Rotate by adding a new secret version, then redeploying Core and the worker together.
+- No secret value appears in the registry, workflow, queue task body or this runbook. Authentication of the task is the OIDC token.
+- `INTERNAL_WORKER_SECRET` is used by the worker callback to Core and by the VPS `direct` path. Rotate by adding a new secret version, then redeploying Core and the worker together. The worker holds it, so a compromised worker can forge callbacks. Reconcile can use its own `JOB_RECONCILE_SECRET` (section 5). A separate callback secret and a worker-only R2 token limited to the `nasven-media` bucket are later work.
+- **How `/internal/jobs/run` is protected (decision).** Cloud Run IAM (`run.invoker`) is the edge gate, but every invoker identity could call the endpoint and set any job result, and the `X-CloudTasks-QueueName` value is public, so it proves nothing. The worker therefore verifies the Google-signed ID token itself: signature (Google certificates), issuer `accounts.google.com`, audience equal to `WORKER_OIDC_AUDIENCE`, `email_verified` true, and `email` equal to the Core runtime account (`WORKER_EXPECTED_INVOKER_SA`). In `iam` mode no secret or header is accepted instead. Chosen over an HMAC of the task body because it needs no new shared secret (nothing to rotate or leak), binds the caller to an identity that only Core can mint a token for (deployers cannot impersonate it; it needs `actAs`), and Google rotates the keys. Cost: `google-auth` and `requests` (pinned in `requirements.txt`) and an outbound call to Google's certificate endpoint (5 s timeout; on failure the worker answers 503 and the queue retries). A missing `WORKER_OIDC_AUDIENCE` rejects everyone.
+- **Personal data in the queue.** A task body holds the whole job payload (for astrology reports: name, birth date, time and place) in base64 until the task completes and for the queue's task retention after that. Anyone with `roles/cloudtasks.viewer` or higher on the queue can read it, so grant that role to nobody beyond the founder. Moving to "task carries only the job id and the worker reads the payload from Core" would remove this, but it needs a new authenticated Core endpoint; it is listed as later work. Worker logs never print the payload, a 422 no longer echoes the request, and the worker deletes the local PDF after a successful upload.
+- **Queue flooding.** Members can create `PDF_REPORT` and astrology jobs through `/api/v1/jobs/dispatch`. Per-user and per-organization limits apply (section 3 step 3). The paid `POST /api/v1/astrology/reports/deep` route (PDF export) is not counted yet; that controller is part of PR #976 and gets the same one-line `checkJobQuota` call after it merges. The check is not atomic with the insert, so a burst can exceed a limit by a few jobs; the queue (1 per second, 2 in flight) and max 3 instances remain the hard bound.
 - Remaining repository rules that say "Cloud Run is not used" (`rules/`) conflict with this service. Updating them needs the founder's decision and belongs to the PR that moves Core to Cloud Run, not to this change.

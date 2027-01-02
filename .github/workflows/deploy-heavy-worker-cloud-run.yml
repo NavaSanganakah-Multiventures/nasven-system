@@ -25,6 +25,7 @@ on:
       - backend/tests/test-job-dispatch-cloud-tasks.ts
       - backend/tests/test-job-callback-owner.ts
       - backend/tests/test-job-owner-payload-reconcile.ts
+      - backend/tests/test-job-quota.ts
 
 permissions: {}
 
@@ -55,12 +56,14 @@ jobs:
           ./node_modules/.bin/tsx backend/tests/test-job-dispatch-cloud-tasks.ts
           ./node_modules/.bin/tsx backend/tests/test-job-callback-owner.ts
           ./node_modules/.bin/tsx backend/tests/test-job-owner-payload-reconcile.ts
+          ./node_modules/.bin/tsx backend/tests/test-job-quota.ts
       - name: Worker run endpoint test
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/worker-venv"
           "$RUNNER_TEMP/worker-venv/bin/pip" install --quiet \
-            fastapi==0.140.10 httpx==0.27.0 pydantic==2.10.6 starlette==1.3.1
+            fastapi==0.140.10 httpx==0.27.0 pydantic==2.10.6 starlette==1.3.1 \
+            google-auth==2.63.7 requests==2.34.2
           cd backend/services/heavy-worker
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_run_endpoint.py
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_pdf_keys.py
@@ -179,29 +182,56 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           # Private service: only identities with roles/run.invoker can call it.
           # Ingress is "all" so Cloud Tasks can reach the public run.app URL; IAM is the gate.
+          # The public-access flag is never passed and this deployer cannot change the IAM
+          # policy (no run.services.setIamPolicy); the next step verifies the policy.
+          # An existing service gets the new revision with no traffic (tag "candidate"): the
+          # smoke test runs against it first and traffic moves only after it passes.
+          traffic_args=()
+          if [[ -n "$previous" ]]; then traffic_args=(--no-traffic --tag candidate); fi
           gcloud run deploy "$SERVICE" --quiet \
             --image "$IMAGE_REF" --region "$REGION" --service-account "$RUNTIME_SA" \
             --port 8080 --cpu "$CPU" --memory "$MEMORY" --concurrency "$CONCURRENCY" --timeout "$TIMEOUT" \
             --min-instances "$MIN_INSTANCES" --max-instances "$MAX_INSTANCES" \
             --cpu-throttling --cpu-boost --execution-environment gen2 \
-            --ingress all --no-allow-unauthenticated \
+            --ingress all "${traffic_args[@]}" \
             --env-vars-file "$RUNNER_TEMP/env.yaml" --set-secrets "$REFS" \
             --labels "commit=${GITHUB_SHA:0:12},system=nasven-system"
           rm -f "$RUNNER_TEMP/env.yaml"
           url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
           revision="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.latestReadyRevisionName)')"
+          test_url="$url"
+          if [[ -n "$previous" ]]; then
+            test_url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json | python3 -c '
+          import json, sys
+          tagged = [t for t in json.load(sys.stdin)["status"].get("traffic", []) if t.get("tag") == "candidate"]
+          print(tagged[0]["url"] if tagged else "")')"
+            [[ "$test_url" == https://* ]] || { echo "::error::No candidate revision URL found"; exit 1; }
+          fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "test_url=$test_url" >> "$GITHUB_OUTPUT"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
-      - name: Grant the deployer invoker on this service only (smoke test)
+      - name: Verify the service is private and the deployer may invoke it
         env:
           SERVICE: ${{ steps.cfg.outputs.SERVICE }}
           REGION: ${{ steps.cfg.outputs.REGION }}
           DEPLOYER_SA: ${{ steps.cfg.outputs.DEPLOYER_SA }}
         run: |
           set -euo pipefail
-          gcloud run services add-iam-policy-binding "$SERVICE" --region "$REGION" \
-            --member "serviceAccount:$DEPLOYER_SA" --role roles/run.invoker >/dev/null
+          # The deployer cannot edit this policy (least privilege). bootstrap.sh grants it
+          # run.invoker on this service after the first deploy.
+          gcloud run services get-iam-policy "$SERVICE" --region "$REGION" --format=json > "$RUNNER_TEMP/policy.json"
+          python3 -IB - "$RUNNER_TEMP/policy.json" "serviceAccount:$DEPLOYER_SA" <<'PY'
+          import json, sys
+          policy = json.load(open(sys.argv[1]))
+          members = {(b.get("role"), m) for b in policy.get("bindings", []) for m in b.get("members", [])}
+          public = sorted(m for _, m in members if m in ("allUsers", "allAuthenticatedUsers"))
+          if public:
+              sys.exit("::error::Service is public (" + ", ".join(public) + "). Remove those bindings first.")
+          if ("roles/run.invoker", sys.argv[2]) not in members:
+              sys.exit("::error::The deployer has no run.invoker on this service. Run bootstrap.sh apply (see the runbook), then run this workflow again.")
+          PY
+          rm -f "$RUNNER_TEMP/policy.json"
 
       - name: Mint identity token for the smoke test
         id: idtoken
@@ -214,9 +244,9 @@ jobs:
           id_token_include_email: true
           create_credentials_file: false
 
-      - name: Smoke test /health with and without identity
+      - name: Smoke test /health with and without identity (new revision)
         env:
-          URL: ${{ steps.deploy.outputs.url }}
+          URL: ${{ steps.deploy.outputs.test_url }}
           TOKEN: ${{ steps.idtoken.outputs.id_token }}
         run: |
           set -euo pipefail
@@ -241,6 +271,22 @@ jobs:
             fi
           done
 
+      - name: Move traffic to the tested revision
+        if: steps.deploy.outputs.previous != ''
+        env:
+          SERVICE: ${{ steps.cfg.outputs.SERVICE }}
+          REGION: ${{ steps.cfg.outputs.REGION }}
+          REVISION: ${{ steps.deploy.outputs.revision }}
+          URL: ${{ steps.deploy.outputs.url }}
+          TOKEN: ${{ steps.idtoken.outputs.id_token }}
+        run: |
+          set -euo pipefail
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" \
+            --to-revisions "$REVISION=100" --remove-tags candidate
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $TOKEN" "$URL/health" || true)"
+          echo "/health on the service URL after the traffic move -> HTTP $code"
+          [[ "$code" == 200 ]] || { echo "::error::/health failed after moving traffic"; exit 1; }
+
       - name: Roll traffic back to the previous revision
         if: failure() && steps.deploy.outputs.previous != ''
         env:
@@ -249,6 +295,7 @@ jobs:
           PREVIOUS: ${{ steps.deploy.outputs.previous }}
         run: |
           gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "$PREVIOUS=100"
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" --remove-tags candidate || true
           echo "::warning::Traffic returned to $PREVIOUS"
 
       - name: Summary
@@ -262,8 +309,8 @@ jobs:
         run: |
           {
             echo "### Heavy worker $TARGET deployed"
-            echo "- URL: $URL (private, set PYTHON_WORKER_URL in the Core vars to this value)"
-            echo "- Revision: $REVISION (previous: ${PREVIOUS:-none})"
+            echo "- URL: $URL (private, set CLOUD_TASKS_WORKER_URL in the Core vars and WORKER_OIDC_AUDIENCE in the worker vars to this value)"
+            echo "- Revision: $REVISION (previous: ${PREVIOUS:-none}; tested as a no-traffic candidate before it took traffic)"
             echo "- Image: \`$IMAGE_REF\`"
             echo "- Rollback: \`gcloud run services update-traffic <service> --region asia-south1 --to-revisions ${PREVIOUS:-<rev>}=100\`"
           } >> "$GITHUB_STEP_SUMMARY"
