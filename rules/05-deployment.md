@@ -95,7 +95,7 @@ curl https://api.nasven.com/health   (must be 200/UP)
 **Status: PARTIAL.** Verified state on 2027-01-02: Cloud Run has one service,
 `nasven-core-api` (asia-south1), deployed and smoke-tested (**Tested**, not
 Live). Cloud Scheduler has 0 jobs and the Cloud Tasks API is disabled.
-Production traffic for `api.nasven.com` is still on the VPS. Per-service state
+Production traffic for `api.nasven.com` was last known to be on the VPS (UNVERIFIED today: the custom domain was not changed, and DNS alone does not show where traffic goes). Per-service state
 and evidence are only in [`infrastructure/SERVICE-MAP.md`](../infrastructure/SERVICE-MAP.md).
 Do not write "production is on Cloud Run" anywhere until the Director approves
 cutover and the service map says **Live**.

@@ -8,7 +8,7 @@ The approved topology is [Rule 05 §4](../rules/05-deployment.md#4-frontend-depl
 
 - Next.js apps under `frontend/apps/` use OpenNext (`@opennextjs/cloudflare`) on Workers, including `nasven-site`. Static-export output is not supported by the automatic Next.js deploy matrix.
 - The Vite/static `acharypdt-site` has a dedicated [static-assets Worker workflow](../.github/workflows/deploy-acharypdt-worker.yml).
-- The [topology guard](../backend/scripts/ci/check-frontend-topology.ts) checks app configurations and automatic deploy paths, and disallows Cloudflare Pages and backend Cloudflare Worker/Cloud Run deploy workflows.
+- The [topology guard](../backend/scripts/ci/check-frontend-topology.ts) checks app configurations and automatic deploy paths, and disallows Cloudflare Pages, backend Cloudflare Worker deploy workflows, and any Cloud Run deploy workflow that is not on the exact allowlist in Rule 05 §4.6.
 
 Do not infer that a historical list of apps is current. The production matrix derives its app list from the repository; retired modules are not reinstated.
 

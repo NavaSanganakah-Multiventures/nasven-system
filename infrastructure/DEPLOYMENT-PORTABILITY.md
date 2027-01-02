@@ -8,13 +8,13 @@ The [Master Constitution](../rules/00-SAMVIDHAN.md) and [Rule 18](../rules/18-ru
 
 | Host | Repository status | Runtime and entry point |
 |---|---|---|
-| Own Linux VPS | Current production backend (serves production traffic) and rollback target; not a permanent requirement (Rule 05 §2.2) | Docker Compose, `node-vps`, `backend/services/core-api/src/server.ts` |
+| Own Linux VPS | Last known production backend (traffic location UNVERIFIED today, see SERVICE-MAP §1) and rollback target; not a permanent requirement (Rule 05 §2.2) | Docker Compose, `node-vps`, `backend/services/core-api/src/server.ts` |
 | Oracle VPS (Cowork LangGraph) | Separately deployed Cowork component | LangGraph service, `backend/services/heavy-worker/langgraph_cowork` |
 | Google Cloud Run | Core API `nasven-core-api` deployed and smoke-tested (**Tested**) via `deploy-core-cloud-run.yml`; no production traffic. ~~Historical experiment; no production deploy~~ superseded 2027-01-02 | Production target after Director-approved cutover (Rule 05 §2.2); heavy work and Jobs also Cloud Run |
 | Zoho Catalyst AppSail / QuickML | Not in production | AppSail only for tasks that pass the service-map criteria and Director approval; QuickML behind a default-OFF flag with Gemini fallback ([Service Map](SERVICE-MAP.md) §2) |
 | Cloudflare Workers | Production frontend target; backend adapter retired | OpenNext / static-assets frontend Workers; backend `worker.ts` retained for portability |
 
-Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. ~~No backend Cloud Run or backend Worker deployment workflow is present in the current CI topology.~~ **Superseded 2027-01-02:** the one reviewed Core API Cloud Run workflow is [deploy-core-cloud-run.yml](../.github/workflows/deploy-core-cloud-run.yml); no other Cloud Run workflow and no backend Worker deploy workflow is allowed (`check-frontend-topology.ts`).
+Cloudflare Pages and VPS-hosted frontends are prohibited by Rule 05. ~~No backend Cloud Run or backend Worker deployment workflow is present in the current CI topology.~~ **Superseded 2027-01-02:** the one reviewed Core API Cloud Run workflow is [deploy-core-cloud-run.yml](../.github/workflows/deploy-core-cloud-run.yml); **Amended 2027-01-02:** Cloud Run deploy workflows are an exact allowlist (Core API, and the heavy-worker workflow named in Rule 05 §4.6 once #977 merges); any other Cloud Run deploy workflow and any backend Worker deploy workflow fail `check-frontend-topology.ts`.
 
 ## 1. Active runtime contract
 
