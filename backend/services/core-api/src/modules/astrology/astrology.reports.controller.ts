@@ -12,8 +12,7 @@ import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } 
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
-import { verifySuperAdminDb } from '../../core/security/superadmin';
-import { requireDeepReportAccess } from '../payments/entitlement.service';
+import { checkPdfExportGate } from './report-export-gate';
 import { publicReportJobErrorMessage, reportInternalError } from './report-response.error';
 
 export class AstrologyReportsController {
@@ -47,6 +46,14 @@ export class AstrologyReportsController {
         observerType: body.observerType || body.calculationMode || 'geocentric',
         calculationMode: body.calculationMode || body.observerType || 'geocentric',
       };
+
+      // Entitlement gate first: a refused export must not compute or log birth details.
+      let gateOwnerUserId = '';
+      if (body.exportPdf === true) {
+        const gate = await checkPdfExportGate(c);
+        if (!gate.allowed) return gate.response;
+        gateOwnerUserId = gate.ownerUserId;
+      }
 
       const nativeName = body.nativeName || 'Seeker';
       const place = body.place || 'India';
@@ -89,31 +96,11 @@ export class AstrologyReportsController {
 
       // 4. If PDF export requested, dispatch asynchronously to Heavy Worker
       if (body.exportPdf === true) {
-        const user = c.get('user');
-        const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-        const rawUserId = astroAuth?.userId || user?.userId || null;
-        const ownerUserId =
-          rawUserId && rawUserId !== '00000000-0000-0000-0000-000000000000' ? rawUserId : null;
-        // Entitlement gate for the paid PDF job (fail-closed: needs an ACTIVE
-        // `astro_deep_report` product and a paid order).
-        if (!ownerUserId) {
-          return fail(c, 'UNAUTHORIZED', 'Sign in required for PDF export', 401);
-        }
-        // Superadmin bypass needs DB verification, not just the JWT claim.
-        const isDbSuperAdmin =
-          user?.isSuperAdmin === true && (await verifySuperAdminDb(user.userId));
-        const access = await requireDeepReportAccess(ownerUserId, isDbSuperAdmin);
-        if (!access.allowed) {
-          if (access.code === 'NOT_CONFIGURED') {
-            return fail(c, 'PDF_EXPORT_UNAVAILABLE', access.reason ?? 'PDF export unavailable', 503);
-          }
-          return fail(c, 'PAYMENT_REQUIRED', access.reason ?? 'Payment required', 402);
-        }
-        const orgId = c.get('orgId') || user?.orgId || '00000000-0000-0000-0000-000000000001';
+        const orgId = c.get('orgId') || c.get('user')?.orgId || '00000000-0000-0000-0000-000000000001';
         const jobPayload = {
           ...reportData,
-          ownerUserId,
-          isPublicReport: !ownerUserId,
+          ownerUserId: gateOwnerUserId,
+          isPublicReport: false,
         };
 
         const insertRes = await db.query(

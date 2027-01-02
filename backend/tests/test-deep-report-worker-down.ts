@@ -61,7 +61,9 @@ async function main() {
     paid = false;
     let r = await post();
     assert.equal(r.status, 402);
+    await new Promise((r) => setTimeout(r, 25));
     assert.ok(!writes.some((w) => w.includes('system_jobs')), 'no job for unpaid user');
+    assert.equal(writes.length, 0, `refused export must not log birth details: ${writes.join(' | ')}`);
     console.log('[PASS] unpaid user refused with 402 and no job (JWT-only superadmin claim ignored)');
 
     configured = false;
@@ -69,7 +71,9 @@ async function main() {
     const body: any = await r.json();
     assert.equal(r.status, 503);
     assert.equal(body.error.code, 'PDF_EXPORT_UNAVAILABLE');
+    await new Promise((r) => setTimeout(r, 25));
     assert.ok(!writes.some((w) => w.includes('system_jobs')), 'no job when product not configured');
+    assert.equal(writes.length, 0, `unconfigured refusal must not log birth details: ${writes.join(' | ')}`);
     console.log('[PASS] unconfigured product fails closed with 503 and no job');
   } finally {
     globalThis.fetch = origFetch;
