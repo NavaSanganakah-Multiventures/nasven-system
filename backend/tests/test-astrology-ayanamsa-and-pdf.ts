@@ -203,7 +203,9 @@ async function run() {
 
   const origQuery = db.query.bind(db);
   (db as any).query = async (sql: string, params?: unknown[]) =>
-    sql.includes('FROM payment_products') ? { rows: [] } : origQuery(sql, params);
+    sql.includes('FROM payment_products') || sql.includes('FROM razorpay_orders')
+      ? { rows: [{ id: 'paid_fixture' }] }
+      : origQuery(sql, params);
   let reportRes: Response;
   let reportJson: any;
   try {

@@ -498,6 +498,14 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-verify-ownership.ts
 
+      - name: Execute Storage Private Access and Deep Report Worker-Down Suites
+        env:
+          NODE_ENV: test
+        run: |
+          npx tsx backend/tests/test-storage-private-access.ts
+          npx tsx backend/tests/test-deep-report-worker-down.ts
+          npx tsx backend/tests/test-paid-report-tenant-mounted.ts
+
       - name: Execute Deep Report Access Suite
         env:
           NODE_ENV: test
@@ -508,6 +516,17 @@ jobs:
           PGUSER: 'nasven_user'
           PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
         run: npx tsx backend/tests/test-deep-report-access.ts
+
+      - name: Execute Paid Report Tenant and Owner Suite (real PostgreSQL)
+        env:
+          NODE_ENV: test
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: ${{ env.CI_PG_PASSWORD }}
+        run: npx tsx backend/tests/test-paid-report-tenant-real-db.ts
 
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:

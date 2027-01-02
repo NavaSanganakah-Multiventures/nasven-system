@@ -149,19 +149,26 @@ export async function isEntitlementConfigured(productCode: string): Promise<bool
   return res.rows.length > 0;
 }
 
-/** Access to the paid deep-report PDF: allowed when the catalogue has no such
- * product (gate not configured — public behaviour, logged), when the user is
- * a super admin, or when they have purchased it. */
+/** Access to the paid deep-report PDF. Fail-closed: when the catalogue has no
+ * ACTIVE `astro_deep_report` product the export is refused for everyone except
+ * a super admin. `isSuperAdmin` must already be DB-verified by the caller
+ * (never pass the raw JWT claim). Otherwise a Razorpay or Zoho paid order for
+ * this user and product is required. */
 export async function requireDeepReportAccess(
   userId: string,
   isSuperAdmin: boolean
-): Promise<{ allowed: boolean; reason?: string }> {
+): Promise<{ allowed: boolean; reason?: string; code?: 'NOT_CONFIGURED' | 'NOT_PURCHASED' }> {
   if (isSuperAdmin) return { allowed: true };
   if (!(await isEntitlementConfigured(DEEP_REPORT_PRODUCT_CODE))) {
-    console.warn(
-      `[ENTITLEMENT] Deep-report gate not configured (no active ${DEEP_REPORT_PRODUCT_CODE} product); allowing PDF export`
+    console.error(
+      `[ENTITLEMENT] Deep-report product ${DEEP_REPORT_PRODUCT_CODE} is not ACTIVE; PDF export refused`
     );
-    return { allowed: true };
+    return {
+      allowed: false,
+      code: 'NOT_CONFIGURED',
+      reason: 'PDF export is not available right now. Please try again later.',
+    };
   }
-  return requireProductAccess(userId, DEEP_REPORT_PRODUCT_CODE);
+  const access = await requireProductAccess(userId, DEEP_REPORT_PRODUCT_CODE);
+  return access.allowed ? access : { ...access, code: 'NOT_PURCHASED' };
 }

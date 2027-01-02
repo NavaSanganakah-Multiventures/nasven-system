@@ -3,8 +3,8 @@
  * Regression: the paid deep-report PDF must be gated by a purchase, but the
  * gate must only bite once the product is configured.
  *
- * - No active `astro_deep_report` product  -> allowed (current behaviour,
- *   logged) so an unconfigured deployment is not silently broken.
+ * - No active `astro_deep_report` product  -> DENIED (fail-closed) for normal
+ *   users, even a Razorpay/Zoho payer; only a DB-verified super admin passes.
  * - Product configured, user did not buy   -> denied (402-shaped reason).
  * - Product configured, user bought by Razorpay or Zoho -> allowed.
  * - Super admin                            -> always allowed.
@@ -30,6 +30,9 @@ async function main() {
       return { rows: configured ? [{ '?column?': 1 }] : [] };
     }
     if (sql.includes('FROM razorpay_orders')) {
+      // Mock ignores SQL semantics, so pin the per-user filter on BOTH branches:
+      // dropping `user_id = $1` would let one payer's order unlock every account.
+      assert.equal((sql.match(/user_id = \$1/g) ?? []).length, 2, 'both gateways filter by user_id');
       assert.deepEqual(params, ['user_a', 'astro_deep_report']);
       const includesZoho = sql.includes('FROM zoho_payment_sessions');
       return { rows: purchased || (includesZoho && zohoPurchased) ? [{ id: 'order_test' }] : [] };
@@ -41,8 +44,15 @@ async function main() {
     configured = false;
     purchased = false;
     let access = await requireDeepReportAccess('user_a', false);
-    assert.equal(access.allowed, true, 'unconfigured gate allows (public behaviour)');
-    assert.equal(access.reason, undefined);
+    assert.equal(access.allowed, false, 'unconfigured gate denies a normal user');
+    assert.equal(access.code, 'NOT_CONFIGURED');
+    purchased = true;
+    zohoPurchased = true;
+    assert.equal((await requireDeepReportAccess('user_a', false)).allowed, false, 'payer denied while product is not configured');
+    assert.equal((await requireDeepReportAccess('admin_user', true)).allowed, true, 'super admin allowed while unconfigured');
+    assert.doesNotMatch(access.reason ?? '', /astro_deep_report|payment_products|sql/i, 'no internals leaked');
+    zohoPurchased = false;
+    console.log('[PASS] unconfigured gate fails closed');
 
     configured = true;
     purchased = false;
@@ -120,12 +130,19 @@ async function postgresRegression() {
       await check(false);
       await client.query('DELETE FROM zoho_payment_sessions');
     }
+    // Another user's PAID Razorpay order (and PAID Zoho session) must not unlock this user.
+    await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID')", [id, other, product]);
+    await check(false);
+    await client.query("INSERT INTO zoho_payment_sessions VALUES ($1,$2,$3,'astrology_report','PAID')", [id, other, product]);
+    await check(false);
+    await client.query('DELETE FROM razorpay_orders');
+    await client.query('DELETE FROM zoho_payment_sessions');
     await client.query("INSERT INTO zoho_payment_sessions VALUES ($1,$2,$3,'astrology_report','PAID')", [id, user, product]);
     await check(true);
     await client.query('DELETE FROM zoho_payment_sessions');
     await client.query("INSERT INTO razorpay_orders VALUES ($1,$2,$3,'PAID')", [id, user, product]);
     await check(true);
-    console.log('[PASS] PostgreSQL dual-gateway report entitlement and cross-account/status isolation');
+    console.log('[PASS] PostgreSQL dual-gateway report entitlement and cross-account (Razorpay and Zoho)/status isolation');
   } finally {
     db.query = original;
     await client.end();

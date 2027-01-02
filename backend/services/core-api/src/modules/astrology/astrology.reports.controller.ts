@@ -12,7 +12,8 @@ import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } 
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
-import { requireDeepReportAccess } from '../payments/entitlement.service';
+import { checkPdfExportGate } from './report-export-gate';
+import { getReportPrincipal, isActiveOrgMember, isReportSuperAdmin } from './report-tenant';
 import { publicReportJobErrorMessage, reportInternalError } from './report-response.error';
 
 export class AstrologyReportsController {
@@ -46,6 +47,16 @@ export class AstrologyReportsController {
         observerType: body.observerType || body.calculationMode || 'geocentric',
         calculationMode: body.calculationMode || body.observerType || 'geocentric',
       };
+
+      // Entitlement gate first: a refused export must not compute or log birth details.
+      let gateOwnerUserId = '';
+      let gateOrgId = '';
+      if (body.exportPdf === true) {
+        const gate = await checkPdfExportGate(c);
+        if (!gate.allowed) return gate.response;
+        gateOwnerUserId = gate.ownerUserId;
+        gateOrgId = gate.orgId;
+      }
 
       const nativeName = body.nativeName || 'Seeker';
       const place = body.place || 'India';
@@ -88,25 +99,11 @@ export class AstrologyReportsController {
 
       // 4. If PDF export requested, dispatch asynchronously to Heavy Worker
       if (body.exportPdf === true) {
-        const user = c.get('user');
-        const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-        const rawUserId = astroAuth?.userId || user?.userId || null;
-        const ownerUserId =
-          rawUserId && rawUserId !== '00000000-0000-0000-0000-000000000000' ? rawUserId : null;
-        // Entitlement gate for the paid PDF job (only active when an
-        // `astro_deep_report` product exists in payment_products).
-        if (!ownerUserId) {
-          return fail(c, 'UNAUTHORIZED', 'Sign in required for PDF export', 401);
-        }
-        const access = await requireDeepReportAccess(ownerUserId, Boolean(user?.isSuperAdmin));
-        if (!access.allowed) {
-          return fail(c, 'PAYMENT_REQUIRED', access.reason ?? 'Payment required', 402);
-        }
-        const orgId = c.get('orgId') || user?.orgId || '00000000-0000-0000-0000-000000000001';
+        const orgId = gateOrgId;
         const jobPayload = {
           ...reportData,
-          ownerUserId,
-          isPublicReport: !ownerUserId,
+          ownerUserId: gateOwnerUserId,
+          isPublicReport: false,
         };
 
         const insertRes = await db.query(
@@ -187,21 +184,22 @@ export class AstrologyReportsController {
       }
 
       const job = res.rows[0];
-      const user = c.get('user');
-      const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
-      const rawCallerId = astroAuth?.userId || user?.userId || null;
-      const callerUserId =
-        rawCallerId && rawCallerId !== '00000000-0000-0000-0000-000000000000' ? rawCallerId : null;
+      const principal = getReportPrincipal(c);
+      const callerUserId = principal.userId;
       const jobPayload = typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload || {};
       const rawOwnerId = jobPayload?.ownerUserId || null;
       const ownerUserId =
         rawOwnerId && rawOwnerId !== '00000000-0000-0000-0000-000000000000' ? rawOwnerId : null;
 
-      if (!user?.isSuperAdmin) {
+      if (!(await isReportSuperAdmin(principal))) {
         // Public (guest-owned) jobs return the full result payload here —
         // profile data and the download URL — so they must never be readable
         // by a logged-in stranger. A job belongs to its owner, or to nobody.
         if (!callerUserId || !ownerUserId || ownerUserId !== callerUserId) {
+          return fail(c, 'FORBIDDEN', 'Access denied to another user report job.', 403);
+        }
+        // A removed or deactivated member loses access to the org's jobs at once.
+        if (!job.org_id || !(await isActiveOrgMember(callerUserId, job.org_id))) {
           return fail(c, 'FORBIDDEN', 'Access denied to another user report job.', 403);
         }
       }
