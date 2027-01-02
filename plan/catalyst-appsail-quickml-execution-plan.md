@@ -9,7 +9,7 @@
 
 **संस्थापक का अनुरोध:** Zoho Catalyst के AppSail और QuickML का उपयोग किया जाए। AI के लिए QuickML पर अपना मॉडल/कार्य चले। जो कार्य AppSail पर सस्ते और सुरक्षित चल सकता है वह वहाँ जाए, बाक़ी वहीं जहाँ सही बैठे।
 
-**इस योजना का उत्तर (प्रस्ताव, संस्थापक approval के बाद लागू):** AppSail पर केवल वही जो 30 सेकंड के भीतर, stateless और Zoho के पास चलना स्वाभाविक हो (व्यवहार में: QuickML gateway, और वह भी केवल तब जब P5 का प्रमाण उसे चुने)। बाक़ी कार्य वहीं जहाँ सही बैठे (अधिकांश Cloud Run पर)। QuickML का उपयोग पहले सीमित और मापे हुए AI कार्यों पर, फिर प्रमाण के आधार पर विस्तार।
+**इस योजना का उत्तर (प्रस्ताव, संस्थापक approval के बाद लागू):** संस्थापक के निर्णय के अनुसार Cloud Run पर Core API और भारी कार्य; AppSail पर बाक़ी Python/Node कार्य जिनमें load हो सकता है पर हर request का समय कम है (खंड 0.2)। AppSail का पहला उम्मीदवार सीमित QuickML gateway है (P5 का प्रमाण उसे चुने तो); अन्य उम्मीदवार खंड 1.2 की कसौटी और मापन पर ही जाएँगे। QuickML का उपयोग पहले सीमित और मापे हुए AI कार्यों पर, फिर प्रमाण के आधार पर विस्तार।
 
 **स्थिर नियम:**
 
@@ -21,6 +21,33 @@
 6. **Portability (Constitution §1.1) बनी रहेगी:** Catalyst पर जाने वाला कोड साधारण container/Node app रहेगा जो Cloud Run/VPS पर भी चले। हर Catalyst-विशिष्ट कॉल adapter के पीछे होगी और Gemini/deterministic fallback रहेगा।
 7. **एक कार्य, एक platform:** वही कार्य Cloudflare, Google, AWS और Catalyst में दोहराया नहीं जाएगा।
 
+## 0.1 स्थिति-अद्यतन (इस अद्यतन के समय; स्रोत: संस्थापक का संदेश और कार्य-निर्देश)
+
+| चरण | स्थिति | टिप्पणी |
+|---|---|---|
+| P0 (paid report सुरक्षा) | PR #976, खुला, `main` में नहीं | Security review चल रही है, **नतीजा अभी नहीं आया (review लंबित)**। Cloud पर कुछ लागू नहीं |
+| P1 (rules/docs अद्यतन) | सूची में, शुरू नहीं | अब इसमें खंड 6.1 का सुरक्षा-द्वार प्रस्ताव भी जुड़ा है; संस्थापक approval से |
+| P2 (Secret Manager के बिना जुड़े secrets का attach) | सूची में, शुरू नहीं | `production` deploy approval चाहिए |
+| P3 (heavy-worker + Cloud Tasks dispatch) | PR #977, खुला, `main` में नहीं | Security review चल रही है, **नतीजा अभी नहीं आया (review लंबित)**। Cloud पर कुछ लागू नहीं |
+| P4 (Cloud Scheduler tick और reconcile) | **अगला चरण**, P3 के ऊपर stacked | P3 (#977) merge होने तक stacked रहेगा |
+
+- जब तक #976 और #977 की security review पूरी होकर merge नहीं हो जाती, Cloud पर कोई बदलाव नहीं होगा: Cloud Tasks API चालू करना, bootstrap apply, Scheduler job बनाना और `production` deploy सब इसके बाद (संस्थापक approval के साथ)।
+- दोनों PR की review के किसी नतीजे का अनुमान इस दस्तावेज़ में नहीं लिखा गया है।
+
+## 0.2 Platform-routing नियम (संस्थापक का निर्णय; स्रोत: संस्थापक का कथन)
+
+संस्थापक के शब्दों का सार: Cloud Run Core API के लिए और भारी workload के लिए है। बाक़ी जिन कार्यों में Python या Node.js चाहिए और load हो सकता है पर हर request का समय कम है, उन्हें AppSail पर रखा जा सकता है। बाक़ी विचार योजना बनाने वाले पर छोड़ा गया, और आगे का काम जारी रखने की अनुमति दी गई।
+
+| Platform | क्या चलेगा | पहचान |
+|---|---|---|
+| **Cloud Run** | Core API; भारी कार्य (PDF/OCR/import, लंबे कार्य, Cowork जैसी लंबी या streaming सेवा, migration/backup Job) | लंबा समय, अधिक memory, streaming, state/checkpoint, 30 s से अधिक |
+| **Catalyst AppSail** | बाक़ी Python/Node कार्य जिनमें load हो सकता है पर **हर request का समय कम** है: सीमित QuickML gateway, और छोटे-तेज़ integration/formatter जैसे कार्य जो खंड 1.2 की कसौटी पर खरे उतरें | AppSail सीमाएँ (खंड 1.1): 30 s प्रति request, 2048 MB memory, 100 concurrent प्रति instance, अधिकतम 5 instances |
+
+- इससे पहले की "AppSail केवल एक gateway" वाली सख्त भाषा ढीली की गई है: AppSail अब कसौटी पर खरे **कई** कार्यों के लिए खुला है, पर हर कार्य को खंड 1.2 की कसौटी, मापे हुए परीक्षण और अपने security gate (खंड 6.1) से गुज़रना होगा। "सबकुछ AppSail पर" या "कसौटी के बिना AppSail पर" नहीं।
+- **जो कायम है:** हैंडऑफ़ service-map का "एक कार्य एक ही platform" (हैंडऑफ़ `03-vps-migration-service-map.md`, "एक कार्य Google, Catalyst और AWS तीनों पर नहीं चलेगा") और "Core API: Cloud Run" (वही फ़ाइल, Core API की पंक्ति)। कोई कार्य AppSail पर जाए तो वह Core से **हटेगा**, दोहराया नहीं जाएगा।
+- **Approval:** AppSail के लिए Catalyst **Production environment बनाना** संस्थापक approval का कदम बना रहता है (खाते में अभी केवल Development है, खंड 1.1)। Credits: ₹1 लाख तक, 8 माह, तारीखें और लागू सेवाएँ अनसत्यापित (खंड 1.5)। "Credits की चिंता नहीं" से कसौटी या सुरक्षा ढीली नहीं होती।
+- **Portability (खंड 0, नियम 6) बनी रहती है:** AppSail कोड साधारण Node/Python app रहे जो Cloud Run/VPS पर भी चल सके।
+
 ## 1. निर्णय-तालिका
 
 "Cloud Run न्यूनतम 0 instance" पर idle खर्च शून्य है (गणना, खंड 1.4)। इसलिए AppSail का Core या worker के लिए कोई **सिद्ध** लागत-लाभ आज नहीं है। Catalyst की दरें अब पढ़ी गई हैं (खंड 1.1): AppSail का बिल instance के चलने के समय पर है, request गिनती पर नहीं, और 24x7 एक instance लगभग $7 से $28 प्रति माह पड़ता है (गणना, खंड 1.4)। इसलिए पुरानी "AppSail सस्ता" धारणा सही की गई: AppSail केवल छिटपुट और छोटे कार्य के लिए सस्ता है, सतत traffic के लिए नहीं। AppSail के संभावित लाभ दो: Catalyst credits (संस्थापक का कथन: ₹1 लाख तक, केवल 8 महीने; राशि और तारीखें अनसत्यापित, खंड 1.5) और 900 GB-मिनट का मासिक free tier, तथा QuickML/Zoho के साथ एक ही नेटवर्क में होना।
@@ -28,7 +55,7 @@
 | घटक | निर्णय (Cloud Run / AppSail / QuickML / अन्य) | कारण | लागत अनुमान और स्थिति | जोखिम | rollback |
 |---|---|---|---|---|---|
 | Core API | **Cloud Run (यथावत)** | परीक्षित (WIF, Secret Manager, digest deploy, smoke, auto rollback); timeout 300 s बनाम AppSail 30 s; SSE और लंबी कॉल; Neon pool बजट; दूसरी प्रति = दोहराव | गणना: min 0 पर idle $0; min 1 (1 vCPU, 1 GiB) पर लगभग $12.96 प्रति माह idle, free tier और active समय से पहले। AppSail: 24x7 एक instance 512 MB पर लगभग $28 प्रति माह (गणना, खंड 1.4) | AppSail पर 30 s सीमा और 5 instance सीमा से टूटना (इसीलिए नहीं जा रहा) | लागू नहीं (कोई बदलाव नहीं) |
-| Heavy-worker / Deep Report PDF | **Cloud Run private service (डिफ़ॉल्ट)**। AppSail केवल P3 में benchmark उम्मीदवार | WeasyPrint + fonts + R2 + callback; render समय और RAM अभी UNMEASURED। यदि मापा p95 15 s से कम और peak RAM 1.5 GB से कम हो तो AppSail custom-runtime (Artifact Registry image) तकनीकी रूप से संभव, पर दूसरा platform, दूसरा secret-set और 5-instance सीमा, बचत छोटी। दोनों पर कभी नहीं | गणना: एक PDF लगभग $0.0012 (खंड 1.4), 20 s मान्यता पर। AppSail: $0.0013 प्रति GB-मिनट, हर spawn कम से कम 5 मिनट (खंड 1.1) | AppSail पर 2048 MB RAM की ऊपरी सीमा, 30 s सीमा, Hindi fonts | `PYTHON_WORKER_URL` खाली करना (job सुरक्षित FAILED) या Cloud Tasks queue pause |
+| Heavy-worker / Deep Report PDF | **Cloud Run private service** (संस्थापक का निर्णय: भारी कार्य Cloud Run पर, खंड 0.2)। AppSail पर नहीं | WeasyPrint + fonts + R2 + callback; render समय और RAM अभी UNMEASURED। P3 का benchmark लागत और सीमाएँ मापने के लिए है; AppSail पर ले जाने के लिए नहीं। दोनों पर कभी नहीं | गणना: एक PDF लगभग $0.0012 (खंड 1.4), 20 s मान्यता पर। Hindi fonts, RAM/समय (P3 benchmark); (संदर्भ: AppSail की 2048 MB और 30 s सीमाएँ इस कार्य के लिए वैसे भी तंग होतीं) | `PYTHON_WORKER_URL` खाली करना (job सुरक्षित FAILED) या Cloud Tasks queue pause |
 | Async dispatch | **Cloud Tasks** (API चालू करने के लिए संस्थापक approval) | Cloud Run के request-based billing में response के बाद CPU throttle होती है, इसलिए FastAPI `BackgroundTasks` अविश्वसनीय; Tasks + synchronous execution ही repo-डिज़ाइन में चलता है | गणना: पहले 1,000,000 operations प्रति माह free; उसके बाद $0.40 प्रति 1M operations। कुछ हज़ार tasks = $0 | approval न मिले तो महँगा विकल्प | queue pause; विकल्प: CPU-always worker (instance billing, महँगा) |
 | Scheduler tick | **Cloud Scheduler, 1 job**, OIDC से `/internal/cron/outbox-tick` | in-process `setInterval` min 0 पर container जगा नहीं सकता। Catalyst Cron इंटरनेट से Core को बुलाता, यानी दूसरा platform उसी कार्य के लिए | गणना: प्रति billing account 3 job free, इसलिए $0 | duplicate tick (lease परीक्षण से) | job pause |
 | Schema migration, backup | **Cloud Run Job** | run-to-completion; AppSail 30 s नहीं झेलता | गणना: Jobs instance-based दर (vCPU 0.000018, memory 0.000002 प्रति सेकंड), न्यूनतम 1 मिनट बिल | लंबा job, DB lock | पिछला schema/backup से restore (runbook अभी मौजूद नहीं: `infrastructure/gcp/README.md:169` में migration Cloud Run Job "अभी बाकी" है; runbook P3/P4 से पहले बनाना होगा) |
@@ -37,7 +64,7 @@
 | Gemini/Vertex | **मुख्य inference + fallback + dataset/fine-tune (#950)** | Vertex पर fine-tune प्रलेखित है; QuickML के docs में LLM fine-tune का कोई तरीका नहीं (खंड 1.1)। क्रेडिट लगभग मार्च 2027 तक। चालू करने के लिए `GEMINI_API_KEY` attach (P2) | Google credits; प्रति-कॉल दर इस योजना में नहीं मापी गई | credits समाप्ति | provider chain में अगला adapter |
 | QuickML LLM/RAG | **QuickML (मापन के बाद, सीमित कार्य)**: क्रम = support reply सुझाव, lead scoring सारांश, रिपोर्ट-पाठ मसौदा (गैर-महत्वपूर्ण), फिर NASVEN के अपने सार्वजनिक/गैर-व्यक्तिगत दस्तावेज़ और कंपनी-स्वामित्व के Jyotish संदर्भ ग्रंथों पर RAG। असली उपयोगकर्ता का जन्म-डेटा नहीं (DPA/retention सत्यापन तक) | संस्थापक अपना AI QuickML पर चाहते हैं; IN DC में LLM Serving, RAG, KB उपलब्ध (पेज का IN कॉलम)। मूल्य token-आधारित है, प्रति-कॉल नहीं | LLM input $0.20 और output $0.40 प्रति 10 लाख tokens; मुफ़्त 10 लाख input और 5 लाख output tokens प्रति माह; सीमा पार करने पर कम से कम $5 प्रति माह प्रति project (खंड 1.1; गणना खंड 1.4) | Hindi/Jyotish गुणवत्ता UNVERIFIED; retention अवधि अप्रकाशित | flag `AI_QUICKML_ENABLED=false`, Gemini fallback |
 | QuickML पहुँच-पद्धति | **P5 में तय होगी:** (A) Core सीधे QuickML REST को OAuth से बुलाए (मौजूदा `quickml-india.mjs`), या (B) Catalyst के भीतर छोटा AppSail "QuickML gateway" (`POST /v1/infer`, bearer token), जिसमें SDK चाहिए तो Node/Python **managed runtime** अनिवार्य (custom container में SDK नहीं) और Production environment चाहिए। चुनाव प्रमाण से, बराबर हो तो A | AppSail यहीं स्वाभाविक बैठता है: छोटा, stateless, Zoho-native, 30 s से कम। B में Zoho refresh token GCP से बाहर रहता है | A: कोई अतिरिक्त सेवा नहीं। B: AppSail खर्च छिटपुट उपयोग पर free tier के भीतर, सतत पर लगभग $7 से $28 प्रति माह प्रति instance (गणना, खंड 1.4) | B में Production environment अभी नहीं बना (खंड 1.1); B में 30 s सीमा (इसलिए `max_tokens` सीमित, p95 लगभग 20 s से कम चाहिए), एक hop अधिक | flag बंद; gateway बंद |
-| Formatter (`formatter.mjs`) | **Core/Cowork के भीतर in-process, AppSail नहीं** | शुद्ध string transform; remote service बनाने से network, auth और खर्च बढ़ता है, लाभ शून्य। हैंडऑफ़ की "AppSail formatter" पंक्ति **Retire/ज़रूरी नहीं** मार्क हो | $0 | कोई नहीं | लागू नहीं |
+| Formatter (`formatter.mjs`) | **अभी Core/Cowork के भीतर in-process (यह कसौटी की विफलता नहीं, लाभ-शून्यता है)** | शुद्ध string transform जो पहले से Core/Cowork के भीतर चल रहा है; remote service बनाने से network hop, auth और खर्च बढ़ता है, और कोई सिद्ध लाभ नहीं। संस्थापक के नए निर्णय के बाद यह पंक्ति "Retire" की जगह "AppSail उम्मीदवार, पर अभी लाभ सिद्ध नहीं" मानी जाए; कोई औचित्य (जैसे अलग स्केल या Zoho-निकटता) मापकर दिखे तभी खंड 1.2 से गुज़रे | $0 | कोई नहीं | लागू नहीं |
 | Zoho Books/Mail/Projects OAuth | **अभी Core में यथावत।** बाद में (P9, पहली बिक्री के बाद) Catalyst Connections + AppSail/Functions का मूल्यांकन | Catalyst Connections Zoho tokens स्वयं सँभालता है, पर PR #943 चल रहा है (हैंडऑफ़ के अनुसार, UNVERIFIED), अभी migration जोखिम | UNVERIFIED | जल्दबाज़ी में migration | यथावत |
 | Zoho Payments / Razorpay | **Core (Cloud Run)** | भुगतान entitlement लॉजिक के साथ ही रहना चाहिए। attach-अंतर P2 में ठीक होगा | गेटवे शुल्क | Zoho Payments के 5 मान अभी attach नहीं (खंड 5) | पिछला revision `nasven-core-api-00002-fcs` |
 | Catalyst Job Scheduling/Cron/Signals/Stratus | **Parked** | कोई आवश्यकता नहीं | शून्य | लागू नहीं | लागू नहीं |
@@ -93,14 +120,44 @@
 - अनसत्यापित: INR रूपांतरण का अनुपात, RAG/Knowledge Base की अलग दर (pricing पेज पर नहीं), subscription plans की राशियाँ (पेज में JS से आती हैं, पढ़ी नहीं गईं)।
 - Docs का अलग प्रावधान: card जोड़ने पर $250 के credits, 6 माह वैध ([docs](https://docs.catalyst.zoho.com/en/deployment-and-billing/billing/avail-250-credit/))। संस्थापक का ₹1 लाख और 8 माह वाला कथन इससे अलग है; दोनों का संबंध अनसत्यापित (खंड 1.5)।
 
-### 1.2 AppSail पर क्या जाएगा और क्या नहीं (service-map §12 के टकराव का उत्तर)
+### 1.2 AppSail पर क्या जाएगा: कसौटी और कार्य-वार निर्णय (service-map §12 के टकराव का उत्तर)
 
-हैंडऑफ़ service-map §12 की AppSail पंक्ति कहती है "केवल <30s deterministic formatter/Zoho integration"। इस योजना का संशोधित उत्तर:
+हैंडऑफ़ service-map §12 की AppSail पंक्ति कहती है "केवल <30s deterministic formatter/Zoho integration"। संस्थापक के निर्णय (खंड 0.2) के बाद इस योजना का संशोधित उत्तर: AppSail उन सभी कार्यों के लिए खुला है जो नीचे की **कसौटी** पर खरे उतरें और जिनका मापा हुआ परीक्षण हो चुका हो। कसौटी हर कार्य पर अलग से लगेगी।
 
-- **जाएगा (शर्तों सहित):** केवल "QuickML gateway" (पद्धति B), यदि और केवल यदि P5 में वह A से बेहतर प्रमाणित हो। तब भी: Node/Python managed runtime में (SDK के लिए), Production environment बनने के बाद (संस्थापक approval), payload सीमा 16 KB, timeout 25 s से कम, bearer auth, prompts का logging नहीं।
-- **नहीं जाएगा:** formatter (in-process रहेगा, पंक्ति Retire), Core API, PDF/worker (P3 benchmark से तय, डिफ़ॉल्ट Cloud Run), Cowork LangGraph, migration/backup, scraper, media/telephony, Scheduler tick।
+**कसौटी (सभी एक साथ; स्रोत: संस्थापक का निर्देश और खंड 1.1 की सत्यापित AppSail सीमाएँ):**
+
+| # | कसौटी | सीमा | प्रमाण कैसे |
+|---|---|---|---|
+| 1 | Request-समय | लक्ष्य p95 < लगभग 10 s; कठोर सीमा 30 s प्रति request (AppSail सीमा) | Development में load test से p50/p95, cold start सहित |
+| 2 | Memory | peak < 2 GB (AppSail की कठोर सीमा 2048 MB; instance आकार मापकर चुनें) | परीक्षण में peak RSS |
+| 3 | Stateless | कोई local state/disk पर निर्भरता नहीं; instance कभी भी 5 मिनट idle के बाद scale-down हो सकता है | कोड समीक्षा + restart परीक्षण |
+| 4 | Long-running/streaming/UDP नहीं | SSE, WebSocket, लंबा batch, media/UDP, response के बाद का काम नहीं (response के बाद CPU मिलने की पुष्टि नहीं, खंड 1.1) | डिज़ाइन समीक्षा |
+| 5 | Idempotent | retry या duplicate call से दोहरा असर नहीं (operation key) | duplicate-call test |
+| 6 | **मापा हुआ परीक्षण पहले** | AppSail पर डालने से पहले उसी कार्य का माप; बिना माप के "कसौटी पर खरा" नहीं माना जाएगा | परीक्षण-रिपोर्ट PR में |
+| 7 | Security gate | खंड 6.1 के सभी gate, विशेषकर authn/authz, tenant isolation, SSRF, secret/PII | PR समीक्षा |
+| 8 | एक कार्य, एक platform | कार्य Core (या अन्य) से हटेगा, दोहराया नहीं जाएगा; Portability adapter बना रहे | diff में पुराने स्थान का हटना |
+| 9 | Approval | Production environment बनाना और हर नई AppSail सेवा संस्थापक approval से (खाते में अभी Production नहीं) | PR में approval दर्ज |
+
+**Load का पैमाना (गणना, खंड 1.1 की सीमाओं से):** 100 concurrent प्रति instance और अधिकतम 5 instances से सैद्धांतिक छत लगभग 500 concurrent requests है। अधिक चाहिए तो Catalyst support से बढ़वाना पड़ेगा (केस-दर-केस, खंड 1.1), अन्यथा कार्य Cloud Run पर ही रहे। लागत का पैमाना: सतत traffic पर 24x7 एक instance लगभग $7 से $28 प्रति माह (गणना, खंड 1.4)। यह इस पर निर्भर है कि instance कितनी देर चलता रहता है, जो अनसत्यापित है (खंड 7.3, #24)।
+
+**कार्य-वार निर्णय (इस तालिका में संख्याएँ नहीं गढ़ी गई हैं; "अमापा" का अर्थ कसौटी 6 अभी पूरी नहीं):**
+
+| कार्य | निर्णय | स्थिति |
+|---|---|---|
+| Core API | Cloud Run | संस्थापक का निर्णय (खंड 0.2) |
+| PDF/OCR/import, heavy-worker | Cloud Run | भारी कार्य, संस्थापक का निर्णय |
+| Cowork LangGraph (लंबी/streaming) | Cloud Run | कसौटी 4 पर विफल |
+| Migration/backup, scraper | Cloud Run Job | कसौटी 1 और 4 पर विफल |
+| Scheduler tick | Cloud Scheduler से Core | AppSail का कार्य नहीं |
+| LiveKit/telephony/media | हैंडऑफ़ के अनुसार (LiveKit Cloud या स्थगन) | UDP, कसौटी 4 पर विफल |
+| **QuickML gateway** (पद्धति B) | **AppSail उम्मीदवार** (P5 का प्रमाण चुने तो) | कसौटी अमापा; managed runtime, Production environment के बाद, payload 16 KB, timeout 25 s से कम, prompts का logging नहीं |
+| **छोटे Node/Python integration/formatter endpoints** | **संभावित उम्मीदवार, कोई नाम तय नहीं** | जो आज Core के भीतर हैं और कसौटी 1 से 5 पर खरे दिखें। पहचान और माप अभी नहीं हुआ (अमापा)। पहचान एक अलग audit से होगी, जिसका कोई नतीजा इस योजना में नहीं है |
+| Zoho Books/Mail/Projects OAuth | अभी Core में; P9 में Connections के साथ मूल्यांकन | refresh-token स्वामित्व का निर्णय बाक़ी (खंड 1 की तालिका) |
+
+- **जाएगा (शर्तों सहित):** सभी 9 कसौटी पर खरा कार्य। पहला उम्मीदवार QuickML gateway (पद्धति B), Node/Python managed runtime में (SDK के लिए), Production environment बनने के बाद (संस्थापक approval)।
+- **नहीं जाएगा:** Core API, भारी कार्य (PDF/OCR/import, worker), Cowork LangGraph, migration/backup, scraper, media/telephony, Scheduler tick, और कोई भी कार्य जो कसौटी पर खरा सिद्ध न हुआ हो।
 - **Zoho integrations (Books/Mail/Projects):** अभी Core में; P9 में Connections के साथ मूल्यांकन।
-- इस प्रकार §12 की "formatter/Zoho integration" वाली अनुमति घटकर "QuickML gateway (सशर्त) + भविष्य का Zoho integration मूल्यांकन" हो जाती है। यह परिवर्तन संस्थापक approval के बाद P1 में service-map में दर्ज होगा।
+- इस प्रकार §12 की "formatter/Zoho integration" वाली अनुमति अब "कसौटी-आधारित उम्मीदवार सूची (QuickML gateway पहला, छोटे integration/formatter endpoints संभावित) + भविष्य का Zoho integration मूल्यांकन" बनती है। यह परिवर्तन संस्थापक approval के बाद P1 में service-map में दर्ज होगा।
 
 ### 1.3 service-map §12 की प्रस्तावित पंक्तियाँ (11 कॉलम, वही शैली)
 
@@ -109,7 +166,7 @@
 | Platform | Service | वर्तमान उपयोग | लक्ष्य उपयोग | Owner | Allowed work | Prohibited/duplicate work | Data/secret सीमा | लागत/credit स्रोत | स्थिति | प्रमाण |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Zoho Catalyst | QuickML LLM/RAG/KB | `catalyst.adapter.ts` canned/simulated; pilot offline | P5 में मापन, P6 में flag के पीछे सीमित कार्य | AI | Bounded LLM/RAG, citations, timeout 20 s | Cowork orchestration, payment, DB, असली PII (DPA तक) | India DC पुष्टि, dedicated OAuth scope, retention जाँच, `AI_QUICKML_ENABLED` | Catalyst credits (संस्थापक का कथन: ₹1 लाख तक, 8 माह; तारीखें अनसत्यापित, खंड 1.5); token-दर खंड 1.1; कोड का मासिक hard cap | Planned | खंड 1.1, `quickml-india.mjs`, P5 eval रिपोर्ट (भविष्य) |
-| Zoho Catalyst | AppSail | कोई नहीं (केवल formatter rehearsal, अब Retire) | सशर्त QuickML gateway (पद्धति B), managed runtime में, Production environment के बाद | Integration | `POST /v1/infer`, payload 16 KB, 25 s से कम | PDF, agent, media, scraper, formatter, Core | Dedicated CLI token (Rule 24 में पंजीकृत), bearer auth, prompts log नहीं | Catalyst credits; $0.0013 प्रति GB-मिनट, 900 GB-मिनट मुफ़्त | Planned/Parked | AppSail limits FAQ, P5 निर्णय |
+| Zoho Catalyst | AppSail | कोई नहीं (केवल formatter rehearsal, जो production उपयोग नहीं) | कसौटी-आधारित (खंड 1.2): पहला उम्मीदवार QuickML gateway (पद्धति B), managed runtime में, Production environment के बाद; अन्य छोटे-तेज़ Node/Python endpoints हर एक अलग approval और माप से | Integration | कसौटी 1 से 9 पर खरे कार्य; gateway: `POST /v1/infer`, payload 16 KB, 25 s से कम | Core API, भारी कार्य (PDF/OCR/import), agent, media, scraper, कसौटी पर अपरीक्षित कार्य | Dedicated CLI token (Rule 24 में पंजीकृत), bearer auth, prompts log नहीं | Catalyst credits; $0.0013 प्रति GB-मिनट, 900 GB-मिनट मुफ़्त | Planned/Parked | AppSail limits FAQ, P5 निर्णय |
 | Zoho Catalyst | Job Scheduling/Job Pool | उपयोग प्रमाण नहीं | केवल Zoho-side job, यदि आवश्यक | Integration | Catalyst कार्य trigger | Core outbox का दोहराव | Dedicated credential | Catalyst credits | Parked | Catalyst docs |
 | Zoho Catalyst | Signals | उपयोग प्रमाण नहीं | Zoho event, यदि आवश्यकता | Integration | Zoho event से bounded handler | Payment webhook दोहराव | Signature/idempotency | Catalyst credits | Parked | Catalyst docs |
 | Zoho Catalyst | Stratus | उपयोग प्रमाण नहीं | स्वीकृत export/backup की दूसरी प्रति | Platform | Object copy | Primary private storage दोहराव | Private bucket, checksum | Catalyst credits | Parked | Catalyst docs |
@@ -264,6 +321,8 @@ catalyst token:list
 
 हर चरण = एक PR, क्रम में। राजस्व-मार्ग: P0, P1, P2, P3, P4, P8। QuickML-मार्ग: P5, P6, P7, जो P1 (नियम-संशोधन) के बाद अलग branch पर समानांतर चलेगा और राजस्व-मार्ग को रोकेगा नहीं। संस्थापक के निर्देश का सम्मान करते हुए P5 को P2 के ठीक बाद अगली प्राथमिकता रखा गया है। P6 को Gemini fallback चाहिए, जो P2 में `GEMINI_API_KEY` attach होने के बाद ही AVAILABLE है, इसलिए P6 की शर्त P2 और P5 दोनों हैं। प्रामाणिक वाक्य: P5 P1 के बाद समानांतर शुरू हो सकता है; "P2 के ठीक बाद" केवल प्राथमिकता-क्रम है; P6 P2 और P5 दोनों पूरे होने से पहले शुरू नहीं होगा।
 
+**क्रम में बदलाव (खंड 0.1):** P0 = PR #976 और P3 = PR #977 खुले हैं, `main` में नहीं, दोनों की security review लंबित है। अगला चरण **P4** (Cloud Scheduler tick और reconcile) है, P3 के ऊपर stacked। P1 और P2 सूची में बने हैं। Cloud Tasks API चालू करना, bootstrap apply आदि केवल #976 और #977 की security review और merge के बाद। हर चरण पर खंड 6.1 के सुरक्षा-द्वार लागू हैं।
+
 ```mermaid
 flowchart LR
   P0[P0 paid report security] --> P1[P1 governance docs]
@@ -294,8 +353,8 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 
 ### P1: Governance docs (केवल docs, संस्थापक approval आवश्यक)
 
-- **दायरा:** canonical service-map फ़ाइल (प्रस्तावित `docs/architecture/service-map.md` या `infrastructure/SERVICE-MAP.md`; **UNDECIDED**, संस्थापक/समीक्षक चुने, repo में docs कहाँ रहते हैं यह देखकर); नियम-संशोधन (खंड 6); संस्थापक के 2027-01-01 निर्णय की दिनांकित प्रविष्टि (feature freeze अपवाद)। Portability खंड बना रहे।
-- **फ़ाइलें:** `rules/00-SAMVIDHAN.md` §1.2, `rules/03-infrastructure-vps.md`, `rules/05-deployment.md`, `rules/18-runtime-portability.md`, `rules/24` (secret store), `AI_INSTRUCTIONS.md:53-56`, `infrastructure/DEPLOYMENT-PORTABILITY.md`, `infrastructure/cloud-run/README.md` (superseded चिह्न), `README.md:3,12`, `infrastructure/gcp/README.md` (स्थिति ईमानदार: Tested, production traffic नहीं), `backend/docs/ai-providers.md`।
+- **दायरा:** canonical service-map फ़ाइल (प्रस्तावित `docs/architecture/service-map.md` या `infrastructure/SERVICE-MAP.md`; **UNDECIDED**, संस्थापक/समीक्षक चुने, repo में docs कहाँ रहते हैं यह देखकर); नियम-संशोधन (खंड 6); संस्थापक के 2027-01-01 निर्णय की दिनांकित प्रविष्टि (feature freeze अपवाद); **platform-routing नियम** (खंड 0.2) और **सुरक्षा-द्वार rule का प्रस्ताव** (खंड 6.1, मौजूदा `rules/28`, `rules/02`, `rules/24` के विस्तार के रूप में, rule lifecycle के अनुसार)। Portability खंड बना रहे।
+- **फ़ाइलें:** `rules/00-SAMVIDHAN.md` §1.2, `rules/03-infrastructure-vps.md`, `rules/05-deployment.md`, `rules/18-runtime-portability.md`, `rules/24` (secret store), `rules/28-security-gates.md` और `rules/02-security.md` (सुरक्षा-द्वार विस्तार, खंड 6.1), `AI_INSTRUCTIONS.md:53-56`, `infrastructure/DEPLOYMENT-PORTABILITY.md`, `infrastructure/cloud-run/README.md` (superseded चिह्न), `README.md:3,12`, `infrastructure/gcp/README.md` (स्थिति ईमानदार: Tested, production traffic नहीं), `backend/docs/ai-providers.md`।
 - **Tests:** docs-only; `grep` जाँच और लिंक/संदर्भ जाँच।
 - **Acceptance evidence:** `grep` में कोई "Cloud Run is not used" / "AppSail banned" superseded चिह्न के बिना न बचे।
 - **Rollback:** PR revert।
@@ -316,7 +375,7 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 
 ### P3: Private heavy-worker (Cloud Run) और dispatch
 
-- **दायरा:** नई Cloud Run सेवा `nasven-heavy-worker` (private, min 0, concurrency 1 से 2, 2 vCPU/4 GiB का ट्रायल, `plan/stateless-compute.md` के अनुसार); Artifact Registry image; Core में `PYTHON_WORKER_URL` + ID-token auth; Cloud Tasks queue (`cloudtasks.googleapis.com` चालू करने हेतु approval); worker request के भीतर synchronous चलाए; `jobId` से idempotent; callback replay सुरक्षित (`worker-callback-replay.yml`); R2 private output। **Benchmark:** 20 synthetic हिंदी Deep Reports, p50/p95 समय, peak RAM, PDF आकार, लागत; इसी से AppSail-उम्मीदवार प्रश्न का निर्णय।
+- **दायरा:** नई Cloud Run सेवा `nasven-heavy-worker` (private, min 0, concurrency 1 से 2, 2 vCPU/4 GiB का ट्रायल, `plan/stateless-compute.md` के अनुसार); Artifact Registry image; Core में `PYTHON_WORKER_URL` + ID-token auth; Cloud Tasks queue (`cloudtasks.googleapis.com` चालू करने हेतु approval); worker request के भीतर synchronous चलाए; `jobId` से idempotent; callback replay सुरक्षित (`worker-callback-replay.yml`); R2 private output। **Benchmark:** 20 synthetic हिंदी Deep Reports, p50/p95 समय, peak RAM, PDF आकार, लागत; इसी से लागत और सीमाएँ मापी जाएँगी (worker Cloud Run पर ही रहेगा, खंड 0.2)।
 - **फ़ाइलें:** `backend/services/heavy-worker/` (`app/main.py`, Dockerfile), Core का `jobs.dispatcher.ts` और config, `infrastructure/gcp/` के संबंधित runtime/vars। (Workflow जोड़ने से पहले `backend/scripts/ci/workflow_policy.py` जाँचें।)
 - **Tests:** duplicate dispatch से एक ही PDF; callback replay; worker बीच में मरे तो retry या FAILED, दोहरा debit नहीं।
 - **Acceptance evidence:** खंड 8 (P3)।
@@ -327,13 +386,14 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 
 ### P4: Scheduler
 
-- **दायरा:** asia-south1 में 1 Cloud Scheduler job, OIDC से `POST /internal/cron/outbox-tick`, अंतराल 1 मिनट (प्रस्ताव; लागत गणना में मुफ़्त), duplicate-tick/lease परीक्षण, overdue alert।
+- **स्थिति:** अगला चरण; P3 (#977) के ऊपर stacked। #976 और #977 की security review और merge से पहले Cloud पर कुछ लागू नहीं होगा।
+- **दायरा:** asia-south1 में 1 Cloud Scheduler job, OIDC से `POST /internal/cron/outbox-tick`, अंतराल 1 मिनट (प्रस्ताव; लागत गणना में मुफ़्त), duplicate-tick/lease परीक्षण, overdue alert, और scheduler का reconcile (छूटे/अटके jobs का मिलान; विस्तृत दायरा P4 की अपनी योजना में तय होगा, यहाँ अनुमान नहीं लिखा)। Scheduler का service account केवल आवश्यक invoker role रखे (खंड 6.1 gate 5)।
 - **फ़ाइलें:** `backend/services/core-api/src/.../system.routes.ts:21` (endpoint मौजूद), infra config/runbook; in-process timer बंद।
 - **Tests:** duplicate tick से दोहरी प्रोसेसिंग नहीं; overdue alert परीक्षण।
 - **Acceptance evidence:** 24 घंटे के logs में tick गिनती।
 - **Rollback:** job pause।
 - **लागत सीमा / kill switch:** 3 free jobs के भीतर ($0); kill = job pause।
-- **संस्थापक approval:** `production` में job/IAM बदलाव।
+- **संस्थापक approval:** `production` में job/IAM बदलाव, IAM/WIF का अंतर दिखाने के बाद (खंड 6.1)।
 - **PR शीर्षक सुझाव:** `chore(infra): add Cloud Scheduler outbox tick job`।
 
 ### P5: QuickML spike और eval (production wiring नहीं)
@@ -360,6 +420,8 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 - **PR शीर्षक सुझाव:** `feat(ai): real QuickML adapter behind AI_QUICKML_ENABLED flag`।
 
 ### P7: AppSail QuickML gateway (वैकल्पिक, केवल यदि P5 पद्धति B चुने)
+
+- **नोट:** AppSail पर अन्य कार्य (खंड 1.2) P7 का हिस्सा नहीं हैं। हर ऐसा कार्य खंड 1.2 की कसौटी और खंड 6.1 के gate के साथ अपनी अलग योजना/PR और अलग approval से आएगा।
 
 - **पूर्व-शर्तें:** Production environment बनना (संस्थापक approval; अभी खाते में केवल Development है, AppSail 0); पहले Development में परीक्षण (Development उपयोग भी बिल होता है)।
 - **दायरा:** AppSail सेवा, **Catalyst managed runtime (Node या Python), custom container नहीं**, ताकि Catalyst SDK (`catalyst.initialize(req)`) चले: `catalyst.json`, `app-config.json`, `X_ZOHO_CATALYST_LISTEN_PORT` पर listen, bearer auth, payload सीमा 16 KB, timeout 25 s से कम, prompts का logging नहीं। Deploy workflow CLI `--token` (पंजीकृत secret) से; पहले `development`, फिर `production`; `workflow-policy` जाँच।
@@ -427,13 +489,47 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 | `rules/05-deployment.md:55` | "Cloud Run is not used" | वही | संशोधन; Cloud Run deploy workflow का उल्लेख | संस्थापक | #960 |
 | `rules/18-runtime-portability.md:10` | "Cloud Run is not used" | वही | संशोधन; portability नियम यथावत | संस्थापक | #960 |
 | `AI_INSTRUCTIONS.md:53` | "Not used: Google Cloud Run" | वही | हटाकर वर्तमान स्थिति | संस्थापक | #960/#969 |
-| `AI_INSTRUCTIONS.md:56` | "Banned regardless of host: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel" | संस्थापक AppSail उपयोग चाहते हैं | AppSail को प्रतिबंध-सूची से हटाकर **सीमित अनुमति** (केवल QuickML gateway, खंड 1.2); बाक़ी (Lambda आदि) का अलग निर्णय | संस्थापक | #960/#969 |
+| `AI_INSTRUCTIONS.md:56` | "Banned regardless of host: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel" | संस्थापक AppSail उपयोग चाहते हैं | AppSail को प्रतिबंध-सूची से हटाकर **कसौटी-आधारित सीमित अनुमति** (खंड 0.2 और 1.2: पहला उम्मीदवार QuickML gateway, अन्य कार्य कसौटी और approval पर); बाक़ी (Lambda आदि) का अलग निर्णय | संस्थापक | #960/#969 |
 | `infrastructure/DEPLOYMENT-PORTABILITY.md:13,16,37-39` | Cloud Run को ऐतिहासिक प्रयोग कहता है; Track A runbook ऐतिहासिक | Core API अब Cloud Run पर Tested | दस्तावेज़ अद्यतन; स्थिति ईमानदार | संस्थापक | #960 |
 | `infrastructure/cloud-run/README.md` | ऐतिहासिक Track A runbook | `infrastructure/gcp/README.md` अब LIVE कहता है; दो "वर्तमान सत्य" | इसे superseded चिह्नित करना | संस्थापक | #960 |
 | `README.md:3,12` | उत्पादन VPS पर, `api.nasven.com` स्थिर IP पर | `infrastructure/gcp/README.md` Core को Cloud Run पर LIVE कहता है (स्थिति 1 जन 2027) जबकि हैंडऑफ़ के अनुसार "Tested, production traffic नहीं" | दोनों में एक ही ईमानदार स्थिति | संस्थापक | #960/#969 |
 | `infrastructure/gcp/README.md` | Core API "LIVE" | सत्यापित प्रमाण "Tested" स्तर का है (deploy/smoke), production traffic का नहीं | शब्दावली Tested/Live (service-map §12 के अर्थ) से मिलाना | संस्थापक | #969 |
 | `rules/24` बनाम Secret Manager | Rule 24: सभी secrets केवल GitHub repository secrets में | Cloud Run कार्य (`gcp-secrets.yml`, `nasven-system-<env>-*`) Secret Manager को authoritative बनाता है; हैंडऑफ़ service-map भी Secret Manager कहती है | एक authoritative स्टोर तय करना; नए नाम (Catalyst CLI token, QuickML OAuth client) पंजीकृत करना और `protected_env` में जोड़ना | संस्थापक | #960 |
 | `plan/stateless-compute.md` | PLANNED; QuickML adapter के ज़रिए, AppSail "वैकल्पिक, छोटे नियंत्रित रूपांतरण, idle बिल अलग से मापें" | विरोध नहीं, पर इस योजना से जुड़ा | इस योजना का संदर्भ जोड़ना | संस्थापक | #969 |
+
+### 6.1 सुरक्षा-द्वार: नया rule प्रस्तावित (P1 में, संस्थापक approval से)
+
+**स्रोत:** संस्थापक का निर्देश ("security का विशेष ध्यान हमेशा, security audit भी करवाना, GitHub Actions workflow पर भी यही लागू"); rule lifecycle = हैंडऑफ़ `nasven-system-master-handoff.md` §14; मौजूदा नियम `rules/28-security-gates.md`, `rules/02-security.md`, `rules/24-github-actions-secrets-mandatory.md`; repo की `.github/workflows/workflow-policy.yml`, `backend/scripts/ci/workflow_policy.py`, `.github/workflows/secret-scan.yml`, `.github/dependabot.yml`।
+
+**मौजूदा नियमों से संबंध (दोहराव नहीं, विस्तार):**
+
+- `rules/28` पहले से कहता है: हर main PR पर Actionlint और offline Zizmor; नए high findings पर fail; workflow permissions read-only; नए third-party actions commit से pinned। यह प्रस्ताव इन्हें दोहराता नहीं, केवल उनके ऊपर की शर्तें जोड़ता है।
+- `rules/24` पहले से कहता है: `secrets.*` संदर्भ पंजीकृत हों; `secret-scan.yml` (gitleaks, Rule 19) हर push/PR पर।
+- `rules/02` मुख्यतः VPS-युग की सुरक्षा (secrets, least privilege, network, auth) है। इसमें PR-स्तर की समीक्षा-सूची नहीं है; वही नया है।
+- **अवलोकन (इस worktree में पढ़ा, सत्यापित):** `workflow_policy.py` केवल zizmor के `--min-severity high` के **नए** findings पर fail होता है (base से तुलना)। इसलिए नीचे की हर शर्त अपने-आप लागू नहीं होती; कौन-सी zizmor के high में आती है और कौन-सी समीक्षक की जाँच पर छोड़ी गई है, यह P1 में स्क्रिप्ट और zizmor नियमों से मिलाकर तय होगा (अनसत्यापित, यहाँ अनुमान नहीं)। साथ ही `secret-scan.yml` में `actions/checkout@v4` tag से है, SHA से pinned नहीं, जबकि `workflow-policy.yml` में checkout SHA से pinned है। यह पुराना debt है; नया rule बनने पर इसे ठीक करने का निर्णय संस्थापक का (`rules/28`: मौजूदा findings debt हैं, approval नहीं)।
+
+**हर PR के लिए अनिवार्य gate (प्रस्ताव):**
+
+| # | Gate | क्या जाँचा जाएगा | मौजूदा कवरेज | नया क्या |
+|---|---|---|---|---|
+| 1 | सुरक्षा-केंद्रित समीक्षा | authn/authz; tenant isolation (org सीमा); SSRF (बाहरी URL/host पर कॉल); secret/PII का logs, responses, prompts में लीक; idempotency और replay (webhook, retry, Tasks); least privilege | `rules/02` §2, §5.7 आंशिक | PR-स्तर की अनिवार्य सूची; PR विवरण में "security review: किसने, क्या देखा" की पंक्ति |
+| 2 | Workflow सुरक्षा | (i) actions commit SHA से pinned; (ii) न्यूनतम `permissions` (शीर्ष पर `contents: read`, आवश्यकतानुसार job-स्तर पर बढ़ाना); (iii) `id-token: write` केवल deploy job में; (iv) `pull_request` trigger पर कोई secret या OIDC नहीं; (v) expression injection नहीं: `${{ inputs.* }}`, `github.event.*` सीधे `run:` में नहीं, `env:` के ज़रिए; (vi) `actions/checkout` में `persist-credentials: false`; (vii) WIF provider की attribute condition का दायरा: केवल इस repo, `main`/नामित environment, अनावश्यक रूप से चौड़ा नहीं; (viii) zizmor और actionlint हरे | `rules/28` §1, §2 में (i) नए actions पर, (ii) read-only, actionlint+zizmor; `workflow-policy.yml` चलता है | (iii) से (vii) की स्पष्ट शर्तें, और (i) सभी actions पर (केवल नए पर नहीं)। पहले से मौजूद debt की सूची अलग |
+| 3 | Secret-scan | `secret-scan.yml` (gitleaks) हरा; नया `secrets.*` नाम पहले `rules/24` में पंजीकृत; PR/docs/logs में कोई मान नहीं | `rules/24`, Rule 19 | कोई नया तंत्र नहीं; केवल इसे gate सूची में शामिल करना |
+| 4 | Dependency अद्यतन की जाँच | नई या बदली dependency और base image की समीक्षा (स्रोत, संस्करण, lockfile); `dependabot.yml` के PR भी इसी gate से; Catalyst CLI/SDK या नए container base के लिए pinned संस्करण | `.github/dependabot.yml` (npm) मौजूद | समीक्षा की अनिवार्यता; दायरा (जैसे Python, Docker ecosystems) P1 में जाँचा जाएगा, अभी अनसत्यापित |
+| 5 | Cloud पर बदलाव से पहले IAM/WIF का अंतर | कोई भी बदलाव जो IAM role, service account, WIF provider/condition, Secret Manager access, ingress या public invoker छुए: पहले **अंतर (diff)** दिखाना (बदला क्या, किसे कौन-सी पहुँच), फिर संस्थापक approval, फिर apply | `rules/24` (secret store), handoff का approval-क्रम | अंतर दिखाना और approval को PR-gate बनाना |
+
+**Rule प्रस्ताव का विवरण (handoff §14 के 8 बिंदु):**
+
+1. **कारण और प्रमाण:** संस्थापक का निर्देश; खुले PR #976 और #977 की security review अभी चल रही है (नतीजा नहीं आया); ऊपर का अवलोकन कि policy स्क्रिप्ट केवल नए high findings पर fail होती है, इसलिए कई शर्तें अभी स्वतः लागू नहीं।
+2. **संस्थापक approval:** निर्देश दिया गया है; rule के रूप में औपचारिक approval **अभी बाक़ी है** और P1 के merge पर ही मानी जाएगी।
+3. **Scope:** इस repo के सभी PR (code, docs, infra, workflows), हर platform (Cloud Run, AppSail, Cloudflare आदि) और हर एजेंट/मानव।
+4. **अपवाद:** केवल docs-मात्र PR पर gate 1 का हल्का रूप (authn/SSRF जैसे प्रश्न लागू नहीं, पर secret/PII की जाँच बनी रहे); gate 2 का कोई अपवाद नहीं। अपवाद संस्थापक लिखित में देगा और PR में दर्ज होगा।
+5. **लागू होने की तिथि:** P1 के merge के दिन से नए PR पर; मौजूदा खुले PR (#976, #977 सहित) की समीक्षा उन्हीं gate की सूची से की जा सकती है, पर इसे अनिवार्य बनाना संस्थापक का निर्णय। Transition अवधि: पुराने workflow debt के लिए अलग सूची और समय-सीमा, संस्थापक तय करे (यहाँ कोई तारीख नहीं गढ़ी)।
+6. **संबंधित docs/tests:** `rules/28`, `rules/02`, `rules/24`, `.github/pull_request_template.md` में security checklist, `backend/scripts/ci/workflow_policy.py` और `backend/tests/test-workflow-policy.py` (जो शर्तें स्वचालित हो सकें), हैंडऑफ़ service-map।
+7. **पुराने rule से संबंध:** **पूरक/विस्तार।** `rules/28` (workflow gates) और `rules/24` (secrets, secret-scan) यथावत रहें; `rules/02` में PR-स्तर की समीक्षा-सूची जुड़े। कोई पुराना rule supersede नहीं होता।
+8. **समीक्षा:** #976 और #977 की security review के नतीजे आने पर, और पहले तीन PR के बाद, gate सूची की उपयोगिता की समीक्षा; जो gate स्वचालित हो जाए उसे समीक्षा-सूची से हटाना।
+
+**सीमा:** इस खंड का कोई gate अभी लागू नहीं है। यह प्रस्ताव है, जो P1 में संस्थापक approval के बाद ही rule बनेगा। तब तक हर चरण में संस्थापक का निर्देश स्वयं लागू माना जाए (security-केंद्रित समीक्षा हर PR पर, Actions पर भी)।
 
 ## 7. जोखिम, खुले प्रश्न और UNVERIFIED
 
@@ -467,10 +563,11 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 4. P1 के नियम-संशोधन (`AI_INSTRUCTIONS.md` में AppSail प्रतिबंध हटाना, Cloud Run को production runtime मानना, secret-store का स्वामी) की स्वीकृति; PR #960 और #969 का क्या हो।
 5. QuickML स्वीकृति-सीमाएँ (प्रस्तावित 85/90 प्रतिशत) और Jyotish मानव समीक्षक कौन।
 6. क्या कभी असली ग्राहक-डेटा QuickML को जा सकता है (डिफ़ॉल्ट: नहीं; retention अवधि प्रकाशित नहीं है, और DPA org administrator को `legal@zohocorp.com` से माँगना होगा)।
-7. हैंडऑफ़ की "AppSail formatter" पंक्ति को Retire मानना और formatter को in-process रखना स्वीकार है?
+7. (अद्यतन) Formatter अभी in-process रहे और "Retire" की जगह "AppSail उम्मीदवार, लाभ अभी सिद्ध नहीं" लिखा जाए, यह स्वीकार है? साथ में: Core के भीतर के कौन-से छोटे Node/Python endpoints की पहचान (अलग audit) खंड 1.2 की कसौटी के लिए पहले ली जाए?
 8. QuickML की मॉडल-सूची: Self Client बनाना (scope `QuickML.fullaccess.READ`, `QuickML.deployment.READ`) या console से सूची देना।
 9. Catalyst में Production environment बनाने की अनुमति (P7 और AppSail के लिए पूर्व-शर्त)।
 10. "600 का plan" की इकाई क्या है (रुपये, डॉलर या अन्य) और वह किस चीज़ का है; अभी किसी गणना में उपयोग नहीं।
+11. खंड 6.1 के सुरक्षा-द्वार rule (P1) की स्वीकृति; और `secret-scan.yml` जैसे मौजूदा unpinned actions के debt का क्या हो।
 
 ### 7.3 पहले के 18 UNVERIFIED बिंदु: Catalyst जाँच (2027-01-02) के बाद की स्थिति
 
@@ -511,10 +608,10 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 | चरण | प्रमाण |
 |---|---|
 | P0 | नामित tests के नाम और उनका पास होना; जाली-दावे (forged superadmin) वाला negative test |
-| P1 | `grep` में "Cloud Run is not used" / "AppSail banned" superseded चिह्न के बिना कहीं नहीं; link/संदर्भ जाँच |
+| P1 | `grep` में "Cloud Run is not used" / "AppSail banned" superseded चिह्न के बिना कहीं नहीं; link/संदर्भ जाँच; सुरक्षा-द्वार (खंड 6.1) और platform-routing कसौटी (खंड 1.2) के प्रस्ताव पर संस्थापक approval दर्ज; `rules/28`, `rules/02` में विस्तार और PR template में security checklist |
 | P2 | attach-स्थिति सूची; Zoho sandbox checkout + webhook replay; Gemini adapter capability = AVAILABLE और 1 असली कॉल (synthetic prompt) |
 | P3 | paid test user से हिंदी Deep Report से owner-only download तक end-to-end; duplicate dispatch से एक ही PDF; worker बीच में मारने पर retry या FAILED, दोहरा debit नहीं; दूसरे user का download अस्वीकृत; benchmark तालिका |
-| P4 | 24 घंटे के logs में tick गिनती; duplicate tick से दोहरी प्रोसेसिंग नहीं; overdue alert परीक्षण |
+| P4 | खंड 6.1 के gate की PR-टिप्पणी (IAM/WIF अंतर सहित); 24 घंटे के logs में tick गिनती; duplicate tick से दोहरी प्रोसेसिंग नहीं; overdue alert परीक्षण |
 | P5 | eval रिपोर्ट; console से प्रति 1,000 कॉल लागत; p95 latency |
 | P6 | flag off = पहले जैसा व्यवहार (test); flag on = असली कॉल और usage row; cap लगने पर fallback; "catalyst" नाम से कभी canned text नहीं |
 | P7 | Production environment approval दर्ज; managed runtime पर SDK कॉल सफल; token के बिना gateway 401; सीमा से बड़ा 413; 30 s बजट का सम्मान; cold-start p95 मापा हुआ |
@@ -523,7 +620,7 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 
 ## अगला एक कदम
 
-**P0 शुरू करें।** नई branch `fix/paid-report-entitlement-access` से, हैंडऑफ़ की प्रॉम्प्ट फ़ाइल `02-paid-report-agent-prompt.md` (10 tests) के अनुसार। यह राजस्व-मार्ग का पहला कदम है और QuickML पर निर्भर नहीं। समानांतर में संस्थापक Catalyst login/token (खंड 2) और खंड 7.2 के उत्तर तैयार करे, ताकि P1 के बाद P5 तुरंत शुरू हो सके।
+**P4 (Cloud Scheduler tick और reconcile) P3 (#977) के ऊपर stacked।** P0 (#976) और P3 (#977) की security review लंबित है; उनके merge से पहले Cloud पर कुछ लागू नहीं होगा। P1 (rules/docs, खंड 6.1 का सुरक्षा-द्वार प्रस्ताव सहित) और P2 सूची में बने हैं। समानांतर में संस्थापक Catalyst login/token (खंड 2) और खंड 7.2 के उत्तर तैयार करे, ताकि P1 के बाद P5 तुरंत शुरू हो सके।
 
 ## स्रोत
 
@@ -549,4 +646,4 @@ ASCII रूप: `P0 -> P1 -> P2 -> P3 -> P4 -> P8` (राजस्व); `P1 ->
 - https://cloud.google.com/run/pricing (Cloud Run की दरें)
 - https://cloud.google.com/scheduler/pricing (Cloud Scheduler: प्रति billing account 3 job मुफ़्त, उसके बाद $0.10 प्रति job प्रति 31 दिन)
 - https://cloud.google.com/tasks/pricing (Cloud Tasks: हर महीने पहले 1,000,000 billable operations मुफ़्त, उसके बाद $0.40 प्रति million)
-- Repo: `backend/services/core-api/src/modules/ai/adapters/catalyst.adapter.ts`, `backend/services/core-api/src/modules/payments/zoho.client.ts:28-36`, `infrastructure/pilots/lesson/quickml-india.mjs`, `infrastructure/gcp/README.md`, `plan/stateless-compute.md`, हैंडऑफ़ `03-vps-migration-service-map.md` §12
+- Repo: `backend/services/core-api/src/modules/ai/adapters/catalyst.adapter.ts`, `backend/services/core-api/src/modules/payments/zoho.client.ts:28-36`, `infrastructure/pilots/lesson/quickml-india.mjs`, `infrastructure/gcp/README.md`, `plan/stateless-compute.md`, हैंडऑफ़ `03-vps-migration-service-map.md` §12 और §7 ("एक कार्य एक ही platform"), हैंडऑफ़ `nasven-system-master-handoff.md` §14 (Rule lifecycle), `rules/02-security.md`, `rules/24-github-actions-secrets-mandatory.md`, `rules/28-security-gates.md`, `.github/workflows/workflow-policy.yml`, `backend/scripts/ci/workflow_policy.py`, `.github/workflows/secret-scan.yml`, `.github/dependabot.yml`, संस्थापक का निर्देश (platform-routing और सुरक्षा)
