@@ -74,6 +74,30 @@ async function main() {
     assert.equal(p1.used, 0);
     pass('sweep: one short transaction per job, a failing step does not undo the others, next sweep finishes it');
 
+    // 2b. Jobs that keep failing sit first in created_at order; they must not starve newer stale jobs.
+    w = new World();
+    const sUser = randomUUID();
+    const sp = w.addPay('razorpay_orders', sUser);
+    const bad: string[] = [1, 2, 3].map(() => w.addJobHolding(sp, { stale: true }).id);
+    const fresh = [1, 2].map(() => w.addJobHolding(sp, { stale: true }).id);
+    const poisonTx = async <T>(work: (q: any) => Promise<T>): Promise<T> => {
+      const snap = [...w.jobs.values()].map((j) => ({ ...j }));
+      try {
+        return await w.transaction(async (q) => work(async (sql: string, p?: unknown[]) => {
+          if (sql.includes('SET entitlement_returned_at') && bad.includes(String(p?.[0]))) throw new Error('persistent failure');
+          return q(sql, p);
+        }));
+      } catch (e) {
+        snap.forEach((j) => Object.assign(w.jobs.get(j.id)!, j));
+        throw e;
+      }
+    };
+    const swept = await failStalePendingJobs((sql, p) => w.query(sql, p), 30, poisonTx, 2);
+    assert.deepEqual(swept.sort(), [...fresh].sort(), 'newer stale jobs are swept even though 3 older ones keep failing (batch size 2)');
+    assert.ok(bad.every((id) => w.jobs.get(id)!.status === 'PENDING'), 'failing jobs rolled back');
+    assert.ok(fresh.every((id) => w.jobs.get(id)!.status === 'FAILED'));
+    pass('sweep: persistently failing jobs do not starve newer stale jobs');
+
     // 3. Refund webhooks.
     const rzpSecret = process.env.RAZORPAY_WEBHOOK_SECRET!;
     const zohoSecret = process.env.ZOHO_PAYMENTS_WEBHOOK_SECRET!;

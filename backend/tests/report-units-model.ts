@@ -157,7 +157,9 @@ export class World {
       return rows([{ id: j.id }]);
     }
     if (q.startsWith('SELECT id FROM system_jobs WHERE status = \'PENDING\'')) {
-      return rows([...this.jobs.values()].filter((j) => j.status === 'PENDING' && j.stale).map((j) => ({ id: j.id })));
+      const skip = new Set<string>((p[1] as string[] | undefined) ?? []);
+      const limit = Number(/LIMIT (\d+)/.exec(q)?.[1] ?? Infinity);
+      return rows([...this.jobs.values()].filter((j) => j.status === 'PENDING' && j.stale && !skip.has(j.id)).slice(0, limit).map((j) => ({ id: j.id })));
     }
     if (q.startsWith("UPDATE system_jobs SET status = 'FAILED', error_message = 'Job did not complete")) {
       if (!q.includes('WHERE id = $2')) throw new Error('the sweep must fail one job per statement');
