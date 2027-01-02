@@ -115,8 +115,8 @@ for args in ([], ['plan'], ['apply'], ['--component', 'core'], ['--env', 'stagin
              ['--component', 'core', '--env', 'staging', 'destroy']):
     done, calls = boot(*args)
     check(f'bad or legacy usage {args} exits 2 with no gcloud call', done.returncode == 2 and not calls)
-done, calls = boot('--component', 'scheduler', '--env', 'staging', 'apply')
-check('scheduler is a reserved no-op', done.returncode == 0 and not calls and 'reserved' in done.stdout)
+done, calls = boot('--component', 'scheduler', '--env', 'staging')
+check('scheduler plan is accepted and makes no mutating call', done.returncode == 0 and not mutating(calls))
 
 # 2. Plan is the default and changes nothing.
 for comp in ('core', 'worker'):

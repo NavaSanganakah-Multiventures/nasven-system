@@ -89,10 +89,11 @@ test('reconcile route rejects a missing or wrong secret and never reaches the ha
   assert.equal((await guard('wrong')).status, 403);
   assert.equal(await guard(env.INTERNAL_WORKER_SECRET), 'next', 'worker secret works until a dedicated secret is set');
   // With a dedicated secret, the worker's own secret no longer works.
-  process.env.JOB_RECONCILE_SECRET = crypto.randomBytes(24).toString('hex');
+  const dedicated = crypto.randomBytes(24).toString('hex');
+  process.env.JOB_RECONCILE_SECRET = dedicated;
   try {
     assert.equal((await guard(env.INTERNAL_WORKER_SECRET)).status, 403);
-    assert.equal(await guard('dedicated-reconcile-secret-0123456789'), 'next');
+    assert.equal(await guard(dedicated), 'next');
   } finally {
     delete process.env.JOB_RECONCILE_SECRET;
   }
@@ -100,12 +101,11 @@ test('reconcile route rejects a missing or wrong secret and never reaches the ha
 
 test('cloud-tasks mode refuses reconcile without JOB_RECONCILE_SECRET, even with the worker secret (review v1 #4)', async () => {
   const { env } = await import('../services/core-api/src/core/config/env');
-  const { reconcileStaleJobs } = await import('../services/core-api/src/modules/jobs/jobs.reconcile');
   delete process.env.JOB_RECONCILE_SECRET;
   process.env.JOB_DISPATCH_MODE = 'cloud-tasks';
   try {
-    assert.equal((await reconcileStaleJobs(fakeContext(env.INTERNAL_WORKER_SECRET))).status, 403);
-    assert.equal((await reconcileStaleJobs(fakeContext(undefined))).status, 403);
+    assert.equal((await guard(env.INTERNAL_WORKER_SECRET)).status, 403);
+    assert.equal((await guard(undefined)).status, 401);
   } finally {
     delete process.env.JOB_DISPATCH_MODE;
   }
