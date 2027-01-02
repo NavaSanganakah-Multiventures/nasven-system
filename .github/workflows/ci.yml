@@ -506,6 +506,8 @@ jobs:
           npx tsx backend/tests/test-deep-report-worker-down.ts
           npx tsx backend/tests/test-paid-report-tenant-mounted.ts
           npx tsx backend/tests/test-job-create-mounted.ts
+          npx tsx backend/tests/test-job-fencing.ts
+          npx tsx backend/tests/test-job-callback-auth.ts
 
       - name: Execute Deep Report Access Suite
         env:

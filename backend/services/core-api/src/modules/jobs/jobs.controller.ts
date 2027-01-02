@@ -5,12 +5,9 @@
  */
 
 import { Context } from 'hono';
-import { db } from '../../core/db/pool';
-import { env } from '../../core/config/env';
-import { CryptoEngine } from '../../core/security/crypto';
 import { createReportJob } from './jobs.create';
 import { dbSuperAdmin, normalizeJobType, validateJobDispatch } from './jobs.policy';
-import { finalizeWorkerCallback } from './jobs.callback';
+import { workerCallback } from './jobs.internal';
 import { getOwnedJob, listOwnedJobs } from './jobs.read';
 
 export class JobsController {
@@ -97,41 +94,6 @@ export class JobsController {
     }
   }
 
-  /**
-   * Internal webhook callback invoked by Python FastAPI worker upon task completion.
-   */
-  public static async workerCallback(c: Context) {
-    const secret = c.req.header('X-Internal-Secret');
-    if (!CryptoEngine.safeSecretEqual(secret, env.INTERNAL_WORKER_SECRET)) {
-      return c.json({ success: false, error: 'Unauthorized internal call' }, 403);
-    }
-
-    try {
-      const body = await c.req.json<Record<string, any>>().catch(() => null);
-      const jobId = body?.jobId;
-      if (!jobId) {
-        return c.json({ success: false, error: 'jobId is required' }, 400);
-      }
-
-      const status = body?.status === 'FAILED' ? 'FAILED' : 'COMPLETED';
-      const result = body?.result || {};
-      const isUuid = typeof body?.outputFileId === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.outputFileId);
-      const job = await finalizeWorkerCallback(work => db.transaction(work), {
-        jobId, status, result, outputFileId: isUuid ? body.outputFileId : null,
-        errorMessage: body?.errorMessage || null,
-      });
-
-      if (!job) {
-        return c.json({ success: false, error: 'Job not found' }, 404);
-      }
-
-      return c.json({ success: true, message: 'Job status updated', data: job });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'UPDATE_FAILED', message: 'Failed to update job status' } },
-        500
-      );
-    }
-  }
+  /** Internal worker callback (see jobs.internal.ts). */
+  public static workerCallback = (c: Context) => workerCallback(c);
 }

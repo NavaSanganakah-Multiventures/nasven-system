@@ -26,6 +26,8 @@ on:
       - backend/tests/test-job-callback-owner.ts
       - backend/tests/test-job-owner-payload-reconcile.ts
       - backend/tests/test-job-quota.ts
+      - backend/tests/test-job-fencing.ts
+      - backend/tests/test-job-callback-auth.ts
 
 permissions: {}
 
@@ -57,16 +59,19 @@ jobs:
           ./node_modules/.bin/tsx backend/tests/test-job-callback-owner.ts
           ./node_modules/.bin/tsx backend/tests/test-job-owner-payload-reconcile.ts
           ./node_modules/.bin/tsx backend/tests/test-job-quota.ts
+          ./node_modules/.bin/tsx backend/tests/test-job-fencing.ts
+          ./node_modules/.bin/tsx backend/tests/test-job-callback-auth.ts
       - name: Worker run endpoint test
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/worker-venv"
           "$RUNNER_TEMP/worker-venv/bin/pip" install --quiet \
             fastapi==0.140.10 httpx==0.27.0 pydantic==2.10.6 starlette==1.3.1 \
-            google-auth==2.63.7 requests==2.34.2
+            google-auth==2.63.7 requests==2.34.2 botocore==1.34.0
           cd backend/services/heavy-worker
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_run_endpoint.py
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_pdf_keys.py
+          "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_callback_client.py
 
   deploy:
     name: Deploy ${{ inputs.environment }}

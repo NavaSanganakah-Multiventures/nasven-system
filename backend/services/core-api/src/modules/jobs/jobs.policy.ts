@@ -17,6 +17,12 @@ export const ALLOWED_JOB_TYPES = new Set([
   // entitlement-gated /api/v1/astrology/reports/deep route, never by this generic API.
 ]);
 
+/**
+ * Not idempotent: a crashed attempt is re-claimed after its lease, and a re-run would
+ * import or extract twice. Refused in queue mode until they are proven idempotent.
+ */
+export const QUEUE_UNSAFE_JOB_TYPES = new Set(['BULK_IMPORT', 'OCR_EXTRACT']);
+
 /** Types that need org OWNER/ADMIN (or DB-verified superadmin) — bulk data ops. */
 const PRIVILEGED_JOB_TYPES = new Set(['PDF_INVOICE', 'BULK_IMPORT', 'OCR_EXTRACT']);
 

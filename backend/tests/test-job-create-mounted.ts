@@ -219,14 +219,14 @@ async function main() {
   // 7. outputFileId must be uploaded by the job owner, not just be in the org.
   const owner = U.a;
   const fakeTx = (mediaUploader: string) => async (work: any) => work(async (sql: string, p: any[]) => {
-    if (sql.includes('FROM system_jobs')) return { rows: [{ id: 'j', org_id: orgA, job_type: 'PDF_REPORT', status: 'PROCESSING', payload: { ownerUserId: owner } }] };
+    if (sql.includes('FROM system_jobs')) return { rows: [{ id: 'j', org_id: orgA, job_type: 'PDF_REPORT', status: 'PENDING', payload: { ownerUserId: owner }, claim_token: 'c'.repeat(64), attempt: 1 }] };
     if (sql.includes('FROM media_files')) {
       return { rows: sql.includes('uploaded_by') && p[2] === mediaUploader ? [{ id: p[0] }] : sql.includes('uploaded_by') ? [] : [{ id: p[0] }] };
     }
     if (sql.startsWith('UPDATE system_jobs')) return { rows: [{ id: 'j', status: p[0], output_file_id: p[2] }] };
     return { rows: [] };
   });
-  const cb = { jobId: 'j', status: 'COMPLETED' as const, result: {}, outputFileId: ids(), errorMessage: null };
+  const cb = { jobId: 'j', status: 'COMPLETED' as const, result: {}, outputFileId: ids(), errorMessage: null, claimToken: 'c'.repeat(64), attempt: 1 };
   const okJob = await finalizeWorkerCallback(fakeTx(owner) as any, cb);
   assert.equal(okJob.status, 'COMPLETED');
   await assert.rejects(finalizeWorkerCallback(fakeTx(U.b) as any, cb), /not found in job organization/);

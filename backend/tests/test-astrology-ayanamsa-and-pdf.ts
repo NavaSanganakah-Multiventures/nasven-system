@@ -19,6 +19,7 @@ import {
   getAyanamsaInfo,
   getBodyEcliptic,
 } from '../services/core-api/src/modules/astrology/engine/ayanamsa-logic';
+import { completeViaWorker } from './job-callback-helper';
 import * as Astronomy from 'astronomy-engine';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -234,33 +235,16 @@ async function run() {
   // Part 5: Worker Webhook Callback & Media Files Registration
   // ---------------------------------------------------------------------------
   console.log('\n--- 5. Testing Worker Callback & Media Files Storage ---');
-  const dummyFileName = `horoscope_${jobId}_test.pdf`;
-  const vaultDir = path.resolve(env.STORAGE_VAULT_PATH, 'public', 'astrology_reports');
-  if (!fs.existsSync(vaultDir)) {
-    fs.mkdirSync(vaultDir, { recursive: true });
-  }
-  const dummyFilePath = path.join(vaultDir, dummyFileName);
-  fs.writeFileSync(dummyFilePath, '%PDF-1.4\n% NASVEN Sovereign Vedic Test PDF\n%%EOF');
-
-  const callbackRes = await app.request('/api/v1/jobs/internal/callback', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
-    },
-    body: JSON.stringify({
-      jobId,
-      status: 'COMPLETED',
-      result: {
-        file_name: dummyFileName,
-        file_path: dummyFilePath,
-        file_size: fs.statSync(dummyFilePath).size,
-        native_name: 'Pandit Test Jataka',
-        storage_key: `public/astrology_reports/${dummyFileName}`,
-        is_public: true,
-      },
-    }),
-  });
+  // A public-zone key is refused: the server decides visibility (jobs are private).
+  const { claim: claimJob, signedPost, astrologyKey, randomSha256 } = await import('./job-callback-helper');
+  const claimed = (await claimJob(app, jobId)).body;
+  const publicKey = astrologyKey(jobId, claimed.attempt, 'public');
+  const publicTry = await signedPost(app, 'callback', {
+    jobId, status: 'COMPLETED', claimToken: claimed.claimToken, attempt: claimed.attempt, outputFileId: null, errorMessage: null,
+    result: { file_name: publicKey.split('/').pop(), file_size: 64, storage_key: publicKey, sha256: randomSha256(), is_public: true },
+  }, claimed.claimToken);
+  assert(publicTry.status === 400, 'Callback with a public-zone storage key is rejected (server decides visibility)');
+  const callbackRes = await completeViaWorker(app, jobId, { native_name: 'Pandit Test Jataka' });
   const callbackJson = await callbackRes.json();
   assert(callbackRes.status === 200, 'Worker webhook callback accepted (200 OK)');
 
@@ -269,22 +253,6 @@ async function run() {
   assert(checkJob.rows[0]?.status === 'COMPLETED', 'system_jobs status updated to COMPLETED');
   const outputFileId = checkJob.rows[0]?.output_file_id;
   assert(Boolean(outputFileId), `output_file_id indexed in database: ${outputFileId}`);
-
-  // Test 5.2: Stream PDF via Storage Controller by fileId
-  const streamRes = await app.request(`/api/v1/storage/public/${outputFileId}`);
-  assert(streamRes.status === 200, 'Public storage controller streams PDF by UUID (HTTP 200)');
-  assert(streamRes.headers.get('content-type') === 'application/pdf', 'Content-Type is application/pdf');
-
-  // Test 5.3: Stream PDF by direct filename fallback
-  const streamByNameRes = await app.request(`/api/v1/storage/public/${dummyFileName}`);
-  assert(streamByNameRes.status === 200, 'Public storage controller streams PDF by filename fallback (HTTP 200)');
-
-  // Cleanup test file
-  try {
-    fs.unlinkSync(dummyFilePath);
-  } catch {
-    // Ignore cleanup error
-  }
 
   console.log(`\n================================================================`);
   console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

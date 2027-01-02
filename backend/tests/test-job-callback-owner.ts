@@ -7,12 +7,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finalizeWorkerCallback, type CallbackTransaction } from '../services/core-api/src/modules/jobs/jobs.callback';
 
+const CLAIM = 'c'.repeat(64);
 const ORG = '11111111-1111-4111-8111-111111111111';
 const OWNER = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 
 function fake(payload: Record<string, unknown>, members: string[], status = 'PENDING', users: string[] = members) {
-  const state = { job: { id: 'j', org_id: ORG, payload, status, result: {} } as any, media: [] as any[] };
+  const state = { job: { id: 'j', org_id: ORG, job_type: 'PDF_REPORT', payload, status, result: {}, claim_token: CLAIM, attempt: 1 } as any, media: [] as any[] };
   const transaction: CallbackTransaction = async (work) => work(async (sql, params = []) => {
     const rows = (r: any[]) => ({ rows: r, rowCount: r.length, command: 'X' });
     if (/FROM system_jobs WHERE id = \$1 FOR UPDATE/.test(sql)) return rows([state.job]);
@@ -40,7 +41,10 @@ function fake(payload: Record<string, unknown>, members: string[], status = 'PEN
   return { state, transaction };
 }
 
-const done = { jobId: 'j', status: 'COMPLETED' as const, result: { file_name: 'a.pdf', file_size: 3 }, outputFileId: null, errorMessage: null };
+const done = {
+  jobId: 'j', status: 'COMPLETED' as const, outputFileId: null, errorMessage: null, claimToken: CLAIM, attempt: 1,
+  result: { file_name: 'invoice_I1_j_a1.pdf', file_size: 3, storage_key: 'private/invoices/invoice_I1_j_a1.pdf', sha256: 'a'.repeat(64) },
+};
 
 test('owner who is an org member becomes the uploader', async () => {
   const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER, OWNER]);

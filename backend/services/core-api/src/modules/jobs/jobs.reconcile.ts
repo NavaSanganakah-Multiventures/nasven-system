@@ -1,7 +1,7 @@
 /**
  * Reconciler for jobs whose Cloud Tasks attempts ran out without any worker
  * callback (crash, OOM, 5xx on every attempt). Such rows stay PENDING forever
- * otherwise. A late success can still overwrite FAILED (see jobs.callback.ts).
+ * otherwise. A late success is rejected: the sweep clears the fencing token (see jobs.callback.ts).
  */
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
@@ -27,9 +27,11 @@ export function staleMinutes(raw: unknown): number {
 
 export async function failStalePendingJobs(query: Query, minutes: number): Promise<string[]> {
   const res = await query(
+    // Clearing the token and bumping the attempt fences out any worker still running: its late callback is rejected.
     `UPDATE system_jobs SET status = 'FAILED', error_message = 'Job did not complete (no worker callback)',
-       updated_at = CURRENT_TIMESTAMP
+       claim_token = NULL, lease_expires_at = NULL, attempt = attempt + 1, updated_at = CURRENT_TIMESTAMP
      WHERE status = 'PENDING' AND created_at < CURRENT_TIMESTAMP - make_interval(mins => $1::int)
+       AND (lease_expires_at IS NULL OR lease_expires_at < CURRENT_TIMESTAMP)
      RETURNING id`,
     [minutes]
   );

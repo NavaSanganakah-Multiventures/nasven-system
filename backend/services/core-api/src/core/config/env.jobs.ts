@@ -65,3 +65,36 @@ export function getJobQuotaConfig(): JobQuotaConfig {
 export function getReconcileSecret(): string {
   return (process.env.JOB_RECONCILE_SECRET || '').trim();
 }
+
+export type CallbackAuthMode = 'secret' | 'iam';
+
+export interface CallbackAuthConfig {
+  mode: CallbackAuthMode;
+  /** iam mode: expected ID token audience (this Core service URL). */
+  audience: string;
+  /** iam mode: the only account allowed to call back (the worker runtime service account). */
+  workerServiceAccount: string;
+  /** Key of the per-job HMAC. Empty means the caller falls back to INTERNAL_WORKER_SECRET. */
+  secret: string;
+}
+
+/**
+ * Worker callback and claim authentication. iam mode (default whenever jobs run
+ * through Cloud Tasks) needs a Google ID token AND the per-job HMAC. secret mode
+ * (VPS direct path, no Google identity) needs the HMAC only. Missing iam settings
+ * reject every call instead of falling back to a weaker mode.
+ */
+export function getCallbackAuthConfig(): CallbackAuthConfig {
+  const read = (name: string) => (process.env[name] || '').trim();
+  const raw = read('JOB_CALLBACK_AUTH').toLowerCase();
+  const mode: CallbackAuthMode = raw === 'iam' || raw === 'secret' ? raw : getDispatchMode() === 'cloud-tasks' ? 'iam' : 'secret';
+  return {
+    mode,
+    audience: read('JOB_CALLBACK_AUDIENCE').replace(/\/+$/, ''),
+    workerServiceAccount: read('JOB_CALLBACK_WORKER_SA'),
+    secret: read('JOB_CALLBACK_SECRET'),
+  };
+}
+
+/** Seconds a claim blocks a second worker. Above the worker timeout (240 s) plus the callback. */
+export const JOB_LEASE_SECONDS = 300;

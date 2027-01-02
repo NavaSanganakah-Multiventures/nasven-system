@@ -8,6 +8,7 @@
  * Runs only with USE_REAL_DB=true against the migrated disposable CI database.
  * Run: USE_REAL_DB=true NODE_ENV=test npx tsx backend/tests/test-paid-report-tenant-real-db.ts
  */
+import { completeViaWorker } from './job-callback-helper';
 import assert from 'node:assert/strict';
 
 const DEFAULT_ORG = '00000000-0000-0000-0000-000000000001';
@@ -85,11 +86,7 @@ async function main() {
     pass('paid export: job in payer org with exact owner');
 
     // Real worker callback registers the media row for that owner and org.
-    const cb = await app.request('/api/v1/jobs/internal/callback', {
-      method: 'POST',
-      headers: { ...json, 'X-Internal-Secret': env.INTERNAL_WORKER_SECRET },
-      body: JSON.stringify({ jobId, status: 'COMPLETED', result: { file_name: `report_${jobId}.pdf`, file_size: 10 } }),
-    });
+    const cb = await completeViaWorker(app, jobId);
     assert.equal(cb.status, 200);
     const done = (await origQuery('SELECT output_file_id, status FROM system_jobs WHERE id = $1', [jobId])).rows[0];
     assert.equal(done.status, 'COMPLETED');

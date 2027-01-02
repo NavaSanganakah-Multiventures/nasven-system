@@ -23,7 +23,8 @@ import { db } from '../../core/db/pool';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
 import { resolveReportTenant } from '../astrology/report-tenant';
 import { dispatchJobToWorker } from './jobs.dispatcher';
-import { ALLOWED_JOB_TYPES, buildJobPayload, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
+import { getDispatchMode } from '../../core/config/env.jobs';
+import { ALLOWED_JOB_TYPES, buildJobPayload, MAX_JOB_PAYLOAD_BYTES, QUEUE_UNSAFE_JOB_TYPES } from './jobs.policy';
 import { checkJobQuota, QUOTA_JOB_TYPES } from './jobs.quota';
 
 type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
@@ -70,6 +71,9 @@ export async function createReportJob(
   const { jobType, userId, claimedOrgId, superAdmin } = input;
   const paid = isPaidJobType(jobType);
   if (!paid && !ALLOWED_JOB_TYPES.has(jobType)) return fail(400, 'VALIDATION_FAILED', 'Unsupported jobType');
+  if (QUEUE_UNSAFE_JOB_TYPES.has(jobType) && getDispatchMode() === 'cloud-tasks') {
+    return fail(400, 'JOB_TYPE_NOT_QUEUEABLE', 'This job type is not idempotent and is not available in queue mode');
+  }
   if (!userId) return fail(401, 'UNAUTHORIZED', 'Sign in required to create a job');
 
   if (paid) {

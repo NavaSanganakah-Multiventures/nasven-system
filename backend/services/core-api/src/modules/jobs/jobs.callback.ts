@@ -3,6 +3,7 @@
  * A committed COMPLETED job is immutable on repeated or late callbacks.
  */
 import type { DbQueryResult } from '../../core/adapters/db';
+import { assertFence, CallbackRejected, checkOutput } from './jobs.callback-guard';
 
 type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
 export type CallbackTransaction = <T>(work: (q: Query) => Promise<T>) => Promise<T>;
@@ -13,6 +14,9 @@ interface CallbackInput {
   result: Record<string, any>;
   outputFileId: string | null;
   errorMessage: unknown;
+  /** Fencing token and attempt the worker received from the claim. */
+  claimToken: string;
+  attempt: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,8 +58,7 @@ async function registerGeneratedFile(q: Query, job: Record<string, any>, result:
 
 async function insertMedia(q: Query, job: Record<string, any>, result: Record<string, any>, uploaderId: string): Promise<string> {
   const storageDriver = result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
-  const storageKey = typeof result.storage_key === 'string' && result.storage_key.trim().length > 0
-    ? result.storage_key : `private/invoices/${result.file_name}`;
+  const storageKey = result.storage_key as string; // validated by checkOutput
   const isPublic = storageKey.startsWith('public/');
   const media = await q(
     `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
@@ -69,14 +72,29 @@ async function insertMedia(q: Query, job: Record<string, any>, result: Record<st
   return id;
 }
 
-/** All writes commit together; retry after a lost acknowledgement returns the stored outcome. */
+/**
+ * All writes commit together. Order: lock, fence (wrong or stale token rejects, even
+ * for COMPLETED), then COMPLETED is terminal: the same callback again returns the
+ * stored row, a different checksum is rejected. FAILED may become COMPLETED only
+ * with the valid token (the reconciler clears it, so a late success after the
+ * sweep is rejected).
+ */
 export async function finalizeWorkerCallback(transaction: CallbackTransaction, input: CallbackInput) {
   return transaction(async q => {
     const job = (await q('SELECT * FROM system_jobs WHERE id = $1 FOR UPDATE', [input.jobId])).rows[0];
     if (!job) return null;
-    if (job.status === 'COMPLETED' || (job.status === 'FAILED' && input.status === 'FAILED')) return job;
-    // A late success can reconcile an earlier dispatch failure. A late failure cannot erase a success.
+    assertFence(job, input.claimToken, input.attempt);
     const result = { ...input.result };
+    if (job.status === 'COMPLETED') {
+      if (input.status === 'COMPLETED' && job.output_sha256 && result.sha256 !== job.output_sha256) {
+        throw new CallbackRejected(409, 'CHECKSUM_MISMATCH', 'Job already completed with a different output');
+      }
+      return job;
+    }
+    if (job.status === 'FAILED' && input.status === 'FAILED') return job;
+    // A late failure cannot erase a success. A success with the valid token may replace FAILED.
+    let output: { sha256: string; size: number } | null = null;
+    if (input.status === 'COMPLETED' && !input.outputFileId && result.file_name) output = checkOutput(job, result);
     let outputFileId: string | null = null;
     let status = input.status;
     let errorMessage = input.errorMessage;
@@ -109,8 +127,10 @@ export async function finalizeWorkerCallback(transaction: CallbackTransaction, i
     }
     const updated = await q(
       `UPDATE system_jobs SET status = $1, result = $2, output_file_id = $3, error_message = $4,
+         output_sha256 = $6, output_size = $7, lease_expires_at = NULL,
          updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *`,
-      [status, JSON.stringify(result), outputFileId, errorMessage, input.jobId]
+      [status, JSON.stringify(result), outputFileId, errorMessage, input.jobId,
+        status === 'COMPLETED' ? output?.sha256 ?? null : null, status === 'COMPLETED' ? output?.size ?? null : null]
     );
     if (!updated.rows[0]) throw new Error('Locked job disappeared during completion');
     return updated.rows[0];

@@ -194,8 +194,9 @@ async function main() {
     pass('status: owner 200; peer, other org, claim-only superadmin, revoked owner 403; DB superadmin 200');
 
     // 8. Callback binds the media row to the exact active owner in the job org.
+    const CLAIM = 'c'.repeat(64);
     const tx = (job: any) => async (work: any) => work(async (sql: string, p: any[]) => {
-      if (sql.includes('FROM system_jobs')) return { rows: [job] };
+      if (sql.includes('FROM system_jobs')) return { rows: [{ ...job, claim_token: CLAIM, attempt: 1 }] };
       if (sql.includes('FROM organization_members')) {
         const m = find(p[0], p[1]);
         return { rows: m ? [{ user_id: m.user }] : [] };
@@ -209,7 +210,11 @@ async function main() {
       return { rows: [] };
     });
     const done = (job: any) => finalizeWorkerCallback(tx(job) as any, {
-      jobId: job.id, status: 'COMPLETED', result: { file_name: 'r.pdf', file_size: 9 }, outputFileId: null, errorMessage: null,
+      jobId: job.id, status: 'COMPLETED', outputFileId: null, errorMessage: null, claimToken: CLAIM, attempt: 1,
+      result: {
+        file_name: `horoscope_${job.id}_a1.pdf`, file_size: 9, sha256: 'b'.repeat(64),
+        storage_key: `private/astrology_reports/horoscope_${job.id}_a1.pdf`,
+      },
     });
     let out: any = await done(jobB);
     assert.equal(out.status, 'COMPLETED');

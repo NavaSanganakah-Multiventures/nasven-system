@@ -13,6 +13,7 @@
  * 7. GET /api/v1/public/astrology/reports/:job_id returns COMPLETED status with downloadUrl
  */
 
+import { completeViaWorker } from './job-callback-helper';
 import { app } from '../services/core-api/src/index';
 import { env } from '../services/core-api/src/core/config/env';
 import { db } from '../services/core-api/src/core/db/pool';
@@ -176,24 +177,7 @@ async function run() {
 
   // 6. Simulate Heavy Worker Callback to Complete PDF Job
   console.log('\n--- 5. Testing Worker Callback Simulation ---');
-  const mockFileName = `horoscope_${jobId}_test.pdf`;
-  const callbackRes = await app.request('/api/v1/jobs/internal/callback', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
-    },
-    body: JSON.stringify({
-      jobId,
-      status: 'COMPLETED',
-      result: {
-        file_name: mockFileName,
-        file_size: 32450,
-        native_name: birthPayload.nativeName,
-        download_url: `/api/v1/storage/public/${mockFileName}`,
-      },
-    }),
-  });
+  const callbackRes = await completeViaWorker(app, jobId, { native_name: birthPayload.nativeName });
   const callbackJson = await callbackRes.json();
   assert(callbackRes.status === 200 && callbackJson.success, 'Worker callback processed successfully');
 

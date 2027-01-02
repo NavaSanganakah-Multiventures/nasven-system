@@ -5,6 +5,7 @@
 
 import { Hono } from 'hono';
 import { JobsController } from './jobs.controller';
+import { workerClaim } from './jobs.internal';
 import { reconcileStaleJobs } from './jobs.reconcile';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
@@ -17,4 +18,5 @@ jobsRouter.get('/:job_id', authMiddleware, JobsController.getJobStatus);
 
 // Internal webhook callback from Python Heavy Worker
 jobsRouter.post('/internal/callback', JobsController.workerCallback);
+jobsRouter.post('/internal/claim', c => workerClaim(c));
 jobsRouter.post('/internal/reconcile', reconcileStaleJobs);
