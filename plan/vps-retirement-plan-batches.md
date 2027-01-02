@@ -2,9 +2,19 @@
 
 **स्थिति:** PLAN ONLY। कोई कमांड अभी नहीं चली। हर batch के "चलाने के कमांड" केवल **संस्थापक/Director के अलग लिखित approval के बाद, exact diff दिखाकर** चलेंगे। Secret मान कभी कमांड में नहीं लिखे जाते (prompt पर paste, [gcp README](../infrastructure/gcp/README.md) §4 जैसा)।
 **भाग 1:** [vps-retirement-plan.md](vps-retirement-plan.md) (inventory V01-V33, निर्णय, प्रश्न Q1-Q9); **भाग 1ख:** [लागत/IAM/rollback](vps-retirement-plan-costs.md); **भाग 3:** [delete checklist, cleanup, जोखिम](vps-retirement-plan-closeout.md)। चिह्न (R), (G), (A), (H), (F), UNVERIFIED वही हैं।
+**संस्थापक निर्णय (2027-01-02, [भाग 1](vps-retirement-plan.md) §0):** staging नहीं (B10 स्थगित), repository public, calling stack retire। नीचे के batch इन्हीं के अनुसार बदले हैं।
 **समय और downtime के आँकड़े** मेरे **अनुमान** हैं (अनसत्यापित), माप से बदलेंगे।
 
 ## 3. Batch क्रम (छोटे और पलटने योग्य)
+
+**सुरक्षा-मानक (staging के बदले, हर production batch पर लागू):**
+
+1. Cloud Run में नई revision हमेशा `--no-traffic --tag candidate` से; smoke tagged URL पर (positive और negative), उसके बाद ही traffic।
+2. Traffic चरणबद्ध जहाँ संभव: 10%, निगरानी, फिर 100% (Core, worker)। जहाँ विभाजन संभव नहीं (DNS, webhook), path-वार canary और TTL कम।
+3. हर batch में पहले और बाद की negative जाँच (बिना अधिकार पहुँच अस्वीकृत, दूसरे org का डेटा नहीं दिखता)।
+4. हर batch में **एक-command rollback**: `gcloud run services update-traffic nasven-core-api --region asia-south1 --to-revisions <पिछली>=100`, या Cloudflare route/DNS पुराने VPS लक्ष्य पर (VPS rollback window तक चालू)।
+5. DB migration से पहले Neon branch/backup और restore drill **अनिवार्य** (B5)।
+6. नया feature flag OFF से शुरू, Scheduler jobs PAUSED, असली उपयोगकर्ता पर चालू करना अलग approval।
 
 नियम: हर batch अलग approval, एक बार में एक बदलाव; विफलता पर रुकना। "Health हरा" काफ़ी नहीं: हर batch का **व्यवसायिक gate** नीचे लिखा है। क्रम का आधार: सुरक्षा पहले, डेटा फिर, compute फिर, traffic अंत में, VPS सबसे अंत में।
 
@@ -16,14 +26,14 @@
 | B3 | Monitoring, alerts, budget, log retention | (A) F-14, F-19; cutover की शर्त | शून्य |
 | B4 | Secrets भरना, per-secret IAM | (A) F-09, F-20, F-21 | शून्य |
 | B5 | DB: backup/branch, migrations 0112/0114/0115, product row | नया code इन पर टिका | शून्य (additive) |
-| B6 | heavy-worker + Cloud Tasks (staging, फिर prod) | paid report का रास्ता | शून्य |
+| B6 | heavy-worker + Cloud Tasks (production, `--no-traffic`, flag OFF) | paid report का रास्ता | शून्य |
 | B7 | Vault से R2 | Cloud Run disk अस्थायी | लिखने पर कुछ मिनट का freeze |
-| B8 | Core की नई revision (अभी असली traffic नहीं); पूर्व-शर्त: `--no-traffic` deploy PR | नया paid gate code | शून्य |
+| B8 | Core की नई revision (अभी असली traffic नहीं); पूर्व-शर्त: `--no-traffic` deploy PR (C0, अनिवार्य) | नया paid gate code | शून्य |
 | B9 | Scheduler jobs **तैयार पर PAUSED** (सक्रियण B11 के अंदर) | एक active writer नियम | शून्य |
-| B10 | Staging निर्णय और proof | cutover gates | शून्य |
+| B10 | **स्थगित (संस्थापक निर्णय 2027-01-02)**: staging नहीं, ऊपर का सुरक्षा-मानक | cutover gates | शून्य |
 | B10a | Mail path (SMTP V24, पहले B12h) | login/password-reset/2FA handlers सीधे mail भेजते हैं, इसलिए B11 से पहले | शून्य |
 | B11 | Domain cutover और webhooks | असली migration | कुछ सेकंड (अनुमान) |
-| B12 | बाक़ी VPS घटक (a से g) | VPS खाली करना | घटक-वार |
+| B12 | बाक़ी VPS घटक (a से g; f = calling stack retire) | VPS खाली करना | घटक-वार |
 | B13 | Secrets rotation, पहुँच revoke | VPS पर बचे secrets | सत्र-पुनः-लॉगिन संभव |
 | B14 | VPS, Oracle, helper delete | लक्ष्य | शून्य |
 
@@ -53,10 +63,10 @@
    sudo wg show; sudo ls /etc/ssl/nasven; sudo ufw status
    ```
    ये कमांड UNVERIFIED का बड़ा हिस्सा बंद करते हैं (V04, V06, V08 से V11, V13, V14, V16 से V20, V29)। केवल देखते हैं, कुछ नहीं बदलते।
-3. **Cloudflare:** dashboard में DNS (`api` का record और प्रकार), Workers routes, Access, R2 buckets देखें। वैकल्पिक: `cloudflare-inspect.yml` (read-only, कुछ नहीं लिखता), पर इसका log **सार्वजनिक** है (repo public है, (A) F-12) और यह DNS `content` तथा origin की जाँच छापता है (`.github/workflows/cloudflare-inspect.yml:57-90`); इसलिए dashboard बेहतर।
+3. **Cloudflare:** dashboard में DNS (`api` का record और प्रकार), Workers routes, Access, R2 buckets देखें। `cloudflare-inspect.yml` इस batch में **नहीं**: repo public रहेगी (संस्थापक निर्णय), उसका log सार्वजनिक है और वह DNS `content` तथा origin की जाँच छापता है (`.github/workflows/cloudflare-inspect.yml:57-90`); dashboard ही।
 4. **Payment dashboards:** Razorpay और Zoho Payments में webhook URL की सूची (स्क्रीनशॉट में secret न आए)।
 5. **GitHub Actions workflows: कौन-सा क्या देता है**
-   - `vps-diagnose.yml`: action `diagnose` read-only inventory का **आंशिक** स्रोत है (pm2, docker, listeners, Caddy, cert-dir नाम, env का SET/UNSET, health, vault permissions)। **सावधानी:** इसका log सार्वजनिक है, और `repair-env` विकल्प VPS `.env` **लिखता** है (`vps-diagnose.yml:5-6,51-62`)। यह cron, timers, lsyncd, WireGuard, coturn, LiveKit, Asterisk और vault आकार **नहीं** देखता। इसे संस्थापक approval के बाद ही, केवल `diagnose` के साथ। मेरी सलाह: चरण 2 के private कमांड इससे बेहतर और सुरक्षित हैं।
+   - `vps-diagnose.yml`: इसका log सार्वजनिक है (repo public) और `repair-env` VPS `.env` **लिखता** है (`vps-diagnose.yml:5-6,51-62`)। **B0 और कोई भी live inventory public workflow से नहीं**, चरण 2 के private operator commands से। यह workflow केवल तब, जब output में संवेदनशील जानकारी (host, port, path, env नाम) न हो, और केवल `diagnose` के साथ, approval पर।
    - `vps-image-audit.yml`: inventory **नहीं** देता। केवल चार निश्चित service-status लेबल छापता है (`infrastructure/vps/IMAGE-AUDIT-SAFETY.md:14-17`), Director approval और `production` environment चाहिए। इसे **B11 से ठीक पहले** rollback images की तैयारी जाँचने के लिए (separate approval) चलाएँ।
    - **इस task में दोनों नहीं चलाए गए।**
 6. **Catalyst (read-only):** Production environment और AppSail/Functions की सूची वही (AppSail 0, Functions 0); QuickML सूची के लिए कंसोल या नया scope। Credits/billing केवल कंसोल में (API नहीं)।
@@ -72,7 +82,7 @@
   ```bash
   gh api repos/NavaSanganakah-Multiventures/nasven-system/rulesets --method POST --input .github/rulesets/main-ci.json
   ```
-  (फ़ाइल `enforcement` मान बदलकर; अतिरिक्त: 1 approval, CODEOWNERS, force-push और delete बंद, (A) Batch 1)। Environments: `production`, `secrets-admin` पर `prevent_self_review` तभी जब दूसरा approver खाता हो; `staging` पर admin bypass बंद।
+  (फ़ाइल `enforcement` मान बदलकर; अतिरिक्त: 1 approval, CODEOWNERS, force-push और delete बंद, (A) Batch 1)। Environments: `production`, `secrets-admin` पर `prevent_self_review` तभी जब दूसरा approver खाता हो।
 - बाद (positive): `branches/main --jq .protected` = `true`; `gh api repos/NavaSanganakah-Multiventures/nasven-system/rules/branches/main` में required checks और pull-request नियम।
 - Negative: एक परीक्षण branch से PR के बिना merge संभव नहीं (ruleset सूची में `non_fast_forward` और `deletion`)।
 - Gate: अगला सामान्य PR CI के साथ merge हो सके।
@@ -104,7 +114,7 @@
 
 **Approval:** Director। **समय:** 2 से 3 घंटे। **Downtime:** शून्य।
 
-- अभी: production के 51 secrets में से 21 में 0 versions (जैसे `gemini-api-key`, `ai-key-encryption-secret`, `livekit-*`, `zoho-mail-*`, `google-oauth-*`), staging के सभी 50 खाली ((A) F-21)। `ADMIN_ALLOWED_IPS` का असली सूची-मान बाक़ी (`infrastructure/gcp/README.md:178`)।
+- अभी: production के 51 secrets में से 21 में 0 versions (जैसे `gemini-api-key`, `ai-key-encryption-secret`, `zoho-mail-*`, `google-oauth-*`; `livekit-*` **नहीं भरे जाएँगे**, retire), staging के 50 secrets बेकार हैं और नया staging नहीं बनेगा ((A) F-21)। `ADMIN_ALLOWED_IPS` का असली सूची-मान बाक़ी (`infrastructure/gcp/README.md:178`)।
 - कदम: (1) VPS `.env` से **नाम** (मान नहीं) मिलाकर तय करें कि Cloud Run को कौन-से मान चाहिए; (2) prompt पर paste करने वाला `add()` सहायक (`infrastructure/gcp/README.md:95-102`) से version जोड़ें; (3) `API_PUBLIC_URL`, `ALLOWED_ORIGINS`, `ACCOUNT_LOGIN_URL` की असली मान VPS `.env` से मिलान (`README.md:123,179`); (4) per-secret `secretAccessor` जोड़कर फिर prefix-शर्त हटाना ((A) Batch 6 का सुरक्षित क्रम: जोड़ना, नई revision उठाकर जाँचना, तब हटाना; core deploy workflow 100% traffic देता है, इसलिए यह कदम Cloud Run के असली traffic-रहित रहते ही करें)।
 - पहले-बाद: `gcloud secrets versions list <name>` (केवल गिनती/स्थिति); `gcloud secrets get-iam-policy <name>` में केवल इच्छित SA। Negative: `nasven-core-prod-run` का `worker/migration/backup` secrets पर पहुँच न होना।
 - Gate: नई Core revision सभी mounted secrets के साथ उठे और `/health` हरा।
@@ -115,20 +125,20 @@
 **Approval:** Director। **समय:** 1 घंटा (+ restore drill 2 घंटे)। **Downtime:** शून्य (additive; पर पुराने VPS code के साथ संगतता पहले Neon branch पर जाँचें)।
 
 - पहले (read-only): Neon में PITR स्थिति, नवीनतम backup की तारीख; production में migrations की वर्तमान संख्या; `SELECT` से उत्पाद पंक्ति `astro_deep_report` (migration `0106_astro_deep_report_product.sql`) मौजूद है या नहीं, और `payment_products` में उसका `notes.report_units`।
-- कदम: (1) Neon का नया branch/backup बनाएँ और उस पर **restore drill** (Rule 11 §5); (2) उसी branch पर migrations `0112_system_jobs_claim_fencing.sql`, `0114_quickml_usage_ledger.sql`, `0115_report_entitlement_units.sql` लगाकर पूरा test suite (paid, unpaid, owner, same-org दूसरा, दूसरा-org); (3) पुराना VPS Core इसी schema के साथ चलता रहे यह branch पर सिद्ध; (4) तब production में एक मार्ग से (मौजूदा `db-migrate.yml`, जो production lock साझा करता है, `db-migrate.yml:1-4`); (5) यदि `astro_deep_report` पंक्ति या `report_units` गायब हो तो अलग, समीक्षित data-fix (exact SQL diff संस्थापक को दिखाकर)।
+- कदम: (1) Neon का नया branch/backup बनाएँ और उस पर **restore drill** (Rule 11 §5), staging के बदले यही सुरक्षा; (2) उसी branch पर migrations `0112_system_jobs_claim_fencing.sql`, `0114_quickml_usage_ledger.sql`, `0115_report_entitlement_units.sql` लगाकर पूरा test suite (paid, unpaid, owner, same-org दूसरा, दूसरा-org); (3) पुराना VPS Core इसी schema के साथ चलता रहे यह branch पर सिद्ध; (4) तब production में एक मार्ग से (मौजूदा `db-migrate.yml`, जो production lock साझा करता है, `db-migrate.yml:1-4`); (5) यदि `astro_deep_report` पंक्ति या `report_units` गायब हो तो अलग, समीक्षित data-fix (exact SQL diff संस्थापक को दिखाकर)।
 - Backfill का ध्यान: 0115 मौजूदा PAID पंक्तियों को कुल 2 इकाई देता है (migration टिप्पणी, `0115_report_entitlement_units.sql:1-12`); यह संस्थापक के "एक भुगतान = 2 रिपोर्ट" नियम के भीतर है।
 - पहले-बाद: `system_jobs` में नए columns (`claim_token`, `lease_expires_at`, `attempt`); `payment` तालिका की नई इकाई columns; पुराने rows अपरिवर्तित (row-count समान)। Negative: VPS Core का `/health` और एक असली लॉगिन अब भी हरा।
 - Rollback: migrations **forward-only**; विफलता पर Neon PITR से branch पर वापसी और forward-fix। कोई DROP नहीं।
 
-### B6. heavy-worker और Cloud Tasks
+### B6. heavy-worker और Cloud Tasks (सीधे production, सुरक्षा-मानक के साथ)
 
-**Approval:** हर चिह्नित कदम पर अलग ([FOUNDER APPROVAL])। **समय:** staging 3 घंटे, फिर production 2 घंटे। **Downtime:** शून्य (VPS worker चलता रहे)।
+**Approval:** हर चिह्नित कदम पर अलग ([FOUNDER APPROVAL])। **समय:** लगभग 4 घंटे। **Downtime:** शून्य (VPS worker चलता रहे)।
 
-- कमांड और क्रम `infrastructure/gcp/heavy-worker-runbook.md` §3-4 (पंक्ति 53-140): `ENABLE_CLOUD_TASKS_API=1 bash infrastructure/gcp/bootstrap.sh --component worker --env staging apply` (API चालू), accounts/queue/IAM बनाना, service एक बार placeholder image से बनाना, secrets का prompt पर भरना, **Deploy Heavy Worker to Cloud Run** (पहले staging), फिर Core staging को `JOB_DISPATCH_MODE=cloud-tasks` पर लगाना।
-- पहले-बाद (read-only): `gcloud run services get-iam-policy nasven-heavy-worker-staging --region asia-south1` में `allUsers` **नहीं**; `gcloud tasks queues describe nasven-jobs-staging --location asia-south1`।
+- कमांड और क्रम `infrastructure/gcp/heavy-worker-runbook.md` §3-4 (पंक्ति 53-140), पर runbook के "पहले staging" की जगह **production** (`--env production`, service `nasven-heavy-worker`, queue `nasven-jobs`, संस्थापक निर्णय 2027-01-02): API चालू, accounts/queue/IAM, service एक बार placeholder image से, secrets prompt पर, **Deploy Heavy Worker to Cloud Run** (`--no-traffic`, tagged smoke, फिर traffic), और Core में `JOB_DISPATCH_MODE` **`direct` ही रहे** (flag OFF)। `cloud-tasks` पर बदलना अलग approval और पहले टेस्ट खातों के जॉब से, फिर सीमित उपयोगकर्ता।
+- पहले-बाद (read-only): `gcloud run services get-iam-policy nasven-heavy-worker --region asia-south1` में `allUsers` **नहीं**; `gcloud tasks queues describe nasven-jobs --location asia-south1`।
 - Positive: identity token के साथ `/health` 200; एक सिंथेटिक हिंदी Deep Report PDF शुरू से अंत तक (R2 में नई object, sha256 मिलान, owner-only download)। Negative: बिना identity `/health` और `/internal/jobs/run` 401/403; दोहराया callback (replay) job नहीं बदलता (`worker-callback-replay.yml`); timeout/OOM पर job FAILED और दोबारा प्रयास सही।
 - मापन (मान्यता बदलने के लिए): PDF का active समय और peak memory (लागत गणना की "20 s" को बदलेगा)।
-- Rollback: Core में `JOB_DISPATCH_MODE=direct` (VPS worker); queue pause; पिछली revision पर traffic (`heavy-worker-runbook.md:4-5`)। Production queue/service उसी क्रम में (staging के बाद)।
+- Rollback (एक command): Core में `JOB_DISPATCH_MODE=direct` (VPS worker); queue pause; worker की पिछली revision पर traffic (`heavy-worker-runbook.md:4-5`)।
 
 ### B7. Vault से R2 (डेटा)
 
@@ -148,7 +158,7 @@
 **Approval:** Director (`production` environment approval)। **समय:** 1 घंटा। **Downtime:** शून्य।
 
 - अभी: Cloud Run पर पुरानी revision `00002` (commit `30b9a525`, main से पीछे), 100% traffic उसी पर ((A) F-13, F-22)।
-- कदम: `core-api-vars` में नए keys (Cloud Tasks, scheduler OIDC, R2) का नया version; फिर **Deploy Core API to Cloud Run** (production)। **ध्यान:** यह workflow `gcloud run deploy` से नई revision पर तुरंत 100% Cloud Run traffic भेज देता है और smoke केवल `/live` और `/health` है (`.github/workflows/deploy-core-cloud-run.yml:157-202`); विफलता पर पिछली revision पर वापसी। चूँकि Cloud Run पर असली traffic अभी लगभग नहीं है ((A) F-22), यह स्वीकार्य है, पर उपयोगकर्ता traffic आने के बाद के लिए **अलग छोटा code PR** चाहिए जो `--no-traffic --tag candidate` से deploy करे और व्यवसायिक smoke के बाद ही traffic दे (worker workflow में यही पैटर्न है, `heavy-worker-runbook.md:126`)।
+- कदम: `core-api-vars` में नए keys (Cloud Tasks, scheduler OIDC, R2) का नया version; फिर **Deploy Core API to Cloud Run** (production)। **ध्यान:** यह workflow `gcloud run deploy` से नई revision पर तुरंत 100% Cloud Run traffic भेज देता है और smoke केवल `/live` और `/health` है (`.github/workflows/deploy-core-cloud-run.yml:157-202`); विफलता पर पिछली revision पर वापसी। staging न होने से यह workflow वैसे नहीं चलेगा: **पहले अलग छोटा code PR (C0)** जो `--no-traffic --tag candidate` से deploy करे, tagged URL पर व्यवसायिक smoke चलाए और तभी 10% फिर 100% traffic दे (worker workflow में यही पैटर्न है, `heavy-worker-runbook.md:126`)। C0 के बिना B8 नहीं चलेगा।
 - Positive: `/live`, `/health`, और व्यवसायिक smoke: paid gate (unpaid को रिपोर्ट नहीं), 1 भुगतान = 2 PDF, 3रा अस्वीकृत, owner-only download। Negative: बिना token admin route 401/403; `*.run.app` सीधे protected route अस्वीकृत (Rule 02 §11.4)।
 - Rollback: traffic पिछली revision पर (`gcloud run services update-traffic nasven-core-api --region asia-south1 --to-revisions <rev>=100`)।
 
@@ -159,17 +169,13 @@
 **क्यों सक्रियण B11 में:** `getSchedulerAdapter()` Node timer चुनता है जब तक `PLATFORM` `cloud-run` न हो (`backend/services/core-api/src/core/adapters/scheduler/index.ts:34-41`), और VPS compose में `PLATFORM: vps` है (`docker-compose.yml:20,96`)। VPS का timer बिना code बदलाव बंद नहीं होता, और `PLATFORM=cloud-run` VPS पर रखना preflight/storage/worker जाँचें भी बदलता है। scheduler runbook भी कहता है कि VPS timer पर असर नहीं (`scheduler-runbook.md:5`)। इसलिए Cloud Run पर ticks चालू करने से cutover से पहले **दो लेखक** बनते। साथ ही B9 पर Cloud Run Core में mail path (B10a) और अन्य integrations नहीं हैं (Zoho Mail secrets में 0 versions), इसलिए production outbox वहाँ चलाना असुरक्षित है।
 
 - **पूर्व-शर्त code PR (C0, अभी नहीं):** Node scheduler बंद करने का स्पष्ट switch (उदाहरण `SCHEDULER_DRIVER=off`, नाम PR में तय), default मौजूदा व्यवहार, Rule 18 §5.3 के अनुरूप (एक ही जगह चुनाव), test सहित। इसके बिना B11 का scheduler चरण नहीं चलेगा।
-- अभी केवल: `infrastructure/gcp/scheduler-runbook.md` §4 (पंक्ति 72-110): `bootstrap.sh --component scheduler --env production apply` (jobs **PAUSED** बनती हैं), और Core में `SCHEDULER_AUTH=oidc` के audience/SA। **Resume नहीं।** एक हाथ से `gcloud scheduler jobs run nasven-job-reconcile --location asia-south1` केवल staging (B10) पर।
+- अभी केवल: `infrastructure/gcp/scheduler-runbook.md` §4 (पंक्ति 72-110): `bootstrap.sh --component scheduler --env production apply` (jobs **PAUSED** बनती हैं), और Core में `SCHEDULER_AUTH=oidc` के audience/SA। **Resume नहीं।** Manual `gcloud scheduler jobs run` भी यहाँ नहीं; पहला run B11 के सक्रियण चरण में (पहले केवल `nasven-job-reconcile`, निगरानी के साथ)।
 - Gate: jobs `PAUSED` दिखें (read-only `gcloud scheduler jobs list`), Core के `scheduler.auth_denied` शून्य।
 - Rollback: jobs delete (कभी resume नहीं हुईं, इसलिए कोई असर नहीं)।
 
-### B10. Staging निर्णय और proof
+### B10. Staging: स्थगित (संस्थापक निर्णय 2027-01-02)
 
-**Approval:** Director (नया resource: staging service, Neon branch)। **समय:** 3 से 4 घंटे। **Downtime:** शून्य।
-
-- निर्णय: [Rule 05](../rules/05-deployment.md) §2.2 के cutover gates को staging smoke और load proof चाहिए, इसलिए **न्यूनतम staging बनाना अनुशंसित** (min 0, idle ₹0): Neon staging branch (masked डेटा), `nasven-core-api-staging` (`heavy-worker-runbook.md:94` का एक-बार का bootstrap), staging secrets नए मान से (prod मान कॉपी नहीं, `infrastructure/gcp/README.md:129`)।
-- परीक्षण: login/OIDC, भुगतान और webhook (test fixtures पर replay), रिपोर्ट, admin guard, FCM, mail; सीमित load (p95, 5xx), लागत। सबूत PR/issue में।
-- Rollback: staging service और branch delete।
+कोई staging service, Neon staging branch या staging secrets नहीं बनेंगे। इसकी जगह ऊपर का **सुरक्षा-मानक** हर batch में है: `--no-traffic` candidate revision, tagged-URL smoke और load की छोटी जाँच (p95, 5xx), चरणबद्ध traffic, एक-command rollback, और DB पर Neon branch/restore drill। [Rule 05](../rules/05-deployment.md) §2.2 का "staging proof" gate इसी से पूरा माना जाए, यह संस्थापक निर्णय है; Rule 05 का शब्द-संशोधन C1 में। फिर staging चाहिए तो नए निर्णय से।
 
 ### B10a. Mail path (SMTP, V24; पहले B12h)
 
@@ -177,18 +183,18 @@
 
 **क्यों B11 से पहले:** `password-reset.service.ts` और `two-factor-challenge.ts` सीधे `MailerService` इस्तेमाल करते हैं (`backend/services/core-api/src/modules/auth/`, request path में सीधी कॉल; हर handler का सिंक/async होना पूरा UNVERIFIED)। B11 के बाद असली login/reset traffic Cloud Run पर आएगा, और वहाँ mail path न हो तो ये flows टूटेंगे।
 
-- काम: Zoho Mail path (Secret Manager में secrets भरकर) से Cloud Run Core (नई revision, traffic नहीं) पर test mail; staging (B10) पर password reset और 2FA का end-to-end।
+- काम: Zoho Mail path (Secret Manager में secrets भरकर) से Cloud Run Core (नई revision, traffic नहीं) पर test mail; candidate revision (tagged URL, `--no-traffic`) पर test खाते से password reset और 2FA का end-to-end।
 - Gate: test mail पहुँचे; विफलता पर error साफ़ (चुप नहीं)। पुराना SMTP host rollback window तक चालू।
 - Rollback: पुराना SMTP host/secret पर लौटना; Cloud Run पर असली traffic अभी नहीं है।
 
 ### B11. Domain cutover और webhooks
 
-**Approval:** Director, और [Rule 05](../rules/05-deployment.md) §2.2 के **सभी gates** (DNS, IAM, secrets के अलग approval भी)। **समय:** 2 घंटे सक्रिय + निगरानी। **Downtime:** कुछ सेकंड (अनुमान, TTL पर निर्भर)।
+**Approval:** Director, और [Rule 05](../rules/05-deployment.md) §2.2 के **सभी gates** (staging-proof की जगह सुरक्षा-मानक) (DNS, IAM, secrets के अलग approval भी)। **समय:** 2 घंटे सक्रिय + निगरानी। **Downtime:** कुछ सेकंड (अनुमान, TTL पर निर्भर)।
 
-- पहले gate: B1 से B10 पूरे; `vps-image-audit.yml` से rollback images की जाँच (B0 देखें); DNS/`api` का वर्तमान record दर्ज; TTL कम करना।
-- मार्ग: Cloud Run की asia-south1 में domain mapping नहीं है, इसलिए **Cloudflare से proxy** (Worker route जो Host header ठीक करके Cloud Run तक भेजे) या global Load Balancer (स्थायी मासिक खर्च) ([gcp README](../infrastructure/gcp/README.md) §8)। अनुशंसा: Worker proxy (कोई नया स्थायी खर्च नहीं), Cloudflare Access (service token) और Core में `Cf-Access-Jwt-Assertion` का अपना सत्यापन ([Rule 02](../rules/02-security.md) §11.3)। Client IP Cloud Run पर कैसे दिखेगा यह UNVERIFIED, इसलिए admin IP allowlist को एकमात्र नियंत्रण न मानें (§11.4)।
+- पहले gate: B1 से B10a पूरे (B10 स्थगित); `vps-image-audit.yml` से rollback images की जाँच (B0 देखें); DNS/`api` का वर्तमान record दर्ज; TTL कम करना।
+- मार्ग: Cloud Run की asia-south1 में domain mapping नहीं है, इसलिए **Cloudflare से proxy** (Worker route जो Host header ठीक करके Cloud Run तक भेजे) या global Load Balancer (स्थायी मासिक खर्च) ([gcp README](../infrastructure/gcp/README.md) §8)। अनुशंसा: Worker proxy (कोई नया स्थायी खर्च नहीं), Cloudflare Access (service token) और Core में `Cf-Access-Jwt-Assertion` का अपना सत्यापन ([Rule 02](../rules/02-security.md) §11.3)। Client IP Cloud Run पर कैसे दिखेगा यह UNVERIFIED (candidate revision पर जाँचें), इसलिए admin IP allowlist को एकमात्र नियंत्रण न मानें (§11.4)।
 - **Direct-origin bypass बंद:** `*.run.app` URL से protected route का negative test (401/403) या ingress प्रतिबंध; नतीजा दर्ज।
-- कदम (path-वार canary): पहले पढ़ने वाले routes (`/health`, सार्वजनिक), फिर login, अंत में **भुगतान और webhook एक साथ** (हर workflow का एक ही active writer, `rules/05-deployment.md:118-120`)। Razorpay/Zoho में URL वही (hostname वही), इसलिए dashboard बदलाव नहीं; पहले test mode में signature और replay।
+- कदम (path-वार canary, Worker proxy पर पहले 10% फिर 100% जहाँ संभव): पहले पढ़ने वाले routes (`/health`, सार्वजनिक), फिर login, अंत में **भुगतान और webhook एक साथ** (हर workflow का एक ही active writer, `rules/05-deployment.md:118-120`)। Razorpay/Zoho में URL वही (hostname वही), इसलिए dashboard बदलाव नहीं; पहले test mode में signature और replay।
 - पहले-बाद (read-only): Cloudflare DNS/route का snapshot; Cloud Run request_count और 5xx (Monitoring); VPS के request logs में गिरावट (`cloudflared` logs, `sudo docker compose logs --tail=50 cloudflared`)।
 - Health gates: 24 घंटे p95 और 5xx सीमा के भीतर; शून्य webhook विफलता; पहली असली भुगतान-रिपोर्ट निर्बाध; लागत अनुमान के भीतर।
 - **अंतरिम स्वामित्व (B11 से सक्रियण तक):** Cloud Run request संभालता है (mail B10a से उपलब्ध), पर outbox और सभी scheduler ticks केवल VPS Node timer चलाता है; Cloud Scheduler jobs PAUSED रहती हैं। यानी हर समय एक ही active writer।
@@ -206,7 +212,7 @@
 | B12c | Prometheus/Kuma/helper हटाना (V14, V15) | नया uptime alert सिद्ध; helper का असली स्थान ढूँढकर (यहाँ `nasven` project में कोई compute नहीं) |
 | B12d | Cowork/Oracle (V21, V23): runtime का निर्णय, Neon checkpoint, private Cloud Run | **अवरुद्ध** जब तक runtime चुना न जाए; synthetic thread, approval/resume, दोहरा tool-effect शून्य; Oracle rollback |
 | B12e | Vishtuti (V22): model R2 में, Oracle बंद | Q7 का निर्णय; model का checksum |
-| B12f | LiveKit/coturn/Asterisk/WireGuard (V16 से V19) | Q1, Q2 के बाद: LiveKit Cloud परीक्षण या feature स्थगित; WireGuard peers का traffic शून्य |
+| B12f | **Calling stack retire** (V16 से V19, संस्थापक निर्णय 2027-01-02): पहले `LIVEKIT_URL` खाली और consultation-call endpoint fail-closed (C5 code PR, UI छिपाना); फिर DNS `livekit.` record और Caddy block, ports (7880, 7881, 3478, 5349, 50000-60000 UDP, 51820, 8088) बंद, coturn/LiveKit/Asterisk stop, WireGuard peers down, `nasven-system-*-livekit-*` और ARI secrets revoke/destroy | Gate: call endpoint 503, UI में call नहीं, ports बंद (बाहर से जाँच), DNS record नहीं, किसी secret का उपयोग नहीं। Rollback: stop की गई सेवाएँ window तक config से फिर चालू (वापसी नई योजना से); call recordings मिलीं तो delete से पहले संस्थापक को सूची |
 | B12g | Scraper (V20) | स्थगित, या isolated Cloud Run Job + egress deny |
 
 ### B13. Secrets rotation और VPS पहुँच revoke

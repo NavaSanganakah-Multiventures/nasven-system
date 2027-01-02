@@ -79,7 +79,7 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Google Cloud | Logging/Monitoring/Uptime | Cloud Run के default logs | Logs, metrics, alert, uptime | Platform | Observability | Business data warehouse | Log redaction | Google credits/measured | Planned | (H) |
 | Google Cloud | Gemini/Vertex AI | Gemini adapter/Cowork provider | मुख्य product AI; Catalyst QuickML का **fallback** | AI | Inference, RAG/eval | Identity/payment स्वामी | Dataset निजी, key Secret Manager | Google credits | Partial | (H) [AI providers](../backend/docs/ai-providers.md) |
 | Google Cloud | GCP helper VPS | Uptime Kuma monitor | Managed uptime (Cloud Monitoring uptime check) सिद्ध होने के बाद retire (plan V15); host का असली स्थान UNVERIFIED | Platform | केवल बाहरी monitor | Production backend/secret | Production secret नहीं | Free tier/measured | Live/Retire | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
-| AWS | Lightsail VPS | **Production traffic अंतिम ज्ञात (H) यहीं, आज UNVERIFIED**: Core API, heavy-worker, Caddy, cloudflared, LiveKit आदि | संस्थापक-अनुमोदित cutover और rollback window के बाद retire; **Proposed:** शर्तें [plan भाग 2 §4](../plan/vps-retirement-plan-batches.md) (traffic शून्य, restore drill, secrets rotate, पहुँच revoke) | Platform | Production (cutover तक); बाद में केवल rollback window | नया production कार्य | `.env` हटाना/rotate | Lightsail billing | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml), [Rule 03](../rules/03-infrastructure-vps.md) |
+| AWS | Lightsail VPS | **Production traffic अंतिम ज्ञात (H) यहीं, आज UNVERIFIED**: Core API, heavy-worker, Caddy, cloudflared आदि (LiveKit/coturn/Asterisk retire) | संस्थापक-अनुमोदित cutover और rollback window के बाद retire; **Proposed:** शर्तें [plan भाग 2 §4](../plan/vps-retirement-plan-batches.md) (traffic शून्य, restore drill, secrets rotate, पहुँच revoke) | Platform | Production (cutover तक); बाद में केवल rollback window | नया production कार्य | `.env` हटाना/rotate | Lightsail billing | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml), [Rule 03](../rules/03-infrastructure-vps.md) |
 | AWS | Lambda/EventBridge | Production भूमिका नहीं; कुछ बना नहीं | **केवल** backup manifest verify और स्वतंत्र alert, अलग approval के बाद (Rule 00 §1.2 का अपवाद); production compute नहीं | Platform | छोटा scheduled verification | Core/worker दोहराव | S3 prefix read-only, SNS publish | AWS credits | Planned | (H) [stateless plan](../plan/stateless-compute.md) |
 | AWS | S3 | Backup विकल्प | Disaster copy, lifecycle | Platform | Encrypted backup प्रति | Primary media/DB | अलग writer/restore identity | AWS credits | Planned | (H) |
 | AWS | SNS/CloudWatch | Alert विकल्प | स्वतंत्र alert | Platform | Notification/metric | Primary observability दोहराव | Topic least privilege | AWS credits | Planned | (H) |
@@ -94,8 +94,8 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Razorpay | Payments/webhook | Report/subscription payment | मौजूदा seller payment | Payments | Checkout, webhook, refund | Marketplace/split अभी नहीं | Webhook secret Secret Manager | Gateway fee | Live/Partial | (H) |
 | Zoho Payments | Payments/webhook | Dual gateway | मौजूदा seller payment | Payments | Checkout, webhook | Catalyst compute से भ्रम नहीं | Signing/webhook secret | Gateway fee | Live/Partial | (H) |
 | Zoho Books/Mail/Projects | Business integration | Core में connector/OAuth | अभी Core में; Catalyst Connections के साथ मूल्यांकन बाद में, अलग approval | Integrations | Invoice/mail/project sync | Core DB का दूसरा सत्य | OAuth token encrypted; refresh-token स्वामित्व का निर्णय बाक़ी | Zoho plan | Partial | (H) |
-| LiveKit Cloud | Media | Self-hosted LiveKit VPS पर | Consultation media या स्थगन (plan V18/V19: संस्थापक निर्णय Q1; self-host VPS रखना "VPS खाली" लक्ष्य के विरुद्ध) | Consult | WebRTC room/media | Core API, बिना approval recording | Room token, keys Secret Manager | Participant-minute | Planned | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
-| Managed telephony | SIP/PBX | Asterisk प्रयोग/योजना | Telephony या स्थगन (plan V17: पहले सत्यापन, live नहीं तो सीधा हटाना; Q2) | Consult | Call/SIP | Serverless HTTP पर PBX | SIP credential secret | Provider usage | Planned/Parked | (H) |
+| LiveKit (VPS) और call recording storage | Media | Self-hosted LiveKit VPS पर | **Retire (संस्थापक निर्णय 2027-01-02)**: LiveKit Cloud भी नहीं, consultation-call feature बंद (plan V18/V19, batch B12f) | Consult | WebRTC room/media | Core API | `nasven-system-*-livekit-*` revoke | शून्य | Retire | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
+| SIP/PBX (Asterisk), WireGuard mesh | SIP | Asterisk, mesh | **Retire (संस्थापक निर्णय 2027-01-02)**, managed telephony भी नहीं (plan V16/V17) | Consult | Call/SIP | Serverless HTTP पर PBX | ARI/SIP secrets revoke | शून्य | Retire | (H) |
 | Oracle VPS | Cowork/Vishtuti host | LangGraph + model | Cowork: private Cloud Run + Neon checkpoint (runtime निर्णय बाक़ी); Vishtuti: स्थगित/संग्रह; फिर retire (plan V21 से V23) | AI | केवल rollback window | नया service | Checkpoint/model export | Oracle free tier | Live/Retire | (H) [`deploy-cowork.yml`](../.github/workflows/deploy-cowork.yml) |
 
 ### कार्य-वार routing (तय निर्णय बनाम उम्मीदवार)
@@ -107,7 +107,7 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Cowork LangGraph (लंबी/streaming) | Cloud Run | AppSail कसौटी 4 पर विफल |
 | Migration/backup, scraper | Cloud Run Job | कसौटी 1 और 4 पर विफल |
 | Scheduler tick | Cloud Scheduler से Core | AppSail का कार्य नहीं |
-| LiveKit/telephony/media | LiveKit Cloud या स्थगन | UDP, कसौटी 4 पर विफल |
+| LiveKit/telephony/media | Retire (संस्थापक निर्णय 2027-01-02) | उपयोग नहीं |
 | QuickML gateway | AppSail **उम्मीदवार** | कसौटी 6 (माप) अभी पूरी नहीं |
 | छोटे Node/Python integration/formatter endpoints | AppSail **उम्मीदवार, कोई नाम तय नहीं** | पहचान और माप अभी नहीं हुआ |
 
@@ -167,7 +167,7 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Scheduler (V12) | Cloud Scheduler (2 OIDC jobs) | Cloud Scheduler |
 | Backups (V13) | Neon PITR + encrypted `pg_dump` Job → R2; AWS केवल verify/दूसरी प्रति (अलग approval) | Cloud Run Job, R2 |
 | Prometheus, helper VPS (V14, V15) | Cloud Monitoring alerts और uptime check | Google Cloud |
-| LiveKit, coturn, Asterisk, WireGuard (V16 से V19) | LiveKit Cloud या स्थगन; Asterisk पहले सत्यापन; WireGuard हटेगा | LiveKit Cloud या स्थगित |
+| LiveKit, coturn, Asterisk, WireGuard (V16 से V19) | Retire (संस्थापक निर्णय 2027-01-02), migrate नहीं | कोई नहीं |
 | Scraper (V20) | स्थगित; ज़रूरत पर isolated Cloud Run Job | स्थगित |
 | Cowork, Vishtuti, Oracle (V21 से V23) | Cowork: private Cloud Run (runtime निर्णय बाक़ी); Vishtuti: संग्रह/स्थगन | Cloud Run या स्थगित |
 | SMTP (V24) | Zoho Mail (Core adapter) | Zoho |

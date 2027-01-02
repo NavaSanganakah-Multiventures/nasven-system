@@ -4,7 +4,13 @@
 **तारीख:** 2027-01-02। **आधार:** `main` @ `dd29c094`। **अन्य भाग:** [1ख लागत/IAM/rollback](vps-retirement-plan-costs.md), [2 batch क्रम](vps-retirement-plan-batches.md), [3 delete checklist, cleanup, जोखिम](vps-retirement-plan-closeout.md)।
 **भाषा और सीमा:** इसमें कोई secret, token, IP, project/org number, पूरा service-account email या PAN/TAN नहीं है, और न जोड़ा जाए ([Rule 19](../rules/19-no-secrets-in-repo.md), [Rule 24](../rules/24-github-actions-secrets-mandatory.md))।
 
-## 0. सार और प्रमाण-चिह्न
+## 0. संस्थापक के निर्णय (2027-01-02) और प्रमाण-चिह्न
+
+संस्थापक का कथन: "Staging wala kam nahin chahie abhi; repository ko public hi rahane do; calling ke liye LiveKit, cable storage, SIP nahin chahie।" इस योजना में अर्थ:
+
+1. **Staging अभी नहीं।** हर batch सीधे production पर, पर [भाग 2](vps-retirement-plan-batches.md) §3 का **सुरक्षा-मानक** लागू (`--no-traffic` revision, tagged smoke, चरणबद्ध traffic, एक-command rollback; Neon branch/backup और restore drill अनिवार्य)। नया staging resource नहीं बनेगा (V09 केवल हटेगा)।
+2. **Repository public रहेगी।** इसलिए live inventory (B0) और कोई भी संवेदनशील output public workflow log में नहीं; private operator commands से। `vps-diagnose.yml` और `cloudflare-inspect.yml` केवल ऐसे output के लिए जिसमें संवेदनशील जानकारी न हो।
+3. **Calling stack retire, migrate नहीं:** LiveKit (V18), coturn (V19), SIP/Asterisk/PBX (V17), और उन्हीं के लिए बना WireGuard mesh (V16)। "cable storage" को **call recording storage** पढ़ा गया है (यह व्याख्या PR में लिखी है; संस्थापक गलत हो तो बताएँ)। Consultation-call feature बंद; `plan/stateless-compute.md:102` (LiveKit के लिए एक VPS) इस निर्णय से **superseded** है।
 
 संस्थापक का लक्ष्य: VPS खाली करके हटाना, और हर सेवा के लिए सही platform चुनना। नियम: एक कार्य, एक platform ([SERVICE-MAP](../infrastructure/SERVICE-MAP.md) §4)।
 
@@ -23,7 +29,7 @@
 2. Cloud Run पर 7 दिन में लगभग 30 अनुरोध आए ((A) F-22), इसलिए असली traffic अब भी VPS पर माना जाए (अंतिम ज्ञात (H)); DNS प्रमाण अभी नहीं है ((A) F-U7)।
 3. `main` में heavy-worker + Cloud Tasks और Cloud Scheduler का code और runbook merge हैं (merge `b1312f4a`, `124e2418`), पर **कुछ deploy नहीं हुआ** ((G): Cloud Run पर केवल `nasven-core-api`, Jobs 0, Scheduler jobs 0)।
 4. **कोई VPS घटक Catalyst AppSail की कसौटी पर खरा नहीं उतरता** (§2.3)। इसलिए VPS हटाने में Catalyst की कोई अनिवार्य भूमिका नहीं है। QuickML अलग AI-कार्य है (default OFF) और VPS retirement से बंधा नहीं।
-5. सबसे कठिन: LiveKit/coturn/Asterisk (UDP, सेवा ही VPS पर) और Cowork LangGraph (Cloud Run पर जाने से पहले runtime चुनना बाक़ी)।
+5. सबसे कठिन: Cowork LangGraph (Cloud Run पर जाने से पहले runtime चुनना बाक़ी)। Calling stack (LiveKit/coturn/Asterisk/mesh) retire होगा, migrate नहीं।
 6. **Rule 08 (400 पंक्ति, 8 फ़ाइल) और विभाजन:** पूरी योजना एक PR में रखने से सीमा पार होती, इसलिए सामग्री 4 फ़ाइलों में बाँटी गई (भाग 1, 1ख, 2, 3; हर एक 45 से 215 पंक्ति) और कुल 5 फ़ाइलें बदली हैं (SERVICE-MAP सहित)। यह एक local commit है। Push के समय **क्रमबद्ध (stacked) PR** बनें, हर एक 400 पंक्ति से नीचे: PR-A = भाग 1 + SERVICE-MAP (लगभग 200 पंक्ति), PR-B = भाग 1ख + भाग 2 (लगभग 255), PR-C = भाग 3 (लगभग 100)। फ़ाइलों के बीच लिंक हैं, इसलिए PR इसी क्रम में merge हों। यदि संस्थापक एक PR चाहें तो Rule 08 का उनका **लिखित अपवाद** चाहिए (निर्णय संस्थापक का)।
 
 ## 1. VPS की पूरी inventory
@@ -76,7 +82,7 @@ VPS = AWS Lightsail (2 vCPU, 2 GB RAM, 60 GB SSD, प्रति माह $12 
 
 | ID | वर्तमान | लक्ष्य | क्यों यही, क्यों दूसरा नहीं | निर्भरता और approval |
 |---|---|---|---|---|
-| V01 | VPS container | **Cloud Run `nasven-core-api`** (बना और smoke-tested, नया `main` code deploy बाक़ी) + Cloudflare proxy/Access | Core HTTP API है, Cloud Run सिद्ध ((G) service मौजूद)। AppSail पर दूसरा Core दोहराव होगा और 30 s सीमा। Lambda वर्जित | Secrets, DB migrations, worker, R2, scheduler पहले (batch B2-B10); cutover approval अलग ([Rule 05](../rules/05-deployment.md) §2.2 gates) |
+| V01 | VPS container | **Cloud Run `nasven-core-api`** (बना और smoke-tested, नया `main` code deploy बाक़ी) + Cloudflare proxy/Access | Core HTTP API है, Cloud Run सिद्ध ((G) service मौजूद)। AppSail पर दूसरा Core दोहराव होगा और 30 s सीमा। Lambda वर्जित | Secrets, DB migrations, worker, R2, scheduler पहले (batch B2-B10a); cutover approval अलग ([Rule 05](../rules/05-deployment.md) §2.2 gates) |
 | V02 | VPS container | **Private Cloud Run `nasven-heavy-worker` + Cloud Tasks** (code `main` में, deploy नहीं) | WeasyPrint + Devanagari fonts, 2 vCPU/4 GiB, timeout 300 s (`infrastructure/gcp/heavy-worker-runbook.md:35`)। AppSail: memory/समय कसौटी पर अनिश्चित और आधार image अलग; Lambda: image/समय सीमा और नया platform | Cloud Tasks API enable, worker SA, R2 keys, Core callback fencing (migration 0112); हर कदम [FOUNDER APPROVAL] |
 | V03 | VPS one-shot | **एक ही मार्ग**: पहले मौजूदा `db-migrate.yml` (Neon सीधा, manual), फिर Cloud Run Job `nasven-migrate` (नया, अलग SA) | Schema बदलना run-to-completion कार्य है; startup पर migration असुरक्षित (`infrastructure/gcp/README.md:176`)। दो मार्ग नहीं | Job बनाना नया resource, अलग approval; तब `db-migrate.yml` का शीर्षक बदलेगा (`db-migrate.yml:1-2` अभी VPS को स्वामी कहता है) |
 | V04 | Caddy + panel | **Cloudflare** DNS/proxy/Workers Routes और Redirect rules; TLS Cloudflare Universal SSL (origin certs अनावश्यक) | Frontends पहले से Cloudflare Workers पर। Caddy host-निर्भर है। **panel module का भविष्य संस्थापक प्रश्न:** apply helper VPS के बिना चल नहीं सकता | Panel domains की live सूची (प्रश्न Q3); हर domain का redirect/TLS/rollback |
@@ -84,17 +90,17 @@ VPS = AWS Lightsail (2 vCPU, 2 GB RAM, 60 GB SSD, प्रति माह $12 
 | V06 | PM2 entries | **हटाना**; जो Workers पर नहीं, पहले Workers पर लाना | Rule 03 VPS पर frontend नहीं चाहता। Caddyfile (`Caddyfile:46-141`) में ports दिखते हैं, यह विरोध live जाँच से सुलझेगा | B0 में जाँच; कोई frontend VPS पर निकला तो अलग PR |
 | V07 | host | **VPS के साथ हटेगा** | managed runtime में host रखरखाव नहीं चाहिए | VPS delete (B14) |
 | V08 | local PG | **हटाना** (पहले डेटा-रहित होना सिद्ध) | Neon ही authoritative ([SERVICE-MAP](../infrastructure/SERVICE-MAP.md) §4.9) | B0 में table-count जाँच; बचा डेटा हो तो एक बार Neon से मिलान, फिर delete |
-| V09 | VPS staging | **Neon staging branch + Cloud Run `nasven-core-api-staging`** (उसी कारण से बने gates के लिए) | cutover gates को staging smoke/load proof चाहिए (`rules/05-deployment.md:115-117`); prod डेटा staging में नहीं (`infrastructure/gcp/README.md:127`) | नया resource, अलग approval (B10); staging secrets अभी खाली ((A) F-21) |
+| V09 | VPS staging | **हटाना**; नया staging नहीं (संस्थापक निर्णय 2027-01-02, B10 स्थगित) | उसकी जगह production में [सुरक्षा-मानक](vps-retirement-plan-batches.md) | delete से पहले V08 जैसी डेटा-जाँच (prod क्लोन हो सकता है) |
 | V10 | lsyncd/replication | **बंद** | कोई दूसरा VPS बचेगा नहीं; एक DB सत्य | V11, V13 मार्ग बदलने के बाद |
 | V11 | VPS disk | **Cloudflare R2 (private bucket, छोटी अवधि की presigned access)** | Cloud Run disk स्थायी नहीं (`infrastructure/gcp/README.md:104`); preflight `STORAGE_DRIVER=r2` माँगता है (`cloud-run-preflight.ts:75`); एक store। GCS/Stratus दूसरा सत्य बनेंगे; AppSail stateless | वास्तविक आकार (Q4), checksum-सहित copy, freeze window; पहले Core cutover से (B7) |
 | V12 | in-process timer | **Cloud Scheduler दो jobs** (`nasven-outbox-tick` हर मिनट, `nasven-job-reconcile` हर 5 मिनट) | scale-to-zero पर timer नहीं चलता; code/runbook तैयार (`infrastructure/gcp/scheduler-runbook.md:11-16`)। Catalyst Job Scheduling Zoho-side कार्य के लिए है, दोहराव होगा | Jobs PAUSED बनती हैं; Core का OIDC config पहले (B9) |
 | V13 | systemd timer | **Neon PITR/branch + Cloud Run Job (pg_dump, encrypted) → R2**; vault पहले ही R2 में। AWS S3 दूसरी प्रति और Lambda जाँच **वैकल्पिक** ([Rule 11](../rules/11-disaster-recovery.md) §6) | VPS cron हटेगा; backup तभी असली जब restore सिद्ध। AWS केवल अलग writer/restore identity के साथ; Catalyst Stratus केवल parked दूसरी प्रति | Job बनाना और AWS दोनों नए resource, अलग approval; restore drill अनिवार्य |
 | V14 | Prometheus | **Cloud Monitoring alert policies + Cloud Run built-in metrics + Cloud Logging** | VPS host के साथ जाएगा; `/metrics` loopback-only है (`prometheus.yml:3`) जो Cloud Run पर scrape नहीं होगा। दर (alerts.yml) नए policies में उतारनी होंगी | नए alerts/channels = नया खर्च, Director approval (B3) |
 | V15 | GCP helper | **हटाना**; बाहरी uptime Cloud Monitoring uptime check से। स्वतंत्र दूसरा channel (Cloudflare health check या AWS SNS alert) **संस्थापक प्रश्न** | helper सिर्फ़ monitor है, standby नहीं (`rules/03-infrastructure-vps.md:108-127`) | Uptime सिद्ध होने पर ही; host का असली स्थान पहले खोजना |
-| V16 | WireGuard | **हटाना** | केवल Asterisk और helper के लिए; managed IAM में mesh अनावश्यक | V15, V17 के बाद; peer traffic शून्य |
-| V17 | Asterisk | **पहले सत्यापन**। live नहीं तो सीधा हटाना। live हो तो managed telephony या स्थगन | SIP/RTP serverless पर नहीं चल सकता; स्थिति UNVERIFIED | प्रश्न Q2 |
-| V18 | VPS LiveKit | **LiveKit Cloud** या consultation स्थगन (Core में feature अभी बंद) | UDP/media Cloud Run/AppSail पर नहीं। Self-host के लिए एक VPS रखना "VPS खाली" लक्ष्य के विरुद्ध (विरोध: `plan/stateless-compute.md:102` एक VPS की अनुमति देता है, नया संस्थापक निर्देश उसे बदलता है)। LiveKit Cloud का Build allowance 5,000 participant-minute (`plan/stateless-compute.md:120`), वर्तमान शर्तें UNVERIFIED | प्रश्न Q1; तृतीय-पक्ष media processing के लिए approval |
-| V19 | coturn | **हटाना** (LiveKit Cloud अपना relay देता है, दस्तावेज़ से पुष्टि बाक़ी: UNVERIFIED) या स्थगन | अलग TURN तभी चाहिए जब self-host रहे | V18 के निर्णय पर |
+| V16 | WireGuard | **Retire (संस्थापक निर्णय 2027-01-02)** | केवल Asterisk और helper के लिए; managed IAM में mesh अनावश्यक | peer traffic शून्य; V15 के बाद |
+| V17 | Asterisk/SIP/PBX | **Retire (संस्थापक निर्णय 2027-01-02)**; migrate नहीं | calling stack नहीं चाहिए; Core में ARI उपयोग नहीं मिला | B12f; call recordings/config delete से पहले उपयोग खोजना |
+| V18 | VPS LiveKit (और call recording storage) | **Retire (संस्थापक निर्णय 2027-01-02)**; LiveKit Cloud भी नहीं। Consultation-call feature बंद (`LIVEKIT_URL` खाली, endpoint fail-closed, UI छिपाना) | संस्थापक को calling नहीं चाहिए; `plan/stateless-compute.md:102` इससे superseded | B12f, code cleanup C5; live में call recording मिले तो delete से पहले संस्थापक को दिखाना |
+| V19 | coturn | **Retire (संस्थापक निर्णय 2027-01-02)** | TURN केवल LiveKit के लिए | V18 के साथ |
 | V20 | scraper | **स्थगित** (feature freeze); ज़रूरत हो तो isolated Cloud Run Job, egress में private/metadata deny | 3 GB memory (`scraper/docker-compose.yml:33`) AppSail की 2 GB सीमा से ऊपर; SSRF जोखिम (`scraper/README.md:14-28`) | उपयोग होता है या नहीं (प्रश्न Q6) |
 | V21 | Oracle | **Private Cloud Run LangGraph service + Neon checkpoint**, Cloud Tasks से resume। **अभी अवरुद्ध:** runtime चुनना बाक़ी (licensed Agent Server बनाम custom HTTP runtime), `.../CLOUD-RUN-PORT-REHEARSAL.md:27-38` | लंबा/streaming agent; AppSail कसौटी 4 पर विफल; QuickML केवल inference | प्रश्न Q5 (पुराने threads रखने हैं?) और runtime का अलग निर्णय |
 | V22 | Oracle | **स्थगित/संग्रह**: model R2 में सुरक्षित, Oracle बंद। चालू रखना हो तो Cloud Run CPU service | अपना model QuickML/Gemini से नहीं चलता; SSE + state AppSail कसौटी पर विफल; feature freeze | प्रश्न Q7 (Vishtuti चालू रखना है?) |
@@ -122,7 +128,7 @@ VPS = AWS Lightsail (2 vCPU, 2 GB RAM, 60 GB SSD, प्रति माह $12 
 | Cowork LangGraph | streaming/SSE, checkpoint state | 3, 4 |
 | Vishtuti | SSE, model files (state), RAM सीमा 2 GB पर ही | 2, 3, 4 |
 | scraper | Chromium 3 GB | 2, 4 |
-| LiveKit/coturn/Asterisk | UDP/SIP/RTP | 4 |
+| LiveKit/coturn/Asterisk | retire (UDP/SIP/RTP वैसे भी नहीं चलते) | 4 |
 | migrate, backup | run-to-completion, लंबा | 1, 4 |
 | scheduler tick | यह trigger है, compute नहीं | 8 |
 
@@ -130,10 +136,10 @@ VPS = AWS Lightsail (2 vCPU, 2 GB RAM, 60 GB SSD, प्रति माह $12 
 
 ### 2.4 संस्थापक से तय करवाने योग्य प्रश्न (जो योजना बदलते हैं)
 
+Q1 (LiveKit) और Q2 (Asterisk) संस्थापक ने 2027-01-02 को तय कर दिए (retire); क्रमांक यथावत रखे हैं।
+
 | # | प्रश्न | कौन-सा निर्णय बदलता है |
 |---|---|---|
-| Q1 | LiveKit consultation अभी चाहिए, या पहली paid report सिद्ध होने तक स्थगित? | V18, V19: स्थगित हो तो VPS पर कुछ रखना नहीं; अभी चाहिए तो LiveKit Cloud परीक्षण (तृतीय-पक्ष media के लिए approval) |
-| Q2 | Asterisk/PBX असल में चालू है? | V17, V16, V15: चालू नहीं तो WireGuard और helper के साथ सीधा हटाना |
 | Q3 | Panel-managed domains की live सूची (और हर एक का स्थान) | V04, V06: हर domain का Cloudflare में लक्ष्य |
 | Q4 | Vault का आकार और पुरानी निजी फ़ाइलों की retention | V11: copy समय, R2 लागत, kill/freeze window |
 | Q5 | Cowork के पुराने threads/checkpoints रखने हैं या नए से शुरू? | V21: export/migration बनाम नई शुरुआत |
