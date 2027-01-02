@@ -204,7 +204,9 @@ export async function handleRazorpayWebhook(
       await recordPayment(body.payload?.payment?.entity ?? {});
       await markOrderPaid(body.payload?.order?.entity);
     } else if (event === 'refund.processed' || event === 'payment.refunded') {
-      await handleRazorpayRefund(body.payload as Parameters<typeof handleRazorpayRefund>[0]);
+      const outcome = await handleRazorpayRefund(body.payload as Parameters<typeof handleRazorpayRefund>[0]);
+      // Not recorded yet: fail so the error row is written and the gateway retries (see refund.service.ts).
+      if (outcome === 'unmatched') throw new Error('Refund target not recorded yet; retry later');
     } else if (event.startsWith('subscription.')) {
       await applySubscriptionEvent(event, body.payload?.subscription?.entity ?? {});
     }

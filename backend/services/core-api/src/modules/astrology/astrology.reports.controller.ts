@@ -7,7 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { createReportJob } from '../jobs/jobs.create';
+import { createReportJob, jobRefusalBody } from '../jobs/jobs.create';
 import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
@@ -111,7 +111,7 @@ export class AstrologyReportsController {
           superAdmin: await isReportSuperAdmin(getReportPrincipal(c)),
         });
         // A refused job (payment, tenant, quota) leaves no birth details in history or usage logs.
-        if (!created.ok) return fail(c, created.code, created.message, created.status);
+        if (!created.ok) return c.json(jobRefusalBody(created), created.status as 402);
         record();
         const jobId = created.jobId;
         const dispatched = created.dispatched;

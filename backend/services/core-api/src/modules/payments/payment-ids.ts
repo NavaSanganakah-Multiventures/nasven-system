@@ -36,3 +36,9 @@ export function requireRazorpayId(kind: RazorpayIdKind, value: unknown): string 
   }
   return trimmed;
 }
+
+/** Unique receipt reference for a new Razorpay order (kept here to keep orders.service.ts under the Rule 12 size limit). */
+export function newReceipt(): string {
+  const random = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+  return `rcpt_${Date.now()}_${random}`;
+}

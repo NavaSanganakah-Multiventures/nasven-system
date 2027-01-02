@@ -54,8 +54,11 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
   let seen: { sql: string; params: unknown[] } | null = null;
   const ids = await failStalePendingJobs(async (sql, params = []) => {
     if (/entitlement_returned_at/.test(sql)) return { rows: [], rowCount: 0, command: 'UPDATE' } as any; // unit return: no paid job here
-    seen = { sql, params };
-    return { rows: [{ id: 'a' }, { id: 'b' }], rowCount: 2, command: 'UPDATE' } as any;
+    if (/^SELECT id FROM system_jobs/.test(sql)) {
+      seen = { sql, params };
+      return { rows: [{ id: 'a' }, { id: 'b' }], rowCount: 2, command: 'SELECT' } as any;
+    }
+    return { rows: [{ id: params[1] }], rowCount: 1, command: 'UPDATE' } as any;
   }, 30);
   assert.deepEqual(ids, ['a', 'b']);
   assert.match(seen!.sql, /status = 'PENDING'/);

@@ -18,11 +18,13 @@
  *    same transaction. Lock order is: org quota advisory lock, quota count,
  *    payment rows (blocking SELECT ... FOR UPDATE, razorpay_orders then
  *    zoho_payment_sessions, each by created_at, id), INSERT of a NEW job row.
- *    Other writers take a subset in the same direction: the refund webhook locks
- *    one payment row only; the worker callback, dispatcher and reconciler lock the
- *    job row and then its payment row, but createReportJob never locks an existing
- *    job row, so no lock cycle exists. No unit left => 402. A FAILED job gives its
- *    unit back exactly once (returnReportUnit).
+ *    Other writers never wait on a payment row while holding another one: the
+ *    refund webhook locks one payment row; the worker callback, dispatcher and each
+ *    reconcile sweep step lock ONE job row and then that job's ONE payment row
+ *    (the sweep uses one transaction per job, see jobs.reconcile.ts), and
+ *    createReportJob never locks an existing job row. So no lock cycle exists.
+ *    No unit left => 402 PAYMENT_REQUIRED with error.reason REPORT_UNITS_EXHAUSTED
+ *    (additive). A FAILED job gives its unit back exactly once (returnReportUnit).
  *    A DB-verified superadmin consumes nothing and has NULL entitlement columns.
  *  - The worker/queue is called after COMMIT. A retry is idempotent because the
  *    Cloud Task is named job-<jobId>; a row whose dispatch fails is marked FAILED
@@ -61,12 +63,22 @@ export interface CreateJobDeps {
 
 export type CreateJobResult =
   | { ok: true; jobId: string; orgId: string; payload: Record<string, unknown>; dispatched: boolean }
-  | { ok: false; status: 400 | 401 | 402 | 403 | 413 | 429 | 503; code: string; message: string };
+  | { ok: false; status: 400 | 401 | 402 | 403 | 413 | 429 | 503; code: string; message: string; reason?: string };
 
-const UNITS_EXHAUSTED = 'इस भुगतान की दोनों रिपोर्टें बन चुकी हैं। नई रिपोर्ट के लिए कृपया नया भुगतान करें।';
+const UNITS_EXHAUSTED =
+  'इस भुगतान की दोनों रिपोर्टें बन चुकी हैं। नई रिपोर्ट के लिए कृपया नया भुगतान करें। ' +
+  'Both reports of this payment are used. Please make a new payment for another report.';
+/** Machine-readable detail on the 402 (additive): the buyer paid, but no unit is left. */
+export const REPORT_UNITS_EXHAUSTED = 'REPORT_UNITS_EXHAUSTED';
 
-const fail = (status: 400 | 401 | 402 | 403 | 413 | 429 | 503, code: string, message: string): CreateJobResult => ({
-  status, code, message, ok: false,
+const fail = (status: 400 | 401 | 402 | 403 | 413 | 429 | 503, code: string, message: string, reason?: string): CreateJobResult => ({
+  status, code, message, ok: false, ...(reason ? { reason } : {}),
+});
+
+/** The JSON body of a refused job. `reason` is additive and only set on the exhausted-units 402. */
+export const jobRefusalBody = (r: Extract<CreateJobResult, { ok: false }>) => ({
+  success: false,
+  error: { code: r.code, message: r.message, ...(r.reason ? { reason: r.reason } : {}) },
 });
 
 export const isPaidJobType = (jobType: string) => jobType.startsWith('ASTROLOGY_');
@@ -130,7 +142,7 @@ export async function createReportJob(
   });
   if ('code' in created) {
     const { code, message } = created as { code: string; message: string };
-    return code === 'PAYMENT_REQUIRED' ? fail(402, code, message) : fail(429, code, message);
+    return code === 'PAYMENT_REQUIRED' ? fail(402, code, message, REPORT_UNITS_EXHAUSTED) : fail(429, code, message);
   }
 
   const dispatched = await deps.dispatch({ jobId: created.jobId, orgId, jobType, payload });

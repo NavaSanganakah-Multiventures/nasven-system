@@ -43,7 +43,7 @@ async function main() {
     jobId: s.job, status: 'FAILED', result: {}, outputFileId: null, errorMessage: 'boom', claimToken: s.claim, attempt: 1,
   } as never).catch((e: any) => ({ rejected: e?.code ?? String(e) }));
   const ageOut = (id: string) => w.q(`UPDATE system_jobs SET created_at = CURRENT_TIMESTAMP - INTERVAL '3 hours', lease_expires_at = NULL WHERE id = $1`, [id]);
-  const sweep = () => tx((q: any) => failStalePendingJobs(q, 30));
+  const sweep = () => failStalePendingJobs((sql, params) => w.db.query(sql, params), 30, tx as never);
   const failingDispatch = async (s: { org: string; job: string }) => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () => ({ ok: false, status: 503 })) as never;

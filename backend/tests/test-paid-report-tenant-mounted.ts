@@ -31,13 +31,14 @@ async function main() {
 
   const ids = () => randomUUID();
   const [orgA, orgB, orgC] = [ids(), ids(), ids()];
-  const U = { payer: ids(), peer: ids(), aAdmin: ids(), dAdmin: ids(), unpaid: ids(), multi: ids(), sup: ids(), fakeSup: ids(), lone: ids() };
+  const U = { payer: ids(), peer: ids(), aAdmin: ids(), dAdmin: ids(), unpaid: ids(), spent: ids(), multi: ids(), sup: ids(), fakeSup: ids(), lone: ids() };
   const members: Member[] = [
     { org: orgA, user: U.aAdmin, role: 'ADMIN', active: true },
     { org: orgA, user: U.peer, role: 'MEMBER', active: true }, // first member of org A
     { org: orgB, user: U.payer, role: 'MEMBER', active: true },
     { org: orgB, user: U.peer, role: 'MEMBER', active: true },
     { org: orgB, user: U.unpaid, role: 'MEMBER', active: true },
+    { org: orgB, user: U.spent, role: 'MEMBER', active: true },
     { org: DEFAULT_ORG, user: U.dAdmin, role: 'ADMIN', active: true },
     { org: orgA, user: U.multi, role: 'MEMBER', active: true },
     { org: orgB, user: U.multi, role: 'MEMBER', active: true },
@@ -45,7 +46,8 @@ async function main() {
     { org: orgC, user: U.fakeSup, role: 'MEMBER', active: true },
   ];
   const superDb = new Set([U.sup]);
-  const paid = new Set([U.payer, U.multi, U.peer, U.lone, U.fakeSup]);
+  const paid = new Set([U.payer, U.multi, U.peer, U.lone, U.fakeSup, U.spent]);
+  const spent = new Set([U.spent]); // paid, but both report units used
   const keys = new Map<string, string>(); // api key hash -> user
   const jobs: any[] = [];
   const media: any[] = [];
@@ -77,8 +79,8 @@ async function main() {
     if (q.includes('FROM astrology_plans')) return { rows: [] };
     if (q.includes('FROM astrology_api_usage')) return { rows: [{ count: '0' }] };
     if (q.includes('FROM payment_products')) return { rows: [{ x: 1 }] };
-    if (q.includes('FROM razorpay_orders')) return { rows: paid.has(p[0]) ? [{ id: 'o' }] : [] };
-    if (q.startsWith('UPDATE razorpay_orders') && q.includes('+ 1')) return { rows: [{ id: 'o' }] };
+    if (q.includes('FROM razorpay_orders')) return { rows: paid.has(p[0]) ? [{ id: spent.has(p[0]) ? 'spent' : 'o', created_at: new Date() }] : [] };
+    if (q.startsWith('UPDATE razorpay_orders') && q.includes('+ 1')) return { rows: p[0] === 'spent' ? [] : [{ id: 'o' }] };
     if (q.includes('INSERT INTO system_jobs')) {
       const job = { id: ids(), org_id: p[0], job_type: p[1], payload: JSON.parse(p[2]), status: 'PENDING', result: {} };
       jobs.push(job);
@@ -145,6 +147,18 @@ async function main() {
     paid.add(U.payer);
     assert.equal(jobs.length, before);
     pass('unpaid and refunded payer refused with 402, no job');
+
+    // 3b. Paid but both units used: still 402 PAYMENT_REQUIRED, plus an additive machine-readable reason.
+    const exhausted = await exportPdf(bearer(U.spent, orgB));
+    assert.equal(exhausted.status, 402);
+    const exBody = await body(exhausted);
+    assert.equal(exBody.success, false);
+    assert.equal(exBody.error.code, 'PAYMENT_REQUIRED', 'code unchanged');
+    assert.equal(exBody.error.reason, 'REPORT_UNITS_EXHAUSTED');
+    assert.ok(/[a-z]/.test(exBody.error.message) && /[\u0900-\u097F]/.test(exBody.error.message), 'message has Hindi and English');
+    assert.equal(jobs.length, before);
+    assert.equal((await body(await exportPdf(bearer(U.unpaid, orgB)))).error.reason, undefined, 'never paid: no reason');
+    pass('exhausted units: 402 PAYMENT_REQUIRED + reason REPORT_UNITS_EXHAUSTED; never paid has no reason');
 
     // 4. Token org the user is not a member of / revoked membership.
     r = await exportPdf(bearer(U.payer, orgA));

@@ -119,7 +119,9 @@ export async function handleZohoWebhook(
         });
       }
     } else if (eventType === 'refund.succeeded' || eventType === 'payment.refunded') {
-      await handleZohoRefund(body.event_data as Parameters<typeof handleZohoRefund>[0]);
+      const outcome = await handleZohoRefund(body.event_data as Parameters<typeof handleZohoRefund>[0]);
+      // Not recorded yet: fail so the error row is written and the gateway retries (see refund.service.ts).
+      if (outcome === 'unmatched') throw new Error('Refund target not recorded yet; retry later');
     } else if (eventType === 'payment.failed' && sessionId) {
       await db.query(
         `UPDATE zoho_payment_sessions SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP

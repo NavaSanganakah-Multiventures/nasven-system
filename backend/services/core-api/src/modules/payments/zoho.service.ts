@@ -8,7 +8,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { activateZohoPlan } from './zoho.plan-activation';
 import { recordBillingReceipt } from './billing-receipt';
-import { DEFAULT_REPORT_UNITS as DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
+import { DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
 import { verifyZohoCallbackSignature, zohoConfigured, zohoPayments } from './zoho.client';
 
 export interface ZohoCreatedSession {
@@ -39,7 +39,8 @@ async function provisionZohoSession(params: {
   description: string;
   amountPaise: number;
   currency: string;
-  notes?: Record<string, unknown>; reportUnits?: number;
+  notes?: Record<string, unknown>;
+  reportUnits?: number;
   metaData: Array<{ key: string; value: string }>;
 }): Promise<ZohoCreatedSession> {
   const referenceNumber = newRef(params.kind === 'plan' ? 'zsub' : 'zord');
@@ -57,7 +58,8 @@ async function provisionZohoSession(params: {
       params.amountPaise,
       params.currency,
       referenceNumber,
-      JSON.stringify(params.notes ?? {}), params.reportUnits ?? DEFAULT_REPORT_UNITS,
+      JSON.stringify(params.notes ?? {}),
+      params.reportUnits ?? DEFAULT_REPORT_UNITS,
     ]
   );
   const rowId = inserted.rows[0].id;

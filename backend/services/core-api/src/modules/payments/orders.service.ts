@@ -10,7 +10,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
-import { requireRazorpayId } from './payment-ids';
+import { newReceipt, requireRazorpayId } from './payment-ids';
 import { paymentCoversOrder } from './payment-amount';
 import { recordBillingReceipt } from './billing-receipt';
 import { DEFAULT_REPORT_UNITS, reportUnitsFromNotes } from './entitlement.units';
@@ -45,11 +45,6 @@ export interface CreatedOrder {
   currency: string;
   keyId: string;
   productName: string;
-}
-
-function newReceipt(): string {
-  const random = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
-  return `rcpt_${Date.now()}_${random}`;
 }
 
 /** Razorpay's per-order ceiling, in paise. */
@@ -124,13 +119,20 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
   } catch (error) {
     // Do not leave a CREATED row behind when Razorpay refused the order.
     await db
-      .query(`UPDATE razorpay_orders SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [orderRef])
+      .query(
+        `UPDATE razorpay_orders
+            SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1`,
+        [orderRef]
+      )
       .catch(() => undefined);
     throw error;
   }
 
   await db.query(
-    `UPDATE razorpay_orders SET razorpay_order_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+    `UPDATE razorpay_orders
+        SET razorpay_order_id = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1`,
     [orderRef, remote.id]
   );
 

@@ -18,11 +18,20 @@
  *  - The UPDATE locks one payment row only (see the lock order in jobs.create.ts).
  *  - Only the report entitlement is revoked. Plan subscriptions are not changed.
  *  - The payment/order row is resolved through the payload's order_id/payment_id
- *    (never a user-supplied id). Unknown payments are ignored.
+ *    (never a user-supplied id). A known order/session id without a row belongs to
+ *    another product (our rows exist before checkout) and is ignored with a warning.
+ *    A refund that carries ONLY a payment id nobody has recorded yet may have
+ *    overtaken the paid event: it is 'unmatched', the webhook throws, and the
+ *    existing error-and-retry path reprocesses it.
+ *  - Revocation needs ONE payload that shows the full amount: the cumulative
+ *    payment.amount_refunded (Razorpay) / payment.refunded_amount (Zoho) or a
+ *    single refund covering the price. If a partial refund arrives without the
+ *    cumulative figure, it is logged ('refund_partial_unverifiable') for review.
  */
 import { db } from '../../core/db/pool';
 
-export type RefundOutcome = 'revoked' | 'partial' | 'ignored';
+/** 'unmatched': only a payment id was given and no row carries it yet; the webhook must fail so the gateway retries. */
+export type RefundOutcome = 'revoked' | 'partial' | 'ignored' | 'unmatched';
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -51,16 +60,22 @@ export async function handleRazorpayRefund(
     );
     gatewayOrderId = String(known.rows[0]?.razorpay_order_id ?? '');
   }
-  if (!gatewayOrderId) return 'ignored';
+  if (!gatewayOrderId) return paymentId ? 'unmatched' : 'ignored';
   const found = await db.query(
     'SELECT id, amount_paise FROM razorpay_orders WHERE razorpay_order_id = $1 LIMIT 1',
     [gatewayOrderId]
   );
   const order = found.rows[0];
-  if (!order) return 'ignored';
+  if (!order) {
+    console.warn('[REFUND] razorpay refund for an order we do not hold: ignored');
+    return 'ignored';
+  }
   const refunded = Math.max(num(pay.amount_refunded), num(refund.amount));
   const full = pay.status === 'refunded' || (refunded > 0 && refunded >= Number(order.amount_paise));
-  if (!full) return 'partial';
+  if (!full) {
+    if (pay.amount_refunded === undefined) console.warn('[REFUND] refund_partial_unverifiable: razorpay payload has no cumulative amount_refunded');
+    return 'partial';
+  }
   await revoke('razorpay_orders', String(order.id));
   return 'revoked';
 }
@@ -80,12 +95,19 @@ export async function handleZohoRefund(
     [sessionId, paymentId]
   );
   const session = found.rows[0];
-  if (!session) return 'ignored';
+  if (!session) {
+    if (!sessionId) return 'unmatched';
+    console.warn('[REFUND] zoho refund for a session we do not hold: ignored');
+    return 'ignored';
+  }
   const refundedInr = Math.max(num(pay.refunded_amount), num(refund.amount));
   const full =
     String(pay.status ?? '').toLowerCase() === 'refunded' ||
     (refundedInr > 0 && refundedInr + 0.01 >= Number(session.amount_paise) / 100);
-  if (!full) return 'partial';
+  if (!full) {
+    if (pay.refunded_amount === undefined) console.warn('[REFUND] refund_partial_unverifiable: zoho payload has no cumulative refunded_amount');
+    return 'partial';
+  }
   await revoke('zoho_payment_sessions', String(session.id));
   return 'revoked';
 }

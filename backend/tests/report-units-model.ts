@@ -156,10 +156,15 @@ export class World {
       Object.assign(j, { status: 'FAILED', error_message: p[1] });
       return rows([{ id: j.id }]);
     }
+    if (q.startsWith('SELECT id FROM system_jobs WHERE status = \'PENDING\'')) {
+      return rows([...this.jobs.values()].filter((j) => j.status === 'PENDING' && j.stale).map((j) => ({ id: j.id })));
+    }
     if (q.startsWith("UPDATE system_jobs SET status = 'FAILED', error_message = 'Job did not complete")) {
-      const hit = [...this.jobs.values()].filter((j) => j.status === 'PENDING' && j.stale);
-      for (const j of hit) Object.assign(j, { status: 'FAILED', claim_token: null, attempt: j.attempt + 1 });
-      return rows(hit.map((j) => ({ id: j.id })));
+      if (!q.includes('WHERE id = $2')) throw new Error('the sweep must fail one job per statement');
+      const j = this.jobs.get(String(p[1]));
+      if (!j || j.status !== 'PENDING' || !j.stale) return rows([]);
+      Object.assign(j, { status: 'FAILED', claim_token: null, attempt: j.attempt + 1 });
+      return rows([{ id: j.id }]);
     }
     if (q.startsWith('INSERT INTO media_files')) {
       const id = randomUUID();

@@ -532,6 +532,11 @@ jobs:
           npx tsx backend/tests/test-job-create-mounted.ts
           npx tsx backend/tests/test-job-fencing.ts
           npx tsx backend/tests/test-job-callback-auth.ts
+          npx tsx backend/tests/test-report-units-create.ts
+          npx tsx backend/tests/test-report-units-return.ts
+          npx tsx backend/tests/test-report-units-refund.ts
+          npx tsx backend/tests/test-report-units-verify-guard.ts
+          npx tsx backend/tests/test-report-units-review-fixes.ts
 
       - name: Execute Deep Report Access Suite
         env:
@@ -898,3 +903,4 @@ jobs:
           npx tsx backend/tests/test-report-units-pg.ts
           npx tsx backend/tests/test-report-units-pg-webhooks.ts
           npx tsx backend/tests/test-report-units-pg-return.ts
+          npx tsx backend/tests/test-report-units-pg-sweep.ts
