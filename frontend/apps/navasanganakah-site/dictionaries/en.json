@@ -51,7 +51,7 @@
       },
       "cloud": {
         "title": "Sovereign Multi-Tenant Infrastructure",
-        "description": "Node.js 22 (Hono) + Python FastAPI compute pipeline, Neon PostgreSQL and OIDC PKCE SSO — multi-tenant by construction."
+        "description": "Node.js 22 (Hono) + Python FastAPI compute pipeline, Managed PostgreSQL and OIDC PKCE SSO — multi-tenant by construction."
       },
       "product": {
         "title": "Deterministic Ephemeris Engines",
@@ -138,7 +138,7 @@
   "products": {
     "badge": "Our own products",
     "title": "Software we build, run and host ourselves",
-    "description": "These are not client demos. Each one runs in production on our own infrastructure — Cloudflare Workers frontends, our Docker VPS API and Neon PostgreSQL. We build products first; engagements follow the same sovereign stack.",
+    "description": "These are not client demos. Each one runs in production on our own infrastructure — edge-delivered frontends, our containerized VPS API and managed PostgreSQL. We build products first; engagements follow the same sovereign stack.",
     "items": [
       {
         "name": "Nasven Astrology",

@@ -110,7 +110,7 @@ const PRIVACY: LegalDocument = {
     {
       heading: '9. Third parties we use',
       body: [
-        'Cloudflare for edge delivery and DDoS protection; Neon for PostgreSQL hosting; our own servers in India for application runtime; payment providers (Razorpay and Zoho) for collections; Google Gemini and Cloudflare Workers AI for AI features you choose to use; and email/SMTP delivery providers for transactional mail.',
+        'Edge delivery and DDoS protection providers; managed PostgreSQL hosting providers; our own servers in India for application runtime; authorized payment gateway providers for collections; external AI inference providers for AI features you choose to use; and email/SMTP delivery providers for transactional mail.',
         'Each processor is bound to use the data only for the purpose we specify.'
       ]
     },
@@ -274,7 +274,7 @@ export const OFFLINE_APP_PRIVACY: LegalDocument = {
     {
       heading: '1. Which app this covers',
       body: [
-        'This policy covers the NASVEN Jyotish offline Android application (package com.nasven.astrology.offline), distributed through the Google Play Store and as a signed APK.',
+        'This policy covers the NASVEN Jyotish offline Android application (package com.nasven.astrology.offline), distributed through official Android app stores and as a signed APK.',
         'It is written separately from our website and platform Privacy Policy because the app works without a network and we do not operate any server for it. Where this document is silent, the general Privacy Policy applies.'
       ]
     },
@@ -375,7 +375,7 @@ const COOKIE_POLICY: LegalDocument = {
     {
       heading: '3. Essential network cookies',
       body: [
-        'Our delivery network (Cloudflare) may set strictly-necessary cookies for security and load balancing. We do not set advertising cookies and we do not run third-party trackers on this website.'
+        'Our delivery network may set strictly-necessary cookies for security and load balancing. We do not set advertising cookies and we do not run third-party trackers on this website.'
       ]
     },
     {

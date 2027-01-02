@@ -33,6 +33,10 @@ export const privacy: LegalDoc = {
           en: 'Usage data: pages visited, the browser and device you use, approximate location from your IP address, and error logs. Support data: the messages you send us and our replies.',
           hi: 'उपयोग डेटा: देखे गए पृष्ठ, आपका ब्राउज़र व डिवाइस, IP पते से अनुमानित स्थान और त्रुटि लॉग। सहायता डेटा: आपके संदेश और हमारे उत्तर।',
         },
+        {
+          en: 'Public inquiry form: your name, email address, optional organization name, message, and minimal hashed request metadata (such as IP/user-agent) used strictly to prevent abuse and reply to your inquiry. You may request deletion anytime by emailing info@navasanganakah.com.',
+          hi: 'पब्लिक संपर्क फ़ॉर्म: आपका नाम, ईमेल पता, वैकल्पिक संस्था/कंपनी नाम, संदेश और दुरुपयोग रोकने के लिए सीमित हैश्ड अनुरोध मेटाडेटा (जैसे IP/user-agent)। आप info@navasanganakah.com पर ईमेल करके कभी भी अपने डेटा को हटाने का अनुरोध कर सकते हैं।',
+        },
       ],
     },
     {

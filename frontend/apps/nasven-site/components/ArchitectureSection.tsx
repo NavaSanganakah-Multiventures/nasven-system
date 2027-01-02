@@ -32,28 +32,28 @@ export function ArchitectureSection() {
   }> = {
     edge: {
       title: 'Sovereign Architecture Overview',
-      subtitle: 'Production stack: Cloudflare Workers + Docker VPS + Neon PostgreSQL',
-      description: 'What runs in production today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel.',
+      subtitle: 'Production stack: Edge Frontend + Containerized VPS API + PostgreSQL',
+      description: 'What runs in production today: every frontend is delivered via a global edge runtime; the API and heavy worker run as Docker containers on our own Linux VPS in India behind a reverse proxy and encrypted tunnel.',
       details: [
-        'Today: frontends on Cloudflare Workers (OpenNext), API on our own VPS via Docker Compose',
-        'Today: TLS termination and routing by Caddy on our own VPS; public traffic enters via Cloudflare Tunnel',
-        'Edge delivery by Cloudflare; origin shielded behind the Tunnel — no public origin ports for the API'
+        'Today: edge-delivered frontends, API on our own VPS via Docker Compose',
+        'Today: TLS termination and routing by reverse proxy on our own VPS; public traffic enters via encrypted tunnel',
+        'Edge delivery shields the origin behind the tunnel — no public origin ports for the API'
       ],
       tag: 'Compute Layer',
-      metric: 'Workers frontend · Docker API · Neon PG',
+      metric: 'Edge frontend · Docker API · PostgreSQL',
       status: 'LIVE'
     },
     d1: {
-      title: 'Managed PostgreSQL (Neon)',
+      title: 'Managed PostgreSQL',
       subtitle: 'One PostgreSQL database — same SQL everywhere',
-      description: 'Production data lives in a single managed PostgreSQL database (Neon), reached through a portable adapter with parameterized queries. The same SQL and additive migrations run locally and in production.',
+      description: 'Production data lives in a single managed PostgreSQL database, reached through a portable adapter with parameterized queries. The same SQL and additive migrations run locally and in production.',
       details: [
         'All queries parameterized ($1 placeholders); no dialect lock-in',
         'Additive numbered migrations with checksum drift verification in CI',
         'Org-scoped B-tree indexes on operational tables for bounded lookups'
       ],
       tag: 'Database Layer',
-      metric: 'PostgreSQL (Neon, single database)',
+      metric: 'PostgreSQL (single database)',
       status: 'LIVE'
     },
     durable: {
@@ -119,8 +119,8 @@ export function ArchitectureSection() {
           {/* Navigation selectors (4 cols) */}
           <div className="lg:col-span-4 flex flex-col gap-2.5">
             {[
-              { id: 'edge', title: 'Cloudflare Workers + VPS API', icon: Server, badge: 'Compute' },
-              { id: 'd1', title: 'Managed PostgreSQL (Neon)', icon: Database, badge: 'Relational' },
+              { id: 'edge', title: 'Edge Frontend + VPS API', icon: Server, badge: 'Compute' },
+              { id: 'd1', title: 'Managed PostgreSQL', icon: Database, badge: 'Relational' },
               { id: 'durable', title: 'Stateful Real-Time Actors', icon: Radio, badge: 'Real-time' },
               { id: 'sso', title: 'Unified Nasven SSO Gate', icon: Lock, badge: 'Identity' }
             ].map((tab) => {

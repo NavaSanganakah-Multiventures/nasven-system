@@ -69,23 +69,25 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
     setContactError('');
 
     try {
-      // Real endpoint: the core API public inquiry (same wiring as
-      // nasven-site). The previous relative /api/contact route does not
-      // exist in this repo and 404'd in production (audit 2026-12-13).
-      const res = await fetch('https://api.nasven.com/api/v1/public/inquiry', {
+      const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'https://api.nasven.com';
+      const res = await fetch(`${apiBase}/api/v1/public/inquiry`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: contactName.trim(),
           email: contactEmail.trim(),
-          organization: contactOrganization.trim(),
+          organization: contactOrganization.trim().slice(0, 150),
           subject: 'Website contact — navasanganakah.com',
           message: contactMessage.trim(),
         }),
       });
-      const data = await res.json().catch(() => ({})) as { success?: boolean; error?: { message?: string } | string };
+      const data = await res.json().catch(() => null) as {
+        success?: boolean;
+        data?: { id?: string };
+        error?: { message?: string } | string;
+      } | null;
 
-      if (res.ok && data.success !== false) {
+      if (res.ok && data?.success === true && Boolean(data?.data?.id)) {
         setContactStatus('success');
         setContactName('');
         setContactEmail('');
@@ -94,7 +96,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
         setTimeout(() => setContactStatus('idle'), 3500);
       } else {
         setContactError(
-          (typeof data.error === 'object' ? data.error?.message : data.error) || dict.contact.err_msg || ''
+          (typeof data?.error === 'object' ? data?.error?.message : data?.error) || dict.contact.err_msg || ''
         );
         setContactStatus('error');
       }
@@ -632,11 +634,13 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
           <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
             {lang === 'hi' ? 'लाइव प्लेटफ़ॉर्म — अभी आज़माएँ' : 'Live Platform — Try It Now'}
           </Badge>
-          <h2 className="font-serif text-4xl font-bold mb-4">{dict.ai_demo.title}</h2>
+          <h2 className="font-serif text-4xl font-bold mb-4">
+            {lang === 'hi' ? 'लाइव गणना प्लेटफ़ॉर्म' : 'Live Computational Platform'}
+          </h2>
           <p className="text-muted-foreground mb-10">
             {lang === 'hi'
-              ? 'हमारे AI और खगोलीय गणना टूल्स प्रोडक्शन में आपके साइन-इन खाते के अंदर चलते हैं। सीधे लाइव प्लेटफ़ॉर्म पर जाएँ।'
-              : 'Our AI and computational astronomy tools run in production inside your signed-in account. Open the live platform directly.'}
+              ? 'हमारे निर्धारणात्मक खगोलीय गणना और पंचांग/कुंडली टूल्स लाइव प्रोडक्शन में उपलब्ध हैं। उन्नत AI और रिपोर्ट सुविधाएँ क्रमिक रूप से जोड़ी जा रही हैं।'
+              : 'Our deterministic astronomical computation, panchang, and kundli tools are live in production. Enhanced AI and deep-report capabilities are being rolled out progressively.'}
           </p>
 
           <div className="glass p-8 rounded-3xl border border-line text-center shadow-2xl">
@@ -795,7 +799,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
                     rel="noopener noreferrer" 
                     className="text-sm text-primary hover:underline inline-flex items-center gap-1 mt-1"
                   >
-                    <span>Get Directions on Google Maps</span>
+                    <span>{lang === 'hi' ? 'मैप पर दिशा-निर्देश देखें' : 'Get Directions on Map'}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -856,16 +860,17 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label htmlFor="contact-organization" className="text-sm font-medium">
                   {lang === 'hi' ? 'संस्था / कंपनी (वैकल्पिक)' : 'Organization (optional)'}
                 </label>
                 <Input
+                  id="contact-organization"
                   placeholder={lang === 'hi' ? 'कंपनी या संस्था का नाम' : 'Company or institution name'}
                   className="bg-background/50 h-11"
                   value={contactOrganization}
                   onChange={(e) => setContactOrganization(e.target.value)}
                   autoComplete="organization"
-                  maxLength={160}
+                  maxLength={150}
                 />
               </div>
               <div className="space-y-2">
