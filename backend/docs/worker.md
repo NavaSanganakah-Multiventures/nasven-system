@@ -11,8 +11,9 @@
 ## 1. Architectural Pipeline
 1. **Zero Node.js Event Loop Blocking:** Node.js Core API offloads all CPU-heavy tasks (PDF rendering, OCR extraction, bulk CSV/Excel ingestion, deep Vedic calculations) to the Python 3.11+ FastAPI Heavy Worker.
 2. **Atomic Dispatch (`POST /api/v1/jobs/dispatch`):**
-   - Node.js inserts the initial job record into PostgreSQL `system_jobs` (`status: 'PENDING'`).
-   - Node.js fires an asynchronous, non-blocking HTTP request to the Python FastAPI worker (`POST http://127.0.0.1:8000/internal/jobs/dispatch`).
+   - Every producer (this route and the paid `POST /api/v1/astrology/reports/deep`) calls the one shared `createReportJob()` (`modules/jobs/jobs.create.ts`). It verifies payment for `ASTROLOGY_*` types (`requireDeepReportAccess`), resolves the caller's tenant (`resolveReportTenant`), sets `ownerUserId` from the verified caller and forces `isPublicReport: false` (client owner/public flags in any spelling are dropped), then counts the quota and inserts the PostgreSQL `system_jobs` row (`status: 'PENDING'`) in ONE transaction behind `pg_advisory_xact_lock` per organization, so concurrent requests cannot exceed a limit. `grep 'INSERT INTO system_jobs' backend/services/core-api/src` must show only `jobs.create.ts`.
+   - The generic route accepts only the normalised allowlist `PDF_INVOICE`, `PDF_REPORT`, `BULK_IMPORT`, `OCR_EXTRACT` (NFKC, trimmed, case-folded). Astrology/paid types in any spelling answer `400 VALIDATION_FAILED`; even if that list regressed, `createReportJob()` still demands payment for them.
+   - After COMMIT, Node.js fires an asynchronous, non-blocking HTTP request to the Python FastAPI worker (`POST http://127.0.0.1:8000/internal/jobs/dispatch`).
    - Node.js returns `HTTP 202 Accepted` immediately with the unique `jobId` and `statusEndpoint`.
 3. **Background Execution:**
    - The Python FastAPI worker validates `X-Internal-Secret` and adds the task to `BackgroundTasks`.
@@ -21,7 +22,7 @@
    - Upon task completion or failure, the Python worker sends a authenticated callback to Node.js Core API.
    - Node.js updates PostgreSQL `system_jobs` to `status: 'COMPLETED'` or `FAILED`, recording `result`, `output_file_id`, and `error_message`.
 5. **Live Polling & Inspection (`GET /api/v1/jobs/:job_id` & `GET /api/v1/jobs`):**
-   - Authorized clients can poll job progress or list past jobs for their tenant organization.
+   - A job belongs to its owner (`payload.ownerUserId`), not to the organization. Only the owner (an active member of the job's organization) can list or read it; a same-org peer, another org, a revoked member, a token without an organization and legacy ownerless jobs get `404` (status) or an empty list. The one exception is a DB-verified superadmin. Responses are a minimal DTO without payload, result, error text or birth data.
 
 ---
 
@@ -67,38 +68,26 @@ curl -X GET https://api.nasven.com/api/v1/jobs/f47ac10b-58cc-4372-a567-0e02b2c3d
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-**Success Response (HTTP 200 OK):**
+**Success Response (HTTP 200 OK):** minimal DTO (owner only; `404` for anyone else)
 ```json
 {
   "success": true,
   "data": {
     "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-    "org_id": "0df0c883-9336-4d2c-8069-42b7cf53f18b",
-    "job_type": "PDF_INVOICE",
+    "type": "PDF_INVOICE",
     "status": "COMPLETED",
-    "output_file_id": null,
-    "payload": {
-      "invoiceId": "INV-2026-0001",
-      "customerName": "Shri Ram Infotech Solutions",
-      "totalAmount": 70800.00
-    },
-    "result": {
-      "file_path": "/var/nasven/storage/private/invoices/invoice_INV-2026-0001_1762412891.pdf",
-      "file_name": "invoice_INV-2026-0001_1762412891.pdf",
-      "file_size": 2840,
-      "invoice_id": "INV-2026-0001",
-      "customer_name": "Shri Ram Infotech Solutions"
-    },
-    "error_message": null,
-    "created_at": "2026-11-06T02:28:11.000Z",
-    "updated_at": "2026-11-06T02:28:12.000Z"
+    "createdAt": "2026-11-06T02:28:11.000Z",
+    "updatedAt": "2026-11-06T02:28:12.000Z",
+    "outputFileId": null
   }
 }
 ```
 
+`outputFileId` is returned only to the job's owner (a superadmin viewing another user's job gets `null`). `payload`, `result`, `error_message` and `org_id` are no longer returned. Download via the storage routes.
+
 ---
 
-### 2.3 List Organization Jobs (`GET /api/v1/jobs`)
+### 2.3 List My Jobs (`GET /api/v1/jobs`)
 
 **cURL Request:**
 ```bash
@@ -106,7 +95,7 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-**Success Response (HTTP 200 OK):**
+**Success Response (HTTP 200 OK):** the caller's own jobs (up to 50; a superadmin sees up to 100 of all jobs), same DTO as 2.2
 ```json
 {
   "success": true,
@@ -114,14 +103,17 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
   "data": [
     {
       "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-      "org_id": "0df0c883-9336-4d2c-8069-42b7cf53f18b",
-      "job_type": "PDF_INVOICE",
+      "type": "PDF_INVOICE",
       "status": "COMPLETED",
-      "created_at": "2026-11-06T02:28:11.000Z"
+      "createdAt": "2026-11-06T02:28:11.000Z",
+      "updatedAt": "2026-11-06T02:28:12.000Z",
+      "outputFileId": null
     }
   ]
 }
 ```
+
+**API change classification (Rule 27):** routes and methods are unchanged, but the response of `GET /api/v1/jobs` and `GET /api/v1/jobs/:job_id` loses `payload`, `result`, `error_message`, `org_id` and renames `job_type`/`created_at`/`output_file_id` to `type`/`createdAt`/`outputFileId`, and peers in the same organization no longer see each other's jobs. This is a security fix for PII exposure (birth details and private report links). No consumer of these routes exists in this repository (frontend, mobile, SDK). By the Rule 27 table this is response-semantics change, so the PR needs a Director decision on the classification; it is not claimed as `compatible` or `internal` here.
 
 ---
 
@@ -168,7 +160,7 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 
 The internal callback retains its request/response format and authentication.
 It locks the existing system_jobs row and transactionally registers media and
-updates the result. Unknown jobs cannot create orphan media. Duplicate or late
+updates the result. Unknown jobs cannot create orphan media. An `outputFileId` from the worker is accepted only when that media row is in the job's organization and uploaded by the job's `ownerUserId`. Duplicate or late
 callbacks after COMPLETED return the original record; a FAILED job can still
 reconcile a later successful completion. A failed database write rolls back
 the new media row. Output-file references must belong to the job organization;
