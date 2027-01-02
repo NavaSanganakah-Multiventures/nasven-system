@@ -51,6 +51,7 @@
    gcloud services list --enabled --filter="name:(cloudtasks OR cloudscheduler OR monitoring)"
    ```
 2. **VPS पर (private operator पहुँच, provider console या SSH; output सार्वजनिक जगह न चिपकाएँ):**
+   तैयार read-only script: `infrastructure/scripts/vps-readonly-inventory.sh` (`curl -fsSL` से उतारें, `less` से पढ़ें, फिर `bash vps-inv.sh > b0.txt 2>&1`; `b0.txt` को स्वयं पढ़कर ही निजी chat में चिपकाएँ, GitHub issue/PR/workflow में कभी नहीं; पूरे निर्देश script के header में हैं)। नीचे के commands हाथ से चलाने का विकल्प हैं।
    ```bash
    systemctl list-units --type=service --state=running --no-pager
    systemctl list-timers --all --no-pager
