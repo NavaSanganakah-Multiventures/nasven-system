@@ -362,6 +362,11 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-scheduler-endpoints.ts
 
+      - name: Execute Scheduler Auth Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-scheduler-auth.ts
+
       # Heavy-worker dispatch must retry a transient failure and mark a job
       # FAILED when the worker never accepts it.
       - name: Execute Job Dispatch Reliability Suite
@@ -850,3 +855,9 @@ jobs:
           NODE_ENV: test
           DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
         run: npx tsx backend/tests/test-job-quota-concurrency.ts
+
+      - name: Verify scheduler reconcile scope (real PostgreSQL semantics)
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://nasven_ci@127.0.0.1:5432/nasven_quota
+        run: npx tsx backend/tests/test-job-reconcile-scope.ts
