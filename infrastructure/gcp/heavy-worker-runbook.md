@@ -54,29 +54,46 @@ Update the status to `Deployed` only after section 4 passes for that environment
 
 Order matters. Run only what is approved.
 
-1. Review the plan. Read-only, changes nothing:
+Interface (shared with #978): `bash infrastructure/gcp/bootstrap.sh --component core|worker|scheduler --env staging|production [plan|apply]`. `plan` is the default and changes nothing; `apply` must be typed. The old form without `--component` and `--env` exits with the usage text and calls nothing. Each run covers one component in one environment. IAM before and after, rollback and verification: `infrastructure/gcp/iam-before-after.md`.
+
+1. Review the plan. Read-only, changes nothing (it also prints `STALE:` lines for old WIF bindings and project-wide roles that must be removed by the approved steps in `iam-before-after.md`):
 
    ```bash
-   bash infrastructure/gcp/bootstrap.sh
+   bash infrastructure/gcp/bootstrap.sh --component core --env staging
+   bash infrastructure/gcp/bootstrap.sh --component worker --env staging
    ```
 
 2. **[FOUNDER APPROVAL]** Enable the Cloud Tasks API. This is the only API change and it is off by default:
 
    ```bash
-   ENABLE_CLOUD_TASKS_API=1 bash infrastructure/gcp/bootstrap.sh apply
+   ENABLE_CLOUD_TASKS_API=1 bash infrastructure/gcp/bootstrap.sh --component worker --env staging apply
    ```
 
    Without the flag, `apply` skips it. The queue cannot be created until the API is on.
 
-3. **[FOUNDER APPROVAL]** Create accounts, queue and IAM. `apply` also widens the WIF provider condition so `deploy-heavy-worker-cloud-run.yml@refs/heads/main` may authenticate. Show the diff of the condition to the founder first:
+3. **[FOUNDER APPROVAL]** Create accounts, queue and IAM. `apply` also updates the WIF provider (mapping `attribute.deploy_scope`, condition below). Show the printed condition to the founder first (`python3 infrastructure/gcp/wif_policy.py condition`):
 
    ```bash
-   bash infrastructure/gcp/bootstrap.sh apply
+   bash infrastructure/gcp/bootstrap.sh --component worker --env staging apply
    ```
 
-   What it creates for each environment: the two worker accounts, WIF binding for the worker deployer (GitHub environment `staging` or `production`), Artifact Registry writer and `serviceAccountUser` for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token), and `roles/run.invoker` on the worker service for the Core runtime account. The worker deployer does **not** get `roles/run.admin` or `roles/run.developer`: both contain `run.routes.invoke`, and `run.admin` also has `run.services.setIamPolicy` and delete. It gets the custom role `nasvenHeavyWorkerDeployer` (service get/create/update/getIamPolicy, revisions, configurations, routes get/list, operations get/list) bound with the condition `resource.name == 'projects/_/locations/asia-south1/services/<worker service>'`, so it can deploy that one service and nothing else. It cannot edit IAM policies, so `roles/run.invoker` on the worker service for the deployer (needed by the smoke test) is granted here in `bootstrap.sh` after the first deploy, not by the workflow. Core's own deployers still hold project-wide `run.admin` and `run.invoker` (Core setup, unchanged); that is a standing risk recorded for the production environment reviewer. **Unverified:** whether Cloud Run accepts the `resource.name` condition when the service is created. Try staging first. If the first deploy fails with a permission error, create the service once by hand as the founder with the same flags as the workflow, then deploy through the workflow; do not widen the role to `run.admin`. The image runs as root by default (VPS bind mount unchanged); the workflow builds it with `--build-arg WORKER_USER=nasven` for Cloud Run.
+   WIF: the provider accepts only repository id `1438677555`, owner id `287885080`, `ref == refs/heads/main`, `event_name == workflow_dispatch`, `workflow_ref` in the three deploy/secrets workflows at `refs/heads/main`, an `environment` claim, and a `deploy_scope` (`<workflow file>:<environment>`) from the fixed list. The worker deployer is bound to `deploy-heavy-worker-cloud-run.yml:<env>` only, so a Core deploy job in the same GitHub environment cannot become the worker deployer, and the worker job cannot become the Core deployer. No service account keys.
 
-4. `run.invoker` on the worker (for the Core runtime account and for the worker deployer) can only be granted after the service exists. The first deploy therefore stops at the step "Verify the service is private and the deployer may invoke it" with an explanation. Run `apply` again, then run the workflow again. The `note:` line for that service no longer appears.
+   What it creates for the environment: the two worker accounts, the WIF binding above, Artifact Registry writer and `serviceAccountUser` (on the worker runtime account only) for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token). Once the services exist (step 4): the custom role `nasvenHeavyWorkerDeployer` for the deployer **on the worker service** (service get/update/getIamPolicy, revisions, configurations, routes get/list, operations get/list; no create, delete, setIamPolicy or `run.routes.invoke`), `roles/run.invoker` on the worker service for the Core runtime account and for the deployer (smoke test), and `roles/run.invoker` on the **Core service of the same environment** for the worker runtime account (claim and callback). Nothing is granted on the project for Cloud Run. **Unverified:** that Cloud Run accepts the project custom role in a service IAM policy. Check it in staging with the verification commands in `iam-before-after.md`; if it is refused, stop and report; do not widen the role to `run.admin`. The image runs as root by default (VPS bind mount unchanged); the workflow builds it with `--build-arg WORKER_USER=nasven` for Cloud Run.
+
+4. **[FOUNDER APPROVAL] Create the service once.** Initial bootstrap and daily deploy are separate: the deployers cannot create a Cloud Run service. The founder creates each service once with a placeholder image, private, running as its runtime account, then re-runs `apply` so the service-level grants are written. The workflow then replaces the image.
+
+   ```bash
+   P=nasven; R=asia-south1; E=staging; SVC=nasven-heavy-worker-staging; RUN_SA=nasven-worker-staging-run
+   gcloud run deploy "$SVC" --project "$P" --region "$R" --image us-docker.pkg.dev/cloudrun/container/hello \
+     --service-account "$RUN_SA@$P.iam.gserviceaccount.com" --no-allow-unauthenticated \
+     --min-instances 0 --max-instances 1 --ingress all
+   bash infrastructure/gcp/bootstrap.sh --component worker --env "$E" apply
+   ```
+
+   The same applies to the Core staging service `nasven-core-api-staging` (runtime account `nasven-core-staging-run`, then `--component core --env staging apply`). Production Core (`nasven-core-api`) already exists. The `note:` lines for these services no longer appear once they exist. The `run.invoker` grant on Core for the worker runtime account also needs the Core service to exist; re-run the worker `apply` after Core staging is created.
+
+   Core then needs `JOB_CALLBACK_AUDIENCE` (the Core service URL, equal to the worker `CORE_API_URL`) in `nasven-system-<env>-core-api-vars`. `JOB_CALLBACK_WORKER_SA` is rendered from the registry (`heavy_worker.environments.<env>.runtime_sa`) whenever `JOB_DISPATCH_MODE=cloud-tasks`; do not set it by hand (the render refuses a different value).
 
 5. **[FOUNDER APPROVAL]** Add secret values. Paste at the prompt, never in the command. `INTERNAL_WORKER_SECRET` and the R2 keys may already exist from the Core setup:
 
@@ -103,12 +120,12 @@ Order matters. Run only what is approved.
 
 **[FOUNDER APPROVAL]** per environment. Always staging first.
 
-1. Actions, **Deploy Heavy Worker to Cloud Run**, Run workflow, environment `staging`. The offline job runs first (registry test, `bash -n bootstrap.sh`, the Cloud Tasks dispatch and callback owner tests, the worker run endpoint test). The deploy job builds `backend/services/heavy-worker`, pushes by digest, deploys privately, and runs the smoke test:
+1. Actions, **Deploy Heavy Worker to Cloud Run**, Run workflow, environment `staging`. The offline job runs first (registry test, WIF condition test, bootstrap ledger test, `bash -n bootstrap.sh`, the Cloud Tasks dispatch and callback owner tests, the worker run endpoint test). The deploy job builds `backend/services/heavy-worker`, pushes by digest, deploys privately, and runs the smoke test:
    - `GET /health` with an identity token returns 200.
    - `GET /health` and `POST /internal/jobs/run` without identity return 401 or 403.
    - An existing service first gets the new revision with **no traffic** (tag `candidate`). The smoke test runs against the candidate URL, then traffic moves to the tested revision, then `/health` is checked on the service URL. The first ever deploy has no previous revision and takes traffic immediately. **Unverified:** that the tagged URL accepts an ID token whose audience is the service URL. If the smoke test returns 401 on the candidate, traffic has not moved, so nothing is harmed; report it.
    - On any failure the workflow moves traffic back to the previous revision and removes the tag.
-2. Note the URL from the run summary. Re-run `bootstrap.sh apply` (section 3 step 4).
+2. Note the URL from the run summary. Re-run `bootstrap.sh --component worker --env staging apply` if a `note:` line remained (section 3 step 4).
 3. **[FOUNDER APPROVAL]** Point Core at it. In `nasven-system-staging-core-api-vars` add a new version with these names (all optional, all registered):
 
    ```json
@@ -118,7 +135,8 @@ Order matters. Run only what is approved.
      "CLOUD_TASKS_LOCATION": "asia-south1",
      "CLOUD_TASKS_QUEUE": "nasven-jobs-staging",
      "CLOUD_TASKS_INVOKER_SA": "nasven-core-staging-run@nasven.iam.gserviceaccount.com",
-     "JOB_DISPATCH_MODE": "cloud-tasks"
+     "JOB_DISPATCH_MODE": "cloud-tasks",
+     "JOB_CALLBACK_AUDIENCE": "<core staging service url>"
    }
    ```
 
@@ -164,7 +182,7 @@ gcloud run services update-traffic nasven-heavy-worker --region asia-south1 --to
 1. Jobs failing or piling up: pause the queue (step 2 of the kill switch below) so the backlog stops growing, then read worker logs.
 2. Callback not delivered (worker returns 503, queue retries): check `CORE_API_URL`, Core health and `INTERNAL_WORKER_SECRET` version parity between Core and worker. A secret change needs a redeploy of both.
 3. Duplicate or late delivery: expected and safe. The task name is `job-<jobId>`. The worker claims first; a `COMPLETED` or `FAILED` job is skipped (log line `nothing to run`), a held lease gives 503 until it expires (300 s). Every attempt has its own R2 key (`_a<attempt>.pdf`), an existing object is never overwritten, and Core answers 409 `STALE_CLAIM` or `CHECKSUM_MISMATCH` to a callback that is not the current claim (the worker logs it and does not retry). Orphan objects of a crashed attempt stay in R2 under their attempt key.
-3a. Callback or claim rejected (403 or 401 in worker logs, Core log `internal call rejected: <CODE>`): `BAD_SIGNATURE` means `JOB_CALLBACK_SECRET` (or `INTERNAL_WORKER_SECRET` when unset) differs between Core and worker. `ID_TOKEN_REQUIRED`, `ID_TOKEN_INVALID` or `CALLER_NOT_ALLOWED` mean the worker runtime account is not `JOB_CALLBACK_WORKER_SA` or the audience differs from `JOB_CALLBACK_AUDIENCE` (the Core service URL, equal to the worker's `CORE_API_URL`). `CALLBACK_AUTH_NOT_CONFIGURED` means Core has `JOB_CALLBACK_AUTH=iam` (the default with `JOB_DISPATCH_MODE=cloud-tasks`) without audience or service account. If Core itself is a private Cloud Run service, the worker runtime account also needs `run.invoker` on Core.
+3a. Callback or claim rejected (403 or 401 in worker logs, Core log `internal call rejected: <CODE>`): `BAD_SIGNATURE` means `JOB_CALLBACK_SECRET` (or `INTERNAL_WORKER_SECRET` when unset) differs between Core and worker. `ID_TOKEN_REQUIRED`, `ID_TOKEN_INVALID` or `CALLER_NOT_ALLOWED` mean the worker runtime account is not `JOB_CALLBACK_WORKER_SA` or the audience differs from `JOB_CALLBACK_AUDIENCE` (the Core service URL, equal to the worker's `CORE_API_URL`). `CALLBACK_AUTH_NOT_CONFIGURED` means Core has `JOB_CALLBACK_AUTH=iam` (the default with `JOB_DISPATCH_MODE=cloud-tasks`) without audience or service account. If Core is a private Cloud Run service (staging), Cloud Run returns 403 before Core sees the request unless the worker runtime account holds `run.invoker` on the Core service; `bootstrap.sh --component worker --env <env> apply` grants exactly that once the Core service exists.
 4. A job FAILED with `Output owner not resolvable`: the job payload had no `ownerUserId` that is an existing user (or a `userId` that is an org member). Not retried. Fix the caller, create a new job.
 5. Cost surprise: set `max_instances` lower in the registry, redeploy, or use the kill switch.
 

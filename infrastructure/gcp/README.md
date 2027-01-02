@@ -25,13 +25,15 @@ Director का निर्णय (1 जनवरी 2027):
 | --- | --- |
 | `core-api-runtime.json` | हर env नाम की सूची: secret है या variable, और staging/production की सेवा-सेटिंग |
 | `core_api_runtime.py` | deploy config बनाना, GitHub→Secret Manager seed और Secret Manager→GitHub sync |
-| `bootstrap.sh` | Cloud Shell में एक बार चलने वाला setup (APIs, Artifact Registry, service accounts, WIF, IAM, खाली secrets) |
+| `bootstrap.sh` | Cloud Shell setup, हर बार एक component और एक env: `--component core\|worker\|scheduler --env staging\|production`, default `plan` (APIs, Artifact Registry, service accounts, WIF, IAM, खाली secrets) |
+| `wif_policy.py` | WIF provider की condition/mapping और हर SA का एक `deploy_scope` (workflow + environment); bootstrap और offline test दोनों यही पढ़ते हैं |
+| `iam-before-after.md` | IAM/WIF की वर्तमान (audit) और लक्ष्य स्थिति, क्रमवार बदलाव, rollback, read-only सत्यापन (founder approval के लिए) |
 | `.github/workflows/deploy-core-cloud-run.yml` | image build → digest से deploy → `/live`, `/health` smoke test → विफल होने पर पिछली revision पर वापसी |
 | `heavy-worker-runbook.md` | Heavy worker (private Cloud Run + Cloud Tasks): deploy, rollback, kill switch, benchmark |
 | `.github/workflows/deploy-heavy-worker-cloud-run.yml` | worker image build → digest deploy → identity smoke test (बिना identity वाला request reject) → auto rollback |
 | `.github/workflows/gcp-secrets.yml` | `seed-production`, `sync-github-dry-run`, `sync-github-apply` |
 
-कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है। GitHub jobs में gcloud, auth step के impersonated access token को token file (`auth/access_token_file`) से पढ़ता है — gcloud को दोबारा impersonate/refresh नहीं करना पड़ता, जिससे `iam.serviceAccounts.getAccessToken` denied नहीं आता। यह repo 2026-10-29 को बना है, इसलिए GitHub immutable subject format (`OWNER@ID/REPO@ID`) देता है; bootstrap की `subject()` binding उसी verified format में है।
+कोई service-account key download नहीं होती। GitHub Actions Workload Identity Federation (WIF) से कुछ मिनट का token लेता है। यह भरोसा केवल इसी repo (id `1438677555`), `main` branch और नामित GitHub environments पर है। GitHub jobs में gcloud, auth step के impersonated access token को token file (`auth/access_token_file`) से पढ़ता है — gcloud को दोबारा impersonate/refresh नहीं करना पड़ता, जिससे `iam.serviceAccounts.getAccessToken` denied नहीं आता। Provider condition: immutable `repository_id` और `repository_owner_id`, `ref == refs/heads/main`, `event_name == workflow_dispatch`, exact `workflow_ref`, `environment` claim। हर service account केवल एक `attribute.deploy_scope` (`<workflow file>:<environment>`, जैसे `deploy-core-cloud-run.yml:production`) से बँधा है, environment-only subject से नहीं। इसलिए उसी environment में चलने वाला दूसरा workflow (जैसे worker deploy) Core deployer नहीं बन सकता, और उल्टा भी। शेष जोखिम: `gcp-secrets.yml` के seed और sync jobs एक ही scope साझा करते हैं (workflow को दो environments में बाँटना बाकी है, `iam-before-after.md`)।
 
 ## Secret का नाम
 
@@ -54,11 +56,14 @@ Deploy हर secret का उस समय का नवीनतम संख
 ```bash
 git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git
 cd nasven-system
-bash infrastructure/gcp/bootstrap.sh          # केवल योजना दिखाता है
-bash infrastructure/gcp/bootstrap.sh apply    # वास्तव में बनाता है
+bash infrastructure/gcp/bootstrap.sh --component core --env production          # केवल योजना दिखाता है
+bash infrastructure/gcp/bootstrap.sh --component core --env production apply    # वास्तव में बनाता है
+bash infrastructure/gcp/bootstrap.sh --component core --env staging apply
 ```
 
 Repo private है, इसलिए clone के लिए GitHub username और एक token माँगा जाएगा। आख़िर में script दो मान छापेगा: `GCP_PROJECT_ID` और `GCP_WIF_PROVIDER`।
+
+पुराना रूप `bootstrap.sh [plan|apply]` अब usage दिखाकर बिना कोई gcloud call किए रुक जाता है। Script कोई Cloud Run service नहीं बनाता और deployers को project-wide `run.admin`/`run.invoker` नहीं देता: deployer को केवल अपनी मौजूदा service पर `roles/run.admin` मिलता है। नई service (जैसे `nasven-core-api-staging`) founder एक बार बनाता है (`heavy-worker-runbook.md`, "Create the service once"), फिर `apply` दोबारा चलाएँ। Live IAM बदलाव का क्रम और rollback: `iam-before-after.md`।
 
 अगर organization policy `allUsers` को Cloud Run invoker बनने से रोकती है, तो production सार्वजनिक नहीं हो पाएगा। ऐसे में **IAM → Organization policies → Domain restricted sharing** में इस project के लिए छूट देनी होगी।
 
@@ -180,7 +185,7 @@ add nasven-system-github-sync-token
 स्थिति (2027-01-02): **Built, not Deployed।** कोई cloud resource नहीं बना है।
 
 - `core-api-runtime.json` का `heavy_worker` section worker की सेवा, service accounts, queue और सीमाएँ तय करता है।
-- Worker private है (deploy कभी public flag नहीं देता; workflow `allUsers` मिलने पर fail होता है): Cloud Run IAM के बाद worker खुद Google ID token जाँचता है (audience, Core runtime account, `email_verified`)। Worker deployer के पास `run.admin` नहीं, केवल एक service तक सीमित custom role है।
+- Worker private है (deploy कभी public flag नहीं देता; workflow `allUsers` मिलने पर fail होता है): Cloud Run IAM के बाद worker खुद Google ID token जाँचता है (audience, Core runtime account, `email_verified`)। Worker deployer के पास `run.admin` नहीं, केवल worker service की IAM policy में दिया गया custom role है (create, delete, setIamPolicy, invoke नहीं)।
 - Core में `JOB_DISPATCH_MODE` अनसेट या `direct` रहने तक VPS वाला रास्ता ही चलता है।
-- `bootstrap.sh` का section 7 worker accounts, queue और IAM जोड़ता है (plan/apply, दोबारा चलाना सुरक्षित)। Cloud Tasks API केवल `ENABLE_CLOUD_TASKS_API=1` देने पर चालू होती है।
+- `bootstrap.sh --component worker --env <env>` worker accounts, queue और IAM जोड़ता है (default plan, दोबारा चलाना सुरक्षित)। Worker runtime account को केवल उसी env की Core service पर `run.invoker` मिलता है (claim/callback)। Cloud Tasks API केवल `ENABLE_CLOUD_TASKS_API=1` देने पर चालू होती है।
 - हर cloud क़दम और उसके founder-approval points: `heavy-worker-runbook.md`।
