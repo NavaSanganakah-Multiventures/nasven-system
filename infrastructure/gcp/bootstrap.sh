@@ -13,7 +13,7 @@
 #   worker     Heavy worker accounts, Cloud Tasks queue, worker IAM (run core first).
 #   scheduler  Cloud Scheduler: one keyless account per environment with roles/run.invoker on
 #              that environment's Core service only, and PAUSED OIDC HTTP jobs. The Scheduler API
-#              is not enabled here. Staging jobs are opt-in (they exceed the 3 free jobs per
+#              is enabled in section 1. Staging jobs are opt-in (they exceed the 3 free jobs per
 #              billing account): ENABLE_STAGING_SCHEDULER=1. Resuming a job is a separate
 #              approved step (scheduler-runbook.md).
 # Initial bootstrap versus daily deploy: this script never creates a Cloud Run
@@ -271,6 +271,7 @@ if [[ "$COMPONENT" == scheduler ]]; then
   echo "== 8. Cloud Scheduler: scheduler account, run.invoker on Core only, PAUSED OIDC jobs"
   # Like run, but the command output (the policy dump) is hidden while the plan line stays visible.
   runq() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@" >/dev/null; fi; }
+  job_state() { gcloud scheduler jobs describe "$1" --location="$2" --format='value(state)'; }
   SCH() { $HELPER scheduler-settings --env "$1" | sed -n "s/^$2=//p"; }
   for senv in "$ENVN"; do
     if [[ "$(SCH "$senv" DEFAULT_ENABLED)" != true && "${ENABLE_STAGING_SCHEDULER:-0}" != 1 ]]; then
@@ -283,7 +284,17 @@ if [[ "$COMPONENT" == scheduler ]]; then
     exists gcloud iam service-accounts describe "$s_sa" ||
       run gcloud iam service-accounts create "${s_sa%%@*}" --display-name="${s_sa%%@*}"
     # Audience and target are the Core service URL, read from Cloud Run (never hard-coded).
-    core_url="$(gcloud run services describe "$s_core" --region="$REGION" --format='value(status.url)' 2>/dev/null || true)"
+    # Tell "not deployed yet" (NOT_FOUND) apart from a real error (permission, network): only the first skips.
+    core_err="$(mktemp)"
+    if core_url="$(gcloud run services describe "$s_core" --region="$REGION" --format='value(status.url)' 2>"$core_err")"; then
+      :
+    elif grep -qiE 'NOT_FOUND|Cannot find service|could not be found' "$core_err"; then
+      core_url=""
+    else
+      echo "ERROR: cannot read Cloud Run service $s_core (not a 'not deployed' case):" >&2
+      sed 's/^/  /' "$core_err" >&2; rm -f "$core_err"; exit 1
+    fi
+    rm -f "$core_err"
     if [[ -n "$core_url" ]]; then
       runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
         --member="serviceAccount:$s_sa" --role=roles/run.invoker
@@ -302,11 +313,21 @@ if [[ "$COMPONENT" == scheduler ]]; then
         --attempt-deadline="${j_deadline}s" --max-retry-attempts="$j_retry" \
         --min-backoff="${j_min}s" --max-backoff="${j_max}s")
       if exists gcloud scheduler jobs describe "$j_name" --location="$s_loc"; then
-        # Update converges settings and keeps the current paused or enabled state.
+        # Update converges settings. It must keep the current paused or enabled state; verify that.
+        before="$(job_state "$j_name" "$s_loc")"
         run gcloud scheduler jobs update http "$j_name" "${args[@]}"
+        [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == "$before" ]] ||
+          { echo "ERROR: $j_name changed state from $before during update; check it in the console" >&2; exit 1; }
       else
+        # gcloud has no create-paused flag, so pause right away. If that fails the job is live: stop loudly.
         run gcloud scheduler jobs create http "$j_name" "${args[@]}"
-        run gcloud scheduler jobs pause "$j_name" --location="$s_loc"
+        run gcloud scheduler jobs pause "$j_name" --location="$s_loc" || {
+          echo "ERROR: $j_name was created but could not be paused. It is ENABLED: run" >&2
+          echo "  gcloud scheduler jobs pause $j_name --location=$s_loc   (or delete it) before anything else." >&2
+          exit 1
+        }
+        [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == PAUSED ]] ||
+          { echo "ERROR: $j_name is not PAUSED after create; pause or delete it now" >&2; exit 1; }
       fi
     done 3< <($HELPER scheduler-settings --env "$senv" | sed -n 's/^JOB=//p')
   done

@@ -244,7 +244,7 @@ def sbroken(mutate):
     return raises(lambda: rt.validate_scheduler(clone))
 
 
-check('core vars accept scheduler variables', {'SCHEDULER_AUTH', 'SCHEDULER_OIDC_AUDIENCE', 'SCHEDULER_INVOKER_SA'} <= set(data['variables']['optional']))
+check('core vars accept scheduler variables', {'SCHEDULER_AUTH', 'SCHEDULER_OIDC_AUDIENCE', 'SCHEDULER_INVOKER_SA', 'SCHEDULER_INVOKER_SUB', 'JOB_RECONCILE_MIN_MINUTES'} <= set(data['variables']['optional']))
 check('scheduler manifest is valid', not sbroken(lambda d: None))
 check('scheduler has the two planned jobs', [j['name'] for j in sc['jobs']] == ['nasven-outbox-tick', 'nasven-job-reconcile'])
 check('scheduler schedules are every 1 and 5 minutes', [j['schedule'] for j in sc['jobs']] == ['* * * * *', '*/5 * * * *'])
