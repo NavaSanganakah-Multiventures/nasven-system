@@ -12,6 +12,8 @@ import { verifyGoogleIdToken, type JwksFetch } from '../core/security/google-oid
 import { metrics } from '../core/observability/metrics.registry';
 
 export const SCHEDULER_MAX_BODY_BYTES = 1024;
+/** Google ID tokens are about 1 KB. Anything longer is refused before decoding. */
+export const SCHEDULER_MAX_TOKEN_CHARS = 4096;
 
 let jwksFetch: JwksFetch | undefined;
 /** Test hook: inject the JWKS fetch. Pass undefined to restore the default. */
@@ -55,11 +57,11 @@ export function createSchedulerAuth(expectedSecret: () => string) {
       const match = /^Bearer ([A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+)$/.exec(
         c.req.header('Authorization') || ''
       );
-      if (!match) return deny(c, 401, 'oidc_missing');
+      if (!match || match[1].length > SCHEDULER_MAX_TOKEN_CHARS) return deny(c, 401, 'oidc_missing');
       const cfg = getSchedulerOidcConfig();
       const res = await verifyGoogleIdToken(
         match[1],
-        { audience: cfg.audience, email: cfg.invokerServiceAccount },
+        { audience: cfg.audience, email: cfg.invokerServiceAccount, sub: cfg.invokerSub },
         jwksFetch
       );
       if (!res.ok && res.reason === 'unavailable') return deny(c, 503, 'oidc_jwks_unavailable');

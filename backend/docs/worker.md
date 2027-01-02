@@ -284,7 +284,7 @@ storage access rules.
 
 Stuck jobs: when every queue attempt fails without a callback the row stays
 PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
-body `{"olderThanMinutes": 30}`, minimum 20) marks such rows FAILED and clears
+body `{"olderThanMinutes": 60}`, minimum 60 by default, `JOB_RECONCILE_MIN_MINUTES`) marks such rows FAILED and clears
 their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. With `JOB_DISPATCH_MODE=cloud-tasks`, `JOB_RECONCILE_SECRET` is required: without it the endpoint answers 403 to everyone (the worker's `INTERNAL_WORKER_SECRET` is never accepted there). The Cloud Scheduler job `nasven-job-reconcile` (every 5 minutes, OIDC) is defined in
 `infrastructure/gcp/scheduler-runbook.md` but is created paused and not deployed;
 until it is approved and resumed, run the sweep manually. With

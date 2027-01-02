@@ -89,7 +89,7 @@ function safeEqual(a: string, b: string): boolean {
 
 export async function verifyGoogleIdToken(
   token: string,
-  expected: { audience: string; email: string },
+  expected: { audience: string; email: string; sub?: string },
   fetcher: JwksFetch = (url, init) => fetch(url, init)
 ): Promise<OidcResult> {
   if (!expected.audience || !expected.email) return { ok: false, reason: 'denied' };
@@ -115,6 +115,11 @@ export async function verifyGoogleIdToken(
     if (typeof claims.exp !== 'number') return { ok: false, reason: 'invalid' };
     const email = typeof claims.email === 'string' ? claims.email : '';
     if (claims.email_verified !== true || !email || !safeEqual(email, expected.email)) {
+      return { ok: false, reason: 'invalid' };
+    }
+    // Optional: the service account's unique id survives only while the account does,
+    // so a deleted and recreated account with the same email is refused.
+    if (expected.sub && (typeof claims.sub !== 'string' || !safeEqual(claims.sub, expected.sub))) {
       return { ok: false, reason: 'invalid' };
     }
     return { ok: true };

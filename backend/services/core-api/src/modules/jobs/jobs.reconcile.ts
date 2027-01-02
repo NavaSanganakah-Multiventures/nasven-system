@@ -6,20 +6,25 @@
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import type { DbQueryResult } from '../../core/adapters/db';
+import { getReconcileMinMinutes } from '../../core/config/env.jobs';
 
 type Query = (sql: string, params?: unknown[]) => Promise<DbQueryResult>;
 
-export const STALE_MINUTES_DEFAULT = 30;
 /**
- * Never sweep younger jobs. The slowest retry chain is 3 attempts x 300 s
- * dispatch deadline plus backoff (about 15.5 minutes), so the floor stays above it.
+ * A job stays PENDING from insert until the worker callback, so a job waiting in
+ * the Cloud Tasks queue is indistinguishable from a lost one by status alone.
+ * The age floor therefore has to cover queue wait plus the slowest retry chain:
+ *   retry chain  = 3 attempts x 300 s dispatch deadline + backoff 10 s + 20 s = 15.5 min
+ *   queue wait   = ceil(jobs ahead / 2 concurrent dispatches) x job duration
+ * Jobs normally take seconds, but a queue of about 8 jobs that all exhaust their
+ * retries already waits 1 hour. The floor defaults to 60 minutes, the same bound
+ * jobs.quota.ts uses to call a PENDING row stuck, and is tunable with
+ * JOB_RECONCILE_MIN_MINUTES (20 to 1440). Callers may ask for an older sweep, never a younger one.
  */
-export const STALE_MINUTES_MIN = 20;
-
-export function staleMinutes(raw: unknown): number {
+export function staleMinutes(raw: unknown, floor: number = getReconcileMinMinutes()): number {
   const n = Number(raw);
-  if (!Number.isFinite(n)) return STALE_MINUTES_DEFAULT;
-  return Math.min(Math.max(Math.floor(n), STALE_MINUTES_MIN), 24 * 60);
+  if (raw === undefined || raw === null || raw === '' || !Number.isFinite(n)) return floor;
+  return Math.min(Math.max(Math.floor(n), floor), 24 * 60);
 }
 
 export async function failStalePendingJobs(query: Query, minutes: number): Promise<string[]> {

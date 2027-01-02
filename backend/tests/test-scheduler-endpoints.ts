@@ -3,8 +3,8 @@
  * Integration Test: Scheduler-Driven Internal Endpoints
  *
  * Verifies the Cloud Run bridge:
- * 1. `POST /api/v1/system/internal/cron/outbox-tick` rejects a missing (401) or wrong (403)
- *    `X-Internal-Secret` with 403.
+ * 1. `POST /api/v1/system/internal/cron/outbox-tick` rejects a missing `X-Internal-Secret`
+ *    with 401 and a wrong one with 403.
  * 2. The same endpoint accepts the shared secret and returns a tick result.
  *
  * Runs without an external database: NODE_ENV=test activates the in-memory

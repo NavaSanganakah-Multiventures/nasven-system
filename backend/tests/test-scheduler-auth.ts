@@ -15,6 +15,8 @@ import { setSchedulerJwksFetch } from '../services/core-api/src/middlewares/sche
 import { resetGoogleOidcCache, type JwksFetch } from '../services/core-api/src/core/security/google-oidc';
 import { EventBus } from '../services/core-api/src/core/events/event.bus';
 import { CoworkScheduler } from '../services/core-api/src/modules/cowork/cowork-scheduler';
+import { checkSchedulerAuthAtStartup } from '../services/core-api/src/core/config/env.scheduler';
+import { metrics } from '../services/core-api/src/core/observability/metrics.registry';
 import { failStalePendingJobs } from '../services/core-api/src/modules/jobs/jobs.reconcile';
 
 // Runtime-generated fixture, never a literal secret.
@@ -255,9 +257,92 @@ async function reconcile() {
   let params: unknown[] = [];
   (db as any).query = async (_s: string, p: unknown[]) => { params = p; return { rows: [], rowCount: 0, command: 'UPDATE' }; };
   await post(RECON, good, JSON.stringify({ olderThanMinutes: 1 }));
-  check(params[0] === 20, 'olderThanMinutes=1 is clamped to 20 (above the 15.5 minute retry chain)', `got ${params[0]}`);
+  check(params[0] === 60, 'olderThanMinutes=1 is clamped to the 60 minute floor', `got ${params[0]}`);
   await post(RECON, good);
-  check(params[0] === 30, 'empty body uses the 30 minute default', `got ${params[0]}`);
+  check(params[0] === 60, 'empty body uses the 60 minute floor', `got ${params[0]}`);
+
+  // A job that is still waiting in the queue (40 min) must survive; a stuck one (70 min) is failed.
+  const ages: Record<string, number> = { waiting: 40, stuck: 70 };
+  (db as any).query = async (_s: string, p: unknown[]) => {
+    const ids = Object.keys(ages).filter((k) => ages[k] > Number(p[0]));
+    return { rows: ids.map((id) => ({ id })), rowCount: ids.length, command: 'UPDATE' };
+  };
+  const out = (await (await post(RECON, good, JSON.stringify({ olderThanMinutes: 5 }))).json()) as any;
+  check(JSON.stringify(out.jobIds) === '["stuck"]', 'queue-waiting job is kept, stuck job is failed', JSON.stringify(out));
+}
+
+async function hardening() {
+  process.env.SCHEDULER_AUTH = 'oidc';
+  process.env.SCHEDULER_OIDC_AUDIENCE = AUD;
+  process.env.SCHEDULER_INVOKER_SA = SA;
+  served = [jwk(pair.publicKey, 'k1')];
+  resetGoogleOidcCache();
+  (db as any).query = async () => { queries++; return { rows: [], rowCount: 0, command: 'UPDATE' }; };
+
+  // L2: optional unique id (sub) check, skipped when empty.
+  process.env.SCHEDULER_INVOKER_SUB = '';
+  check((await post(TICK, bearer(token({ sub: 'any' })))).status === 200, 'sub: empty SCHEDULER_INVOKER_SUB skips the check');
+  process.env.SCHEDULER_INVOKER_SUB = '1234567890';
+  check((await post(TICK, bearer(token({ sub: '1234567890' })))).status === 200, 'sub: matching sub accepted');
+  check((await post(TICK, bearer(token({ sub: '999' })))).status === 403, 'sub: different sub denied (recreated account)');
+  check((await post(RECON, bearer(token()))).status === 403, 'sub: missing sub denied when configured');
+  process.env.SCHEDULER_INVOKER_SUB = '';
+
+  // Null-key path: the kid exists in the JWKS but the entry is unusable, so no key is found.
+  served = [{ kty: 'RSA', kid: 'k1', n: 'AQAB', e: 'AQAB' }, { kty: 'EC', kid: 'k2' }];
+  resetGoogleOidcCache();
+  queries = 0; ticks = 0;
+  check((await post(TICK, bearer(token()))).status === 403 && ticks === 0 && queries === 0, 'unusable JWKS entry yields 403 and runs nothing');
+  served = [jwk(pair.publicKey, 'k1')];
+  resetGoogleOidcCache();
+
+  // Chunked bodies are refused before auth, even with a valid token.
+  ticks = 0;
+  let r = await post(TICK, { ...bearer(token()), 'Transfer-Encoding': 'chunked' }, 'x');
+  check(r.status === 413 && ticks === 0, 'chunked Transfer-Encoding rejected with 413 before auth', `status ${r.status}`);
+  r = await post(RECON, { 'X-Internal-Secret': 'x', 'Transfer-Encoding': 'chunked' });
+  check(r.status === 413, 'chunked Transfer-Encoding rejected on reconcile');
+
+  // Oversized token is refused before any decoding or key fetch.
+  fetches = 0;
+  const big = token({ pad: 'p'.repeat(5000) }); // otherwise valid, only too long
+  resetGoogleOidcCache();
+  check((await post(TICK, bearer(big))).status === 401 && fetches === 0, 'oversized bearer token is 401 without a JWKS fetch');
+
+  // M2: the limiter never answers 429 for the two scheduler paths, whatever the client IP bucket.
+  let limited = 0;
+  for (let i = 0; i < 300; i++) for (const path of [TICK, RECON]) if ((await post(path)).status === 429) limited++;
+  check(limited === 0, 'rate limiter exempts the scheduler routes (600 unauthenticated calls, no 429)', `429s ${limited}`);
+  let other = 0;
+  for (let i = 0; i < 300; i++) if ((await app.request('/api/v1/jobs/x-not-a-route')).status === 429) other++;
+  check(other > 0, 'rate limiter still limits other paths');
+
+  // L1: startup warnings without values, gauge for the mode.
+  const warns: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (m?: unknown) => { warns.push(String(m)); };
+  const penv = process.env as Record<string, string | undefined>;
+  const origEnv = penv.NODE_ENV;
+  try {
+    penv.NODE_ENV = 'production';
+    process.env.SCHEDULER_AUTH = '';
+    process.env.INTERNAL_WORKER_SECRET = WSEC;
+    let ev = checkSchedulerAuthAtStartup();
+    check(ev.join() === 'scheduler.secret_mode_in_production' && warns.length === 1 && !warns.join().includes(WSEC), 'startup warns once about secret mode in production without values', warns.join());
+    check(/nasven_scheduler_auth_mode\{mode="secret"\} 1/.test(metrics.render()), 'gauge shows secret mode');
+    penv.NODE_ENV = 'test';
+    check(checkSchedulerAuthAtStartup().length === 0, 'no warning outside production');
+    penv.NODE_ENV = 'production';
+    process.env.SCHEDULER_AUTH = 'oidc';
+    process.env.SCHEDULER_INVOKER_SA = '';
+    check(checkSchedulerAuthAtStartup().join() === 'scheduler.oidc_config_incomplete', 'startup warns when oidc config is incomplete');
+    process.env.SCHEDULER_INVOKER_SA = SA;
+    check(checkSchedulerAuthAtStartup().length === 0 && /nasven_scheduler_auth_mode\{mode="oidc"\} 1/.test(metrics.render()), 'complete oidc in production is quiet and gauge shows oidc');
+  } finally {
+    console.warn = origWarn;
+    penv.NODE_ENV = origEnv;
+    process.env.SCHEDULER_AUTH = '';
+  }
 }
 
 async function main() {
@@ -267,6 +352,7 @@ async function main() {
     await shape();
     await overlap();
     await reconcile();
+    await hardening();
   } finally {
     (db as any).query = origQuery;
     (EventBus as any).drainBatch = origDrain;

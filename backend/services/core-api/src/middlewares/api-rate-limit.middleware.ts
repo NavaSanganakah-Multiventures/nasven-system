@@ -7,6 +7,10 @@
  *   Cloudflare/proxy headers of known peers, so spoofing is not trivial).
  * - Health/metrics/well-known and payment-gateway webhooks are exempt:
  *   uptime monitors poll frequently and Razorpay retries deliveries.
+ * - The two Cloud Scheduler routes are exempt by exact path. On Cloud Run the
+ *   socket peer may be one shared Google front-end address, which would put every
+ *   caller in one bucket and let anyone 429 the scheduler. They are not open:
+ *   scheduler-auth.middleware.ts answers 405/413/401 before any key fetch or data work.
  * - In-memory Map with lazy request-time pruning; no timers, so the same
  *   file runs on the VPS pool and on Workers isolates unchanged (Rule 18).
  */
@@ -29,8 +33,13 @@ const exemptPrefixes = [
 
 const buckets = new Map<string, { count: number; windowStart: number }>();
 
+const exemptPaths = new Set([
+  '/api/v1/system/internal/cron/outbox-tick',
+  '/api/v1/jobs/internal/reconcile',
+]);
+
 function isExempt(path: string): boolean {
-  return exemptPrefixes.some((prefix) => path.startsWith(prefix));
+  return exemptPaths.has(path) || exemptPrefixes.some((prefix) => path.startsWith(prefix));
 }
 
 function pruneStaleBuckets(now: number): void {

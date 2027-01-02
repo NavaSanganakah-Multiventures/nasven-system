@@ -37,10 +37,20 @@ test('non-object payloads become an owner-only private payload and the input is 
 });
 
 test('sweep threshold is clamped and the query only touches old PENDING rows', async () => {
-  assert.equal(staleMinutes(undefined), 30);
-  assert.equal(staleMinutes(1), 20);
-  assert.equal(staleMinutes(16), 20, 'above the 15.5 minute worst retry chain');
+  delete process.env.JOB_RECONCILE_MIN_MINUTES;
+  assert.equal(staleMinutes(undefined), 60);
+  assert.equal(staleMinutes(1), 60, 'a caller cannot sweep younger than the floor');
+  assert.equal(staleMinutes(16), 60, 'above the 15.5 minute worst retry chain plus queue wait');
+  assert.equal(staleMinutes(90), 90);
   assert.equal(staleMinutes(999999), 1440);
+  process.env.JOB_RECONCILE_MIN_MINUTES = '30';
+  assert.equal(staleMinutes(undefined), 30, 'JOB_RECONCILE_MIN_MINUTES moves the floor');
+  assert.equal(staleMinutes(1), 30);
+  for (const bad of ['5', '0', 'abc', '2000', '45.5']) {
+    process.env.JOB_RECONCILE_MIN_MINUTES = bad;
+    assert.equal(staleMinutes(undefined), 60, `invalid floor ${bad} falls back to 60`);
+  }
+  delete process.env.JOB_RECONCILE_MIN_MINUTES;
   let seen: { sql: string; params: unknown[] } | null = null;
   const ids = await failStalePendingJobs(async (sql, params = []) => {
     seen = { sql, params };
