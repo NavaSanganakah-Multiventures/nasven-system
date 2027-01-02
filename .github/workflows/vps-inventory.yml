@@ -1,0 +1,114 @@
+name: VPS read-only inventory (encrypted output)
+# B0 of plan/vps-retirement-plan.md. This repository is public, so Actions logs
+# and artifacts are public. The inventory is therefore never printed: it is
+# encrypted on the runner with the age public key below and only the .age file
+# is uploaded (1 day retention). The private key stays outside the repository.
+# Decrypt steps: see plan/vps-retirement-plan.md (B0).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vps-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      # Public recipient key (age1...). The matching private key is never in the repo.
+      AGE_RECIPIENT: age1zzdyp9stq7kj9a7hvrdypgu4jsd34nyp3jca7d9e9fxdry5qc9sqmvv74w
+      AGE_VERSION: v1.4.0
+      AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+    steps:
+      - name: Require Director and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTOR_ID: ${{ vars.NASVEN_RELEASE_DIRECTOR_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$DIRECTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$DIRECTOR_ID" ]]
+          [[ "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_ACTOR" ]]
+          gh api "repos/$GITHUB_REPOSITORY/branches/main" | jq -e --arg s "$GITHUB_SHA" '.commit.sha == $s'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned age
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/age.tgz" \
+            "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  $RUNNER_TEMP/age.tgz" | sha256sum -c - >/dev/null
+          tar -xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP" age/age
+      - name: Run inventory over pinned SSH and encrypt
+        id: inv
+        shell: bash
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT || '22' }}
+          LOGIN: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          PIN: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          [[ -n "$HOST" && -n "$KEY" && -n "$PIN" ]] || { echo '::error::VPS_HOST, VPS_SSH_KEY and VPS_HOST_KEY_FINGERPRINT are required (no trust-on-first-use).'; exit 1; }
+          [[ "$PORT" =~ ^[0-9]{1,5}$ && "$LOGIN" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo '::error::Invalid VPS port or user.'; exit 1; }
+          [[ "$HOST" =~ ^[A-Za-z0-9.:-]+$ && "$PIN" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]] || { echo '::error::Invalid VPS host or fingerprint format.'; exit 1; }
+          echo "::add-mask::$HOST"
+          work=$(mktemp -d "$RUNNER_TEMP/inv.XXXXXX")
+          outdir="$RUNNER_TEMP/enc"
+          mkdir -p "$outdir"
+          cleanup() { find "$work" -type f -exec shred -u {} + 2>/dev/null || true; rm -rf "$work"; }
+          trap cleanup EXIT
+          printf '%s\n' "$KEY" > "$work/key"
+          unset KEY
+          if ! ssh-keyscan -T 10 -p "$PORT" -H "$HOST" > "$work/scan" 2>/dev/null; then
+            echo '::error::SSH host key scan failed before authentication.'
+            exit 1
+          fi
+          while IFS= read -r line; do
+            fingerprint=$(ssh-keygen -lf - <<< "$line" 2>/dev/null | awk '{print $2}') || continue
+            if [[ "$fingerprint" == "$PIN" ]]; then
+              printf '%s\n' "$line" > "$work/known"
+              break
+            fi
+          done < "$work/scan"
+          [[ -s "$work/known" ]] || { echo '::error::SSH host identity unverified'; exit 1; }
+          # The script is streamed over stdin and never stored on the VPS.
+          # stdout and stderr go only to a private file, never to the log.
+          rc=0
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known" \
+            -o GlobalKnownHostsFile=/dev/null -i "$work/key" -p "$PORT" "$LOGIN@$HOST" \
+            'bash -s' < infrastructure/scripts/vps-readonly-inventory.sh > "$work/inventory.txt" 2>&1 || rc=$?
+          if (( rc == 255 )); then
+            echo '::error::SSH session failed. Check private connection and authentication settings.'
+            exit 1
+          fi
+          size=$(wc -c < "$work/inventory.txt")
+          "$RUNNER_TEMP/age/age" -r "$AGE_RECIPIENT" -o "$outdir/vps-inventory.age" "$work/inventory.txt"
+          sum=$(sha256sum "$outdir/vps-inventory.age" | awk '{print $1}')
+          echo "remote_exit_status=$rc"
+          echo "plaintext_bytes=$size"
+          echo "encrypted_sha256=$sum"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - name: Upload encrypted inventory only
+        if: ${{ !cancelled() && hashFiles(format('{0}/enc/vps-inventory.age', runner.temp)) != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vps-inventory-encrypted
+          path: ${{ runner.temp }}/enc/vps-inventory.age
+          retention-days: 1
+          if-no-files-found: error
+      - name: Fail on remote error
+        if: ${{ !cancelled() && steps.inv.outputs.rc != '' && steps.inv.outputs.rc != '0' }}
+        env:
+          RC: ${{ steps.inv.outputs.rc }}
+        run: |
+          echo "::error::Remote inventory exited with status $RC. Decrypt the artifact privately for details."
+          exit 1

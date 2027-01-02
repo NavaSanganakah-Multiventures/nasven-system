@@ -2,6 +2,7 @@
 
 **स्थिति:** PARTIAL। यह तालिका migration की एकमात्र service-map है। कोई अन्य दस्तावेज़ इससे अलग "वर्तमान सत्य" नहीं कहेगा।
 **अंतिम सत्यापन:** 2027-01-02। **आधार commit:** `main` @ `184abce0`।
+**VPS retirement अद्यतन (2027-01-02, `main` @ `dd29c094`):** #977 और #978 `main` में merge हैं (merge `b1312f4a`, `124e2418`), इसलिए उनकी पंक्तियाँ Proposed से **Built** हुईं (प्रमाण (R) फ़ाइलें और merge; (G) के अनुसार कुछ deploy नहीं)। बाक़ी परिवर्तन केवल **लक्ष्य/Proposed** स्तंभों में हैं, आधार: [VPS retirement plan](../plan/vps-retirement-plan.md)। यहाँ "वर्तमान स्थिति" केवल ऊपर लिखे प्रमाण पर बदली है।
 **अद्यतन का नियम:** हर migration या service-change PR इसी फ़ाइल का संबंधित भाग अद्यतन करेगा (नीचे "Change-control")।
 
 इस फ़ाइल में कोई secret, token, IP, project/org number या PAN/TAN नहीं है, और न जोड़ा जाए। केवल नाम और गैर-गोपनीय विवरण लिखें (Rule 19, Rule 24)।
@@ -64,21 +65,21 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Platform | Service | वर्तमान उपयोग | लक्ष्य उपयोग | Owner | Allowed work | Prohibited/duplicate work | Data/secret सीमा | लागत/credit स्रोत | स्थिति | प्रमाण |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Cloudflare | Workers | Frontend apps | Frontend यथावत | Frontend | UI, SSR/static, edge redirect | Backend API, DB, heavy job | Public config; backend secret नहीं | Cloudflare plan/free limit | Live | (H) [`deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml), [Rule 03](../rules/03-infrastructure-vps.md) |
-| Cloudflare | DNS/Proxy/TLS | Domain, `api` tunnel DNS, frontend routes (`api` का वास्तविक स्थान UNVERIFIED, अंतिम ज्ञात VPS) | `api` का Cloud Run की ओर जाना केवल संस्थापक-अनुमोदित cutover पर | Platform | DNS, TLS, WAF/rate limit, redirect | Application logic, storage | DNS token least privilege | Cloudflare | Live (H) (`api` अंतिम ज्ञात VPS पर, **आज UNVERIFIED**); cutover Planned, **अनुमोदित नहीं** | (H) [gcp README](gcp/README.md) §8 |
+| Cloudflare | DNS/Proxy/TLS | Domain, `api` tunnel DNS, frontend routes (`api` का वास्तविक स्थान UNVERIFIED, अंतिम ज्ञात VPS) | `api` का Cloud Run की ओर जाना केवल संस्थापक-अनुमोदित cutover पर। **Proposed (plan V04, V25, V26):** Worker route से Host-ठीक proxy + Cloudflare Access (Core में token सत्यापन) और Direct-origin bypass का negative test; webhooks का hostname वही; panel domains की redirect/TLS Cloudflare पर; जब सूची (Q3) मिले | Platform | DNS, TLS, WAF/rate limit, redirect | Application logic, storage | DNS token least privilege | Cloudflare | Live (H) (`api` अंतिम ज्ञात VPS पर, **आज UNVERIFIED**); cutover Planned, **अनुमोदित नहीं** | (H) [gcp README](gcp/README.md) §8 |
 | Cloudflare | R2 | Backup/model, optional media; Core का storage driver R2 | Private/public files का authoritative store; **private bucket, छोटी अवधि की presigned access, Cloud Run से proxy नहीं** ([Rule 18](../rules/18-runtime-portability.md) §2.1) | Core/Worker | Object storage, checksum, lifecycle | DB, queue, compute | Bucket-scoped token; private prefix public नहीं | R2 usage | Partial: driver मौजूद; **आज का कोड Core से file proxy करता है** (`storage.controller.ts`), authoritative नहीं | (H) [gcp README](gcp/README.md) §4, [storage docs](../backend/docs/storage.md) |
-| Cloudflare | Tunnel | `api` → VPS | Cutover के बाद retire | Platform | केवल rollback window | स्थायी Cloud Run ingress | Tunnel token revoke | Cloudflare | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml) |
+| Cloudflare | Tunnel | `api` → VPS | Cutover और rollback window के बाद retire (plan V05, B13/B14) | Platform | केवल rollback window | स्थायी Cloud Run ingress | Tunnel token revoke | Cloudflare | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml) |
 | Cloudflare | Workers AI | Core adapter विकल्प | केवल मापा fallback, मुख्य AI नहीं | AI | छोटा inference | Cowork orchestration, dataset स्वामी | API key Secret Manager | Cloudflare usage | Partial | (H) [AI providers](../backend/docs/ai-providers.md) |
 | Google Cloud | Cloud Run: `nasven-core-api` (asia-south1) | Deploy और smoke सफल; production traffic के लिए **अनुमोदित नहीं**। Traffic का स्थान अंतिम ज्ञात (H) VPS, **आज UNVERIFIED** | Production Core API, **केवल संस्थापक-अनुमोदित cutover के बाद** | Core | HTTP API, auth, payment, webhook | Media UDP, लंबा batch, DB | Runtime SA, pinned Secret Manager versions | Google credits, फिर measured billing | **Tested** (cutover अनुमोदित नहीं) | (G) Cloud Run पर केवल यही service; (R) [`deploy-core-cloud-run.yml`](../.github/workflows/deploy-core-cloud-run.yml), [`core-api-runtime.json`](gcp/core-api-runtime.json), [gcp README](gcp/README.md) |
-| Google Cloud | Cloud Run: heavy-worker | Heavy-worker अंतिम ज्ञात (H) VPS पर; Cloud Run पर **कोई worker service नहीं** | Private PDF/OCR/import worker | Worker | Synchronous job, R2 output, callback। **Idempotency लक्ष्य है:** `jobId` स्थिर कुंजी है, पर अपने-आप idempotent नहीं; callback replay/overwrite की समीक्षा #977 में चल रही है | Public API, Cowork graph | Internal IAM + worker secret | Google credits | **Proposed** (PR #977) | (G) केवल `nasven-core-api` मौजूद; PR #977 खुला, merge नहीं |
-| Google Cloud | Cloud Run Jobs | कोई Job सत्यापित नहीं (जाँच केवल services सूची की थी) | Schema migration, backup, लंबा batch | Platform | Run-to-completion कार्य | Interactive API | Migration/backup SA अलग | Google credits | Planned | (H) [gcp README](gcp/README.md) "अभी बाकी" |
-| Google Cloud | Cloud Tasks | **API बंद** | Worker dispatch, retry | Core | Durable queue, retry, rate limit | Scheduler का दोहराव, DB | OIDC/IAM, payload में secret नहीं | Google credits | **Proposed** (PR #977) | (G) API बंद; PR #977 खुला। API चालू करना संस्थापक approval का कदम |
-| Google Cloud | Cloud Scheduler | **0 jobs**। Tick endpoint code में है | Outbox/cron tick, reconcile | Core | Authenticated recurring trigger | Business logic | OIDC | Google credits | **Proposed** (PR #978) | (G) 0 jobs; PR #978 खुला, merge नहीं |
+| Google Cloud | Cloud Run: heavy-worker | Heavy-worker अंतिम ज्ञात (H) VPS पर; Cloud Run पर **कोई worker service नहीं** | Private PDF/OCR/import worker | Worker | Synchronous job, R2 output, callback। **Idempotency लक्ष्य है:** `jobId` स्थिर कुंजी है, पर अपने-आप idempotent नहीं; callback replay/overwrite की समीक्षा #977 में चल रही है | Public API, Cowork graph | Internal IAM + worker secret | Google credits | **Built** (`main` में merge `b1312f4a`; deploy नहीं) | (G) केवल `nasven-core-api` मौजूद; (R) [`deploy-heavy-worker-cloud-run.yml`](../.github/workflows/deploy-heavy-worker-cloud-run.yml), [heavy-worker runbook](gcp/heavy-worker-runbook.md) |
+| Google Cloud | Cloud Run Jobs | कोई Job सत्यापित नहीं (जाँच केवल services सूची की थी) | Schema migration (plan V03: मौजूदा `db-migrate.yml` के बाद एक ही मार्ग), encrypted `pg_dump` backup (plan V13), लंबा batch | Platform | Run-to-completion कार्य | Interactive API | Migration/backup SA अलग | Google credits | Planned | (H) [gcp README](gcp/README.md) "अभी बाकी" |
+| Google Cloud | Cloud Tasks | **API बंद** | Worker dispatch, retry | Core | Durable queue, retry, rate limit | Scheduler का दोहराव, DB | OIDC/IAM, payload में secret नहीं | Google credits | **Built** (code/runbook `main` में, `b1312f4a`); resource नहीं बना | (G) API बंद। (R) [heavy-worker runbook](gcp/heavy-worker-runbook.md)। API चालू करना संस्थापक approval का कदम |
+| Google Cloud | Cloud Scheduler | **0 jobs**। Tick endpoint code में है | Outbox/cron tick, reconcile | Core | Authenticated recurring trigger | Business logic | OIDC | Google credits | **Built** (code/runbook `main` में, `124e2418`); jobs नहीं बने | (G) 0 jobs (इस दिन दोबारा जाँचा)। (R) [scheduler runbook](gcp/scheduler-runbook.md) |
 | Google Cloud | Secret Manager/WIF | Core runtime secrets और keyless deploy identity (audit के अनुसार WIF binding का दायरा [Rule 28](../rules/28-security-gates.md) B.4 के लक्ष्य से चौड़ा है; इस PR से UNVERIFIED) | Managed runtime secrets का authoritative store (Core API के लिए, [Rule 24](../rules/24-github-actions-secrets-mandatory.md)) | Platform | Secret version, keyless deploy | Secret value Git/log/chat में | Least-privilege SA, pinned version | Google credits | **Built** (workflow/docs `main` में); Core deploy सफल होना अप्रत्यक्ष संकेत है, अलग Tested प्रमाण नहीं | (R) [gcp README](gcp/README.md), [`gcp-secrets.yml`](../.github/workflows/gcp-secrets.yml) |
 | Google Cloud | Artifact Registry | Core image | Core/worker images, digest से | Platform | Immutable digest images | Source/data storage | Deployer/runtime अलग | Google credits | **Built**; image की मौजूदगी UNVERIFIED | (R) [gcp README](gcp/README.md) |
 | Google Cloud | Logging/Monitoring/Uptime | Cloud Run के default logs | Logs, metrics, alert, uptime | Platform | Observability | Business data warehouse | Log redaction | Google credits/measured | Planned | (H) |
 | Google Cloud | Gemini/Vertex AI | Gemini adapter/Cowork provider | मुख्य product AI; Catalyst QuickML का **fallback** | AI | Inference, RAG/eval | Identity/payment स्वामी | Dataset निजी, key Secret Manager | Google credits | Partial | (H) [AI providers](../backend/docs/ai-providers.md) |
-| Google Cloud | GCP helper VPS | Uptime Kuma monitor | Managed uptime के बाद retire | Platform | केवल बाहरी monitor | Production backend/secret | Production secret नहीं | Free tier/measured | Live/Retire | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
-| AWS | Lightsail VPS | **Production traffic अंतिम ज्ञात (H) यहीं, आज UNVERIFIED**: Core API, heavy-worker, Caddy, cloudflared, LiveKit आदि | संस्थापक-अनुमोदित cutover और rollback window के बाद retire | Platform | Production (cutover तक); बाद में केवल rollback window | नया production कार्य | `.env` हटाना/rotate | Lightsail billing | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml), [Rule 03](../rules/03-infrastructure-vps.md) |
+| Google Cloud | GCP helper VPS | Uptime Kuma monitor | **हटाया जा चुका (संस्थापक 2027-01-02)**; नया Cloud Monitoring uptime check चाहिए (plan V15) | Platform | केवल बाहरी monitor | Production backend/secret | Production secret नहीं | Free tier/measured | Live/Retire | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
+| AWS | Lightsail VPS | **Production traffic अंतिम ज्ञात (H) यहीं, आज UNVERIFIED**: Core API, heavy-worker, Caddy, cloudflared आदि (LiveKit/coturn/Asterisk retire) | संस्थापक-अनुमोदित cutover और rollback window के बाद retire; **Proposed:** शर्तें [plan भाग 2 §4](../plan/vps-retirement-plan-batches.md) (traffic शून्य, restore drill, secrets rotate, पहुँच revoke) | Platform | Production (cutover तक); बाद में केवल rollback window | नया production कार्य | `.env` हटाना/rotate | Lightsail billing | Live/Retire | (H) [docker-compose.yml](../docker-compose.yml), [Rule 03](../rules/03-infrastructure-vps.md) |
 | AWS | Lambda/EventBridge | Production भूमिका नहीं; कुछ बना नहीं | **केवल** backup manifest verify और स्वतंत्र alert, अलग approval के बाद (Rule 00 §1.2 का अपवाद); production compute नहीं | Platform | छोटा scheduled verification | Core/worker दोहराव | S3 prefix read-only, SNS publish | AWS credits | Planned | (H) [stateless plan](../plan/stateless-compute.md) |
 | AWS | S3 | Backup विकल्प | Disaster copy, lifecycle | Platform | Encrypted backup प्रति | Primary media/DB | अलग writer/restore identity | AWS credits | Planned | (H) |
 | AWS | SNS/CloudWatch | Alert विकल्प | स्वतंत्र alert | Platform | Notification/metric | Primary observability दोहराव | Topic least privilege | AWS credits | Planned | (H) |
@@ -93,9 +94,9 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Razorpay | Payments/webhook | Report/subscription payment | मौजूदा seller payment | Payments | Checkout, webhook, refund | Marketplace/split अभी नहीं | Webhook secret Secret Manager | Gateway fee | Live/Partial | (H) |
 | Zoho Payments | Payments/webhook | Dual gateway | मौजूदा seller payment | Payments | Checkout, webhook | Catalyst compute से भ्रम नहीं | Signing/webhook secret | Gateway fee | Live/Partial | (H) |
 | Zoho Books/Mail/Projects | Business integration | Core में connector/OAuth | अभी Core में; Catalyst Connections के साथ मूल्यांकन बाद में, अलग approval | Integrations | Invoice/mail/project sync | Core DB का दूसरा सत्य | OAuth token encrypted; refresh-token स्वामित्व का निर्णय बाक़ी | Zoho plan | Partial | (H) |
-| LiveKit Cloud | Media | Self-hosted LiveKit VPS पर | Consultation media या स्थगन | Consult | WebRTC room/media | Core API, बिना approval recording | Room token, keys Secret Manager | Participant-minute | Planned | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
-| Managed telephony | SIP/PBX | Asterisk प्रयोग/योजना | Telephony या स्थगन | Consult | Call/SIP | Serverless HTTP पर PBX | SIP credential secret | Provider usage | Planned/Parked | (H) |
-| Oracle VPS | Cowork/Vishtuti host | LangGraph + model | Cloud Run/स्थगन के बाद retire | AI | केवल rollback window | नया service | Checkpoint/model export | Oracle free tier | Live/Retire | (H) [`deploy-cowork.yml`](../.github/workflows/deploy-cowork.yml) |
+| LiveKit (VPS) और call recording storage | Media | Self-hosted LiveKit VPS पर | **Retire (संस्थापक निर्णय 2027-01-02)**: LiveKit Cloud भी नहीं, consultation-call feature बंद (plan V18/V19, batch B12f) | Consult | WebRTC room/media | Core API | `nasven-system-*-livekit-*` revoke | शून्य | Retire | (H) [Rule 03](../rules/03-infrastructure-vps.md) |
+| SIP/PBX (Asterisk), WireGuard mesh | SIP | Asterisk, mesh | **Retire (संस्थापक निर्णय 2027-01-02)**, managed telephony भी नहीं (plan V16/V17) | Consult | Call/SIP | Serverless HTTP पर PBX | ARI/SIP secrets revoke | शून्य | Retire | (H) |
+| Oracle VPS | Cowork/Vishtuti host | LangGraph + model | **हटाया जा चुका (संस्थापक 2027-01-02)**; Cowork: Cloud Run पर लाना या स्थगित (संस्थापक का निर्णय, runtime बाक़ी); Vishtuti: स्थगित (plan V21 से V23) | AI | केवल rollback window | नया service | Checkpoint/model export | Oracle free tier | Live/Retire | (H) [`deploy-cowork.yml`](../.github/workflows/deploy-cowork.yml) |
 
 ### कार्य-वार routing (तय निर्णय बनाम उम्मीदवार)
 
@@ -106,7 +107,7 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 | Cowork LangGraph (लंबी/streaming) | Cloud Run | AppSail कसौटी 4 पर विफल |
 | Migration/backup, scraper | Cloud Run Job | कसौटी 1 और 4 पर विफल |
 | Scheduler tick | Cloud Scheduler से Core | AppSail का कार्य नहीं |
-| LiveKit/telephony/media | LiveKit Cloud या स्थगन | UDP, कसौटी 4 पर विफल |
+| LiveKit/telephony/media | Retire (संस्थापक निर्णय 2027-01-02) | उपयोग नहीं |
 | QuickML gateway | AppSail **उम्मीदवार** | कसौटी 6 (माप) अभी पूरी नहीं |
 | छोटे Node/Python integration/formatter endpoints | AppSail **उम्मीदवार, कोई नाम तय नहीं** | पहचान और माप अभी नहीं हुआ |
 
@@ -150,4 +151,26 @@ Config, adapter या workflow फ़ाइल का होना Live उप�
 |---|---|---|
 | #960 | खुला, merge state `dirty`, rules 00/05/18 का संशोधन-प्रस्ताव | इसके सही अंश (gated activation, no-deadline VPS retirement, single active writer) इस PR में शामिल; सिफ़ारिश: #960 supersede हो |
 | #969 | खुला, plan; handoff के अनुसार पुराने आधार पर | कोई बदलाव नहीं; plan `main` में नहीं है, इसलिए यहाँ उसका link नहीं |
-| #977, #978 | खुले; #978 #977 के ऊपर stacked है | **Proposed**; Built नहीं। #977 का worker workflow अब Rule 05 §4.6 के allowlist में नामित है, पर merge और test-प्रमाण तक Built/Live नहीं |
+| #977, #978 | `main` में merge (`b1312f4a`, `124e2418`) | **Built**, deployed नहीं (G)। Live/Tested के लिए संस्थापक approval और deploy प्रमाण चाहिए |
+
+## 9. VPS retirement: घटक-वार लक्ष्य (Proposed, कोई live बदलाव नहीं)
+
+पूरी inventory, कारण, लागत, IAM, kill switch और rollback: [VPS retirement plan](../plan/vps-retirement-plan.md) (भाग 1), [लागत/IAM/rollback](../plan/vps-retirement-plan-costs.md) (भाग 1ख), [batch क्रम](../plan/vps-retirement-plan-batches.md) (भाग 2) और [delete checklist, cleanup, जोखिम](../plan/vps-retirement-plan-closeout.md) (भाग 3)। यह तालिका केवल **लक्ष्य** है, स्थिति **Planned**, हर कदम अलग संस्थापक approval के बाद। "VPS पर live" की पुष्टि इस PR में नहीं हुई (UNVERIFIED, plan §6.3)।
+
+| VPS घटक | Proposed लक्ष्य | एकमात्र platform |
+|---|---|---|
+| Core API (V01) | `nasven-core-api` Cloud Run, Cloudflare proxy/Access के पीछे | Cloud Run |
+| heavy-worker (V02) | Private Cloud Run + Cloud Tasks | Cloud Run |
+| migrate (V03) | एक ही मार्ग: `db-migrate.yml`, बाद में Cloud Run Job | Cloud Run Job |
+| Caddy/panel, cloudflared, PM2 frontends (V04 से V06) | Cloudflare DNS/proxy/Workers; tunnel cutover के बाद retire | Cloudflare |
+| Vault (V11) | Private R2, presigned access | Cloudflare R2 |
+| Scheduler (V12) | Cloud Scheduler (2 OIDC jobs) | Cloud Scheduler |
+| Backups (V13) | Neon PITR + encrypted `pg_dump` Job → R2; AWS केवल verify/दूसरी प्रति (अलग approval) | Cloud Run Job, R2 |
+| Prometheus, helper VPS (V14, V15) | Cloud Monitoring alerts और uptime check | Google Cloud |
+| LiveKit, coturn, Asterisk, WireGuard (V16 से V19) | Retire (संस्थापक निर्णय 2027-01-02), migrate नहीं | कोई नहीं |
+| Scraper (V20) | स्थगित; ज़रूरत पर isolated Cloud Run Job | स्थगित |
+| Cowork, Vishtuti, Oracle (V21 से V23) | Oracle हटा; Cowork: Cloud Run पर लाना या स्थगित (संस्थापक); Vishtuti: स्थगित | Cloud Run या स्थगित |
+| SMTP (V24) | Zoho Mail (Core adapter) | Zoho |
+| `.env`, SSH (V27, V28) | Secret Manager एकमात्र स्रोत; rotation और revoke | Secret Manager |
+
+**Catalyst:** कोई VPS घटक AppSail कसौटी (§2) पर खरा नहीं उतरा (plan §2.3)। Catalyst की भूमिका VPS retirement से बंधी नहीं: QuickML अलग, मापा हुआ, default-OFF pilot है।
