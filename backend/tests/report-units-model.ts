@@ -156,15 +156,17 @@ export class World {
       Object.assign(j, { status: 'FAILED', error_message: p[1] });
       return rows([{ id: j.id }]);
     }
-    if (q.startsWith('SELECT id FROM system_jobs WHERE status = \'PENDING\'')) {
-      const skip = new Set<string>((p[1] as string[] | undefined) ?? []);
+    // Sweep (jobs.reconcile.ts): $1 floor, $2 Cloud Tasks types, $3 orphan minutes; `stale` stands for the lease/age test.
+    const sweepable = (j: any) => j.status === 'PENDING' && j.stale && (p[1] as string[]).includes(j.job_type);
+    if (q.startsWith("SELECT id, claim_token FROM system_jobs WHERE status = 'PENDING'")) {
+      const skip = new Set<string>((p[3] as string[] | undefined) ?? []);
       const limit = Number(/LIMIT (\d+)/.exec(q)?.[1] ?? Infinity);
-      return rows([...this.jobs.values()].filter((j) => j.status === 'PENDING' && j.stale && !skip.has(j.id)).slice(0, limit).map((j) => ({ id: j.id })));
+      return rows([...this.jobs.values()].filter((j) => sweepable(j) && !skip.has(j.id)).slice(0, limit).map((j) => ({ id: j.id, claim_token: j.claim_token })));
     }
     if (q.startsWith("UPDATE system_jobs SET status = 'FAILED', error_message = 'Job did not complete")) {
-      if (!q.includes('WHERE id = $2')) throw new Error('the sweep must fail one job per statement');
-      const j = this.jobs.get(String(p[1]));
-      if (!j || j.status !== 'PENDING' || !j.stale) return rows([]);
+      if (!q.includes('WHERE id = $4 AND claim_token IS NOT DISTINCT FROM $5')) throw new Error('the sweep must fail one job per statement, fenced by its token');
+      const j = this.jobs.get(String(p[3]));
+      if (!j || !sweepable(j) || j.claim_token !== p[4]) return rows([]);
       Object.assign(j, { status: 'FAILED', claim_token: null, attempt: j.attempt + 1 });
       return rows([{ id: j.id }]);
     }

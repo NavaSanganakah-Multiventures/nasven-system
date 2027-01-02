@@ -36,8 +36,8 @@ async function main() {
       await w.q(`UPDATE ${pay.table} SET entitlement_units_used = 1 WHERE id = $1`, [pay.id]);
       const src = pay.table === 'razorpay_orders' ? 'razorpay' : 'zoho';
       const id = (await w.q(
-        `INSERT INTO system_jobs (org_id, job_type, payload, status, entitlement_source, entitlement_order_id, created_at)
-         VALUES ($1, 'ASTROLOGY_DEEP_REPORT', $2::jsonb, 'PENDING', $3, $4, CURRENT_TIMESTAMP - INTERVAL '3 hours') RETURNING id`,
+        `INSERT INTO system_jobs (org_id, job_type, payload, status, entitlement_source, entitlement_order_id, created_at, updated_at)
+         VALUES ($1, 'ASTROLOGY_DEEP_REPORT', $2::jsonb, 'PENDING', $3, $4, CURRENT_TIMESTAMP - INTERVAL '3 hours', CURRENT_TIMESTAMP - INTERVAL '3 hours') RETURNING id`,
         [org, JSON.stringify({ ownerUserId: user }), src, pay.id]
       )).rows[0].id as string;
       jobs.push(id);
