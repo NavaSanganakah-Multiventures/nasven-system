@@ -9,29 +9,46 @@ from pathlib import Path
 # Resolve base directories
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables from root or local .env if present
-def _load_env_file():
+# Legacy VPS location, used only when the file is present and readable.
+_VPS_ENV_FILE = Path("/home/ubuntu/nasven-backend/.env")
+
+
+def _env_file_candidates():
+    """Ordered .env files to try. Never used on Cloud Run (env comes from the service)."""
+    if os.environ.get("K_SERVICE") or os.environ.get("CLOUD_RUN_JOB"):
+        return []
+    explicit = (os.environ.get("WORKER_ENV_FILE") or "").strip()
+    if explicit:
+        return [Path(explicit)]
     # Walk up from the app directory (works for both the monorepo checkout and
     # the Docker image, where the app lives at /app/app).
-    candidates = [parent / ".env" for parent in BASE_DIR.parents]
-    candidates += [
-        Path("/home/ubuntu/nasven-backend/.env"),
-        Path.cwd() / ".env",
-    ]
-    for env_path in candidates:
-        if env_path.is_file():
-            try:
-                with open(env_path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and not line.startswith("#") and "=" in line:
-                            k, v = line.split("=", 1)
-                            k = k.strip()
-                            v = v.strip().strip("'\"")
-                            if k and k not in os.environ:
-                                os.environ[k] = v
-            except Exception:
-                pass
+    return [parent / ".env" for parent in BASE_DIR.parents] + [_VPS_ENV_FILE, Path.cwd() / ".env"]
+
+
+def _read_env_file(env_path):
+    """Load one .env file. Returns False when it is absent or not readable (skip it)."""
+    try:
+        if not env_path.is_file():
+            return False
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip().strip("'\"")
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+    except (OSError, UnicodeDecodeError):
+        # e.g. PermissionError on /home/ubuntu of a CI runner: not a config source.
+        return False
+    return True
+
+
+# Load environment variables from the first usable .env file, if any.
+def _load_env_file():
+    for env_path in _env_file_candidates():
+        if _read_env_file(env_path):
             break
 
 _load_env_file()
