@@ -78,13 +78,28 @@ async function main() {
   );
   const peerToken = CryptoEngine.signAccessToken({ userId: peer.userId, email: peer.email, sessionId: peer.sessionId, orgId: payer.orgId, role: 'MEMBER' });
 
-  const paidUsers = new Set<string>([payer.userId, peer.userId]);
   const origQuery = db.query.bind(db);
+  // Only the product catalogue is stubbed. Payments are REAL PAID razorpay_orders rows (migration 0115
+  // gives each 2 report units), because createReportJob takes its unit on a transaction handle that a
+  // db.query stub cannot reach. One payment = 2 PDFs: the payer has two payments (4 units) for the
+  // 3 exports this suite keeps, the peer has exactly one (2 units) to prove the third export is refused.
   (db as any).query = async (sql: string, params?: unknown[]) => {
     if (sql.includes('FROM payment_products')) return { rows: [{ x: 1 }] };
-    if (sql.includes('FROM razorpay_orders')) return { rows: paidUsers.has(String(params?.[0])) ? [{ id: 'paid_fixture' }] : [] };
     return origQuery(sql, params);
   };
+  const addPaidOrder = async (user: string, org: string, label: string) =>
+    (await origQuery(
+      `INSERT INTO razorpay_orders (org_id, user_id, product_kind, product_ref, amount_paise, receipt, razorpay_order_id, status)
+       VALUES ($1, $2, 'astrology_report', 'astro_deep_report', 49900, $3, $4, 'PAID') RETURNING id`,
+      [org, user, `rc_${label}_${stamp}`, `order_${label}_${stamp}`]
+    )).rows[0].id as string;
+  const payerOrders = [await addPaidOrder(payer.userId, payer.orgId!, 'payer_a')];
+  // A strictly later created_at keeps the oldest-first consumption order deterministic.
+  await origQuery(`UPDATE razorpay_orders SET created_at = created_at - INTERVAL '1 minute' WHERE id = $1`, [payerOrders[0]]);
+  payerOrders.push(await addPaidOrder(payer.userId, payer.orgId!, 'payer_b'));
+  const peerOrder = await addPaidOrder(peer.userId, payer.orgId!, 'peer');
+  const unitsOf = async (ids: string[]) =>
+    (await origQuery('SELECT COALESCE(SUM(entitlement_units_used), 0)::int AS used FROM razorpay_orders WHERE id = ANY($1::uuid[])', [ids])).rows[0].used as number;
   (storageAdapter as any).getFile = async () => Buffer.from('%PDF-private');
   const bearer = (t: string) => ({ ...json, Authorization: `Bearer ${t}` });
   const exportPdf = (headers: Record<string, string>) => app.request('/api/v1/astrology/reports/deep', {
@@ -107,7 +122,8 @@ async function main() {
     assert.equal(job.status, 'PENDING', 'accepted dispatch leaves the job PENDING');
     assert.equal(job.org_id, payer.orgId);
     assert.equal(job.payload.ownerUserId, payer.userId);
-    pass('paid export: job in payer org with exact owner');
+    assert.equal(await unitsOf(payerOrders), 1, 'first export took exactly one unit');
+    pass('paid export: job in payer org with exact owner, one unit taken');
 
     // Real worker callback registers the media row for that owner and org.
     const cb = await completeViaWorker(app, jobId);
@@ -185,6 +201,21 @@ async function main() {
     assert.equal(generic.status, 400);
     pass('forged org header ignored; generic jobs API refuses ASTROLOGY_DEEP_REPORT');
 
+    // One payment = 2 PDFs: the peer's single order serves two exports, the third is refused with no job.
+    const peerExport = () => exportPdf(bearer(peerToken));
+    assert.equal((await peerExport()).status, 202, 'peer 1st PDF');
+    assert.equal((await peerExport()).status, 202, 'peer 2nd PDF');
+    const peerJobs = async () => (await origQuery(`SELECT COUNT(*)::int AS n FROM system_jobs WHERE org_id = $1 AND payload->>'ownerUserId' = $2`, [payer.orgId, peer.userId])).rows[0].n;
+    const peerBefore = await peerJobs();
+    const third = await peerExport();
+    assert.equal(third.status, 402, 'peer 3rd PDF on one payment');
+    const thirdBody: any = await third.json();
+    assert.equal(thirdBody.error.code, 'PAYMENT_REQUIRED');
+    assert.equal(thirdBody.error.reason, 'REPORT_UNITS_EXHAUSTED');
+    assert.equal(await peerJobs(), peerBefore, 'no job for the refused third export');
+    assert.equal(await unitsOf([peerOrder]), 2);
+    pass('one payment gives 2 PDFs: third export on the same order is 402 REPORT_UNITS_EXHAUSTED');
+
     // Worker down: the job is FAILED and stays FAILED. Claim and callback are refused (fencing is not relaxed).
     stub.closeAllConnections();
     await new Promise<void>((resolve) => stub.close(() => resolve()));
@@ -194,6 +225,14 @@ async function main() {
     assert.equal(down.error.code, 'WORKER_UNAVAILABLE');
     const failedId: string = down.data.jobId;
     assert.equal((await origQuery('SELECT status FROM system_jobs WHERE id = $1', [failedId])).rows[0].status, 'FAILED');
+    // The FAILED job gives its unit back, exactly once: the units still taken equal the payer's jobs that kept theirs.
+    const kept = (await origQuery(
+      `SELECT COUNT(*)::int AS n FROM system_jobs WHERE payload->>'ownerUserId' = $1 AND entitlement_order_id IS NOT NULL AND entitlement_returned_at IS NULL`,
+      [payer.userId]
+    )).rows[0].n;
+    assert.ok(kept >= 2 && kept <= 3, `payer kept ${kept} units`);
+    assert.equal(await unitsOf(payerOrders), kept, 'dispatch failure returned its unit');
+    assert.ok((await origQuery('SELECT entitlement_returned_at FROM system_jobs WHERE id = $1', [failedId])).rows[0].entitlement_returned_at, 'return marker set');
     const late = await claim(app, failedId);
     assert.equal(late.body.state, 'FAILED', 'claim on a FAILED job is not granted');
     const forgedCb = await signedPost(app, 'callback', {
@@ -207,7 +246,7 @@ async function main() {
     pass('worker down: job FAILED, claim and callback refused');
 
     // Unpaid or refunded: 402, no new job.
-    paidUsers.delete(payer.userId);
+    await origQuery('UPDATE razorpay_orders SET refunded_at = CURRENT_TIMESTAMP WHERE id = ANY($1::uuid[])', [payerOrders]);
     const count = async () => (await origQuery('SELECT COUNT(*)::int AS n FROM system_jobs WHERE org_id = $1', [payer.orgId])).rows[0].n;
     const before = await count();
     assert.equal((await exportPdf(bearer(payer.token))).status, 402);
