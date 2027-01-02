@@ -255,7 +255,7 @@ async function reconcile() {
   let params: unknown[] = [];
   (db as any).query = async (_s: string, p: unknown[]) => { params = p; return { rows: [], rowCount: 0, command: 'UPDATE' }; };
   await post(RECON, good, JSON.stringify({ olderThanMinutes: 1 }));
-  check(params[0] === 15, 'olderThanMinutes=1 is clamped to 15', `got ${params[0]}`);
+  check(params[0] === 20, 'olderThanMinutes=1 is clamped to 20 (above the 15.5 minute retry chain)', `got ${params[0]}`);
   await post(RECON, good);
   check(params[0] === 30, 'empty body uses the 30 minute default', `got ${params[0]}`);
 }

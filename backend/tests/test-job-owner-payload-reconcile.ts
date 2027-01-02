@@ -55,6 +55,7 @@ test('sweep threshold is clamped and the query only touches old PENDING rows', a
 function fakeContext(secret: string | undefined) {
   return {
     req: {
+      method: 'POST',
       header: (name: string) => (name.toLowerCase() === 'x-internal-secret' ? secret : undefined),
       json: async () => ({}),
     },
@@ -62,16 +63,26 @@ function fakeContext(secret: string | undefined) {
   } as any;
 }
 
-test('reconcile rejects a missing or wrong secret with 403 and touches nothing', async () => {
+/** Runs the route guard; returns the guard's own response, or 'next' when it let the request through. */
+async function guard(secret: string | undefined): Promise<any> {
+  const { reconcileAuthMiddleware } = await import('../services/core-api/src/modules/jobs/jobs.routes');
+  let passed = false;
+  const res = await reconcileAuthMiddleware(fakeContext(secret), async () => { passed = true; });
+  return passed ? 'next' : res;
+}
+
+test('reconcile route rejects a missing or wrong secret and never reaches the handler', async () => {
   const { env } = await import('../services/core-api/src/core/config/env');
-  const { reconcileStaleJobs } = await import('../services/core-api/src/modules/jobs/jobs.reconcile');
   delete process.env.JOB_RECONCILE_SECRET;
-  assert.equal((await reconcileStaleJobs(fakeContext(undefined))).status, 403);
-  assert.equal((await reconcileStaleJobs(fakeContext('wrong'))).status, 403);
+  delete process.env.SCHEDULER_AUTH;
+  assert.equal((await guard(undefined)).status, 401);
+  assert.equal((await guard('wrong')).status, 403);
+  assert.equal(await guard(env.INTERNAL_WORKER_SECRET), 'next', 'worker secret works until a dedicated secret is set');
   // With a dedicated secret, the worker's own secret no longer works.
   process.env.JOB_RECONCILE_SECRET = crypto.randomBytes(24).toString('hex');
   try {
-    assert.equal((await reconcileStaleJobs(fakeContext(env.INTERNAL_WORKER_SECRET))).status, 403);
+    assert.equal((await guard(env.INTERNAL_WORKER_SECRET)).status, 403);
+    assert.equal(await guard('dedicated-reconcile-secret-0123456789'), 'next');
   } finally {
     delete process.env.JOB_RECONCILE_SECRET;
   }
