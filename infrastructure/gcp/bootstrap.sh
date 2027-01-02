@@ -11,11 +11,16 @@
 #   core       Core deployer and runtime accounts, WIF binding, secrets of that environment.
 #              --env production also covers the shared seeder and GitHub-sync identities.
 #   worker     Heavy worker accounts, Cloud Tasks queue, worker IAM (run core first).
-#   scheduler  Cloud Scheduler: one keyless account per environment with roles/run.invoker on
-#              that environment's Core service only, and PAUSED OIDC HTTP jobs. The Scheduler API
-#              is enabled in section 1. Staging jobs are opt-in (they exceed the 3 free jobs per
-#              billing account): ENABLE_STAGING_SCHEDULER=1. Resuming a job is a separate
-#              approved step (scheduler-runbook.md).
+#   scheduler  Cloud Scheduler, and nothing else: one keyless account for this environment,
+#              roles/run.invoker for that account on this environment's Core service only, and the
+#              two OIDC HTTP jobs, which end PAUSED. It never touches the WIF pool or provider,
+#              another account or service, the core or worker sections, an API or a secret. The
+#              Scheduler API must already be enabled and the Core service must exist, otherwise it
+#              stops before any write. Staging is opt-in (3 free jobs per billing account):
+#              ENABLE_STAGING_SCHEDULER=1. Jobs are resumed only by the separate step
+#                ACTIVATE_CONFIRM=<env> bash infrastructure/gcp/bootstrap.sh --component scheduler \
+#                  --env <env> --activate apply
+#              after founder approval (scheduler-runbook.md). Update never changes a job's state.
 # Initial bootstrap versus daily deploy: this script never creates a Cloud Run
 # service and never gives a deployer a project-wide Cloud Run role. The founder
 # creates each service once (heavy-worker-runbook.md, "Create the service once"),
@@ -26,22 +31,29 @@ set -euo pipefail
 
 usage() {
   echo "usage: $0 --component core|worker|scheduler --env staging|production [plan|apply]"
+  echo "       $0 --component scheduler --env staging|production --activate [plan|apply]   (resume jobs only)"
   echo "  plan is the default and changes nothing. The old '$0 [plan|apply]' form is not accepted"
   echo "  any more: run the script once per component and environment."
 }
-COMPONENT=""; ENVN=""; MODE=plan
+COMPONENT=""; ENVN=""; MODE=plan; ACTIVATE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --component) [[ $# -ge 2 ]] || { usage; exit 2; }; COMPONENT="$2"; shift 2 ;;
     --env) [[ $# -ge 2 ]] || { usage; exit 2; }; ENVN="$2"; shift 2 ;;
     plan|--plan) MODE=plan; shift ;;
     apply|--apply) MODE=apply; shift ;;
+    --activate) ACTIVATE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
 done
 [[ "$COMPONENT" == core || "$COMPONENT" == worker || "$COMPONENT" == scheduler ]] || { usage; exit 2; }
 [[ "$ENVN" == staging || "$ENVN" == production ]] || { usage; exit 2; }
+[[ "$ACTIVATE" == 0 || "$COMPONENT" == scheduler ]] || { usage; exit 2; }
+# Resuming jobs starts real traffic: apply needs an explicit per-environment confirmation, checked before any gcloud call.
+if [[ "$ACTIVATE" == 1 && "$MODE" == apply && "${ACTIVATE_CONFIRM:-}" != "$ENVN" ]]; then
+  echo "refusing: --activate apply needs ACTIVATE_CONFIRM=$ENVN (founder approval, scheduler-runbook.md)" >&2; exit 2
+fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 HELPER="python3 $HERE/core_api_runtime.py"
@@ -109,6 +121,8 @@ ensure_sa() {
     run gcloud iam service-accounts create "$1" --display-name="$1"
 }
 
+# Shared project setup: core and worker only. The scheduler component never reaches the WIF pool.
+if [[ "$COMPONENT" != scheduler ]]; then
 echo "== 1. APIs"
 run gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iam.googleapis.com iamcredentials.googleapis.com \
@@ -135,6 +149,7 @@ else
   run gcloud iam workload-identity-pools providers create-oidc "$PROVIDER" --location=global \
     --workload-identity-pool="$POOL" --issuer-uri="https://token.actions.githubusercontent.com" \
     --attribute-mapping="$MAP" --attribute-condition="$CONDITION"
+fi
 fi
 
 if [[ "$COMPONENT" == core ]]; then
@@ -267,74 +282,138 @@ print(d['$2'])"; }
   fi
 fi
 
-if [[ "$COMPONENT" == scheduler ]]; then
-  echo "== 8. Cloud Scheduler: scheduler account, run.invoker on Core only, PAUSED OIDC jobs"
+# Cloud Scheduler. Reads first (API, Core service, audience), writes only after every read passed.
+# It shares no code path with core or worker: no WIF, no other account, no other service, no secret, no API.
+scheduler_main() {
+  echo "== 8. Cloud Scheduler ($ENVN): scheduler account, run.invoker on this Core service only, PAUSED OIDC jobs"
   # Like run, but the command output (the policy dump) is hidden while the plan line stays visible.
   runq() { echo "+ $*"; if [[ "$MODE" == apply ]]; then "$@" >/dev/null; fi; }
+  die() { echo "ERROR: $*" >&2; exit 1; }
   job_state() { gcloud scheduler jobs describe "$1" --location="$2" --format='value(state)'; }
   SCH() { $HELPER scheduler-settings --env "$1" | sed -n "s/^$2=//p"; }
-  for senv in "$ENVN"; do
-    if [[ "$(SCH "$senv" DEFAULT_ENABLED)" != true && "${ENABLE_STAGING_SCHEDULER:-0}" != 1 ]]; then
-      echo "skip: $senv scheduler jobs (set ENABLE_STAGING_SCHEDULER=1; exceeds the 3 free jobs)"
-      continue
-    fi
-    s_sa="$(SCH "$senv" SCHEDULER_SA)"; s_core="$(SCH "$senv" CORE_SERVICE)"
-    s_loc="$(SCH "$senv" LOCATION)"; s_tz="$(SCH "$senv" TIME_ZONE)"
-    # No keys and no project roles: the only grant is run.invoker on the Core service.
-    exists gcloud iam service-accounts describe "$s_sa" ||
-      run gcloud iam service-accounts create "${s_sa%%@*}" --display-name="${s_sa%%@*}"
-    # Audience and target are the Core service URL, read from Cloud Run (never hard-coded).
-    # Tell "not deployed yet" (NOT_FOUND) apart from a real error (permission, network): only the first skips.
-    core_err="$(mktemp)"
-    if core_url="$(gcloud run services describe "$s_core" --region="$REGION" --format='value(status.url)' 2>"$core_err")"; then
-      :
-    elif grep -qiE 'NOT_FOUND|Cannot find service|could not be found' "$core_err"; then
-      core_url=""
-    else
-      echo "ERROR: cannot read Cloud Run service $s_core (not a 'not deployed' case):" >&2
-      sed 's/^/  /' "$core_err" >&2; rm -f "$core_err"; exit 1
-    fi
-    rm -f "$core_err"
-    if [[ -n "$core_url" ]]; then
-      runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
-        --member="serviceAccount:$s_sa" --role=roles/run.invoker
-    elif [[ "$MODE" == plan ]]; then
-      core_url="https://<url-of-$s_core>"
-      echo "note: $s_core not readable in plan; the URL below is a placeholder"
-      runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
-        --member="serviceAccount:$s_sa" --role=roles/run.invoker
-    else
-      echo "note: $s_core not deployed yet; deploy Core, then re-run apply to create $senv scheduler jobs"
-      continue
-    fi
-    while IFS='|' read -r -u 3 j_name j_cron j_path j_deadline j_retry j_min j_max; do
-      args=(--location="$s_loc" --schedule="$j_cron" --time-zone="$s_tz" --uri="${core_url}${j_path}" \
-        --http-method=POST --oidc-service-account-email="$s_sa" --oidc-token-audience="$core_url" \
-        --attempt-deadline="${j_deadline}s" --max-retry-attempts="$j_retry" \
-        --min-backoff="${j_min}s" --max-backoff="${j_max}s")
-      if exists gcloud scheduler jobs describe "$j_name" --location="$s_loc"; then
-        # Update converges settings. It must keep the current paused or enabled state; verify that.
-        before="$(job_state "$j_name" "$s_loc")"
-        run gcloud scheduler jobs update http "$j_name" "${args[@]}"
-        [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == "$before" ]] ||
-          { echo "ERROR: $j_name changed state from $before during update; check it in the console" >&2; exit 1; }
-      else
-        # gcloud has no create-paused flag, so pause right away. If that fails the job is live: stop loudly.
-        run gcloud scheduler jobs create http "$j_name" "${args[@]}"
-        run gcloud scheduler jobs pause "$j_name" --location="$s_loc" || {
-          echo "ERROR: $j_name was created but could not be paused. It is ENABLED: run" >&2
-          echo "  gcloud scheduler jobs pause $j_name --location=$s_loc   (or delete it) before anything else." >&2
-          exit 1
-        }
-        [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == PAUSED ]] ||
-          { echo "ERROR: $j_name is not PAUSED after create; pause or delete it now" >&2; exit 1; }
-      fi
-    done 3< <($HELPER scheduler-settings --env "$senv" | sed -n 's/^JOB=//p')
-  done
-fi
+  local never="0 0 29 2 *"   # a schedule that cannot fire in practice, only used between create and pause
+  if [[ "$(SCH "$ENVN" DEFAULT_ENABLED)" != true && "${ENABLE_STAGING_SCHEDULER:-0}" != 1 ]]; then
+    echo "skip: $ENVN scheduler jobs (set ENABLE_STAGING_SCHEDULER=1; exceeds the 3 free jobs)"
+    return 0
+  fi
+  local s_sa s_core s_loc s_tz
+  s_sa="$(SCH "$ENVN" SCHEDULER_SA)"; s_core="$(SCH "$ENVN" CORE_SERVICE)"
+  s_loc="$(SCH "$ENVN" LOCATION)"; s_tz="$(SCH "$ENVN" TIME_ZONE)"
+  [[ -n "$s_sa" && -n "$s_core" && -n "$s_loc" && -n "$s_tz" ]] || die "scheduler settings for $ENVN are incomplete in the registry"
 
+  echo "-- preflight (read-only)"
+  local api_on core_err core_url core_vars
+  api_on="$(gcloud services list --enabled --filter='config.name=cloudscheduler.googleapis.com' \
+    --format='value(config.name)')" || die "cannot read the enabled APIs"
+  [[ "$api_on" == cloudscheduler.googleapis.com ]] ||
+    die "Cloud Scheduler API is not enabled. Nothing was changed. This component never enables an API: enable it as a separate approved step."
+  core_err="$(mktemp)"
+  if core_url="$(gcloud run services describe "$s_core" --region="$REGION" --format='value(status.url)' 2>"$core_err")"; then
+    rm -f "$core_err"
+  elif grep -qiE 'NOT_FOUND|Cannot find service|could not be found' "$core_err"; then
+    rm -f "$core_err"; die "Core service $s_core does not exist yet. Nothing was changed. Deploy Core first."
+  else
+    sed 's/^/  /' "$core_err" >&2; rm -f "$core_err"
+    die "cannot read Cloud Run service $s_core (not a 'not deployed' case)"
+  fi
+  # The audience is exactly this URL; an empty or malformed one stops here.
+  core_vars="$($HELPER scheduler-audience --env "$ENVN" --url "$core_url")" || die "Core URL '$core_url' is not a valid OIDC audience"
+  echo "audience and identity (Core variables, non-secret): $(echo "$core_vars" | tr -d '\n ')"
+
+  local jobs=() line
+  while IFS= read -r line; do jobs+=("$line"); done < <($HELPER scheduler-settings --env "$ENVN" | sed -n 's/^JOB=//p')
+  [[ ${#jobs[@]} -gt 0 ]] || die "registry lists no scheduler jobs"
+
+  if [[ "$ACTIVATE" == 1 ]]; then
+    # Separate approved step: resume only. No account, binding, create or update.
+    echo "-- activate (resume only)"
+    local name state
+    for line in "${jobs[@]}"; do
+      name="${line%%|*}"
+      exists gcloud scheduler jobs describe "$name" --location="$s_loc" || die "job $name does not exist; run the normal apply first. Nothing was resumed."
+    done
+    for line in "${jobs[@]}"; do
+      name="${line%%|*}"; state="$(job_state "$name" "$s_loc")"
+      case "$state" in
+        PAUSED)
+          run gcloud scheduler jobs resume "$name" --location="$s_loc"
+          [[ "$MODE" != apply || "$(job_state "$name" "$s_loc")" == ENABLED ]] || die "$name is not ENABLED after resume" ;;
+        ENABLED) echo "$name is already ENABLED" ;;
+        *) die "$name is in state '$state'; not resuming" ;;
+      esac
+    done
+    return 0
+  fi
+
+  echo "-- account and invoker grant"
+  # No keys and no project roles: the only grant is run.invoker on this Core service.
+  local n
+  if ! exists gcloud iam service-accounts describe "$s_sa"; then
+    run gcloud iam service-accounts create "${s_sa%%@*}" --display-name="${s_sa%%@*}"
+    if [[ "$MODE" == apply ]]; then   # a new account needs a moment before IAM can name it
+      for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        exists gcloud iam service-accounts describe "$s_sa" && break
+        [[ $n -lt 12 ]] || die "account $s_sa is not visible after creation; re-run apply"
+        sleep "${SCHEDULER_RETRY_SLEEP:-5}"
+      done
+    fi
+  fi
+  for n in 1 2 3 4 5 6; do
+    runq gcloud run services add-iam-policy-binding "$s_core" --region="$REGION" \
+      --member="serviceAccount:$s_sa" --role=roles/run.invoker && break
+    [[ $n -lt 6 ]] || die "could not grant run.invoker on $s_core to $s_sa; re-run apply (IAM can lag after account creation)"
+    sleep "${SCHEDULER_RETRY_SLEEP:-5}"
+  done
+
+  echo "-- jobs (created PAUSED, update keeps the current state)"
+  local j_name j_cron j_path j_deadline j_retry j_min j_max before common want
+  local -A expect=()
+  for line in "${jobs[@]}"; do
+    IFS='|' read -r j_name j_cron j_path j_deadline j_retry j_min j_max <<<"$line"
+    common=(--location="$s_loc" --time-zone="$s_tz" --uri="${core_url}${j_path}" \
+      --http-method=POST --oidc-service-account-email="$s_sa" --oidc-token-audience="$core_url" \
+      --attempt-deadline="${j_deadline}s" --max-retry-attempts="$j_retry" \
+      --min-backoff="${j_min}s" --max-backoff="${j_max}s")
+    if exists gcloud scheduler jobs describe "$j_name" --location="$s_loc"; then
+      # Update converges settings. It must keep the current paused or enabled state; verify that.
+      before="$(job_state "$j_name" "$s_loc")"
+      case "$before" in PAUSED|ENABLED) ;; *) die "$j_name is in state '$before'; not updating" ;; esac
+      run gcloud scheduler jobs update http "$j_name" "${common[@]}" --schedule="$j_cron"
+      [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == "$before" ]] ||
+        die "$j_name changed state from $before during update; check it in the console"
+      expect[$j_name]="$before"
+    else
+      # gcloud has no create-paused flag. Create with a schedule that cannot fire, pause, verify,
+      # and only then set the real schedule. If the pause fails the job is live but cannot fire: stop loudly.
+      run gcloud scheduler jobs create http "$j_name" "${common[@]}" --schedule="$never"
+      run gcloud scheduler jobs pause "$j_name" --location="$s_loc" || {
+        echo "ERROR: $j_name was created but could not be paused. It is ENABLED with a schedule that cannot fire: run" >&2
+        echo "  gcloud scheduler jobs pause $j_name --location=$s_loc   (or delete it) before anything else." >&2
+        exit 1
+      }
+      [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == PAUSED ]] ||
+        die "$j_name is not PAUSED after create; pause or delete it now"
+      run gcloud scheduler jobs update http "$j_name" "${common[@]}" --schedule="$j_cron"
+      [[ "$MODE" != apply || "$(job_state "$j_name" "$s_loc")" == PAUSED ]] ||
+        die "$j_name is not PAUSED after the schedule update; pause or delete it now"
+      expect[$j_name]=PAUSED
+    fi
+  done
+  if [[ "$MODE" == apply ]]; then
+    for j_name in "${!expect[@]}"; do
+      want="${expect[$j_name]}"
+      [[ "$(job_state "$j_name" "$s_loc")" == "$want" ]] || die "$j_name is not $want at the end; not ready"
+    done
+    echo "ready: $ENVN scheduler jobs exist, new jobs are PAUSED, existing jobs kept their state. Resuming is a separate approved step (--activate)."
+  fi
+}
+
+if [[ "$COMPONENT" == scheduler ]]; then scheduler_main; fi
+
+if [[ "$COMPONENT" != scheduler ]]; then
 echo
 echo "== GitHub repository variables to set (Settings > Secrets and variables > Actions > Variables):"
 echo "GCP_PROJECT_ID=$PROJECT"
 echo "GCP_WIF_PROVIDER=$POOL_ID/providers/$PROVIDER"
+fi
 if [[ "$MODE" == plan ]]; then echo "(plan only: re-run with 'apply' to make these changes)"; fi
