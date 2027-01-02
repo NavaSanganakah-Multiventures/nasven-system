@@ -179,16 +179,14 @@ Test: two disposable PostgreSQL sessions race callbacks, replay after lost
 acknowledgement, reject cross-tenant output references and verify rollback
 on failed result update. No production callback or actual file upload.
 
-> Superseded in part on 2027-01-02 by "Cloud Tasks dispatch" below: the
-> durable queue, idempotent object keys and owner-only registration now exist
-> in code (not deployed). The paragraph is kept for the callback contract.
-
-PARTIAL for stateless migration: this protects database publication only.
-The existing Python worker still accepts background work after HTTP 202,
-and dispatch retries may cause duplicate computation or lost execution.
-Cloud Tasks/Jobs migration requires a durable dispatch claim, idempotent
-execution and object keys, authenticated wake-up and reconciliation of
-ambiguous callbacks. Do not cut over or retire the VPS based on this test alone.
+> Superseded in part on 2027-01-02 by "Cloud Tasks dispatch" below, for
+> `JOB_DISPATCH_MODE=cloud-tasks` only (not deployed): a durable queue, object
+> keys per job for astrology and invoice jobs, owner-based registration and a
+> stale-PENDING sweep now exist in code. Still missing: idempotency for bulk
+> import and OCR, and any automatic scheduler for the sweep. The direct (VPS)
+> path is unchanged: it still accepts background work after HTTP 202 and has
+> none of these guarantees. Do not cut over or retire the VPS based on the
+> callback test alone.
 
 ## Cloud Tasks dispatch (JOB_DISPATCH_MODE)
 
@@ -204,11 +202,31 @@ calls the worker's synchronous `POST /internal/jobs/run`. Core env:
 
 `/internal/jobs/run` returns 2xx once the outcome (COMPLETED or FAILED) reached
 Core, and 503 only when the callback was not delivered, so the queue retries.
-Astrology output keys are per job (no timestamp), so a retry overwrites the same
-object and Core ignores callbacks after COMPLETED. The callback registers the
-output only for the job owner (`payload.ownerUserId`, set by Core from the
-authenticated caller); otherwise the job is FAILED with "Output owner not
-resolvable".
+Astrology and invoice output keys are per job (no timestamp), so a retry
+overwrites the same object and Core ignores callbacks after COMPLETED. Bulk
+import and OCR are not idempotent. An object-store upload failure (worker env
+`WORKER_REQUIRE_UPLOAD=true`, set on Cloud Run because its disk is ephemeral)
+is transient: no callback, 503, the queue retries. Any other execution error is
+deterministic: the job is reported FAILED and not retried. The timeout cancels
+the wait, not the worker thread, so a timed-out render can still finish in the
+background. In `iam` mode the `X-CloudTasks-QueueName` header must equal
+`WORKER_EXPECTED_QUEUE` (rendered from the registry); IAM `run.invoker` at the
+edge is the real gate.
+
+Output owner rule: `payload.ownerUserId` is set by Core from the authenticated
+caller (a client value is dropped). It must be an existing user but need not be
+a member of the job's org (superadmin dispatch, astrology-auth customers, the
+default org). `userId` / `uploadedBy` in a payload are client supplied and must
+be members of the job's org. Otherwise the job is FAILED with "Output owner not
+resolvable". Media access for an owner outside the org is still decided by the
+storage access rules.
+
+Stuck jobs: when every queue attempt fails without a callback the row stays
+PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
+body `{"olderThanMinutes": 30}`, minimum 15) marks such rows FAILED; a late
+successful callback can still complete them. No scheduler is provisioned; run it
+manually or attach one later. Re-dispatching a job id inside Cloud Tasks' name
+retention window returns 409 and is treated as success without running.
 
 Modes at a glance:
 
@@ -230,4 +248,6 @@ empty `PYTHON_WORKER_URL` (jobs then fail safely).
 
 Offline tests: `backend/tests/test-job-dispatch-cloud-tasks.ts`,
 `backend/tests/test-job-callback-owner.ts`,
-`backend/services/heavy-worker/tests/test_run_endpoint.py`.
+`backend/tests/test-job-owner-payload-reconcile.ts`,
+`backend/services/heavy-worker/tests/test_run_endpoint.py`,
+`backend/services/heavy-worker/tests/test_pdf_keys.py`.

@@ -22,19 +22,32 @@ class OwnerNotResolvable extends Error {}
 const isAstrology = (job: Record<string, any>) => typeof job.job_type === 'string' && job.job_type.startsWith('ASTROLOGY_');
 
 async function registerGeneratedFile(q: Query, job: Record<string, any>, result: Record<string, any>): Promise<string> {
-  // Astrology reports are private and owner-bound: the exact ownerUserId, still an
-  // active member of the job's own org, or nobody (#976). Other jobs: the job owner
-  // must still be a member of the job's organization (#977). Never guess a member.
-  const astrology = isAstrology(job);
-  const owner = astrology
-    ? job.payload?.ownerUserId
-    : job.payload?.ownerUserId || job.payload?.userId || job.payload?.uploadedBy;
-  if (typeof owner !== 'string' || !UUID.test(owner)) throw new OwnerNotResolvable();
-  const member = await q(
-    `SELECT user_id FROM organization_members WHERE org_id = $1 AND user_id = $2::uuid${astrology ? ' AND is_active = TRUE' : ''} LIMIT 1`,
-    [job.org_id, owner]
-  );
-  const uploaderId = member.rows[0]?.user_id;
+  const payload = job.payload || {};
+  let uploaderId: string | undefined;
+  if (isAstrology(job)) {
+    // #976: paid reports need the exact ownerUserId, still an active member of the
+    // job's own org. No user-table shortcut and no legacy client ids.
+    const owner = payload.ownerUserId;
+    if (typeof owner === 'string' && UUID.test(owner)) {
+      uploaderId = (await q(
+        'SELECT user_id FROM organization_members WHERE org_id = $1 AND user_id = $2::uuid AND is_active = TRUE LIMIT 1',
+        [job.org_id, owner]
+      )).rows[0]?.user_id;
+    }
+  } else if (typeof payload.ownerUserId === 'string' && UUID.test(payload.ownerUserId)) {
+    // #977: ownerUserId is set by Core from the authenticated caller (JobsController).
+    // That user may be a superadmin who is not in the job's org, so it only has to exist.
+    uploaderId = (await q('SELECT id FROM users WHERE id = $1::uuid LIMIT 1', [payload.ownerUserId])).rows[0]?.id;
+  } else {
+    // userId / uploadedBy come from the client payload, so they must be org members.
+    const legacy = payload.userId || payload.uploadedBy;
+    if (typeof legacy === 'string' && UUID.test(legacy)) {
+      uploaderId = (await q(
+        'SELECT user_id FROM organization_members WHERE org_id = $1 AND user_id = $2::uuid LIMIT 1',
+        [job.org_id, legacy]
+      )).rows[0]?.user_id;
+    }
+  }
   if (!uploaderId) throw new OwnerNotResolvable();
   return insertMedia(q, job, result, uploaderId);
 }

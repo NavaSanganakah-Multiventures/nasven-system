@@ -65,6 +65,8 @@ def validate_heavy_worker(data):
         raise SystemExit('heavy_worker fixed_env collides with secrets, variables or reserved names')
     if hw['fixed_env'].get('WORKER_RUN_AUTH') != 'iam' or hw['fixed_env'].get('STORAGE_DRIVER') != 'r2':
         raise SystemExit('heavy_worker must run with WORKER_RUN_AUTH=iam and STORAGE_DRIVER=r2')
+    if hw['fixed_env'].get('WORKER_REQUIRE_UPLOAD') != 'true':
+        raise SystemExit('heavy_worker must run with WORKER_REQUIRE_UPLOAD=true (Cloud Run disk is ephemeral)')
     if int(hw['fixed_env']['JOB_TIMEOUT_SECONDS']) >= min(e['timeout_seconds'] for e in hw['environments'].values()):
         raise SystemExit('JOB_TIMEOUT_SECONDS must stay below the Cloud Run timeout')
     if set(hw['environments']) != set(data['environments']):
@@ -185,6 +187,8 @@ def worker_render(data, env, raw_vars, resolve=None):
     worker_settings(data, env)
     env_vars = dict(hw['fixed_env'])
     env_vars.update(validate_worker_vars(data, raw_vars))
+    # The only queue allowed to call /internal/jobs/run in iam mode.
+    env_vars['WORKER_EXPECTED_QUEUE'] = hw['environments'][env]['queue']
     refs, missing = [], []
     for name in hw['secrets']:
         sid = resource_id(env, name)

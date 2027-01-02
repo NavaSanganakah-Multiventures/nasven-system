@@ -11,13 +11,13 @@ from typing import Any, Dict, Optional
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
-from .config import HOST, INTERNAL_WORKER_SECRET, JOB_TIMEOUT_SECONDS, PORT, WORKER_RUN_AUTH
+from .config import HOST, INTERNAL_WORKER_SECRET, JOB_TIMEOUT_SECONDS, PORT, WORKER_EXPECTED_QUEUE, WORKER_RUN_AUTH
 from .services.callback import notify_core_api
 from .tasks.data_tasks import (
     process_bulk_import,
     process_ocr_extract,
 )
-from .tasks.pdf_tasks import generate_invoice_pdf, generate_astrology_report_pdf
+from .tasks.pdf_tasks import UploadFailed, generate_invoice_pdf, generate_astrology_report_pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("heavy-worker")
@@ -51,10 +51,14 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
         await _execute_heavy_job_inner(job_id, org_id, job_type, payload)
 
 
-async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]) -> bool:
+async def _execute_heavy_job_inner(
+    job_id: str, org_id: str, job_type: str, payload: Dict[str, Any], retry_transient: bool = False
+) -> bool:
     """
     Executes CPU-heavy operations and notifies Node.js Core API upon conclusion.
-    Returns True when the Core API acknowledged the final status.
+    Returns True when the Core API acknowledged the final status. With
+    retry_transient (run endpoint only), an UploadFailed sends no callback and
+    returns False so the queue retries; the dispatch path keeps FAILED.
     """
     logger.info(f"Starting async processing for job {job_id} (type: {job_type})")
     try:
@@ -81,6 +85,8 @@ async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payl
         return bool(delivered)
     except Exception as exc:
         logger.exception(f"Job {job_id} failed with error: {exc}")
+        if retry_transient and isinstance(exc, UploadFailed):
+            return False
         return bool(await notify_core_api(
             job_id=job_id,
             status="FAILED",
@@ -131,9 +137,16 @@ async def dispatch_job(
 def _run_authorized(secret: Optional[str], queue_name: Optional[str]) -> bool:
     if secret and hmac.compare_digest(secret, INTERNAL_WORKER_SECRET):
         return True
-    # Cloud Run IAM already verified the OIDC token at the edge; Cloud Tasks
-    # sets X-CloudTasks-QueueName and Cloud Run strips it from outside callers.
-    return WORKER_RUN_AUTH == "iam" and bool(queue_name)
+    # Cloud Run IAM verifies the OIDC token at the edge. The queue header is NOT
+    # a trust anchor (any run.invoker holder can send it; stripping by Cloud Run
+    # is not verified), so it must equal the configured queue. Without
+    # WORKER_EXPECTED_QUEUE nothing but the secret is accepted.
+    return (
+        WORKER_RUN_AUTH == "iam"
+        and bool(WORKER_EXPECTED_QUEUE)
+        and bool(queue_name)
+        and hmac.compare_digest(queue_name.encode(), WORKER_EXPECTED_QUEUE.encode())
+    )
 
 
 @app.post("/internal/jobs/run")
@@ -146,8 +159,12 @@ async def run_job(
     Synchronous run for Cloud Tasks: awaits the job and the Core callback.
     2xx once the outcome (COMPLETED or FAILED) reached Core, so deterministic
     failures are not retried; 503 only when the callback was not delivered, so
-    the queue retries. Re-delivery is safe: output keys are per job and Core
-    ignores callbacks after completion.
+    the queue retries. An object-store upload failure is treated as transient
+    (no callback, 503). Other execution errors are deterministic: FAILED, 200.
+    Re-delivery is safe for astrology and invoice jobs (object keys are per job)
+    and Core ignores callbacks after completion. Bulk import and OCR are not
+    idempotent. On timeout the worker thread cannot be cancelled and may still
+    finish after FAILED is reported.
     """
     if not _run_authorized(x_internal_secret, x_cloudtasks_queuename):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
@@ -155,7 +172,8 @@ async def run_job(
         async with _JOB_CONCURRENCY:
             delivered = await asyncio.wait_for(
                 _execute_heavy_job_inner(
-                    request.jobId, request.orgId, request.jobType, request.payload or {}
+                    request.jobId, request.orgId, request.jobType, request.payload or {},
+                    retry_transient=True,
                 ),
                 timeout=JOB_TIMEOUT_SECONDS,
             )

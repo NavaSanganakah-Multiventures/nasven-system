@@ -74,3 +74,7 @@ DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 WORKER_RUN_AUTH = os.getenv("WORKER_RUN_AUTH", "secret").strip().lower()
 # Must stay below the Cloud Run request timeout (300 s) so the callback still fits.
 JOB_TIMEOUT_SECONDS = min(int(os.getenv("JOB_TIMEOUT_SECONDS", "240")), 280)
+# In iam mode only this queue may call /internal/jobs/run (header is compared, not just present).
+WORKER_EXPECTED_QUEUE = os.getenv("WORKER_EXPECTED_QUEUE", "").strip()
+# Cloud Run disk is ephemeral: a job whose upload did not happen must not be reported as done.
+WORKER_REQUIRE_UPLOAD = os.getenv("WORKER_REQUIRE_UPLOAD", "false").strip().lower() == "true"

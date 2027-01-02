@@ -146,7 +146,7 @@ for wenv in staging production; do
   run gcloud iam service-accounts add-iam-policy-binding "$(sa "$w_run")" \
     --member="serviceAccount:$(sa "$w_dep")" --role=roles/iam.serviceAccountUser >/dev/null
   proj_role "$w_dep" roles/run.admin
-  proj_role "$w_dep" roles/run.invoker   # smoke test with an identity token
+  # No project-wide run.invoker: the deploy workflow grants the deployer invoker on the worker service only.
   # Worker secrets: its own JSON vars container plus the three Core ids it needs, per secret.
   make_secret "$($HELPER worker-settings --env "$wenv" | sed -n 's/^VARS_RESOURCE=//p')"
   w_vars="nasven-system-$wenv-heavy-worker-vars"
@@ -182,6 +182,8 @@ for wenv in staging production; do
   if exists gcloud run services describe "$w_svc" --region="$REGION"; then
     run gcloud run services add-iam-policy-binding "$w_svc" --region="$REGION" \
       --member="serviceAccount:$(sa "$core_run")" --role=roles/run.invoker >/dev/null
+    run gcloud run services add-iam-policy-binding "$w_svc" --region="$REGION" \
+      --member="serviceAccount:$(sa "$w_dep")" --role=roles/run.invoker >/dev/null
   else
     echo "note: $w_svc not deployed yet; after the first deploy re-run apply to grant run.invoker to $core_run"
   fi

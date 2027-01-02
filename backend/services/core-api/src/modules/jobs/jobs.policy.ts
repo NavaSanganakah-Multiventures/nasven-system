@@ -50,3 +50,16 @@ export async function validateJobDispatch(jobType: string, user: any): Promise<D
   }
   return null;
 }
+
+/**
+ * Job payload for a dispatch call. The owner is always the authenticated caller:
+ * a client-supplied ownerUserId is dropped, and without a caller id none is set
+ * (the callback then fails the job instead of guessing an uploader).
+ */
+export function buildJobPayload(raw: unknown, user: any): Record<string, unknown> {
+  const payload: Record<string, unknown> =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
+  delete payload.ownerUserId;
+  if (typeof user?.userId === 'string') payload.ownerUserId = user.userId;
+  return payload;
+}

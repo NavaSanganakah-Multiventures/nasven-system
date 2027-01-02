@@ -71,7 +71,7 @@ Order matters. Run only what is approved.
    bash infrastructure/gcp/bootstrap.sh apply
    ```
 
-   What it creates for each environment: the two worker accounts, WIF binding for the worker deployer (GitHub environment `staging` or `production`), Artifact Registry writer and `serviceAccountUser` for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token), and `roles/run.invoker` on the worker service for the Core runtime account.
+   What it creates for each environment: the two worker accounts, WIF binding for the worker deployer (GitHub environment `staging` or `production`), Artifact Registry writer and `serviceAccountUser` for the deployer, `secretAccessor` for the worker runtime account on only its four secrets, the queue with the limits above, `roles/cloudtasks.enqueuer` on that queue for the Core runtime account, `roles/iam.serviceAccountUser` for the Core runtime account on itself (needed to mint the OIDC token), and `roles/run.invoker` on the worker service for the Core runtime account. The worker deployer has `roles/run.admin` at project scope (needed to create the service) but no project-wide `run.invoker`; the deploy workflow grants it invoker on the worker service only, for the smoke test. The image runs as root by default (VPS bind mount unchanged); the workflow builds it with `--build-arg WORKER_USER=nasven` for Cloud Run.
 
 4. `run.invoker` on the worker can only be granted after the service exists. After the first deploy (section 4) run `apply` again. The `note:` line for that service no longer appears.
 
@@ -142,7 +142,7 @@ URL="$(gcloud run services describe nasven-heavy-worker --region asia-south1 --f
 curl -sS -H "Authorization: Bearer $(gcloud auth print-identity-token --audiences="$URL")" "$URL/health"
 ```
 
-Watch: queue depth, 5xx rate, instance count (must stay at or below 3), memory near 4Gi, request latency near 300 s, Core `system_jobs` rows stuck in `PENDING`.
+Watch: queue depth, 5xx rate, instance count (must stay at or below 3), memory near 4Gi, request latency near 300 s, Core `system_jobs` rows stuck in `PENDING`. Fail rows older than 30 minutes with `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`, body `{"olderThanMinutes": 30}`); no scheduler is provisioned. Manual re-dispatch of a job id inside Cloud Tasks' task name retention window returns 409 and runs nothing, so create a new job instead.
 
 ### Rollback of a bad revision
 
@@ -158,7 +158,7 @@ gcloud run services update-traffic nasven-heavy-worker --region asia-south1 --to
 1. Jobs failing or piling up: pause the queue (step 2 of the kill switch below) so the backlog stops growing, then read worker logs.
 2. Callback not delivered (worker returns 503, queue retries): check `CORE_API_URL`, Core health and `INTERNAL_WORKER_SECRET` version parity between Core and worker. A secret change needs a redeploy of both.
 3. Duplicate delivery: expected and safe. The task name is `job-<jobId>`, the R2 key is per job, and Core ignores callbacks after `COMPLETED`.
-4. A job FAILED with `Output owner not resolvable`: the job payload had no valid `ownerUserId`. Not retried. Fix the caller, create a new job.
+4. A job FAILED with `Output owner not resolvable`: the job payload had no `ownerUserId` that is an existing user (or a `userId` that is an org member). Not retried. Fix the caller, create a new job.
 5. Cost surprise: set `max_instances` lower in the registry, redeploy, or use the kill switch.
 
 ### Kill switch (use in this order, stop at the first step that fixes it)

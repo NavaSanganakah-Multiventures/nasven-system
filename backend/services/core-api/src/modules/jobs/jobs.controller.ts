@@ -9,7 +9,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
 import { dispatchJobToWorker } from './jobs.dispatcher';
-import { dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
+import { buildJobPayload, dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
 import { finalizeWorkerCallback } from './jobs.callback';
 
 export class JobsController {
@@ -69,9 +69,7 @@ export class JobsController {
         );
       }
       // The job owner is the authenticated caller, never a client-supplied id.
-      const jobPayload: Record<string, unknown> = { ...(body.payload || {}) };
-      delete jobPayload.ownerUserId;
-      if (typeof user?.userId === 'string') jobPayload.ownerUserId = user.userId;
+      const jobPayload = buildJobPayload(body.payload, user);
       const payloadJson = JSON.stringify(jobPayload);
       if (payloadJson.length > MAX_JOB_PAYLOAD_BYTES) {
         return c.json(

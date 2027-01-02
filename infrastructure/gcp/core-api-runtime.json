@@ -298,6 +298,7 @@
       "APP_ENV": "production",
       "STORAGE_DRIVER": "r2",
       "WORKER_RUN_AUTH": "iam",
+      "WORKER_REQUIRE_UPLOAD": "true",
       "JOB_TIMEOUT_SECONDS": "240"
     },
     "variables": {

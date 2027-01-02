@@ -11,11 +11,14 @@ const ORG = '11111111-1111-4111-8111-111111111111';
 const OWNER = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 
-function fake(payload: Record<string, unknown>, members: string[], status = 'PENDING') {
+function fake(payload: Record<string, unknown>, members: string[], status = 'PENDING', users: string[] = members) {
   const state = { job: { id: 'j', org_id: ORG, payload, status, result: {} } as any, media: [] as any[] };
   const transaction: CallbackTransaction = async (work) => work(async (sql, params = []) => {
     const rows = (r: any[]) => ({ rows: r, rowCount: r.length, command: 'X' });
     if (/FROM system_jobs WHERE id = \$1 FOR UPDATE/.test(sql)) return rows([state.job]);
+    if (/FROM users WHERE id = \$1/.test(sql)) {
+      return rows(users.filter((u) => u === params[0]).map((id) => ({ id })));
+    }
     if (/FROM organization_members/.test(sql)) {
       // A fallback query would not filter on the owner; the fake returns the first member then.
       const filtered = /user_id = \$2/.test(sql) && !/ORDER BY/.test(sql);
@@ -46,13 +49,32 @@ test('owner who is an org member becomes the uploader', async () => {
   assert.equal(state.media[0].uploaded_by, OWNER);
 });
 
-test('owner not in the org does not fall back to another member', async () => {
-  const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER]);
+test('ownerUserId set by Core may be an existing user outside the org (superadmin, astrology auth)', async () => {
+  const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER], 'PENDING', [OWNER, OTHER]);
+  const job = await finalizeWorkerCallback(transaction, done);
+  assert.equal(job.status, 'COMPLETED');
+  assert.equal(state.media[0].uploaded_by, OWNER);
+});
+
+test('ownerUserId that is not a user does not fall back to another member', async () => {
+  const { state, transaction } = fake({ ownerUserId: OWNER }, [OTHER], 'PENDING', [OTHER]);
   const job = await finalizeWorkerCallback(transaction, done);
   assert.equal(state.media.length, 0);
   assert.equal(job.status, 'FAILED');
   assert.equal(job.error_message, 'Output owner not resolvable');
   assert.equal(job.output_file_id, null);
+});
+
+test('client-supplied userId / uploadedBy must be an org member', async () => {
+  for (const key of ['userId', 'uploadedBy']) {
+    const ok = fake({ [key]: OWNER }, [OWNER]);
+    assert.equal((await finalizeWorkerCallback(ok.transaction, done)).status, 'COMPLETED');
+    assert.equal(ok.state.media[0].uploaded_by, OWNER);
+    const bad = fake({ [key]: OWNER }, [OTHER], 'PENDING', [OWNER, OTHER]);
+    const job = await finalizeWorkerCallback(bad.transaction, done);
+    assert.equal(bad.state.media.length, 0);
+    assert.equal(job.status, 'FAILED');
+  }
 });
 
 test('missing or malformed owner does not fall back to the first member', async () => {

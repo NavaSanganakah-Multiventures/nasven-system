@@ -15,15 +15,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["INTERNAL_WORKER_SECRET"] = "test-run-secret-0123456789"
 os.environ["WORKER_RUN_AUTH"] = "iam"
+os.environ["WORKER_EXPECTED_QUEUE"] = "nasven-heavy-jobs"
 
 # Stub heavy task modules before the app imports them.
 runs = []
+
+
+class UploadFailed(RuntimeError):
+    pass
 
 
 def _fake_pdf(job_id, payload):
     runs.append(job_id)
     if payload.get("boom"):
         raise RuntimeError("render failed")
+    if payload.get("upload_fails"):
+        raise UploadFailed("upload failed")
     return {"file_name": f"f_{job_id}.pdf", "file_size": 1}
 
 
@@ -34,6 +41,8 @@ for name, attrs in {
     mod = types.ModuleType(name)
     for attr in attrs:
         setattr(mod, attr, _fake_pdf)
+    if name == "app.tasks.pdf_tasks":
+        mod.UploadFailed = UploadFailed
     sys.modules[name] = mod
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -67,6 +76,14 @@ def check(cond, label):
 
 check(client.post("/internal/jobs/run", json=BODY).status_code == 403, "rejects without auth")
 check(
+    client.post("/internal/jobs/run", json=BODY, headers={"X-CloudTasks-QueueName": "other-queue"}).status_code == 403,
+    "rejects a forged queue header with the wrong queue name",
+)
+check(
+    client.post("/internal/jobs/run", json=BODY, headers={"X-CloudTasks-QueueName": "nasven-heavy-job\u00e9".encode("latin-1")}).status_code == 403,
+    "rejects a non-ASCII queue header without a server error",
+)
+check(
     client.post("/internal/jobs/run", json=BODY, headers={"X-Internal-Secret": "wrong"}).status_code == 403,
     "rejects wrong secret",
 )
@@ -84,6 +101,12 @@ check(r.status_code == 200 and calls[-1]["status"] == "FAILED", "job failure wit
 r = client.post("/internal/jobs/run", json={**BODY, "jobType": "NOPE"}, headers=TASKS)
 check(r.status_code == 200 and calls[-1]["status"] == "FAILED", "unsupported job type: 200 FAILED")
 
+before = len(calls)
+r = client.post("/internal/jobs/run", json={**BODY, "payload": {"upload_fails": True}}, headers=TASKS)
+check(r.status_code == 503 and len(calls) == before, "upload failure: 503 and no callback so the queue retries")
+r = client.post("/internal/jobs/dispatch", json={**BODY, "payload": {"upload_fails": True}}, headers=SECRET)
+check(r.status_code == 202, "dispatch path accepts the job as before")
+
 deliver["ok"] = False
 r = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r.status_code == 503, "callback not delivered (COMPLETED): 503 so Tasks retries")
@@ -96,6 +119,12 @@ r1 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 r2 = client.post("/internal/jobs/run", json=BODY, headers=TASKS)
 check(r1.status_code == 200 and r2.status_code == 200 and len(calls) == before + 2, "duplicate delivery is safe")
 
+main.WORKER_EXPECTED_QUEUE = ""
+check(
+    client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 403,
+    "iam mode with no expected queue configured accepts only the secret",
+)
+main.WORKER_EXPECTED_QUEUE = "nasven-heavy-jobs"
 main.WORKER_RUN_AUTH = "secret"
 check(
     client.post("/internal/jobs/run", json=BODY, headers=TASKS).status_code == 403,

@@ -10,10 +10,20 @@ import re
 import time
 from pathlib import Path
 from typing import Any, Dict
+from .. import config
 from ..config import STORAGE_VAULT_PATH
 from ..services.r2_storage import public_url, upload_file
 
 logger = logging.getLogger("heavy-worker.pdf")
+
+class UploadFailed(RuntimeError):
+    """Transient: the object store did not take the file. The run endpoint asks the queue to retry."""
+
+
+def _require_upload(uploaded: bool, storage_key: str) -> None:
+    if config.WORKER_REQUIRE_UPLOAD and not uploaded:
+        raise UploadFailed(f"Upload to object storage failed for {storage_key}")
+
 
 def _safe_token(raw: Any, fallback: str = "unknown") -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw or "").strip())
@@ -33,7 +43,8 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
     # Ensure storage target directory exists
     vault_dir = Path(STORAGE_VAULT_PATH) / "private" / "invoices"
     vault_dir.mkdir(parents=True, exist_ok=True)
-    file_name = f"invoice_{invoice_id}_{int(time.time())}.pdf"
+    # Job id, not a timestamp: a retried job overwrites the same object.
+    file_name = f"invoice_{invoice_id}_{_safe_token(job_id, 'job')}.pdf"
     file_path = vault_dir / file_name
 
     # Check if reportlab is installed
@@ -83,6 +94,7 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
 
     storage_key = f"private/invoices/{file_name}"
     uploaded = upload_file(file_path, storage_key)
+    _require_upload(uploaded, storage_key)
 
     return {
         "file_path": str(file_path),
@@ -146,6 +158,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     file_size = os.path.getsize(str(file_path))
     storage_key = f"{zone}/astrology_reports/{file_name}"
     uploaded = upload_file(file_path, storage_key)
+    _require_upload(uploaded, storage_key)
 
     return {
         "file_path": str(file_path),

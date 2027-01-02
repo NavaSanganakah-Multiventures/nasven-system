@@ -24,6 +24,7 @@ on:
       - backend/tests/test-gcp-core-api-runtime.py
       - backend/tests/test-job-dispatch-cloud-tasks.ts
       - backend/tests/test-job-callback-owner.ts
+      - backend/tests/test-job-owner-payload-reconcile.ts
 
 permissions: {}
 
@@ -53,6 +54,7 @@ jobs:
           set -euo pipefail
           ./node_modules/.bin/tsx backend/tests/test-job-dispatch-cloud-tasks.ts
           ./node_modules/.bin/tsx backend/tests/test-job-callback-owner.ts
+          ./node_modules/.bin/tsx backend/tests/test-job-owner-payload-reconcile.ts
       - name: Worker run endpoint test
         run: |
           set -euo pipefail
@@ -61,6 +63,7 @@ jobs:
             fastapi==0.140.10 httpx==0.27.0 pydantic==2.10.6 starlette==1.3.1
           cd backend/services/heavy-worker
           "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_run_endpoint.py
+          "$RUNNER_TEMP/worker-venv/bin/python" -IB tests/test_pdf_keys.py
 
   deploy:
     name: Deploy ${{ inputs.environment }}
@@ -131,7 +134,7 @@ jobs:
         run: |
           set -euo pipefail
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-          docker build --pull -t "$IMAGE:$GITHUB_SHA" "$SOURCE_DIR"
+          docker build --pull --build-arg WORKER_USER=nasven -t "$IMAGE:$GITHUB_SHA" "$SOURCE_DIR"
           docker push "$IMAGE:$GITHUB_SHA"
           digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
           [[ "$digest" == "$IMAGE@sha256:"* ]]
@@ -189,6 +192,16 @@ jobs:
           revision="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.latestReadyRevisionName)')"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Grant the deployer invoker on this service only (smoke test)
+        env:
+          SERVICE: ${{ steps.cfg.outputs.SERVICE }}
+          REGION: ${{ steps.cfg.outputs.REGION }}
+          DEPLOYER_SA: ${{ steps.cfg.outputs.DEPLOYER_SA }}
+        run: |
+          set -euo pipefail
+          gcloud run services add-iam-policy-binding "$SERVICE" --region "$REGION" \
+            --member "serviceAccount:$DEPLOYER_SA" --role roles/run.invoker >/dev/null
 
       - name: Mint identity token for the smoke test
         id: idtoken

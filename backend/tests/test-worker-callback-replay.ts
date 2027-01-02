@@ -60,12 +60,14 @@ test('two PostgreSQL sessions publish once, preserve completion and rollback par
       result jsonb, output_file_id uuid, error_message text CHECK(error_message != 'synthetic failure'),
       updated_at timestamptz)`);
     await q('CREATE TABLE organization_members(org_id uuid,user_id uuid)');
+    await q('CREATE TABLE users(id uuid PRIMARY KEY)');
+    await q('INSERT INTO users VALUES ($1),($2)', [user,outsider]);
     await q(`CREATE TABLE media_files (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org_id uuid,
       uploaded_by uuid,file_name text,file_size int,mime_type text,storage_driver text, storage_key text, is_public boolean)`);
     await q('INSERT INTO organization_members VALUES ($1,$2),($3,$4)', [org,user,otherOrg,outsider]);
     for (const id of [job,rollback,cross]) {
       await q("INSERT INTO system_jobs(id,org_id,payload,status) VALUES ($1,$2,$3,'PENDING')",
-        [id,org,JSON.stringify({ownerUserId: user})]);
+        [id,org,JSON.stringify({ownerUserId: outsider})]);
     }
   });
   assert.equal(await finalizeWorkerCallback(first, success(randomUUID())), null);
@@ -78,7 +80,8 @@ test('two PostgreSQL sessions publish once, preserve completion and rollback par
     const media = (await q('SELECT * FROM media_files')).rows;
     assert.equal(media.length,1);
     assert.equal(media[0].org_id,org);
-    assert.equal(media[0].uploaded_by,user);
+    // The owner is an existing user who is not a member of the job's org (superadmin / astrology-auth shape).
+    assert.equal(media[0].uploaded_by,outsider);
     assert.equal((await q('SELECT status FROM system_jobs WHERE id=$1',[rollback])).rows[0].status,'PENDING');
     await q("UPDATE system_jobs SET status='FAILED' WHERE id=$1",[rollback]);
     await q('UPDATE system_jobs SET org_id=$1 WHERE id=$2',[otherOrg,cross]);
