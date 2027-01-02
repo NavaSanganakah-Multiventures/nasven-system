@@ -51,7 +51,7 @@
       },
       "cloud": {
         "title": "संप्रभु बहु-किरायेदार अवसंरचना",
-        "description": "Node.js 22 (Hono) + Python FastAPI गणना पाइपलाइन, Neon PostgreSQL और OIDC PKCE SSO — संरचनतः बहु-किरायेदार।"
+        "description": "Node.js 22 (Hono) + Python FastAPI गणना पाइपलाइन, प्रबंधित PostgreSQL और OIDC PKCE SSO — संरचनतः बहु-किरायेदार।"
       },
       "product": {
         "title": "निर्धारणात्मक खगोलीय गणना इंजन",
@@ -131,14 +131,14 @@
     "legal_terms": "उपयोग की शर्तें",
     "legal_privacy": "गोपनीयता नीति",
     "legal_refund": "रिफंड एवं रद्दीकरण",
-    "legal_shipping": "शिपिंग एवं डिलीवरी",
+    "legal_shipping": "डिजिटल डिलीवरी",
     "legal_contact": "संपर्क करें",
     "legal_app_privacy": "ऐप गोपनीयता नीति"
   },
   "products": {
     "badge": "हमारे अपने उत्पाद",
     "title": "वह सॉफ़्टवेयर जो हम खुद बनाते, चलाते और होस्ट करते हैं",
-    "description": "ये क्लाइंट के डेमो नहीं हैं। हर एक प्रोडक्शन में हमारे अपने ढाँचे पर चल रहा है — Cloudflare Workers फ्रंटएंड, हमारा Docker VPS API और Neon PostgreSQL। हम पहले उत्पाद बनाते हैं; कार्य उसी संप्रभु स्टैक पर होते हैं।",
+    "description": "ये क्लाइंट के डेमो नहीं हैं। हर एक प्रोडक्शन में हमारे अपने ढाँचे पर चल रहा है — एज-डिलीवर्ड फ्रंटएंड, हमारा कंटेनराइज़्ड VPS API और प्रबंधित PostgreSQL। हम पहले उत्पाद बनाते हैं; कार्य उसी संप्रभु स्टैक पर होते हैं।",
     "items": [
       {
         "name": "Nasven Astrology",

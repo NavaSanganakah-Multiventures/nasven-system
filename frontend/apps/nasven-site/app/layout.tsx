@@ -41,8 +41,8 @@ const organizationJsonLd = {
   },
   address: {
     '@type': 'PostalAddress',
-    streetAddress: 'Ward No. 02, Gindorhaat, Biaora',
-    addressLocality: 'Biaora',
+    streetAddress: 'C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat',
+    addressLocality: 'Biaora, Rajgarh',
     addressRegion: 'Madhya Pradesh',
     postalCode: '465677',
     addressCountry: 'IN',

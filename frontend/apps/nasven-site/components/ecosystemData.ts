@@ -25,11 +25,11 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       'Saved kundli dashboard with private, per-account storage'
     ],
     specs: [
-      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
-      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Deployment', value: 'Edge frontend + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'Managed PostgreSQL', status: 'LIVE' },
       { label: 'Auth', value: 'Nasven SSO (OIDC)', status: 'LIVE' }
     ],
-    techStack: ['Next.js', 'Hono', 'PostgreSQL', 'Cloudflare Workers'],
+    techStack: ['Next.js', 'Hono', 'PostgreSQL', 'Edge Runtime'],
     metrics: 'Live at astrology.nasven.com',
     url: 'https://astrology.nasven.com'
   },
@@ -51,8 +51,8 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       'Bilingual Hindi/English portal interface'
     ],
     specs: [
-      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
-      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Deployment', value: 'Edge frontend + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'Managed PostgreSQL', status: 'LIVE' },
       { label: 'Languages', value: 'Hindi + English', status: 'LIVE' }
     ],
     techStack: ['Next.js', 'Hono', 'PostgreSQL'],
@@ -77,8 +77,8 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       'Live reader updates without page reloads'
     ],
     specs: [
-      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
-      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Deployment', value: 'Edge frontend + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'Managed PostgreSQL', status: 'LIVE' },
       { label: 'Auth', value: 'Nasven SSO (OIDC)', status: 'LIVE' }
     ],
     techStack: ['Next.js', 'Hono', 'PostgreSQL'],
@@ -108,7 +108,7 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       { label: 'Network', value: 'None required (air-gapped)', status: 'LIVE' }
     ],
     techStack: ['Flutter', 'Dart', 'SQLite'],
-    metrics: 'Live on Google Play (NASVEN Jyotish — Offline)',
+    metrics: 'Live on Android App Store (NASVEN Jyotish — Offline)',
     url: 'https://play.google.com/store/apps/details?id=com.nasven.astrology.offline'
   }
 ];

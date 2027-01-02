@@ -35,9 +35,9 @@ export const metadata: Metadata = {
   }
 };
 
-/** The placeholder is for counsel; the public page must not print it. */
+/** Display the effective date consistently on the public policy page. */
 function effectiveLabel(value: string): string {
-  if (!value || value.startsWith('[CONFIRM')) {
+  if (!value) {
     return 'Effective from the date of publication';
   }
   return `Effective ${value}`;
