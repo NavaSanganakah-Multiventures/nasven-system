@@ -4,8 +4,9 @@
  * global per-IP limiter (the Cloud Run client IP is UNVERIFIED, so nothing here uses it).
  *
  * - Shape and claim screening costs no crypto and no fetch, and never spends budget.
- * - Only a token that passes the screen reaches signature verification, and every such
- *   verification that fails spends one unit of a per-instance token bucket. An empty bucket
+ * - Only a token that passes the screen reaches signature verification. A unit of a per-instance
+ *   token bucket is reserved before the verification starts and refunded when the token is valid
+ *   (or the JWKS is down), so a failed verification has spent one unit even under concurrency. An empty bucket
  *   answers 429 before any further verification, so forged-token floods cost a bounded number
  *   of RSA verifications per minute. JWKS fetches stay capped inside google-id-token.ts.
  * - Valid scheduler calls never spend budget, and user traffic on other paths cannot touch it.
@@ -13,6 +14,7 @@
  * budget and delay a tick by up to one refill window on that instance.
  */
 import jwt from 'jsonwebtoken';
+import { CryptoEngine } from '../core/security/crypto';
 
 export const SCHEDULER_TICK_PATH = '/api/v1/system/internal/cron/outbox-tick';
 export const SCHEDULER_RECONCILE_PATH = '/api/v1/jobs/internal/reconcile';
@@ -39,14 +41,20 @@ function refill(): void {
   refilledAt = now;
 }
 
-export function hasVerifyBudget(): boolean {
+/**
+ * Synchronous check-and-take: one unit is removed in the same step that grants the slot, so
+ * concurrent requests can never all pass the check before any of them spends (no await between).
+ */
+export function reserveVerifyBudget(): boolean {
   refill();
-  return tokens >= 1;
+  if (tokens < 1) return false;
+  tokens -= 1;
+  return true;
 }
 
-export function spendVerifyBudget(): void {
-  refill();
-  tokens = Math.max(0, tokens - 1);
+/** Gives a reserved unit back (valid token, or a JWKS outage that is not the caller's fault). */
+export function refundVerifyBudget(): void {
+  tokens = Math.min(INVALID_VERIFY_BUDGET, tokens + 1);
 }
 
 /** The Bearer token when the header has the exact shape and size, else null. */
@@ -65,6 +73,9 @@ export function screenToken(token: string, audience: string, email: string): 'ok
   const header = decoded?.header;
   if (!header || header.alg !== 'RS256' || !header.kid) return 'malformed';
   const claims = decoded.payload;
-  const match = typeof claims === 'object' && claims.aud === audience && claims.email === email && typeof claims.exp === 'number';
+  const match =
+    typeof claims === 'object' && typeof claims.exp === 'number' &&
+    typeof claims.aud === 'string' && CryptoEngine.safeSecretEqual(claims.aud, audience) &&
+    typeof claims.email === 'string' && CryptoEngine.safeSecretEqual(claims.email, email);
   return match ? 'ok' : 'mismatch';
 }

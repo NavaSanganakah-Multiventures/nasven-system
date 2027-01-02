@@ -11,7 +11,7 @@ import { getSchedulerAuthMode, getSchedulerOidcConfig, getTickSecret } from '../
 import { CryptoEngine } from '../core/security/crypto';
 import { GoogleKeysUnavailable, GoogleTokenMalformed, verifyGoogleIdToken, type GoogleVerifyDeps } from '../core/security/google-id-token';
 import { metrics } from '../core/observability/metrics.registry';
-import { bearerToken, screenToken, hasVerifyBudget, spendVerifyBudget } from './scheduler-abuse-guard';
+import { bearerToken, screenToken, reserveVerifyBudget, refundVerifyBudget } from './scheduler-abuse-guard';
 
 export const SCHEDULER_MAX_BODY_BYTES = 1024;
 
@@ -46,16 +46,22 @@ async function verifyOidc(c: Context) {
   const screen = screenToken(token, cfg.audience, cfg.invokerServiceAccount);
   if (screen === 'malformed') return deny(c, 401, 'oidc_malformed');
   if (screen === 'mismatch') return deny(c, 403, 'oidc_denied');
-  if (!hasVerifyBudget()) return deny(c, 429, 'oidc_budget_spent');
+  // Reserve before the first await: the unit is taken in the same synchronous step as the check.
+  if (!reserveVerifyBudget()) return deny(c, 429, 'oidc_budget_spent');
   try {
     const claims = await verifyGoogleIdToken(token, cfg.audience, verifyDeps);
     const subOk = !cfg.invokerSub || (typeof claims.sub === 'string' && CryptoEngine.safeSecretEqual(claims.sub, cfg.invokerSub));
-    if (CryptoEngine.safeSecretEqual(claims.email, cfg.invokerServiceAccount) && subOk) return null;
+    if (CryptoEngine.safeSecretEqual(claims.email, cfg.invokerServiceAccount) && subOk) {
+      refundVerifyBudget();
+      return null;
+    }
   } catch (err) {
-    if (err instanceof GoogleKeysUnavailable) return deny(c, 503, 'oidc_jwks_unavailable');
+    if (err instanceof GoogleKeysUnavailable) {
+      refundVerifyBudget();
+      return deny(c, 503, 'oidc_jwks_unavailable');
+    }
     if (err instanceof GoogleTokenMalformed) return deny(c, 401, 'oidc_malformed');
   }
-  spendVerifyBudget();
   return deny(c, 403, 'oidc_denied');
 }
 

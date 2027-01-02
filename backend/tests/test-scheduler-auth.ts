@@ -13,7 +13,7 @@ import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 import { db } from '../services/core-api/src/core/db/pool';
 import { setSchedulerJwksFetch } from '../services/core-api/src/middlewares/scheduler-auth.middleware';
 import { resetGoogleKeyCache } from '../services/core-api/src/core/security/google-id-token';
-import { INVALID_VERIFY_BUDGET, resetSchedulerGuard } from '../services/core-api/src/middlewares/scheduler-abuse-guard';
+import { INVALID_VERIFY_BUDGET, resetSchedulerGuard, screenToken } from '../services/core-api/src/middlewares/scheduler-abuse-guard';
 import { jobsRouter } from '../services/core-api/src/modules/jobs/jobs.routes';
 import { systemRouter } from '../services/core-api/src/modules/system/system.routes';
 import { EventBus } from '../services/core-api/src/core/events/event.bus';
@@ -413,6 +413,24 @@ async function abuse() {
     clock += 61_000;
     const after = await post(TICK, bearer(token()));
     check(after.status === 200, 'valid tick succeeds again after the budget refills', `status ${after.status}`);
+    // Concurrency (#978 review): the budget is reserved before the first await, so a parallel burst
+    // cannot pass the check together. Exactly INVALID_VERIFY_BUDGET forged calls are verified.
+    resetAll();
+    const burst = await Promise.all(Array.from({ length: 200 }, (_, i) => post(i % 2 ? TICK : RECON, bearer(forged))));
+    const burst403 = burst.filter((x) => x.status === 403).length;
+    check(burst403 >= INVALID_VERIFY_BUDGET && burst403 <= INVALID_VERIFY_BUDGET + 1 && burst.filter((x) => x.status === 429).length === 200 - burst403,
+      `200 parallel forged calls cause only ${INVALID_VERIFY_BUDGET} verifications`, `403=${burst403}`);
+    // Parallel valid calls (in-flight reservations stay below the budget) refund, so they never drain it.
+    resetAll();
+    const valids = await Promise.all(Array.from({ length: 20 }, () => post(TICK, bearer(token()))));
+    check(valids.every((x) => x.status === 200), '20 parallel valid calls all succeed and refund their reservations', valids.map((x) => x.status).join());
+    const forgedAfterValid = await Promise.all(Array.from({ length: 40 }, () => post(TICK, bearer(forged))));
+    check(forgedAfterValid.filter((x) => x.status === 403).length >= INVALID_VERIFY_BUDGET, 'full budget is still available after parallel valid calls');
+    // The pre-auth claim screen compares audience and email in constant time and handles any length.
+    check(screenToken(token(), AUD, SA) === 'ok', 'screen: matching audience and email pass');
+    check(screenToken(token({ aud: AUD + 'x' }), AUD, SA) === 'mismatch' && screenToken(token({ aud: 'a' }), AUD, SA) === 'mismatch', 'screen: audience of another length is a mismatch');
+    check(screenToken(token({ email: SA + 'x' }), AUD, SA) === 'mismatch' && screenToken(token({ email: 'a@b' }), AUD, SA) === 'mismatch', 'screen: email of another length is a mismatch');
+    check(screenToken(token({ aud: 5 as unknown as string }), AUD, SA) === 'mismatch' && screenToken(token({ email: ['x'] as unknown as string }), AUD, SA) === 'mismatch', 'screen: non-string claims are a mismatch');
     // A JWKS outage is not the caller's fault and does not spend the budget.
     resetAll();
     setSchedulerJwksFetch((async () => { throw new Error('down'); }) as JwksFetch);
