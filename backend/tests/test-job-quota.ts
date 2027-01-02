@@ -71,11 +71,15 @@ test('POST /jobs/dispatch answers 429 and inserts nothing when over quota', asyn
   const { JobsController } = await import('../services/core-api/src/modules/jobs/jobs.controller');
   const sqls: string[] = [];
   const original = db.query;
+  const originalTx = db.transaction;
   (db as any).query = async (sql: string) => {
     sqls.push(sql);
     if (/FROM system_jobs/.test(sql)) return { rows: [{ user_active: 3, org_active: 3, user_hour: 3, org_hour: 3 }], rowCount: 1 };
     return { rows: [{ id: 'new-job' }], rowCount: 1 };
   };
+  // Without NODE_ENV=test (the heavy-worker offline CI job) the pool is not in mock
+  // mode, so createReportJob opens a real transaction. Route it to the fake query.
+  (db as any).transaction = async (work: any) => work((sql: string, p?: unknown[]) => (db as any).query(sql, p));
   try {
     const ctx: any = {
       get: (k: string) => (k === 'user' ? { userId: 'u1', orgId: 'o1', role: 'MEMBER' } : undefined),
@@ -88,5 +92,6 @@ test('POST /jobs/dispatch answers 429 and inserts nothing when over quota', asyn
     assert.ok(!sqls.some((s) => /INSERT INTO system_jobs/.test(s)), 'no job row is created');
   } finally {
     (db as any).query = original;
+    (db as any).transaction = originalTx;
   }
 });
