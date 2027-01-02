@@ -276,7 +276,7 @@ check('scheduler section describes before create', 'gcloud scheduler jobs descri
 check('scheduler jobs use POST with OIDC and Core URL audience', '--http-method=POST' in sec8 and '--oidc-service-account-email' in sec8 and '--oidc-token-audience="$core_url"' in sec8)
 check('scheduler invoker grant keeps its plan line visible', sec8.count('runq gcloud run services add-iam-policy-binding') == 1 and not re.search(r'^\s*run gcloud run services add-iam-policy-binding', sec8, re.M) and 'runq() { echo "+ $*";' in sec8)
 check('scheduler jobs are created paused', 'gcloud scheduler jobs pause' in sec8)
-check('scheduler URL comes from Cloud Run, not a literal', 'gcloud run services describe' in sec8 and 'run.app' not in sec8)
+check('scheduler URL comes from Cloud Run, not a literal', 'gcloud run services describe' in sec8 and not re.search(r'run\.app', sec8))
 check('scheduler account gets only run.invoker', set(re.findall(r'--role=(\S+)', sec8)) == {'roles/run.invoker'} and 'proj_role' not in sec8 and 'serviceAccountUser' not in sec8)
 check('scheduler account gets no keys', 'keys create' not in sec8 and 'allUsers' not in sec8)
 check('scheduler section never enables an API', 'services enable' not in sec8 and 'services list --enabled' in sec8)

@@ -33,7 +33,7 @@ cfg = json.loads(os.environ.get('FAKE', '{}'))
 if argv[:2] == ['projects', 'describe']:
     print('424242424242')
 elif argv[:2] == ['services', 'list']:
-    if 'cloudscheduler.googleapis.com' in cfg.get('apis', []):
+    if any(a == 'cloudscheduler.googleapis.com' for a in cfg.get('apis', [])):
         print('cloudscheduler.googleapis.com')
 elif argv[:3] == ['run', 'services', 'describe']:
     if cfg.get('run_error'):
