@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, DataTable, StatusBadge, type DataTableColumn } from '@nasven/ui';
 import { CheckCircle2, Pencil, RefreshCw, Tag } from 'lucide-react';
 import { ProductEditPanel } from './product-edit-panel';
-import { formatRupees, productsApi, type AdminProduct } from '@/lib/products-api';
+import { conflictMessage, formatRupees, productsApi, type AdminProduct, type ProductChange } from '@/lib/products-api';
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -17,6 +17,7 @@ export function ProductsPricingView({ token }: { token: string }) {
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<AdminProduct | null>(null);
+  const [conflict, setConflict] = useState('');
   const generation = useRef(0);
   const returnTo = useRef<string | null>(null);
 
@@ -45,7 +46,29 @@ export function ProductsPricingView({ token }: { token: string }) {
   function closePanel() {
     const code = returnTo.current;
     setEditing(null);
+    setConflict('');
     if (code) setTimeout(() => document.getElementById(`edit-product-${code}`)?.focus(), 0);
+  }
+
+  /** 409: load the server's current row into the panel so a retry uses its new updated_at. */
+  async function handleConflict(stale: AdminProduct, attempted: ProductChange) {
+    const id = ++generation.current;
+    try {
+      const { rows, product } = await productsApi.refresh(token, stale.product_code);
+      if (id !== generation.current) return;
+      setProducts(rows);
+      if (!product) {
+        closePanel();
+        setNotice(`"${stale.name}" अब सूची में नहीं है।`);
+        return;
+      }
+      setConflict(conflictMessage(attempted));
+      setEditing(product);
+    } catch (err) {
+      if (id !== generation.current) return;
+      closePanel();
+      setLoadError(err instanceof Error ? err.message : 'उत्पाद लोड नहीं हुए।');
+    }
   }
 
   const columns: DataTableColumn<AdminProduct>[] = [
@@ -97,10 +120,11 @@ export function ProductsPricingView({ token }: { token: string }) {
       {editing && (
         <ProductEditPanel
           key={`${editing.product_code}-${editing.updated_at}`}
+          initialError={conflict}
           product={editing}
           token={token}
           onCancel={closePanel}
-          onConflict={() => void reload()}
+          onConflict={attempted => void handleConflict(editing, attempted)}
           onSaved={saved => {
             setProducts(rows => rows.map(r => (r.product_code === saved.product_code ? saved : r)));
             setNotice(`"${saved.name}" सहेजा गया। बदलाव audit log में दर्ज है।`);

@@ -72,6 +72,20 @@ export function diffProduct(product: AdminProduct, next: { amount_paise: number;
   return change;
 }
 
+/**
+ * Message shown after a 409. The server's current values are loaded into the
+ * panel; the person's own attempted change is quoted so it can be re-entered
+ * deliberately instead of being resent blindly.
+ */
+export function conflictMessage(attempted: ProductChange): string {
+  const parts: string[] = [];
+  if (attempted.amount_paise !== undefined) parts.push(`मूल्य ${formatRupees(attempted.amount_paise)}`);
+  if (attempted.report_units !== undefined) parts.push(`PDF ${attempted.report_units}`);
+  if (attempted.status !== undefined) parts.push(attempted.status === 'ACTIVE' ? 'स्थिति सक्रिय' : 'स्थिति संग्रहित');
+  const tried = parts.length > 0 ? ` आपका प्रयास था: ${parts.join(', ')}।` : '';
+  return `किसी और ने इस उत्पाद को बदल दिया है। नीचे नया मान दिखाया गया है, उसे देखकर ही बदलाव दोबारा जाँचें।${tried}`;
+}
+
 async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const res = await adminFetch(ENDPOINT + path, {
     ...init,
@@ -94,6 +108,11 @@ export const productsApi = {
   async list(token: string): Promise<AdminProduct[]> {
     const { products } = await request<{ products: AdminProduct[] }>(token, '');
     return products;
+  },
+  /** Current server state after a conflict: the fresh list and this product's row (null if gone). */
+  async refresh(token: string, productCode: string): Promise<{ rows: AdminProduct[]; product: AdminProduct | null }> {
+    const rows = await productsApi.list(token);
+    return { rows, product: rows.find(r => r.product_code === productCode) ?? null };
   },
   async update(token: string, product: AdminProduct, change: ProductChange): Promise<AdminProduct> {
     const data = await request<{ product: AdminProduct }>(token, '/' + encodeURIComponent(product.product_code), {

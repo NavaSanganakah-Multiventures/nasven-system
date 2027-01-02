@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ProductConflictError, ReauthRequiredError, diffProduct, formatRupees, paiseToRupeeInput, productsApi, rupeesToPaise,
+  ProductConflictError, ReauthRequiredError, conflictMessage, diffProduct, formatRupees, paiseToRupeeInput, productsApi, rupeesToPaise,
   type AdminProduct,
 } from './products-api';
 
@@ -65,5 +65,27 @@ test('update sends a PATCH with expected_updated_at and maps known error codes',
     await assert.rejects(productsApi.update('t', product, { amount_paise: 200 }), (e: Error) => !e.message.includes('server-side detail'));
     fail(403, 'FORBIDDEN_IP_RESTRICTED');
     await assert.rejects(productsApi.list('t'), /सुपरएडमिन/);
+  } finally { globalThis.fetch = original; }
+});
+
+test('conflict message quotes the refused change without echoing server text', () => {
+  const msg = conflictMessage({ amount_paise: 75000, status: 'ARCHIVED', report_units: 5 });
+  assert.match(msg, /किसी और ने/);
+  assert.match(msg, /₹750/);
+  assert.match(msg, /स्थिति संग्रहित/);
+  assert.match(msg, /PDF 5/);
+  assert.doesNotMatch(conflictMessage({}), /आपका प्रयास/);
+});
+
+test('refresh returns the current row (new updated_at) so a retry is not stale again, or null when gone', async () => {
+  const original = globalThis.fetch;
+  const newer = { ...product, amount_paise: 60000, updated_at: '2030-01-01T00:00:00.000009Z' };
+  try {
+    globalThis.fetch = async () => Response.json({ success: true, data: { products: [newer] } });
+    const fresh = await productsApi.refresh('t', 'fixture_report');
+    assert.equal(fresh.product?.updated_at, newer.updated_at);
+    assert.equal(fresh.product?.amount_paise, 60000);
+    assert.equal(fresh.rows.length, 1);
+    assert.equal((await productsApi.refresh('t', 'other_code')).product, null);
   } finally { globalThis.fetch = original; }
 });

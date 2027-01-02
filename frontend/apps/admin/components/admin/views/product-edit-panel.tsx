@@ -6,7 +6,7 @@ import { Info } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 import {
   MAX_UNITS, MIN_UNITS, ProductConflictError, ReauthRequiredError, diffProduct, formatRupees, paiseToRupeeInput,
-  productsApi, rupeesToPaise, type AdminProduct, type ProductStatus,
+  productsApi, rupeesToPaise, type ProductChange, type AdminProduct, type ProductStatus,
 } from '@/lib/products-api';
 
 interface Props {
@@ -14,19 +14,22 @@ interface Props {
   token: string;
   onSaved: (product: AdminProduct) => void;
   onCancel: () => void;
-  onConflict: () => void;
+  /** Called on 409 with the change that was refused; the parent reloads and remounts the panel. */
+  onConflict: (attempted: ProductChange) => void;
+  /** Shown on open, e.g. after a conflict refresh. */
+  initialError?: string;
 }
 
 const STATUS_LABEL: Record<ProductStatus, string> = { ACTIVE: 'सक्रिय (ACTIVE)', ARCHIVED: 'संग्रहित (ARCHIVED)' };
 
-export function ProductEditPanel({ product, token, onSaved, onCancel, onConflict }: Props) {
+export function ProductEditPanel({ product, token, onSaved, onCancel, onConflict, initialError = '' }: Props) {
   const [price, setPrice] = useState(paiseToRupeeInput(product.amount_paise));
   const [units, setUnits] = useState(product.report_units === null ? '' : String(product.report_units));
   const [status, setStatus] = useState<ProductStatus>(product.status);
   const [stage, setStage] = useState<'edit' | 'confirm'>('edit');
   const [priceError, setPriceError] = useState('');
   const [unitsError, setUnitsError] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [needReauth, setNeedReauth] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,6 +77,7 @@ export function ProductEditPanel({ product, token, onSaved, onCancel, onConflict
     busyRef.current = true;
     setBusy(true);
     setError('');
+    let attempted: ProductChange = {};
     try {
       if (needReauth) {
         const reauth = await adminApi.reauthenticate(token, password);
@@ -83,14 +87,16 @@ export function ProductEditPanel({ product, token, onSaved, onCancel, onConflict
         }
         setNeedReauth(false);
       }
-      onSaved(await productsApi.update(token, product, diffProduct(product, next)));
+      const change = diffProduct(product, next);
+      attempted = change;
+      onSaved(await productsApi.update(token, product, change));
     } catch (err) {
       if (err instanceof ReauthRequiredError) {
         setNeedReauth(true);
         setError('सुरक्षा के लिए अपना पासवर्ड दोबारा दर्ज करें, फिर सहेजें।');
       } else if (err instanceof ProductConflictError) {
         setError(err.message);
-        onConflict();
+        onConflict(attempted);
       } else {
         setError(err instanceof Error ? err.message : 'अनुरोध विफल हुआ।');
       }

@@ -37,17 +37,17 @@ adminProductsRouter.patch('/:productCode', async (c: Context) => {
   const productCode = c.req.param('productCode') ?? '';
   if (!PRODUCT_CODE_RE.test(productCode)) return fail(c, 400, 'INVALID_PRODUCT_CODE', 'Invalid product code');
 
-  const fresh = await requireFreshSession(user.sessionId);
-  if (!fresh.ok) {
-    return fresh.reason === 'REAUTH_NOT_SUPPORTED'
-      ? fail(c, 503, 'REAUTH_NOT_SUPPORTED', 'Re-authentication is not available yet.')
-      : fail(c, 401, 'REAUTH_REQUIRED', 'Please re-authenticate to change product prices.');
-  }
-
-  const parsed = parseProductPatch(await c.req.json().catch(() => null));
-  if (!parsed.ok) return fail(c, 400, 'VALIDATION_FAILED', parsed.message);
-
   try {
+    const fresh = await requireFreshSession(user.sessionId);
+    if (!fresh.ok) {
+      return fresh.reason === 'REAUTH_NOT_SUPPORTED'
+        ? fail(c, 503, 'REAUTH_NOT_SUPPORTED', 'Re-authentication is not available yet.')
+        : fail(c, 401, 'REAUTH_REQUIRED', 'Please re-authenticate to change product prices.');
+    }
+
+    const parsed = parseProductPatch(await c.req.json().catch(() => null));
+    if (!parsed.ok) return fail(c, 400, 'VALIDATION_FAILED', parsed.message);
+
     const result = await updateAdminProduct(productCode, parsed.patch, {
       userId: user.userId,
       email: user.email,

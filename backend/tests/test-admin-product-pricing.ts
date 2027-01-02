@@ -251,6 +251,33 @@ async function main() {
     assert.equal(audits.length, auditsBefore);
   });
 
+  await test('expected_updated_at must have exactly six fractional digits (else 400, never a spurious 409)', async () => {
+    const n = audits.length;
+    for (const bad of ['2030-01-01T00:00:00Z', '2030-01-01T00:00:00.5Z', '2030-01-01T00:00:00.123Z', '2030-01-01T00:00:00.1234567Z']) {
+      const res = await patch('astro_deep_report', { amount_paise: 81000, expected_updated_at: bad });
+      assert.equal(res.status, 400, bad);
+      assert.equal(((await res.json()) as any).error.code, 'VALIDATION_FAILED');
+    }
+    assert.equal(audits.length, n);
+  });
+
+  await test('a DB error in the fresh-session check returns a generic JSON 500 without internals', async () => {
+    const good = token(sup, true);
+    const real = (db as any).query;
+    (db as any).query = async (sql: string, p: any[] = []) => {
+      if (sql.includes('last_reauthenticated_at FROM user_sessions')) throw new Error('connection refused to 10.0.0.5:5432');
+      return real(sql, p);
+    };
+    let res: Response;
+    try { res = await patch('astro_deep_report', { amount_paise: 81000 }, good); } finally { (db as any).query = real; }
+    assert.equal(res.status, 500);
+    assert.match(res.headers.get('content-type') ?? '', /application\/json/);
+    const text = await res.text();
+    assert.equal(JSON.parse(text).success, false);
+    assert.doesNotMatch(text, /10\.0\.0\.5|connection refused/);
+    assert.equal(products.get('astro_deep_report')!.amount_paise, '80000');
+  });
+
   await test('an edit that changes nothing writes no audit entry and keeps updated_at', async () => {
     const before = products.get('astro_deep_report')!.updated_at;
     const n = audits.length;

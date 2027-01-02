@@ -28,8 +28,12 @@ export interface ProductPatch {
 export type PatchParse = { ok: true; patch: ProductPatch } | { ok: false; message: string };
 
 const ALLOWED = new Set(['amount_paise', 'status', 'report_units', 'expected_updated_at']);
-/** UTC ISO timestamp with up to microseconds, exactly as the list endpoint returns it. */
-const UPDATED_AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+/**
+ * UTC ISO timestamp with exactly six fractional digits, the same shape as the
+ * service's to_char(..., 'US') value. The service compares strings, so any
+ * shorter form (e.g. trimmed zeros) would always be a spurious 409.
+ */
+const UPDATED_AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 export const PRODUCT_CODE_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 const bad = (message: string): PatchParse => ({ ok: false, message });
