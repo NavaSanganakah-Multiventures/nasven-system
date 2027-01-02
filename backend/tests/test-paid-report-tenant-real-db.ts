@@ -42,7 +42,7 @@ async function main() {
     const token: string = ((await login.json()) as any).data?.tokens?.accessToken;
     assert.ok(token, `login ${label}`);
     const claims = CryptoEngine.verifyAccessToken(token);
-    return { token, ...claims };
+    return { token, password, ...claims };
   }
   const payer = await newUser('payer');
   const outsider = await newUser('outsider');
@@ -121,8 +121,21 @@ async function main() {
     pass('revoked membership: export, status and download refused');
 
     // API key (no org claim): resolves only when exactly one active membership exists.
-    const regen: any = await (await app.request('/api/v1/astrology/profile/api-key/regenerate', { method: 'POST', headers: bearer(payer.token) })).json();
+    // Minting a key is a step-up action: the session must be freshly re-authenticated
+    // (user_sessions.last_reauthenticated_at), otherwise the route answers 401 REAUTH_REQUIRED.
+    const stale = await app.request('/api/v1/astrology/profile/api-key/regenerate', { method: 'POST', headers: bearer(payer.token) });
+    assert.equal(stale.status, 401, 'regenerate without step-up must be refused');
+    assert.equal(((await stale.json()) as any).error.code, 'REAUTH_REQUIRED');
+    const reauth = await app.request('/api/v1/auth/security/reauthenticate', {
+      method: 'POST', headers: bearer(payer.token), body: JSON.stringify({ password: payer.password }),
+    });
+    assert.equal(reauth.status, 200, `reauthenticate ${reauth.status}`);
+    const regenRes = await app.request('/api/v1/astrology/profile/api-key/regenerate', { method: 'POST', headers: bearer(payer.token) });
+    assert.equal(regenRes.status, 200, `regenerate api key ${regenRes.status}`);
+    const regen: any = await regenRes.json();
+    assert.equal(regen.success, true);
     const apiKey: string = regen.data.apiKey;
+    assert.ok(typeof apiKey === 'string' && apiKey.length > 0, 'regenerate returns plaintext apiKey once');
     const active = (await origQuery('SELECT org_id FROM organization_members WHERE user_id = $1 AND is_active = TRUE', [payer.userId])).rows;
     const viaKey = await exportPdf({ ...json, 'x-api-key': apiKey });
     if (active.length === 1) {
