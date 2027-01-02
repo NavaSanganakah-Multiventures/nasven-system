@@ -3,8 +3,8 @@
  * Regression: the paid deep-report PDF must be gated by a purchase, but the
  * gate must only bite once the product is configured.
  *
- * - No active `astro_deep_report` product  -> allowed (current behaviour,
- *   logged) so an unconfigured deployment is not silently broken.
+ * - No active `astro_deep_report` product  -> DENIED (fail-closed) for normal
+ *   users, even a Razorpay/Zoho payer; only a DB-verified super admin passes.
  * - Product configured, user did not buy   -> denied (402-shaped reason).
  * - Product configured, user bought by Razorpay or Zoho -> allowed.
  * - Super admin                            -> always allowed.
@@ -41,8 +41,15 @@ async function main() {
     configured = false;
     purchased = false;
     let access = await requireDeepReportAccess('user_a', false);
-    assert.equal(access.allowed, true, 'unconfigured gate allows (public behaviour)');
-    assert.equal(access.reason, undefined);
+    assert.equal(access.allowed, false, 'unconfigured gate denies a normal user');
+    assert.equal(access.code, 'NOT_CONFIGURED');
+    purchased = true;
+    zohoPurchased = true;
+    assert.equal((await requireDeepReportAccess('user_a', false)).allowed, false, 'payer denied while product is not configured');
+    assert.equal((await requireDeepReportAccess('admin_user', true)).allowed, true, 'super admin allowed while unconfigured');
+    assert.doesNotMatch(access.reason ?? '', /astro_deep_report|payment_products|sql/i, 'no internals leaked');
+    zohoPurchased = false;
+    console.log('[PASS] unconfigured gate fails closed');
 
     configured = true;
     purchased = false;

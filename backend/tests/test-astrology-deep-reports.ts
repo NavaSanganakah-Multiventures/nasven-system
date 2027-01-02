@@ -124,12 +124,14 @@ async function run() {
     String(gatedJson?.error?.code)
   );
 
-  // 4. Unconfigure the gate (no active product = open deployment) and run
+  // 4. Simulate a configured product with a paid order and run
   //    the async dispatch pipeline itself: 202 -> PENDING -> callback.
   console.log('\n--- 3. Testing Asynchronous Deep Report & PDF Dispatch ---');
   const origQuery = db.query.bind(db);
   (db as any).query = async (sql: string, params?: unknown[]) =>
-    sql.includes('FROM payment_products') ? { rows: [] } : origQuery(sql, params);
+    sql.includes('FROM payment_products') || sql.includes('FROM razorpay_orders')
+      ? { rows: [{ id: 'paid_fixture' }] }
+      : origQuery(sql, params);
   let asyncRes: Response;
   let asyncJson: any;
   try {

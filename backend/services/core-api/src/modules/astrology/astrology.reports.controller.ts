@@ -12,6 +12,7 @@ import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } 
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
+import { verifySuperAdminDb } from '../../core/security/superadmin';
 import { requireDeepReportAccess } from '../payments/entitlement.service';
 import { publicReportJobErrorMessage, reportInternalError } from './report-response.error';
 
@@ -93,13 +94,19 @@ export class AstrologyReportsController {
         const rawUserId = astroAuth?.userId || user?.userId || null;
         const ownerUserId =
           rawUserId && rawUserId !== '00000000-0000-0000-0000-000000000000' ? rawUserId : null;
-        // Entitlement gate for the paid PDF job (only active when an
-        // `astro_deep_report` product exists in payment_products).
+        // Entitlement gate for the paid PDF job (fail-closed: needs an ACTIVE
+        // `astro_deep_report` product and a paid order).
         if (!ownerUserId) {
           return fail(c, 'UNAUTHORIZED', 'Sign in required for PDF export', 401);
         }
-        const access = await requireDeepReportAccess(ownerUserId, Boolean(user?.isSuperAdmin));
+        // Superadmin bypass needs DB verification, not just the JWT claim.
+        const isDbSuperAdmin =
+          user?.isSuperAdmin === true && (await verifySuperAdminDb(user.userId));
+        const access = await requireDeepReportAccess(ownerUserId, isDbSuperAdmin);
         if (!access.allowed) {
+          if (access.code === 'NOT_CONFIGURED') {
+            return fail(c, 'PDF_EXPORT_UNAVAILABLE', access.reason ?? 'PDF export unavailable', 503);
+          }
           return fail(c, 'PAYMENT_REQUIRED', access.reason ?? 'Payment required', 402);
         }
         const orgId = c.get('orgId') || user?.orgId || '00000000-0000-0000-0000-000000000001';
