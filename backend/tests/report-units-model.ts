@@ -16,6 +16,16 @@ export interface Pay {
 
 const rows = (r: any[]) => ({ rows: r, rowCount: r.length, command: 'X' });
 
+/** Every predicate the unit claim may use, keyed by its exact SQL text; `kind` is the Zoho product_kind. */
+const CLAIM_PREDICATES: Record<string, (x: Pay, p: unknown[]) => boolean> = {
+  'user_id = $1': (x, p) => x.user === p[0],
+  'product_ref = $2': (x, p) => x.product === p[1],
+  "status = 'PAID'": (x) => x.status === 'PAID',
+  "product_kind = 'astrology_report'": (x) => x.kind === 'astrology_report',
+  'refunded_at IS NULL': (x) => x.refundedAt === null,
+  'entitlement_units_used < entitlement_units_total': (x) => x.used < x.total,
+};
+
 export class World {
   pays: Pay[] = [];
   jobs = new Map<string, any>();
@@ -23,6 +33,8 @@ export class World {
   events = { razorpay: new Map<string, any>(), zoho: new Map<string, any>() };
   rzpPayments = new Map<string, { orderId: string; gatewayOrderId: string }>();
   subscriptionWrites = 0;
+  /** Payment ids each unit claim SELECT locked (FOR UPDATE), one entry per statement. */
+  claimLocks: string[][] = [];
   superadmin = new Set<string>();
   owners = new Set<string>();
   clock = 1;
@@ -74,8 +86,21 @@ export class World {
     held.set(id, () => { this.locks.delete(id); release(); });
   }
 
-  private eligible(p: Pay, table: string, user: string, product: string) {
-    return p.table === table && p.user === user && p.product === product && p.status === 'PAID' && p.refundedAt === null && p.used < p.total;
+  /**
+   * The unit claim WHERE clause, evaluated predicate by predicate from the SQL text: a row is
+   * filtered only by the predicates that are present, so dropping one from ELIGIBLE in
+   * entitlement.units.ts lets ineligible rows through and a test fails. An unknown predicate
+   * throws, so the model never silently ignores a new filter.
+   */
+  private claimFilter(q: string, table: string, p: unknown[]): (x: Pay) => boolean {
+    const where = /WHERE (.*) ORDER BY /.exec(q)?.[1];
+    if (!where) throw new Error('unit claim without WHERE clause');
+    const checks = where.split(' AND ').map((part) => {
+      const check = CLAIM_PREDICATES[part.trim()];
+      if (!check) throw new Error(`report-units-model does not know the unit claim predicate: ${part}`);
+      return check;
+    });
+    return (x) => x.table === table && checks.every((c) => c(x, p));
   }
 
   private byGateway(table: PayTable, v: unknown) {
@@ -103,9 +128,11 @@ export class World {
     if (sel) {
       if (!held || !q.endsWith('FOR UPDATE') || q.includes('SKIP LOCKED')) throw new Error('unit claim must use a blocking FOR UPDATE in a transaction');
       if (!q.includes('ORDER BY created_at ASC, id ASC')) throw new Error('unit claim must lock in a deterministic order');
-      const cand = this.pays.filter((x) => this.eligible(x, sel[1], String(p[0]), String(p[1]))).sort((a, b) => a.at - b.at);
+      const eligible = this.claimFilter(q, sel[1], p);
+      const cand = this.pays.filter(eligible).sort((a, b) => a.at - b.at);
+      this.claimLocks.push(cand.map((c) => c.id));
       for (const c of cand) await this.acquire(c.id, held);
-      const still = cand.filter((x) => this.eligible(x, sel[1], String(p[0]), String(p[1])));
+      const still = cand.filter(eligible);
       return rows(still.map((x) => ({ id: x.id, created_at: new Date(x.at) })));
     }
     let m = q.match(/^UPDATE (razorpay_orders|zoho_payment_sessions) SET entitlement_units_used = (.*?) WHERE id = \$1(.*)$/);

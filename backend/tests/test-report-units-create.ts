@@ -124,6 +124,34 @@ async function main() {
   assert.equal(reportUnitsFromNotes({ report_units: 5 }), 5);
   for (const bad of ['0', -1, 1.5, 'abc', 999, '']) assert.equal(reportUnitsFromNotes({ report_units: bad }), 2);
   pass('report_units from product notes, default 2');
+
+  // 9. Every eligibility predicate of the unit claim is needed. Alice has a used-up PAID order, so the
+  // pre-gate passes and the claim SELECT itself must reject each row below; it must not even lock them.
+  reset();
+  const usedUp = add('razorpay_orders', alice, { used: 2 });              // entitlement_units_used < entitlement_units_total
+  const noClaim = [
+    usedUp,
+    add('razorpay_orders', bob),                                             // user_id = $1
+    add('razorpay_orders', alice, { product: 'some_other_product' }),       // product_ref = $2
+    add('razorpay_orders', alice, { status: 'REFUNDED' }),                  // status = 'PAID' (refunded_at not set yet)
+    add('zoho_payment_sessions', alice, { status: 'CREATED' }),             // status = 'PAID'
+    add('zoho_payment_sessions', alice, { kind: 'astrology_plan' }),        // product_kind = 'astrology_report'
+    add('zoho_payment_sessions', alice, { refundedAt: 1 }),                 // refunded_at IS NULL
+  ];
+  const before = noClaim.map((x) => x.used);
+  const denied = (await run(alice)) as any;
+  assert.equal(denied.ok, false, 'no eligible payment: refused');
+  assert.equal(denied.status, 402);
+  assert.equal(w.jobs.size, 0, 'no job created from an ineligible payment');
+  assert.deepEqual(noClaim.map((x) => x.used), before, 'no unit taken from an ineligible payment');
+  assert.deepEqual(w.claimLocks.flat(), [], 'the claim locks no ineligible payment row');
+  const good = add('zoho_payment_sessions', alice);
+  w.claimLocks = [];
+  assert.ok((await run(alice)).ok, 'an eligible payment next to them still works');
+  assert.deepEqual(w.claimLocks.flat(), [good.id], 'only the eligible payment is locked');
+  assert.deepEqual(jobList(), [{ source: 'zoho', orderId: good.id }]);
+  assert.deepEqual(noClaim.map((x) => x.used), before);
+  pass('claim: user, product, PAID, product kind, not refunded and units left are each enforced');
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
