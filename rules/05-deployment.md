@@ -138,12 +138,39 @@ curl https://api.nasven.com/health   (must be 200/UP)
    no Pages projects, no `*.pages.dev` serving). The Core API deploys **only** to Google Cloud
    Run through `deploy-core-cloud-run.yml` (Director, 2027-01-01; setup in
    `infrastructure/gcp/README.md`). `deploy-vps.yml` is an emergency rollback
-   path gated by the repository variable `VPS_DEPLOY_ENABLED`. No other Cloud
-   Run or backend Worker deploy workflow may exist. Every app in `frontend/apps/` must have
+   path gated by the repository variable `VPS_DEPLOY_ENABLED`. ~~No other Cloud
+   Run or backend Worker deploy workflow may exist.~~ **Superseded 2027-01-02** for
+   Cloud Run only (see the allowlist below; PR #979); the backend-Worker ban is
+   unchanged. Every app in `frontend/apps/` must have
    an automatic deploy path on merge (the push matrix, or a dedicated
    static-assets workflow) — an app that can only be deployed by hand, or
    that falls out of the matrix (e.g. static-export output), is a release
    blocker. Enforced in CI by `backend/scripts/ci/check-frontend-topology.ts`.
+
+   **Cloud Run deploy workflow allowlist (exact, fail-closed).** Only these
+   files may deploy to Cloud Run. Any other workflow that deploys to Cloud Run,
+   by file name or by command (`gcloud run deploy`, `gcloud run services` or
+   `jobs` create/update/replace/update-traffic, `google-github-actions/deploy-cloudrun`),
+   fails CI. Read-only `gcloud run ... describe` is not a deploy.
+
+   | Workflow | Owns | Status | Approval |
+   |---|---|---|---|
+   | `deploy-core-cloud-run.yml` | Core API (`nasven-core-api`), the one canonical Core path | In `main` | Director, 2027-01-01 |
+   | `deploy-heavy-worker-cloud-run.yml` | Heavy worker service (PDF/OCR/import), separate service and identity from Core | **Proposed** in PR #977; the file is not in `main` and nothing is Built or Live until #977 merges with test evidence | Director, 2027-01-02 (recorded by the merge of this rule) |
+
+   Adding a row is a reviewed change to this table **and** to
+   `CLOUD_RUN_DEPLOY_WORKFLOWS` in `backend/scripts/ci/frontend-topology-policy.ts`
+   in one PR, with a named owner, a separate deploy identity (Rule 28 B.1 g), and
+   Director approval. The legacy backend Cloudflare Worker deploy workflow
+   (`deploy-worker.yml`) stays banned. Regression test:
+   `npm run test:frontend-topology` (`backend/tests/test-frontend-topology-guard.ts`);
+   the guard also self-checks the policy on every CI run.
+
+   **Record of this change (Rule lifecycle):** reason, PR #977 adds the heavy
+   worker workflow and the old blanket sentence would fail its CI; effective
+   2027-01-02; approval, the Director's merge of this PR; supersedes only the
+   sentence struck above (split out of PR #979). The #977 workflow is not declared
+   Built or Live here.
 
 ## 5. Release Communication
 
