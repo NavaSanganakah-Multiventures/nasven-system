@@ -5,7 +5,7 @@
  *
  * SCHEDULER_AUTH (fail closed: anything but the two values below denies every scheduler call):
  *   oidc    Google OIDC ID token in Authorization: Bearer; secrets are ignored.
- *   secret  X-Internal-Secret, VPS legacy only, never on Cloud Run (K_SERVICE or PLATFORM=cloud-run).
+ *   secret  X-Internal-Secret, VPS legacy only, never on Cloud Run (K_SERVICE, CLOUD_RUN_JOB or PLATFORM=cloud-run).
  * SCHEDULER_OIDC_AUDIENCE  exact audience (the Core URL the scheduler targets).
  * SCHEDULER_INVOKER_SA     expected service account email of the scheduler job.
  * SCHEDULER_INVOKER_SUB    optional unique id (token `sub`) of that account; empty skips the check.
@@ -25,7 +25,7 @@ export interface SchedulerOidcConfig {
 }
 
 export function isCloudRun(): boolean {
-  return Boolean((process.env.K_SERVICE || '').trim()) || (process.env.PLATFORM || '').trim().toLowerCase() === 'cloud-run';
+  return Boolean((process.env.K_SERVICE || '').trim()) || Boolean((process.env.CLOUD_RUN_JOB || '').trim()) || (process.env.PLATFORM || '').trim().toLowerCase() === 'cloud-run';
 }
 
 /** Why the mode is denied ('' when it is not), for the startup log. Never contains values. */

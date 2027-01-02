@@ -243,6 +243,9 @@ async function secretMode() {
   process.env.PLATFORM = 'cloud-run';
   check((await post(TICK, tick)).status === 503, 'secret mode with PLATFORM=cloud-run denied');
   delete process.env.PLATFORM;
+  process.env.CLOUD_RUN_JOB = 'job';
+  check((await post(TICK, tick)).status === 503, 'secret mode with CLOUD_RUN_JOB set denied');
+  delete process.env.CLOUD_RUN_JOB;
 }
 
 async function failClosed() {
