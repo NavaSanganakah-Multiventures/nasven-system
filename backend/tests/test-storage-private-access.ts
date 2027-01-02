@@ -37,7 +37,7 @@ async function main() {
   // DB truth for OWNER/ADMIN: `org|user` -> active role. JWT role alone is never enough.
   const members = new Map<string, string>([
     [`${ORG_A}|u-admin`, 'ADMIN'], [`${ORG_A}|u-own2`, 'OWNER'], [`${ORG_B}|u-other`, 'OWNER'],
-    [`${ORG_A}|u-demoted`, 'MEMBER'],
+    [`${ORG_A}|u-demoted`, 'MEMBER'], [`${ORG_A}|u-owner`, 'MEMBER'], [`${ORG_A}|u-peer`, 'MEMBER'],
   ]);
   const dbSuper = new Set<string>(['u-super']);
   const origQuery = db.query.bind(db);
@@ -93,11 +93,17 @@ async function main() {
     assert.equal((await get({ userId: 'u-admin', orgId: ORG_A, role: 'ADMIN' }, LEGACY)).status, 200, 'ADMIN reaches legacy record');
     console.log('[PASS] legacy record without owner is not org-wide');
 
-    // Uploader of another org's record: being the uploader is not enough (sameOrg required).
-    const foreignUploader = { userId: 'u-owner', orgId: ORG_B, role: 'MEMBER' };
-    assert.equal((await get(foreignUploader)).status, 403, 'uploader in another org cannot download');
-    assert.equal((await del(foreignUploader)).status, 403, 'uploader in another org cannot delete');
-    console.log('[PASS] uploader from another organization refused');
+    // Membership is read from the DB, not the JWT: a multi-org uploader whose token
+    // names another org still reaches their own report, while an uploader who was
+    // removed from the record's org (or never belonged to it) does not.
+    const multiOrgUploader = { userId: 'u-owner', orgId: ORG_B, role: 'MEMBER' };
+    assert.equal((await get(multiOrgUploader)).status, 200, 'token org is irrelevant for an active member');
+    const GHOST = '44444444-4444-4444-8444-444444444444';
+    record[GHOST] = { ...record[FILE], id: GHOST, uploaded_by: 'u-removed' };
+    const removedUploader = { userId: 'u-removed', orgId: ORG_A, role: 'MEMBER' };
+    assert.equal((await get(removedUploader, GHOST)).status, 403, 'removed uploader cannot download');
+    assert.equal((await del(removedUploader, GHOST)).status, 403, 'removed uploader cannot delete');
+    console.log('[PASS] membership is DB-verified; removed uploader refused');
 
     // Both sides undefined must never compare equal (undefined === undefined).
     record[FILE] = { ...record[FILE], org_id: undefined };

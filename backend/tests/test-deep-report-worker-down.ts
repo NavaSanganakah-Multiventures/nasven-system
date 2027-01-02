@@ -25,6 +25,7 @@ async function main() {
   (db as any).query = async (sql: string, params: unknown[] = []) => {
     if (sql.includes('FROM payment_products')) return { rows: configured ? [{ x: 1 }] : [] };
     if (sql.includes('FROM razorpay_orders')) return { rows: paid ? [{ id: 'o1' }] : [] };
+    if (sql.includes('FROM organization_members')) return { rows: [{ x: 1 }] };
     if (sql.includes('is_superadmin')) return { rows: [{ is_superadmin: false }] };
     if (/^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) writes.push(sql.replace(/\s+/g, ' ').trim());
     if (sql.includes('INSERT INTO system_jobs')) return { rows: [{ id: 'job-1' }] };
