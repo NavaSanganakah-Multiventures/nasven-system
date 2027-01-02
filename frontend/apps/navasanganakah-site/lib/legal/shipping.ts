@@ -2,11 +2,11 @@ import { COMPANY, type LegalDoc } from './types';
 
 export const shipping: LegalDoc = {
   slug: 'shipping',
-  updated: '2026-11-29',
-  title: { en: 'Shipping and Delivery Policy', hi: 'शिपिंग एवं डिलीवरी नीति' },
+  updated: '2027-01-02',
+  title: { en: 'Digital Delivery Policy', hi: 'डिजिटल डिलीवरी नीति' },
   summary: {
-    en: 'How and when a purchase reaches you. Everything on this website is delivered digitally; there is no physical shipping.',
-    hi: 'आपकी खरीद आप तक कैसे और कब पहुँचती है। इस वेबसाइट की हर वस्तु डिजिटल रूप में दी जाती है; कोई भौतिक शिपिंग नहीं है।',
+    en: 'How and when a digital purchase reaches you. Everything on this website is delivered electronically; there is no physical shipping.',
+    hi: 'आपकी डिजिटल खरीद आप तक कैसे और कब पहुँचती है। इस वेबसाइट की हर वस्तु इलेक्ट्रॉनिक रूप से दी जाती है; कोई भौतिक शिपिंग नहीं है।',
   },
   sections: [
     {

@@ -28,7 +28,7 @@ export const ENTITY = {
   gstin: '23AAMCN2157L1Z8',
   dpiit: 'DIPP291795',
   registeredOffice:
-    'Ward No. 02, Biaora Naka, Gindorhaat, Suthaliya, District Rajgarh, Madhya Pradesh 465677, India',
+    'C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh, Madhya Pradesh 465677, India',
   incorporated: '16 October 2026'
 };
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { 
   Code2, 
   Cpu, 
@@ -41,12 +41,9 @@ const GLOBAL_FOOTER_DISCLAIMER = 'DISCLAIMER: Nasven is a digital research and e
 const RESEARCH_OUTPUT_NOTICE = 'RESEARCH OUTPUT NOTICE: This computational output is generated using mathematical algorithms based on classical astronomical parameters and statistical probability models. It represents theoretical correlations for academic and self-reflective study only and should not be treated as a certainty or a substitute for professional advice.';
 
 export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
-  const [prompt, setPrompt] = useState('');
-  const [aiResult, setAiResult] = useState('');
-  const [aiError, setAiError] = useState('');
-  const [loading, setLoading] = useState(false);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [contactOrganization, setContactOrganization] = useState('');
   const [contactMessage, setContactMessage] = useState('');
   const [contactStatus, setContactStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [contactError, setContactError] = useState('');
@@ -65,20 +62,6 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
     setTimeout(() => setCodeCopied(false), 2000);
   };
 
-  // The live AI demo needs a signed-in account (the AI gateway requires
-  // auth) — there is no public /api route for it, and the previous dead
-  // fetch to /api/ai/generate 404'd in production. Direct visitors to the
-  // real product instead of pretending to generate (audit 2026-12-13).
-  const handleGenerate = async () => {
-    if (!prompt.trim() || loading) return;
-    setAiError('');
-    setAiResult(
-      lang === 'hi'
-        ? 'लाइव AI सुविधा आपके साइन-इन खाते में उपलब्ध है। कृपया astrology.nasven.com पर Nasven SSO से साइन-इन करके AI टूल्स आज़माएँ।'
-        : 'The live AI demo runs inside your signed-in account. Please continue at astrology.nasven.com — sign in with Nasven SSO to use the AI tools there.'
-    );
-  };
-
   const handleContactSubmit = async () => {
     if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) return;
 
@@ -95,7 +78,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
         body: JSON.stringify({
           name: contactName.trim(),
           email: contactEmail.trim(),
-          organization: '',
+          organization: contactOrganization.trim(),
           subject: 'Website contact — navasanganakah.com',
           message: contactMessage.trim(),
         }),
@@ -106,6 +89,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
         setContactStatus('success');
         setContactName('');
         setContactEmail('');
+        setContactOrganization('');
         setContactMessage('');
         setTimeout(() => setContactStatus('idle'), 3500);
       } else {
@@ -642,58 +626,45 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
         </div>
       </section>
 
-      {/* AI Demo Section */}
+      {/* Live Platform CTA Section */}
       <section id="ai-demo" className="py-24 px-6 bg-muted/30">
         <div className="max-w-3xl mx-auto text-center">
           <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
-            {lang === 'hi' ? 'AI डेमो — साइन-इन के साथ' : 'AI Demo — with sign-in'}
+            {lang === 'hi' ? 'लाइव प्लेटफ़ॉर्म — अभी आज़माएँ' : 'Live Platform — Try It Now'}
           </Badge>
           <h2 className="font-serif text-4xl font-bold mb-4">{dict.ai_demo.title}</h2>
           <p className="text-muted-foreground mb-10">
-            {dict.ai_demo.description}
+            {lang === 'hi'
+              ? 'हमारे AI और खगोलीय गणना टूल्स प्रोडक्शन में आपके साइन-इन खाते के अंदर चलते हैं। सीधे लाइव प्लेटफ़ॉर्म पर जाएँ।'
+              : 'Our AI and computational astronomy tools run in production inside your signed-in account. Open the live platform directly.'}
           </p>
-          
-          <div className="glass p-8 rounded-3xl border border-line text-left shadow-2xl">
-            <div className="space-y-4">
-              <label className="text-sm font-medium">{dict.ai_demo.label}</label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Input 
-                  placeholder={dict.ai_demo.placeholder}
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  maxLength={2000}
-                  className="bg-background/50 h-12"
-                />
-                <Button 
-                  onClick={handleGenerate} 
-                  disabled={loading || !prompt.trim()}
-                  className="h-12 px-6 bg-primary text-accent-contrast font-semibold shrink-0"
-                >
-                  {loading ? dict.ai_demo.btn_generating : dict.ai_demo.btn_generate}
-                </Button>
-              </div>
+
+          <div className="glass p-8 rounded-3xl border border-line text-center shadow-2xl">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <a
+                href="https://astrology.nasven.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center rounded-lg bg-primary px-8 text-sm font-semibold text-accent-contrast transition-colors hover:bg-primary/90"
+              >
+                {lang === 'hi' ? 'Nasven Astrology खोलें' : 'Open Nasven Astrology'}
+                <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+              </a>
+              <a
+                href="https://nasven.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center rounded-lg border border-line bg-background px-8 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                {lang === 'hi' ? 'NASVEN प्लेटफ़ॉर्म देखें' : 'Explore NASVEN Platform'}
+                <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+              </a>
             </div>
-
-            <AnimatePresence>
-              {aiResult && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-8 p-6 bg-background/70 rounded-2xl border border-line overflow-hidden"
-                >
-                  <div className="prose prose-invert max-w-none whitespace-pre-wrap text-sm leading-relaxed">
-                    {aiResult}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {aiError && (
-              <p className="mt-4 text-sm text-red-400 text-center" role="alert">
-                {aiError}
-              </p>
-            )}
+            <p className="mt-5 text-xs text-muted-foreground">
+              {lang === 'hi'
+                ? 'Nasven SSO द्वारा सुरक्षित — कोई पब्लिक अनऑथेंटिकेटेड डेमो नहीं।'
+                : 'Secured by Nasven SSO — authenticated production workspace.'}
+            </p>
           </div>
           <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground/80">
             {RESEARCH_OUTPUT_NOTICE}
@@ -885,6 +856,19 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
                 </div>
               </div>
               <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  {lang === 'hi' ? 'संस्था / कंपनी (वैकल्पिक)' : 'Organization (optional)'}
+                </label>
+                <Input
+                  placeholder={lang === 'hi' ? 'कंपनी या संस्था का नाम' : 'Company or institution name'}
+                  className="bg-background/50 h-11"
+                  value={contactOrganization}
+                  onChange={(e) => setContactOrganization(e.target.value)}
+                  autoComplete="organization"
+                  maxLength={160}
+                />
+              </div>
+              <div className="space-y-2">
                 <label className="text-sm font-medium">{dict.contact.msg_label}</label>
                 <Textarea 
                   placeholder={dict.contact.msg_placeholder}
@@ -971,7 +955,7 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
               ['terms', dict.footer.legal_terms || 'Terms of Use'],
               ['privacy', dict.footer.legal_privacy || 'Privacy Policy'],
               ['refund', dict.footer.legal_refund || 'Refund & Cancellation'],
-              ['shipping', dict.footer.legal_shipping || 'Shipping & Delivery'],
+              ['shipping', dict.footer.legal_shipping || 'Digital Delivery'],
               ['contact', dict.footer.legal_contact || 'Contact Us'],
               ['app-privacy', dict.footer.legal_app_privacy || 'App Privacy Policy'],
             ].map(([slug, label]) => (
