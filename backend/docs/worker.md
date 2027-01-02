@@ -117,32 +117,32 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 
 ---
 
-### 2.4 Internal Worker Callback (`POST /api/v1/jobs/internal/callback`)
+### 2.4 Internal Worker Claim and Callback
 
-*Invoked strictly by Python Heavy Worker with `X-Internal-Secret`.*
+*Invoked strictly by the Python Heavy Worker. Both calls are authenticated (section 4.1). The claim comes first; the callback must carry the claim's token and attempt.*
 
-**Request Payload:**
+**Claim (`POST /api/v1/jobs/internal/claim`)**, body `{"jobId": "<uuid>"}`. Answers `{"success": true, "state": "CLAIMED", "claimToken": "<64 hex>", "attempt": 1, "leaseSeconds": 300}`, or `state` `COMPLETED` / `FAILED` / `NOT_FOUND` (HTTP 200, the worker skips the job), or HTTP 409 `LEASE_HELD` (another attempt is running, the worker answers 503 so the queue retries).
+
+**Callback (`POST /api/v1/jobs/internal/callback`)**
+
 ```json
 {
   "jobId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "status": "COMPLETED",
+  "claimToken": "<token from the claim>",
+  "attempt": 1,
   "result": {
-    "file_path": "/var/nasven/storage/private/invoices/invoice_INV-2026-0001_1762412891.pdf",
-    "file_size": 2840
+    "file_name": "invoice_INV-1_f47ac10b-58cc-4372-a567-0e02b2c3d479_a1.pdf",
+    "file_size": 2840,
+    "sha256": "<64 hex, SHA-256 of the uploaded PDF>",
+    "storage_key": "private/invoices/invoice_INV-1_f47ac10b-58cc-4372-a567-0e02b2c3d479_a1.pdf"
   },
   "outputFileId": null,
   "errorMessage": null
 }
 ```
 
-**Success Response (HTTP 200 OK):**
-```json
-{
-  "success": true,
-  "message": "Job status updated",
-  "data": { "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479", "status": "COMPLETED" }
-}
-```
+Success: HTTP 200 `{"success": true, "message": "Job status updated", "data": {...}}`. Rejections: 400 `STORAGE_KEY_REJECTED`, `FILE_NAME_MISMATCH`, `CHECKSUM_REQUIRED`, `SIZE_REQUIRED`; 409 `STALE_CLAIM`, `CHECKSUM_MISMATCH`; 401/403/503 for authentication (4.1).
 
 ---
 
@@ -156,20 +156,72 @@ curl -X GET https://api.nasven.com/api/v1/jobs \
 | `ASTROLOGY_DEEP_REPORT` | 50+ page comprehensive Vedic Horoscope | Detailed Mahadasha, transit, and gemstone payload |
 
 
-## 4. Callback replay and stateless migration gates
+## 4. Callback replay, claim and fencing
 
-The internal callback retains its request/response format and authentication.
-It locks the existing system_jobs row and transactionally registers media and
-updates the result. Unknown jobs cannot create orphan media. An `outputFileId` from the worker is accepted only when that media row is in the job's organization and uploaded by the job's `ownerUserId`. Duplicate or late
-callbacks after COMPLETED return the original record; a FAILED job can still
-reconcile a later successful completion. A failed database write rolls back
-the new media row. Output-file references must belong to the job organization;
-a generated file can only be indexed for a member of that organization. No
-fallback to a global user or default tenant.
+Each delivery first claims the job (`jobs.claim.ts`): one atomic UPDATE takes
+the claim only while the job is `PENDING` and has no live lease (300 s), stores a
+random fencing token, and bumps `attempt` (migration 0112). The attempt is part of
+the output object key (`..._a<attempt>.pdf`), so an attempt never writes the key
+of another one. A `COMPLETED` or `FAILED` job is never claimed, so a duplicate
+or late delivery renders and uploads nothing. A crashed attempt is replaced when
+its lease expires; the old token is then stale.
 
-Test: two disposable PostgreSQL sessions race callbacks, replay after lost
-acknowledgement, reject cross-tenant output references and verify rollback
-on failed result update. No production callback or actual file upload.
+The callback (`jobs.callback.ts`, `jobs.callback-guard.ts`) locks the job row and
+then: rejects a token or attempt that differs from the row (409 `STALE_CLAIM`,
+also for a job already `COMPLETED`); treats `COMPLETED` as terminal (the same
+callback again returns the stored row, another checksum is 409
+`CHECKSUM_MISMATCH`); lets `FAILED` become `COMPLETED` only with the valid token;
+requires `storage_key` to be exactly the key this job and attempt would produce
+(`private/astrology_reports/horoscope_<jobId>_a<n>.pdf` or
+`private/invoices/invoice_<id>_<jobId>_a<n>.pdf`, public zone only when the server
+marked the report public), `file_name` equal to its last segment, and a 64-hex
+`sha256` and positive `file_size`, which are recorded in `system_jobs.output_sha256`
+and `output_size`. Media is registered once, in the same transaction. The
+reconciler clears the token and bumps the attempt, so a late callback after the
+sweep is rejected, and it skips jobs whose lease is still live. An `outputFileId`
+from the worker is accepted only when that media row is in the job's organization
+and uploaded by the job's `ownerUserId`. A failed database write rolls back the
+new media row. No fallback to a global user or default tenant.
+
+The worker (`app/main.py`) claims before it renders, skips on `COMPLETED`,
+`FAILED` or unknown, answers 503 when the lease is held or Core cannot be asked,
+hashes the PDF before upload, and never overwrites an existing R2 object
+(`head_object` first, then upload). Object-store uploads are not atomic with the
+callback: an attempt that crashes after the upload leaves an orphan object under
+its own attempt key (cleanup is later work).
+
+`BULK_IMPORT` and `OCR_EXTRACT` are not idempotent. With
+`JOB_DISPATCH_MODE=cloud-tasks` Core refuses them (400 `JOB_TYPE_NOT_QUEUEABLE`) and
+the worker run endpoint reports them FAILED without running.
+
+### 4.1 Claim and callback authentication
+
+Two independent checks, both required in `iam` mode, the default whenever
+`JOB_DISPATCH_MODE=cloud-tasks` (`core/config/env.jobs.ts`):
+
+1. Identity: `Authorization: Bearer <Google ID token>` of the worker runtime
+   service account, audience = the Core URL, `email_verified`, email equal to
+   `JOB_CALLBACK_WORKER_SA`. Verified against Google's JWKS
+   (`core/security/google-id-token.ts`; a JWKS outage answers 503 so the worker
+   retries). Missing `JOB_CALLBACK_AUDIENCE` or `JOB_CALLBACK_WORKER_SA` rejects
+   every call.
+2. Application proof: `X-Callback-Signature` = hex HMAC-SHA256 of
+   `jobId \n claimToken \n sha256(raw body)` keyed with `JOB_CALLBACK_SECRET`
+   (falls back to `INTERNAL_WORKER_SECRET`). It binds a request to one job, one
+   claim and one body; the key is never sent. The claim call signs with an
+   empty token.
+
+`secret` mode (VPS direct path, no Google identity) checks only the signature.
+`X-Internal-Secret` is no longer accepted on these two routes. Worker env:
+`WORKER_CALLBACK_AUTH` (default `iam` when `WORKER_RUN_AUTH=iam`),
+`WORKER_CALLBACK_AUDIENCE` (default `CORE_API_URL`), `JOB_CALLBACK_SECRET`.
+PR #978 has its own `google-oidc.ts`; after the branches meet it must reuse
+`google-id-token.ts` so Core keeps one verifier.
+
+Tests: `test-job-fencing.ts`, `test-job-callback-auth.ts`,
+`test-job-callback-owner.ts` (offline); `test-worker-callback-replay.ts` with two
+PostgreSQL sessions (claim race, callback race, replay, rollback; CI database
+only); worker `test_run_endpoint.py`, `test_pdf_keys.py`, `test_callback_client.py`.
 
 > Superseded in part on 2027-01-02 by "Cloud Tasks dispatch" below, for
 > `JOB_DISPATCH_MODE=cloud-tasks` only (not deployed): a durable queue, object
@@ -187,16 +239,17 @@ path: Core posts to `/internal/jobs/dispatch` with `X-Internal-Secret`.
 `JOB_DISPATCH_MODE=cloud-tasks` makes Core enqueue a Cloud Task named
 `job-<jobId>` (REST, metadata-server token; duplicate = 409 = success). The task
 carries an OIDC token for `CLOUD_TASKS_INVOKER_SA` and no shared secret, and
-calls the worker's synchronous `POST /internal/jobs/run`. Core env:
+calls the worker's synchronous `POST /internal/jobs/run`. The worker then claims and
+reports back with signed requests (section 4.1). Core env:
 `GCP_PROJECT`, `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`,
 `CLOUD_TASKS_INVOKER_SA`, `CLOUD_TASKS_WORKER_URL` (https). Worker env: `WORKER_RUN_AUTH` (`iam` or `secret`), `WORKER_OIDC_AUDIENCE`, `WORKER_EXPECTED_INVOKER_SA`,
 `JOB_TIMEOUT_SECONDS` (below 300).
 
 `/internal/jobs/run` returns 2xx once the outcome (COMPLETED or FAILED) reached
 Core, and 503 only when the callback was not delivered, so the queue retries.
-Astrology and invoice output keys are per job (no timestamp), so a retry
-overwrites the same object and Core ignores callbacks after COMPLETED. Bulk
-import and OCR are not idempotent. An object-store upload failure (worker env
+Output keys are per job and attempt (section 4), a COMPLETED job is skipped at
+the claim, and a committed object is never overwritten. Bulk import and OCR are
+not idempotent and are refused in this mode. An object-store upload failure (worker env
 `WORKER_REQUIRE_UPLOAD=true`, set on Cloud Run because its disk is ephemeral)
 is transient: no callback, 503, the queue retries. Any other execution error is
 deterministic: the job is reported FAILED and not retried. The timeout cancels
@@ -220,8 +273,8 @@ storage access rules.
 
 Stuck jobs: when every queue attempt fails without a callback the row stays
 PENDING. `POST /api/v1/jobs/internal/reconcile` (header `X-Internal-Secret`,
-body `{"olderThanMinutes": 30}`, minimum 15) marks such rows FAILED; a late
-successful callback can still complete them. No scheduler is provisioned; run it
+body `{"olderThanMinutes": 30}`, minimum 20) marks such rows FAILED and clears
+their fencing token, so a late callback is rejected. Jobs with a live lease are skipped. No scheduler is provisioned; run it
 manually or attach one later. Re-dispatching a job id inside Cloud Tasks' name
 retention window returns 409 and is treated as success without running.
 
